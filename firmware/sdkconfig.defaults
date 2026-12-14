@@ -30,10 +30,8 @@ CONFIG_LV_FONT_MONTSERRAT_28=y
 CONFIG_LV_FONT_MONTSERRAT_48=y
 CONFIG_LV_FONT_MONTSERRAT_36=y
 
-# USB OTG port: CDC serial link to the Mac helper (see main/proto.h).
-# The helper finds the board by its product string.
+# USB OTG port: CDC serial link to the Mac helper (see main/proto.h) + HID media keys.
+# Descriptors (incl. the "sidebox" name the helper looks for) are in main/usb.c.
 CONFIG_TINYUSB_CDC_ENABLED=y
 CONFIG_TINYUSB_CDC_RX_BUFSIZE=8192
-CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="sidebox"
-CONFIG_TINYUSB_DESC_PRODUCT_STRING="sidebox"
-CONFIG_TINYUSB_DESC_CDC_STRING="sidebox link"
+CONFIG_TINYUSB_HID_COUNT=1

@@ -9,6 +9,9 @@
 
 #include "lvgl.h"
 
+// Album art size the UI expects (px, square). The Mac helper sends art at this size.
+#define UI_ART_SIDE 360
+
 typedef struct {
     bool active;  // false: Spotify not running / nothing loaded
     bool playing;
@@ -25,6 +28,17 @@ void ui_init(const void *logo_src);
 // New playback state. Send it at least every few seconds: the UI shows "Waiting for the
 // Mac..." after 5s without one. The progress bar is interpolated in between.
 void ui_set_state(const np_state_t *s);
+
+// Playback controls the user can trigger by touch
+typedef enum {
+    UI_ACTION_PREV,
+    UI_ACTION_PLAY_PAUSE,
+    UI_ACTION_NEXT,
+} ui_action_t;
+
+// Called (in the LVGL task) when the user taps a control or swipes the album art.
+typedef void (*ui_action_cb_t)(ui_action_t action);
+void ui_set_action_cb(ui_action_cb_t cb);
 
 // New album art: w*h RGB565 pixels, plus a background tint (0xRRGGBB).
 // `rgb565` must stay valid until the next ui_set_art() call.

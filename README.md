@@ -4,7 +4,7 @@
 
 A desk companion built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a Spotify "now playing" screen that also works as a small macropad for the Mac.
 
-Right now it shows what's playing in Spotify on your Mac: album art, title, artist, album and a progress bar.
+Right now it shows what's playing in Spotify on your Mac (album art, title, artist, album and a progress bar), with touch controls for play/pause and skipping tracks.
 
 ## Hardware
 
@@ -16,7 +16,7 @@ Right now it shows what's playing in Spotify on your Mac: album art, title, arti
 The board has two USB-C ports, and during development both are plugged into the Mac:
 
 - **USB TO UART** (a CH343P bridge): power, flashing and logs. Shows up as `USB Single Serial`.
-- **USB OTG** (native USB 2.0 HS): the data link to the Mac helper. Shows up as `sidebox`. Later it will also act as a USB keyboard for the macropad.
+- **USB OTG** (native USB 2.0 HS): a composite USB device named `sidebox`: a serial port for the data link from the Mac helper, plus a HID "consumer control" device that sends media keys. Later it will also act as a USB keyboard for the macropad.
 
 Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [BSP](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b).
 
@@ -61,8 +61,14 @@ The first run asks for permission to control Spotify (System Settings > Privacy 
 How it works:
 
 - The helper reads Spotify's state through AppleScript, once a second and right away whenever Spotify posts a `com.spotify.client.PlaybackStateChanged` notification (play, pause, track change).
-- It sends the state as JSON and the album art as raw 400x400 RGB565 pixels over USB serial. See `firmware/main/proto.h` for the wire format.
+- It sends the state as JSON and the album art as raw 360x360 RGB565 pixels over USB serial. See `firmware/main/proto.h` for the wire format.
 - The board interpolates the progress bar between updates, and goes back to the idle screen after 5s without a message.
+
+Touch controls:
+
+- Prev / play-pause / next buttons, tap the album art to play/pause, swipe it left/right to skip.
+- These are sent to the Mac as USB media keys (`firmware/main/usb.c`), the same as a keyboard's media keys. macOS routes them to the app that's playing, so they work without the helper; the helper just reports Spotify's new state back.
+- **Note:** If another app (e.g. a browser tab) played media more recently, macOS may send the keys there instead of Spotify.
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
@@ -82,6 +88,8 @@ cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
 sim/build/sidebox-sim --scene paused             # scenes: playing, paused, long, idle, waiting
 sim/build/sidebox-sim --art cover.png            # use any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png   # render one frame to a PNG, no window
+sim/build/sidebox-sim --swipe 500,216,220,216 --tap 360,624 --screenshot out.png
+# ^ scripted touches before the screenshot; prints each UI action (e.g. "action: next")
 ```
 
 The first configure downloads LVGL (~1 minute). Rebuilds take a couple of seconds. The simulator reads the LVGL version from `firmware/dependencies.lock` and uses the same RGB565 color format as the board, so what you see is what the board shows.

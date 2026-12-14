@@ -2,8 +2,11 @@
 // fake Spotify data, or renders one frame to a PNG.
 //
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
+//                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting
+// --tap / --swipe play scripted touches (in order) before the screenshot, and every UI action
+// is printed, so touch handling can be tested without a window.
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -18,7 +21,7 @@
 #include "ui.h"
 
 #define SCREEN   720
-#define ART_SIDE 400
+#define ART_SIDE UI_ART_SIDE
 
 typedef struct {
     const char *name;
@@ -182,11 +185,96 @@ static int save_screenshot(const char *path)
     return 0;
 }
 
+/* --- Fake Mac helper -------------------------------------------------------------------- */
+
+static const char *fake_titles[] = {"Neon Afternoon", "Second Track", "Third Track"};
+static int track_idx;
+static np_state_t state;
+static uint32_t pos_base, pos_start;  // position = pos_base + time since pos_start (if playing)
+
+static uint32_t fake_position(void)
+{
+    uint32_t pos = pos_base + (state.playing ? now_ms() - pos_start : 0);
+    return pos < state.duration_ms ? pos : state.duration_ms;
+}
+
+static void send_state(void)
+{
+    state.position_ms = fake_position();
+    ui_set_state(&state);
+}
+
+// What Spotify would do when the board sends a media key
+static void on_action(ui_action_t action)
+{
+    static const char *names[] = {"prev", "play/pause", "next"};
+    printf("action: %s\n", names[action]);
+    fflush(stdout);
+
+    pos_base = fake_position();
+    pos_start = now_ms();
+    if (action == UI_ACTION_PLAY_PAUSE) {
+        state.playing = !state.playing;
+    } else {
+        int n = sizeof(fake_titles) / sizeof(fake_titles[0]);
+        track_idx = (track_idx + (action == UI_ACTION_NEXT ? 1 : n - 1)) % n;
+        snprintf(state.title, sizeof(state.title), "%s", fake_titles[track_idx]);
+        pos_base = 0;
+    }
+    send_state();
+}
+
+/* --- Scripted touch input ---------------------------------------------------------------- */
+
+typedef struct {
+    int16_t x, y;
+    bool pressed;
+} touch_sample_t;
+
+static touch_sample_t script[1024];
+static int script_len, script_pos;
+
+static void script_add(int x, int y, bool pressed, int count)
+{
+    while (count-- > 0 && script_len < (int)(sizeof(script) / sizeof(script[0]))) {
+        script[script_len++] = (touch_sample_t){(int16_t)x, (int16_t)y, pressed};
+    }
+}
+
+static void script_tap(int x, int y)
+{
+    script_add(x, y, true, 5);
+    script_add(x, y, false, 15);
+}
+
+static void script_swipe(int x1, int y1, int x2, int y2)
+{
+    const int steps = 12;  // one sample per indev read (~16ms): ~200ms swipe
+    for (int i = 0; i <= steps; i++) {
+        script_add(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, true, 1);
+    }
+    script_add(x2, y2, false, 15);
+}
+
+static void script_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    static touch_sample_t last;
+    if (script_pos < script_len) {
+        last = script[script_pos++];
+    } else {
+        last.pressed = false;
+    }
+    data->point.x = last.x;
+    data->point.y = last.y;
+    data->state = last.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
 /* --- Main -------------------------------------------------------------------------------- */
 
 static void usage(void)
 {
     fprintf(stderr, "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
+                    "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] ...\n"
                     "scenes:");
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         fprintf(stderr, " %s", scenes[i].name);
@@ -199,12 +287,19 @@ int main(int argc, char **argv)
 {
     const char *scene_name = "playing", *art_path = NULL, *screenshot = NULL;
     for (int i = 1; i < argc; i++) {
+        int x1, y1, x2, y2;
         if (i + 1 < argc && strcmp(argv[i], "--scene") == 0) {
             scene_name = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--art") == 0) {
             art_path = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--screenshot") == 0) {
             screenshot = argv[++i];
+        } else if (i + 1 < argc && strcmp(argv[i], "--tap") == 0 &&
+                   sscanf(argv[++i], "%d,%d", &x1, &y1) == 2) {
+            script_tap(x1, y1);
+        } else if (i + 1 < argc && strcmp(argv[i], "--swipe") == 0 &&
+                   sscanf(argv[++i], "%d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4) {
+            script_swipe(x1, y1, x2, y2);
         } else {
             usage();
         }
@@ -228,39 +323,38 @@ int main(int argc, char **argv)
         lv_sdl_window_set_title(disp, "sidebox");
         lv_sdl_mouse_create();
     }
+    if (script_len > 0) {
+        lv_indev_t *touch = lv_indev_create();
+        lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(touch, script_read_cb);
+    }
 
     ui_init(png_image(SIDEBOX_ROOT "/assets/logo_240.png"));
+    ui_set_action_cb(on_action);
 
     // Pretend to be the Mac helper: art once, then state every second
-    np_state_t state = scene->state;
+    state = scene->state;
+    pos_base = state.position_ms;
+    pos_start = now_ms();
     if (scene->send_state && state.active) {
         uint32_t bg;
         const uint16_t *art = make_art(art_path, &bg);
         ui_set_art((const uint8_t *)art, ART_SIDE, ART_SIDE, bg);
     }
     if (scene->send_state) {
-        ui_set_state(&state);
+        send_state();
     }
 
-    if (screenshot) {
-        lv_refr_now(disp);
-        return save_screenshot(screenshot);
-    }
-
-    uint32_t start = now_ms(), last_send = start, base_pos = state.position_ms;
-    while (1) {
+    uint32_t last_send = now_ms();
+    while (!screenshot || script_pos < script_len) {
         uint32_t idle = lv_timer_handler();
         if (scene->send_state && now_ms() - last_send >= 1000) {
             last_send = now_ms();
-            if (state.playing) {
-                state.position_ms = base_pos + (last_send - start);
-                if (state.position_ms > state.duration_ms) {  // loop the fake track
-                    state.position_ms = base_pos = 0;
-                    start = last_send;
-                }
-            }
-            ui_set_state(&state);
+            send_state();
         }
-        usleep((idle < 5 ? idle : 5) * 1000);
+        usleep((idle < 2 ? idle : 2) * 1000);
     }
+
+    lv_refr_now(disp);
+    return save_screenshot(screenshot);
 }

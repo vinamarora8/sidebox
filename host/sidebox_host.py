@@ -43,7 +43,7 @@ from serial.tools import list_ports
 MAGIC = b"\xa5\x5a"
 MSG_STATE = 0x01
 MSG_ART = 0x02
-ART_SIDE = 400  # px; the board shows art at its native size
+ART_SIDE = 360  # px; must match UI_ART_SIDE in ui/ui.h (the board shows art unscaled)
 
 POLL_S = 1.0  # also a heartbeat: the board goes idle after 5s without a message
 USB_PRODUCT = "sidebox"

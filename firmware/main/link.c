@@ -1,4 +1,4 @@
-// USB CDC link to the Mac helper, on the board's USB OTG port. Parses frames (see proto.h)
+// USB CDC link to the Mac helper, on the board's USB OTG port (set up in usb.c). Parses frames (see proto.h)
 // and hands them to the UI. Everything here runs in the TinyUSB task.
 
 #include "link.h"
@@ -15,7 +15,6 @@
 #include "proto.h"
 #include "tinyusb.h"
 #include "tinyusb_cdc_acm.h"
-#include "tinyusb_default_config.h"
 #include "ui.h"
 
 static const char *TAG = "link";
@@ -196,16 +195,12 @@ static void on_line_state(int itf, cdcacm_event_t *event)
     rx.phase = RX_MAGIC0;
 }
 
-void link_start(void)
+void link_init(void)
 {
     for (int i = 0; i < 2; i++) {
         art_buf[i] = heap_caps_aligned_alloc(64, PROTO_ART_MAX_LEN, MALLOC_CAP_SPIRAM);
         ESP_ERROR_CHECK(art_buf[i] ? ESP_OK : ESP_ERR_NO_MEM);
     }
-
-    tinyusb_config_t cfg = TINYUSB_DEFAULT_CONFIG();  // high-speed OTG port on the ESP32-P4
-    cfg.task.size = 8192;                             // UI updates run in this task
-    ESP_ERROR_CHECK(tinyusb_driver_install(&cfg));
 
     const tinyusb_config_cdcacm_t acm = {
         .cdc_port = TINYUSB_CDC_ACM_0,
@@ -213,5 +208,4 @@ void link_start(void)
         .callback_line_state_changed = on_line_state,
     };
     ESP_ERROR_CHECK(tinyusb_cdcacm_init(&acm));
-    ESP_LOGI(TAG, "USB link ready");
 }
