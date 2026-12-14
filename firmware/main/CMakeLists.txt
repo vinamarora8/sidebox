@@ -1,6 +1,7 @@
 idf_component_register(
-    SRCS "main.c" "usb.c" "link.c" "perf.c" "png_image.c"
-         "../../ui/ui.c"  # shared with the desktop simulator (sim/)
+    # Every .c in these directories is built, so new files (and new views) are picked up
+    # automatically. The UI is shared with the desktop simulator (sim/).
+    SRC_DIRS "." "../../ui" "../../ui/views"
     INCLUDE_DIRS "." "../../ui"
     EMBED_FILES "../../assets/logo_240.png"
 )

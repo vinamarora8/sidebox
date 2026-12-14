@@ -1,0 +1,28 @@
+[project]
+name = "sidebox-host"
+version = "0.1.0"
+description = "Mac helper for sidebox: feeds the board data and runs its actions"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10",
+    "pyobjc-framework-Cocoa>=10",
+    "pyserial>=3.5",
+]
+
+[project.scripts]
+sidebox-host = "sidebox_host.app:main"
+
+[dependency-groups]
+dev = ["ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "BLE", "SIM", "RUF"]

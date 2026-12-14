@@ -36,8 +36,20 @@ set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(CONFIG_LV_USE_THORVG OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(lvgl)
 
-add_executable(sidebox-sim main.c ../ui/ui.c)
-target_include_directories(sidebox-sim PRIVATE ../ui)
+# cJSON: same version ESP-IDF bundles. Only its source file is used, so skip its own CMake.
+FetchContent_Declare(cjson
+    GIT_REPOSITORY https://github.com/DaveGamble/cJSON.git
+    GIT_TAG v1.7.19
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR do-not-build)
+FetchContent_MakeAvailable(cjson)
+
+# The board's UI, as-is. New views are picked up automatically.
+file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c ../ui/views/*.c)
+
+add_executable(sidebox-sim main.c ${UI_SOURCES} ${cjson_SOURCE_DIR}/cJSON.c)
+target_include_directories(sidebox-sim PRIVATE ../ui ${cjson_SOURCE_DIR})
 target_link_libraries(sidebox-sim PRIVATE lvgl::lvgl)
+target_compile_options(sidebox-sim PRIVATE -Wall)
 target_compile_definitions(sidebox-sim PRIVATE
     SIDEBOX_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")

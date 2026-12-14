@@ -1,0 +1,7 @@
+"""Every feature on the Mac side. Add new providers here."""
+
+from sidebox_host.providers.base import Provider
+from sidebox_host.providers.clock import Clock
+from sidebox_host.providers.spotify import Spotify
+
+ALL: list[type[Provider]] = [Clock, Spotify]

@@ -1,0 +1,18 @@
+# C style for ui/, sim/ and firmware/main/ (ESP-IDF-like). Checked by tools/check.sh.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+BreakBeforeBraces: Linux           # function braces on their own line
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: true
+IndentCaseLabels: false
+AlignConsecutiveMacros: Consecutive
+AlignTrailingComments: true
+SpacesBeforeTrailingComments: 1
+Cpp11BracedListStyle: false
+IncludeBlocks: Preserve
+SortIncludes: CaseSensitive
