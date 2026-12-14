@@ -4,6 +4,7 @@
 #include "link.h"
 
 #include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/param.h>
 
@@ -15,6 +16,7 @@
 #include "proto.h"
 #include "tinyusb.h"
 #include "tinyusb_cdc_acm.h"
+#include "tusb.h"
 #include "ui.h"
 
 static const char *TAG = "link";
@@ -193,6 +195,21 @@ static void on_line_state(int itf, cdcacm_event_t *event)
     // The helper (re)opened or closed the port: start from a clean slate
     ESP_LOGI(TAG, "host %s the port", event->line_state_changed_data.dtr ? "opened" : "closed");
     rx.phase = RX_MAGIC0;
+}
+
+void link_send_command(const char *cmd)
+{
+    if (!tud_cdc_n_connected(TINYUSB_CDC_ACM_0)) {
+        ESP_LOGW(TAG, "helper not connected, dropping \"%s\"", cmd);
+        return;
+    }
+    char json[64];
+    int n = snprintf(json, sizeof(json), "{\"cmd\":\"%s\"}", cmd);
+    const uint8_t hdr[] = {PROTO_MAGIC0, PROTO_MAGIC1, PROTO_CMD, n & 0xff, 0, 0, 0};
+    tinyusb_cdcacm_write_queue(TINYUSB_CDC_ACM_0, hdr, sizeof(hdr));
+    tinyusb_cdcacm_write_queue(TINYUSB_CDC_ACM_0, (const uint8_t *)json, n);
+    tinyusb_cdcacm_write_flush(TINYUSB_CDC_ACM_0, 0);  // non-blocking; TinyUSB sends the rest
+    ESP_LOGI(TAG, "sent %s", cmd);
 }
 
 void link_init(void)

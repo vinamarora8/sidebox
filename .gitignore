@@ -4,3 +4,4 @@ firmware/sdkconfig
 firmware/sdkconfig.old
 .DS_Store
 sim/build*/
+__pycache__/

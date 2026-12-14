@@ -1,11 +1,11 @@
 // sidebox: Spotify "now playing" screen with touch controls. The Mac helper
-// (host/sidebox_host.py) sends track info and album art over the USB OTG port (see proto.h);
-// touch controls go back to the Mac as USB media keys. The UI itself
-// lives in ui/ (shared with the desktop simulator in sim/).
+// (host/sidebox_host.py) sends track info and album art over the USB OTG port, and touch
+// controls go back to it as commands (see proto.h). The UI itself lives in ui/ (shared with
+// the desktop simulator in sim/).
 
 #include "bsp/esp-bsp.h"
-#include "class/hid/hid.h"
 #include "esp_log.h"
+#include "link.h"
 #include "perf.h"
 #include "png_image.h"
 #include "ui.h"
@@ -17,21 +17,17 @@ static const char *TAG = "sidebox";
 extern const uint8_t logo_png_start[] asm("_binary_logo_240_png_start");
 extern const uint8_t logo_png_end[] asm("_binary_logo_240_png_end");
 
-// Touch controls -> media keys. macOS sends them to the app that's playing (Spotify), whose
-// state change then comes back from the Mac helper.
+// Touch controls go to the Mac helper, which tells Spotify directly (not system-wide media
+// keys, which macOS may route to another app). Spotify's new state then comes back as usual.
+// The controls only show while the helper is connected, so there's no need for a fallback.
 static void on_ui_action(ui_action_t action)
 {
-    switch (action) {
-    case UI_ACTION_PREV:
-        usb_send_media_key(HID_USAGE_CONSUMER_SCAN_PREVIOUS_TRACK);
-        break;
-    case UI_ACTION_PLAY_PAUSE:
-        usb_send_media_key(HID_USAGE_CONSUMER_PLAY_PAUSE);
-        break;
-    case UI_ACTION_NEXT:
-        usb_send_media_key(HID_USAGE_CONSUMER_SCAN_NEXT_TRACK);
-        break;
-    }
+    static const char *cmds[] = {
+        [UI_ACTION_PREV] = "prev",
+        [UI_ACTION_PLAY_PAUSE] = "play_pause",
+        [UI_ACTION_NEXT] = "next",
+    };
+    link_send_command(cmds[action]);
 }
 
 void app_main(void)

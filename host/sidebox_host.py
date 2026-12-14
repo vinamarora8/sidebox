@@ -12,9 +12,10 @@
 Usage:
     uv run host/sidebox_host.py [--port /dev/cu.usbmodemXXXX]
 
-Spotify is read through AppleScript (macOS asks once for permission to control Spotify).
-The helper also listens for Spotify's playback notifications, so play/pause and track
-changes reach the board right away instead of waiting for the next poll.
+Spotify is read and controlled through AppleScript (macOS asks once for permission to control
+Spotify). The helper also listens for Spotify's playback notifications, so play/pause and
+track changes reach the board right away instead of waiting for the next poll. Touch controls
+on the board come back as commands, which the helper runs in Spotify.
 """
 
 import argparse
@@ -41,8 +42,9 @@ from serial.tools import list_ports
 
 # --- Wire protocol: keep in sync with firmware/main/proto.h ---
 MAGIC = b"\xa5\x5a"
-MSG_STATE = 0x01
-MSG_ART = 0x02
+MSG_STATE = 0x01  # Mac -> board
+MSG_ART = 0x02    # Mac -> board
+MSG_CMD = 0x10    # board -> Mac: {"cmd": "play_pause" | "next" | "prev"}
 ART_SIDE = 360  # px; must match UI_ART_SIDE in ui/ui.h (the board shows art unscaled)
 
 POLL_S = 1.0  # also a heartbeat: the board goes idle after 5s without a message
@@ -70,6 +72,19 @@ set AppleScript's text item delimiters to (character id 31)
 return out as string
 """
 
+# Touch controls from the board, sent straight to Spotify (not system-wide media keys)
+SPOTIFY_COMMANDS = {
+    "play_pause": "playpause",
+    "next": "next track",
+    # Like Spotify's own button: restart the track, unless we're right at its start
+    "prev": """
+        if player position > 3 then
+            set player position to 0
+        else
+            previous track
+        end if""",
+}
+
 INACTIVE = {"active": False}
 
 
@@ -82,12 +97,34 @@ def ascii_fold(s: str) -> str:
     return "".join(c if 32 <= ord(c) < 127 else "?" for c in s)
 
 
+def compile_applescript(source: str) -> NSAppleScript:
+    script = NSAppleScript.alloc().initWithSource_(source)
+    ok, err = script.compileAndReturnError_(None)
+    if not ok:
+        raise RuntimeError(f"AppleScript failed to compile: {err}")
+    return script
+
+
 class Spotify:
     def __init__(self) -> None:
-        self.script = NSAppleScript.alloc().initWithSource_(SPOTIFY_SCRIPT)
-        ok, err = self.script.compileAndReturnError_(None)
-        if not ok:
-            raise RuntimeError(f"AppleScript failed to compile: {err}")
+        self.script = compile_applescript(SPOTIFY_SCRIPT)
+        # `if ... is running` so a command never launches Spotify
+        self.commands = {
+            name: compile_applescript(
+                f'if application "Spotify" is running then\n'
+                f'tell application "Spotify"\n{body}\nend tell\nend if'
+            )
+            for name, body in SPOTIFY_COMMANDS.items()
+        }
+
+    def run(self, cmd: str) -> None:
+        script = self.commands.get(cmd)
+        if script is None:
+            print(f"  unknown command from sidebox: {cmd!r}")
+            return
+        result, err = script.executeAndReturnError_(None)
+        if result is None:
+            print(f"  {cmd} failed: {err}")
 
     def read(self) -> tuple[dict, str | None]:
         """Returns (state for the board, artwork URL)."""
@@ -173,7 +210,7 @@ class ArtCache:
         try:
             with urllib.request.urlopen(url, timeout=5) as resp:
                 payload = encode_art(resp.read())
-        except Exception as e:
+        except (OSError, ValueError) as e:  # network errors, bad image data
             print(f"  could not fetch album art: {e}")
             return None
         self.cache[url] = payload
@@ -189,6 +226,7 @@ class Link:
         self.port = port
         self.ser: serial.Serial | None = None
         self.sent_art_url: str | None = None
+        self.rx = bytearray()
 
     def find_port(self) -> str | None:
         if self.port:
@@ -207,12 +245,36 @@ class Link:
         except serial.SerialException:
             return False
         self.sent_art_url = None  # the board may have rebooted: resend everything
+        self.rx.clear()
         print(f"Connected to sidebox on {dev}")
         return True
 
     def send(self, kind: int, payload: bytes) -> None:
         assert self.ser is not None
         self.ser.write(frame(kind, payload))
+
+    def receive(self) -> list[tuple[int, bytes]]:
+        """Complete frames the board has sent since the last call, as (kind, payload)."""
+        assert self.ser is not None
+        self.rx += self.ser.read(4096)  # non-blocking (timeout=0)
+        frames = []
+        while True:
+            start = self.rx.find(MAGIC)
+            if start < 0:  # no frame start: keep a trailing half of MAGIC, drop the rest
+                del self.rx[: len(self.rx) - (self.rx[-1:] == MAGIC[:1])]
+                break
+            del self.rx[:start]
+            if len(self.rx) < 7:
+                break
+            kind, n = struct.unpack_from("<BI", self.rx, 2)
+            if n > 4096:  # not a real header: skip this MAGIC
+                del self.rx[:2]
+                continue
+            if len(self.rx) < 7 + n:
+                break
+            frames.append((kind, bytes(self.rx[7 : 7 + n])))
+            del self.rx[: 7 + n]
+        return frames
 
     def close(self) -> None:
         if self.ser is not None:
@@ -234,7 +296,7 @@ def main() -> None:
     args = parser.parse_args()
 
     spotify = Spotify()
-    _observer = watch_spotify()  # noqa: F841 (must stay alive)
+    _observer = watch_spotify()  # must stay alive
     link = Link(args.port)
     art = ArtCache()
 
@@ -244,9 +306,27 @@ def main() -> None:
     print("Looking for sidebox... (Ctrl+C to quit)")
 
     while True:
-        pump_run_loop(0.05)
+        pump_run_loop(0.02)
         now = time.monotonic()
         send_now = False
+
+        if link.ser is None and now >= next_connect:
+            next_connect = now + 1.0
+            send_now |= link.connect()
+
+        # Touch controls from the board: run them, then report Spotify's new state right away
+        try:
+            frames = link.receive() if link.ser else []
+        except (serial.SerialException, OSError) as e:
+            print(f"Lost connection to sidebox ({e}), retrying...")
+            link.close()
+            frames = []
+        for kind, payload in frames:
+            if kind == MSG_CMD:
+                cmd = json.loads(payload).get("cmd", "")
+                print(f"  sidebox: {cmd}")
+                spotify.run(cmd)
+                _spotify_changed = True
 
         if _spotify_changed or now >= next_poll:
             _spotify_changed = False
@@ -257,10 +337,6 @@ def main() -> None:
             if desc != last_desc:
                 print(desc)
                 last_desc = desc
-
-        if link.ser is None and now >= next_connect:
-            next_connect = now + 1.0
-            send_now |= link.connect()
 
         if link.ser is None or not send_now:
             continue

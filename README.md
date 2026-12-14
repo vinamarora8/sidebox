@@ -16,7 +16,7 @@ Right now it shows what's playing in Spotify on your Mac (album art, title, arti
 The board has two USB-C ports, and during development both are plugged into the Mac:
 
 - **USB TO UART** (a CH343P bridge): power, flashing and logs. Shows up as `USB Single Serial`.
-- **USB OTG** (native USB 2.0 HS): a composite USB device named `sidebox`: a serial port for the data link from the Mac helper, plus a HID "consumer control" device that sends media keys. Later it will also act as a USB keyboard for the macropad.
+- **USB OTG** (native USB 2.0 HS): a composite USB device named `sidebox`: a serial port for the data link with the Mac helper, plus a HID "consumer control" device that can send media keys (unused for now; it's there for the macropad, along with a keyboard later).
 
 Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [BSP](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b).
 
@@ -67,8 +67,8 @@ How it works:
 Touch controls:
 
 - Prev / play-pause / next buttons, tap the album art to play/pause, swipe it left/right to skip.
-- These are sent to the Mac as USB media keys (`firmware/main/usb.c`), the same as a keyboard's media keys. macOS routes them to the app that's playing, so they work without the helper; the helper just reports Spotify's new state back.
-- **Note:** If another app (e.g. a browser tab) played media more recently, macOS may send the keys there instead of Spotify.
+- The board sends each control to the helper as a command (`PROTO_CMD` in `firmware/main/proto.h`), and the helper runs it in Spotify through AppleScript. This targets Spotify directly, unlike system media keys, which macOS may route to another app (e.g. a browser tab). Spotify's new state then comes back to the board right away.
+- Prev works like Spotify's own button: it restarts the track, unless you're in its first 3 seconds.
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
