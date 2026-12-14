@@ -1,0 +1,67 @@
+# Board ↔ Mac protocol
+
+The board and the Mac helper talk over the board's **USB OTG** port, which shows up on the Mac as a serial port named `sidebox`. This doc is the single source of truth: change it in the same PR as the code on both sides.
+
+## Framing
+
+Every message is a frame:
+
+```
+frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
+```
+
+| `type` | Payload | Direction |
+|---|---|---|
+| `0x01` JSON | A UTF-8 JSON object (max 4 KiB) | both |
+| `0x02` BLOB | `hdr_len:u32le`, a JSON header (`hdr_len` bytes), then binary data | Mac → board |
+
+- **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
+- **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
+- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by one board view (`ui/views/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`).
+- When the helper (re)connects it resends every topic's current value, so the board never has to ask.
+
+Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
+
+## Topics (Mac → board)
+
+### `clock`
+
+Sent every second. It doubles as the heartbeat: the board shows "Waiting for the Mac" after 5s without any message.
+
+```json
+{"topic": "clock", "unix": 1797300000, "utc_offset": -18000}
+```
+
+- `unix`: seconds since the epoch.
+- `utc_offset`: the Mac's local offset from UTC, in seconds.
+
+### `spotify.state`
+
+Sent on every change and at least once a second.
+
+```json
+{"topic": "spotify.state", "active": true, "playing": true, "title": "...", "artist": "...",
+ "album": "...", "duration_ms": 215000, "position_ms": 12345}
+```
+
+- `active`: false when Spotify isn't running or has nothing loaded (then the other fields are absent).
+- Text is ASCII only for now (the board's fonts don't cover more); the helper folds accents.
+
+### `spotify.art` (BLOB)
+
+Sent when the album art changes.
+
+```json
+{"topic": "spotify.art", "w": 360, "h": 360, "format": "rgb565", "tint": 1715004}
+```
+
+- Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the view expects (`ART_SIDE` in `ui/views/now_playing.c`).
+- `tint`: `0xRRGGBB` background color derived from the art.
+
+## Actions (board → Mac)
+
+| Action | Params | Effect |
+|---|---|---|
+| `spotify.play_pause` | | Toggle playback in Spotify |
+| `spotify.next` | | Next track |
+| `spotify.prev` | | Restart the track, or go to the previous one in its first 3s |

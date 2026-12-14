@@ -1,45 +1,27 @@
-// Now Playing UI. Pure LVGL with no platform code, so the same file builds for the board
-// (firmware/) and for the desktop simulator (sim/).
+// sidebox UI: the shell (ui.c) and every feature view (views/). Plain LVGL with no platform
+// code, so it builds for the board (firmware/) and the desktop simulator (sim/).
 //
-// Not thread-safe: call everything with the LVGL lock held (the simulator is single-threaded).
+// The platform feeds in messages from the Mac helper and sends out the actions the UI produces;
+// see docs/protocol.md. Not thread-safe: call everything with the LVGL lock held.
 #pragma once
 
-#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
+#include "cJSON.h"
 #include "lvgl.h"
 
-// Album art size the UI expects (px, square). The Mac helper sends art at this size.
-#define UI_ART_SIDE 360
-
 typedef struct {
-    bool active;  // false: Spotify not running / nothing loaded
-    bool playing;
-    char title[256];
-    char artist[256];
-    char album[256];
-    uint32_t duration_ms;
-    uint32_t position_ms;
-} np_state_t;
+    const void *logo; // LVGL image source for the "waiting for the Mac" screen, or NULL
+    void (*send)(const cJSON *msg); // send a message ({"action": ...}) to the Mac helper
+} ui_platform_t;
 
-// Build the screen. `logo_src` is any LVGL image source for the idle screen (or NULL).
-void ui_init(const void *logo_src);
+// Build the UI on the active screen. `platform` must outlive the UI.
+void ui_init(const ui_platform_t *platform);
 
-// New playback state. Send it at least every few seconds: the UI shows "Waiting for the
-// Mac..." after 5s without one. The progress bar is interpolated in between.
-void ui_set_state(const np_state_t *s);
+// A JSON message from the Mac: {"topic": ..., ...}
+void ui_on_message(const cJSON *msg);
 
-// Playback controls the user can trigger by touch
-typedef enum {
-    UI_ACTION_PREV,
-    UI_ACTION_PLAY_PAUSE,
-    UI_ACTION_NEXT,
-} ui_action_t;
-
-// Called (in the LVGL task) when the user taps a control or swipes the album art.
-typedef void (*ui_action_cb_t)(ui_action_t action);
-void ui_set_action_cb(ui_action_cb_t cb);
-
-// New album art: w*h RGB565 pixels, plus a background tint (0xRRGGBB).
-// `rgb565` must stay valid until the next ui_set_art() call.
-void ui_set_art(const uint8_t *rgb565, uint16_t w, uint16_t h, uint32_t bg_rgb);
+// A BLOB from the Mac: its JSON header ({"topic": ..., ...}) and binary data. `data` is only
+// valid during the call.
+void ui_on_blob(const cJSON *header, const uint8_t *data, size_t len);

@@ -31,8 +31,8 @@ enum { STR_LANG = 0, STR_MANUFACTURER, STR_PRODUCT, STR_SERIAL, STR_CDC, STR_HID
 static const uint8_t fs_config[] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_COUNT, 0, CONFIG_LEN, 0, 100),
     TUD_CDC_DESCRIPTOR(ITF_CDC, STR_CDC, EP_CDC_NOTIF, 8, EP_CDC_OUT, EP_CDC_IN, 64),
-    TUD_HID_DESCRIPTOR(ITF_HID, STR_HID, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc),
-                       EP_HID_IN, 16, 1),
+    TUD_HID_DESCRIPTOR(ITF_HID, STR_HID, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc), EP_HID_IN,
+                       16, 1),
 };
 
 // High speed (what the ESP32-P4's OTG port actually runs at): 512-byte bulk packets,
@@ -40,15 +40,15 @@ static const uint8_t fs_config[] = {
 static const uint8_t hs_config[] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_COUNT, 0, CONFIG_LEN, 0, 100),
     TUD_CDC_DESCRIPTOR(ITF_CDC, STR_CDC, EP_CDC_NOTIF, 8, EP_CDC_OUT, EP_CDC_IN, 512),
-    TUD_HID_DESCRIPTOR(ITF_HID, STR_HID, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc),
-                       EP_HID_IN, 16, 4),
+    TUD_HID_DESCRIPTOR(ITF_HID, STR_HID, HID_ITF_PROTOCOL_NONE, sizeof(hid_report_desc), EP_HID_IN,
+                       16, 4),
 };
 
 static const char *strings[] = {
-    [STR_LANG] = (const char[]){0x09, 0x04},  // English (0x0409)
+    [STR_LANG] = (const char[]){ 0x09, 0x04 }, // English (0x0409)
     [STR_MANUFACTURER] = "sidebox",
-    [STR_PRODUCT] = "sidebox",  // the Mac helper finds the board by this name
-    [STR_SERIAL] = "123456",    // keeps the port at /dev/cu.usbmodem1234561
+    [STR_PRODUCT] = "sidebox", // the Mac helper finds the board by this name
+    [STR_SERIAL] = "123456",   // keeps the port at /dev/cu.usbmodem1234561
     [STR_CDC] = "sidebox link",
     [STR_HID] = "sidebox controls",
 };
@@ -63,7 +63,7 @@ const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance)
 uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type,
                                uint8_t *buffer, uint16_t reqlen)
 {
-    return 0;  // nothing to report on request
+    return 0; // nothing to report on request
 }
 
 void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type,
@@ -117,8 +117,8 @@ void usb_start(void)
     key_queue = xQueueCreate(8, sizeof(uint16_t));
     xTaskCreate(key_task, "media_keys", 3072, NULL, 5, NULL);
 
-    tinyusb_config_t cfg = TINYUSB_DEFAULT_CONFIG();  // high-speed OTG port on the ESP32-P4
-    cfg.task.size = 8192;                             // UI updates from link.c run in this task
+    tinyusb_config_t cfg = TINYUSB_DEFAULT_CONFIG(); // high-speed OTG port on the ESP32-P4
+    cfg.task.size = 8192;                            // UI updates from link.c run in this task
     cfg.descriptor.full_speed_config = fs_config;
     cfg.descriptor.high_speed_config = hs_config;
     cfg.descriptor.string = strings;

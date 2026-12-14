@@ -1,12 +1,13 @@
-// sidebox desktop simulator: runs the board's UI code (ui/ui.c) in a 720x720 SDL window with
-// fake Spotify data, or renders one frame to a PNG.
+// sidebox desktop simulator: runs the board's UI (ui/) in a 720x720 SDL window, or renders one
+// frame to a PNG. A fake Mac helper feeds it the same messages the real one sends
+// (docs/protocol.md) and reacts to its actions the way Spotify would.
 //
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
 //                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting
-// --tap / --swipe play scripted touches (in order) before the screenshot, and every UI action
-// is printed, so touch handling can be tested without a window.
+// --tap / --swipe play scripted touches (in order) before the screenshot, and every action the
+// UI sends is printed, so touch handling can be tested without a window.
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -15,38 +16,37 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "cJSON.h"
 #include "lvgl.h"
-#include "lvgl_private.h"  // lv_image_decoder_dsc_t internals (decoded pixels)
+#include "lvgl_private.h" // lv_image_decoder_dsc_t internals (decoded pixels)
 #include "src/libs/lodepng/lodepng.h"
 #include "ui.h"
 
 #define SCREEN   720
-#define ART_SIDE UI_ART_SIDE
+#define ART_SIDE 360 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
 
 typedef struct {
     const char *name;
-    bool send_state;  // false: behave as if the Mac helper isn't running
-    np_state_t state;
+    bool helper_running; // false: send nothing, like when the helper isn't running
+    bool active, playing;
+    const char *title, *artist, *album;
+    uint32_t duration_ms, position_ms;
 } scene_t;
 
-#define TRACK                                    \
-    .active = true, .title = "Neon Afternoon",   \
-    .artist = "The Placeholders",                \
-    .album = "Lorem Ipsum (Deluxe Edition)",     \
-    .duration_ms = 214000, .position_ms = 83000
+#define TRACK                                                                                      \
+    .active = true, .title = "Neon Afternoon", .artist = "The Placeholders",                       \
+    .album = "Lorem Ipsum (Deluxe Edition)", .duration_ms = 214000, .position_ms = 83000
 
 static const scene_t scenes[] = {
-    {"playing", true, {TRACK, .playing = true}},
-    {"paused", true, {TRACK, .playing = false}},
-    {"long", true, {
-        .active = true, .playing = true,
-        .title = "This Song Title Is Far Too Long To Fit On A Four Inch Screen",
-        .artist = "An Artist With An Unreasonably Long Name, Featuring Several Friends",
-        .album = "The Album Name Is Also Rather Long (Remastered 2026 Anniversary Edition)",
-        .duration_ms = 3725000, .position_ms = 1999000,
-    }},
-    {"idle", true, {.active = false}},
-    {"waiting", false, {0}},
+    { "playing", true, TRACK, .playing = true },
+    { "paused", true, TRACK, .playing = false },
+    { "long", true, .active = true, .playing = true,
+      .title = "This Song Title Is Far Too Long To Fit On A Four Inch Screen",
+      .artist = "An Artist With An Unreasonably Long Name, Featuring Several Friends",
+      .album = "The Album Name Is Also Rather Long (Remastered 2026 Anniversary Edition)",
+      .duration_ms = 3725000, .position_ms = 1999000 },
+    { "idle", true, .active = false },
+    { "waiting", false },
 };
 
 static uint32_t now_ms(void)
@@ -88,7 +88,7 @@ static const lv_image_dsc_t *png_image(const char *path)
     }
     lv_image_dsc_t *dsc = calloc(1, sizeof(*dsc));
     dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
-    dsc->header.cf = LV_COLOR_FORMAT_RAW_ALPHA;  // "encoded data, let a decoder handle it"
+    dsc->header.cf = LV_COLOR_FORMAT_RAW_ALPHA; // "encoded data, let a decoder handle it"
     dsc->data_size = (uint32_t)len;
     dsc->data = png;
     return dsc;
@@ -104,7 +104,7 @@ static uint16_t rgb565(unsigned r, unsigned g, unsigned b)
 static uint16_t *make_art(const char *path, uint32_t *bg)
 {
     static uint16_t art[ART_SIDE * ART_SIDE];
-    uint64_t sum[3] = {0};
+    uint64_t sum[3] = { 0 };
 
     // Decode through LVGL: gives ARGB8888 pixels (B, G, R, A in memory)
     lv_image_decoder_dsc_t dec;
@@ -119,7 +119,7 @@ static uint16_t *make_art(const char *path, uint32_t *bg)
     for (int y = 0; y < ART_SIDE; y++) {
         for (int x = 0; x < ART_SIDE; x++) {
             unsigned r, g, b;
-            if (src) {  // nearest-neighbor resize
+            if (src) { // nearest-neighbor resize
                 const uint8_t *p = src->data + (y * src->header.h / ART_SIDE) * src->header.stride +
                                    (x * src->header.w / ART_SIDE) * 4;
                 r = p[2], g = p[1], b = p[0];
@@ -185,43 +185,87 @@ static int save_screenshot(const char *path)
     return 0;
 }
 
-/* --- Fake Mac helper -------------------------------------------------------------------- */
+/* --- Fake Mac helper ------------------------------------------------------------------- */
 
-static const char *fake_titles[] = {"Neon Afternoon", "Second Track", "Third Track"};
+static const char *fake_titles[] = { "Neon Afternoon", "Second Track", "Third Track" };
+static const scene_t *scene;
 static int track_idx;
-static np_state_t state;
-static uint32_t pos_base, pos_start;  // position = pos_base + time since pos_start (if playing)
+static bool playing;
+static const char *title;
+static uint32_t pos_base, pos_start; // position = pos_base + time since pos_start (if playing)
+static bool state_changed;           // an action changed the fake Spotify state
 
 static uint32_t fake_position(void)
 {
-    uint32_t pos = pos_base + (state.playing ? now_ms() - pos_start : 0);
-    return pos < state.duration_ms ? pos : state.duration_ms;
+    uint32_t pos = pos_base + (playing ? now_ms() - pos_start : 0);
+    return pos < scene->duration_ms ? pos : scene->duration_ms;
 }
 
-static void send_state(void)
+static void deliver(cJSON *msg)
 {
-    state.position_ms = fake_position();
-    ui_set_state(&state);
+    ui_on_message(msg);
+    cJSON_Delete(msg);
 }
 
-// What Spotify would do when the board sends a media key
-static void on_action(ui_action_t action)
+static void send_clock(void)
 {
-    static const char *names[] = {"prev", "play/pause", "next"};
-    printf("action: %s\n", names[action]);
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "clock");
+    cJSON_AddNumberToObject(msg, "unix", (double)time(NULL));
+    cJSON_AddNumberToObject(msg, "utc_offset", 0);
+    deliver(msg);
+}
+
+static void send_spotify_state(void)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "spotify.state");
+    cJSON_AddBoolToObject(msg, "active", scene->active);
+    if (scene->active) {
+        cJSON_AddBoolToObject(msg, "playing", playing);
+        cJSON_AddStringToObject(msg, "title", title);
+        cJSON_AddStringToObject(msg, "artist", scene->artist);
+        cJSON_AddStringToObject(msg, "album", scene->album);
+        cJSON_AddNumberToObject(msg, "duration_ms", scene->duration_ms);
+        cJSON_AddNumberToObject(msg, "position_ms", fake_position());
+    }
+    deliver(msg);
+}
+
+static void send_art(const char *art_path)
+{
+    uint32_t tint;
+    const uint16_t *px = make_art(art_path, &tint);
+    cJSON *header = cJSON_CreateObject();
+    cJSON_AddStringToObject(header, "topic", "spotify.art");
+    cJSON_AddNumberToObject(header, "w", ART_SIDE);
+    cJSON_AddNumberToObject(header, "h", ART_SIDE);
+    cJSON_AddStringToObject(header, "format", "rgb565");
+    cJSON_AddNumberToObject(header, "tint", tint);
+    ui_on_blob(header, (const uint8_t *)px, ART_SIDE * ART_SIDE * 2);
+    cJSON_Delete(header);
+}
+
+// ui_platform_t.send: an action from the UI. React like Spotify would; the new state goes out
+// from the main loop, like the real helper's reply.
+static void on_action(const cJSON *msg)
+{
+    const char *action = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(msg, "action"));
+    action = action ? action : "?";
+    printf("action: %s\n", action);
     fflush(stdout);
 
     pos_base = fake_position();
     pos_start = now_ms();
-    if (action == UI_ACTION_PLAY_PAUSE) {
-        state.playing = !state.playing;
-    } else {
-        int n = sizeof(fake_titles) / sizeof(fake_titles[0]);
-        track_idx = (track_idx + (action == UI_ACTION_NEXT ? 1 : n - 1)) % n;
-        snprintf(state.title, sizeof(state.title), "%s", fake_titles[track_idx]);
+    int n = sizeof(fake_titles) / sizeof(fake_titles[0]);
+    if (strcmp(action, "spotify.play_pause") == 0) {
+        playing = !playing;
+    } else if (strcmp(action, "spotify.next") == 0 || strcmp(action, "spotify.prev") == 0) {
+        track_idx = (track_idx + (strcmp(action, "spotify.next") == 0 ? 1 : n - 1)) % n;
+        title = fake_titles[track_idx];
         pos_base = 0;
     }
-    send_state();
+    state_changed = true;
 }
 
 /* --- Scripted touch input ---------------------------------------------------------------- */
@@ -237,7 +281,7 @@ static int script_len, script_pos;
 static void script_add(int x, int y, bool pressed, int count)
 {
     while (count-- > 0 && script_len < (int)(sizeof(script) / sizeof(script[0]))) {
-        script[script_len++] = (touch_sample_t){(int16_t)x, (int16_t)y, pressed};
+        script[script_len++] = (touch_sample_t){ (int16_t)x, (int16_t)y, pressed };
     }
 }
 
@@ -249,7 +293,7 @@ static void script_tap(int x, int y)
 
 static void script_swipe(int x1, int y1, int x2, int y2)
 {
-    const int steps = 12;  // one sample per indev read (~16ms): ~200ms swipe
+    const int steps = 12; // one sample per indev read (~16ms): ~200ms swipe
     for (int i = 0; i <= steps; i++) {
         script_add(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, true, 1);
     }
@@ -304,7 +348,6 @@ int main(int argc, char **argv)
             usage();
         }
     }
-    const scene_t *scene = NULL;
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         if (strcmp(scenes[i].name, scene_name) == 0) {
             scene = &scenes[i];
@@ -329,28 +372,33 @@ int main(int argc, char **argv)
         lv_indev_set_read_cb(touch, script_read_cb);
     }
 
-    ui_init(png_image(SIDEBOX_ROOT "/assets/logo_240.png"));
-    ui_set_action_cb(on_action);
+    static ui_platform_t platform = { .send = on_action };
+    platform.logo = png_image(SIDEBOX_ROOT "/assets/logo_240.png");
+    ui_init(&platform);
 
-    // Pretend to be the Mac helper: art once, then state every second
-    state = scene->state;
-    pos_base = state.position_ms;
+    playing = scene->playing;
+    title = scene->title;
+    pos_base = scene->position_ms;
     pos_start = now_ms();
-    if (scene->send_state && state.active) {
-        uint32_t bg;
-        const uint16_t *art = make_art(art_path, &bg);
-        ui_set_art((const uint8_t *)art, ART_SIDE, ART_SIDE, bg);
-    }
-    if (scene->send_state) {
-        send_state();
+    if (scene->helper_running) {
+        send_clock();
+        send_spotify_state();
+        if (scene->active) {
+            send_art(art_path);
+        }
     }
 
-    uint32_t last_send = now_ms();
+    uint32_t last_beat = now_ms();
     while (!screenshot || script_pos < script_len) {
         uint32_t idle = lv_timer_handler();
-        if (scene->send_state && now_ms() - last_send >= 1000) {
-            last_send = now_ms();
-            send_state();
+        if (scene->helper_running && now_ms() - last_beat >= 1000) {
+            last_beat = now_ms();
+            send_clock();
+            state_changed = true;
+        }
+        if (state_changed) {
+            state_changed = false;
+            send_spotify_state();
         }
         usleep((idle < 2 ? idle : 2) * 1000);
     }

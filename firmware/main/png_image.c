@@ -12,12 +12,12 @@ static const char *TAG = "png";
 // flash (DIO @ 40MHz on this board) took ~25ms/frame, while PSRAM is much faster.
 const lv_image_dsc_t *png_image_decode(const uint8_t *png, size_t len)
 {
-    png_image img = {.version = PNG_IMAGE_VERSION};
+    png_image img = { .version = PNG_IMAGE_VERSION };
     if (!png_image_begin_read_from_memory(&img, png, len)) {
         ESP_LOGE(TAG, "%s", img.message);
         return NULL;
     }
-    img.format = PNG_FORMAT_BGRA;  // LVGL's ARGB8888 byte order in memory
+    img.format = PNG_FORMAT_BGRA; // LVGL's ARGB8888 byte order in memory
 
     size_t size = PNG_IMAGE_SIZE(img);
     void *pixels = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);

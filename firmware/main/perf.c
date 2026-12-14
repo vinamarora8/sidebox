@@ -39,7 +39,8 @@ static void perf_timer_cb(lv_timer_t *t)
     }
     if (PERF_LOG && render_count > 0) {
         ESP_LOGI(TAG, "fps: %" PRIu32 " | frames: %" PRIu32 " | render avg %.1f ms, max %.1f ms",
-                 fps, render_count, render_total_us / 1000.0 / render_count, render_max_us / 1000.0);
+                 fps, render_count, render_total_us / 1000.0 / render_count,
+                 render_max_us / 1000.0);
     }
     render_count = render_max_us = 0;
     render_total_us = 0;
@@ -56,7 +57,7 @@ static void memory_report_cb(lv_timer_t *t)
              heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024,
              heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024,
              heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024);
-#if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN  // LVGL's own pool; otherwise it's in the above
+#if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN // LVGL's own pool; otherwise it's in the above
     lv_mem_monitor_t lv;
     lv_mem_monitor(&lv);
     ESP_LOGI(TAG, "LVGL heap: %u KiB used of %u KiB (peak %u KiB)",

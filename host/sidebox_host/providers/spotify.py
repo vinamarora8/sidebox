@@ -1,0 +1,192 @@
+"""Spotify: now playing + playback controls, through the desktop app's AppleScript interface.
+
+Topics: spotify.state, spotify.art. Actions: spotify.play_pause / next / prev.
+
+State is polled once a second, and immediately whenever Spotify posts its
+"PlaybackStateChanged" notification, so play/pause and track changes show up right away.
+macOS asks once for permission to control Spotify (Privacy & Security > Automation).
+"""
+
+import io
+import time
+import urllib.request
+from collections import OrderedDict
+
+import numpy as np
+from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
+from PIL import Image
+
+from sidebox_host.link import Link
+from sidebox_host.providers.base import Provider
+from sidebox_host.text import board_text
+
+POLL_S = 1.0
+ART_SIDE = 360  # px; must match ART_SIDE in ui/views/now_playing.c (shown unscaled)
+
+SEP = "\x1f"  # ASCII unit separator, won't show up in track names
+READ_SCRIPT = """
+if application "Spotify" is not running then return "none"
+tell application "Spotify"
+    try
+        set t to current track
+        set out to {player state as string, name of t, artist of t, album of t, ¬
+            (duration of t) as string, (round ((player position) * 1000)) as string, ¬
+            artwork url of t}
+    on error
+        return "none"
+    end try
+end tell
+set AppleScript's text item delimiters to (character id 31)
+return out as string
+"""
+
+# Actions, run inside `tell application "Spotify"`
+COMMANDS = {
+    "spotify.play_pause": "playpause",
+    "spotify.next": "next track",
+    # Like Spotify's own button: restart the track, unless we're right at its start
+    "spotify.prev": """
+        if player position > 3 then
+            set player position to 0
+        else
+            previous track
+        end if""",
+}
+
+
+def _compile(source: str) -> NSAppleScript:
+    script = NSAppleScript.alloc().initWithSource_(source)
+    ok, err = script.compileAndReturnError_(None)
+    if not ok:
+        raise RuntimeError(f"AppleScript failed to compile: {err}")
+    return script
+
+
+# Set by Spotify's distributed notification. A module global, because the observer is an
+# Objective-C object.
+_changed = False
+
+
+class _Observer(NSObject):
+    def playbackChanged_(self, note):
+        global _changed
+        _changed = True
+
+
+def _encode_art(image_bytes: bytes) -> tuple[bytes, int]:
+    """Resize to ART_SIDE and pack as RGB565. Also returns a dark background tint (0xRRGGBB)."""
+    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    img = img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
+    px = np.asarray(img, dtype=np.uint16)
+    rgb565 = ((px[..., 0] >> 3) << 11) | ((px[..., 1] >> 2) << 5) | (px[..., 2] >> 3)
+
+    # Average color, darkened so white text on top stays readable
+    r, g, b = (int(c * 0.35) for c in np.asarray(img.resize((1, 1), Image.BOX)).reshape(3))
+    return rgb565.astype("<u2").tobytes(), (r << 16) | (g << 8) | b
+
+
+class Spotify(Provider):
+    name = "spotify"
+
+    def __init__(self) -> None:
+        self.read_script = _compile(READ_SCRIPT)
+        # `if ... is running` so a command never launches Spotify
+        self.commands = {
+            action: _compile(
+                f'if application "Spotify" is running then\n'
+                f'tell application "Spotify"\n{body}\nend tell\nend if'
+            )
+            for action, body in COMMANDS.items()
+        }
+        self.observer = _Observer.new()  # must stay referenced to keep receiving
+        NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+            self.observer, "playbackChanged:", "com.spotify.client.PlaybackStateChanged", None
+        )
+        self.art_cache: OrderedDict[str, tuple[bytes, int]] = OrderedDict()
+        self.sent_art_url: str | None = None
+        self.next_poll = 0.0
+        self.last_desc = ""
+
+    def on_connect(self, board: Link) -> None:
+        self.sent_art_url = None
+        self.refresh(board)
+
+    def tick(self, board: Link, now: float) -> None:
+        if _changed or now >= self.next_poll:
+            self.refresh(board)
+
+    def on_action(self, board: Link, action: str, msg: dict) -> None:
+        script = self.commands.get(action)
+        if script is None:
+            print(f"  unknown action: {action}")
+            return
+        print(f"  {action}")
+        result, err = script.executeAndReturnError_(None)
+        if result is None:
+            print(f"  {action} failed: {err}")
+        self.refresh(board)  # report the new state right away
+
+    def refresh(self, board: Link) -> None:
+        global _changed
+        _changed = False
+        self.next_poll = time.monotonic() + POLL_S
+
+        state, art_url = self.read()
+        desc = (
+            f"{'playing' if state['playing'] else 'paused'}: {state['title']} - {state['artist']}"
+            if state["active"]
+            else "nothing playing"
+        )
+        if desc != self.last_desc:
+            print(desc)
+            self.last_desc = desc
+
+        board.send("spotify.state", **state)
+        if board.connected and state["active"] and art_url and art_url != self.sent_art_url:
+            art = self.fetch_art(art_url)
+            if art is not None:
+                pixels, tint = art
+                board.send_blob(
+                    "spotify.art", pixels, w=ART_SIDE, h=ART_SIDE, format="rgb565", tint=tint
+                )
+                self.sent_art_url = art_url
+
+    def read(self) -> tuple[dict, str | None]:
+        """Spotify's current state (as sent to the board) and artwork URL."""
+        result, err = self.read_script.executeAndReturnError_(None)
+        if result is None:
+            if err and err.get("NSAppleScriptErrorNumber") == -1743:
+                raise PermissionError(
+                    "Not allowed to control Spotify. Enable it in System Settings > "
+                    "Privacy & Security > Automation, then rerun."
+                )
+            return {"active": False}, None  # e.g. Spotify quit mid-call
+        out = result.stringValue()
+        if out == "none":
+            return {"active": False}, None
+        player_state, title, artist, album, duration, position, art_url = out.split(SEP)
+        state = {
+            "active": player_state != "stopped",
+            "playing": player_state == "playing",
+            "title": board_text(title),
+            "artist": board_text(artist),
+            "album": board_text(album),
+            "duration_ms": int(duration or 0),
+            "position_ms": int(position or 0),
+        }
+        return state, (art_url or None)
+
+    def fetch_art(self, url: str) -> tuple[bytes, int] | None:
+        if url in self.art_cache:
+            self.art_cache.move_to_end(url)
+            return self.art_cache[url]
+        try:
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                art = _encode_art(resp.read())
+        except (OSError, ValueError) as e:  # network errors, bad image data
+            print(f"  could not fetch album art: {e}")
+            return None
+        self.art_cache[url] = art
+        if len(self.art_cache) > 16:
+            self.art_cache.popitem(last=False)
+        return art
