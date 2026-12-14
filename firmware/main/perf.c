@@ -2,6 +2,7 @@
 
 #include <inttypes.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_lv_adapter.h"
 #include "esp_timer.h"
@@ -44,6 +45,26 @@ static void perf_timer_cb(lv_timer_t *t)
     render_total_us = 0;
 }
 
+// One-time memory report, once things have settled (helper connected, album art received)
+static void memory_report_cb(lv_timer_t *t)
+{
+    ESP_LOGI(TAG, "internal RAM: %u KiB free (min %u KiB, largest block %u KiB)",
+             heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
+             heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024,
+             heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024);
+    ESP_LOGI(TAG, "PSRAM: %u KiB free of %u KiB (min %u KiB)",
+             heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024,
+             heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024,
+             heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024);
+#if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN  // LVGL's own pool; otherwise it's in the above
+    lv_mem_monitor_t lv;
+    lv_mem_monitor(&lv);
+    ESP_LOGI(TAG, "LVGL heap: %u KiB used of %u KiB (peak %u KiB)",
+             (unsigned)((lv.total_size - lv.free_size) / 1024), (unsigned)(lv.total_size / 1024),
+             (unsigned)(lv.max_used / 1024));
+#endif
+}
+
 void perf_init(lv_display_t *disp)
 {
     esp_lv_adapter_fps_stats_enable(disp, true);
@@ -56,4 +77,7 @@ void perf_init(lv_display_t *disp)
     lv_obj_set_style_text_color(label, lv_color_hex(0x475569), 0);
     lv_obj_align(label, LV_ALIGN_TOP_RIGHT, -16, 12);
     lv_timer_create(perf_timer_cb, 1000, label);
+
+    lv_timer_t *mem = lv_timer_create(memory_report_cb, 15000, NULL);
+    lv_timer_set_repeat_count(mem, 1);
 }
