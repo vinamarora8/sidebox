@@ -10,6 +10,7 @@
 #include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "bsp/esp-bsp.h"
 #include "esp_timer.h"
 #include "proto.h"
 #include "tinyusb.h"
@@ -40,16 +41,10 @@ static np_state_t state;
 static uint8_t *art_buf[2];
 static int art_front;
 static uint8_t usb_buf[CONFIG_TINYUSB_CDC_RX_BUFSIZE];
-static volatile uint32_t last_frame_ms;
 
 static uint32_t now_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
-}
-
-uint32_t link_last_frame_ms(void)
-{
-    return last_frame_ms;
 }
 
 static void copy_str(char *dst, size_t n, const cJSON *obj, const char *key)
@@ -81,7 +76,10 @@ static void handle_state(uint32_t len)
     state.duration_ms = get_u32(root, "duration_ms");
     state.position_ms = get_u32(root, "position_ms");
     cJSON_Delete(root);
+
+    bsp_display_lock(-1);
     ui_set_state(&state);
+    bsp_display_unlock();
 }
 
 static void handle_art(uint32_t len)
@@ -97,13 +95,15 @@ static void handle_art(uint32_t len)
     }
     art_front = !art_front;
     ESP_LOGI(TAG, "art %ux%u", w, h);
+
+    bsp_display_lock(-1);
     ui_set_art(b + PROTO_ART_HDR_LEN, w, h, bg);
+    bsp_display_unlock();
 }
 
 static void frame_done(void)
 {
     if (rx.phase == RX_PAYLOAD) {
-        last_frame_ms = now_ms();
         if (rx.type == PROTO_STATE) {
             handle_state(rx.len);
         } else if (rx.type == PROTO_ART) {

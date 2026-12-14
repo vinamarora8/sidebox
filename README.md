@@ -66,6 +66,28 @@ How it works:
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
+## UI and simulator
+
+The UI is built with [LVGL](https://lvgl.io) and lives in `ui/ui.c`. It is plain LVGL with no board-specific code, so the same file builds for the board and for a desktop simulator. It has three parts:
+
+- **Model:** LVGL subjects (observable values) such as the title, progress and album art. Data from the Mac only ever updates these.
+- **Styles:** reusable `lv_style_t`s, LVGL's equivalent of CSS classes.
+- **View:** widgets laid out with flexbox, each bound to the subjects it shows.
+
+The simulator (`sim/`) runs `ui/ui.c` in a 720x720 window with fake track data, so UI changes don't need a flash cycle:
+
+```bash
+brew install sdl2-compat   # one time
+cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
+sim/build/sidebox-sim --scene paused             # scenes: playing, paused, long, idle, waiting
+sim/build/sidebox-sim --art cover.png            # use any PNG as the album art
+sim/build/sidebox-sim --scene long --screenshot out.png   # render one frame to a PNG, no window
+```
+
+The first configure downloads LVGL (~1 minute). Rebuilds take a couple of seconds. The simulator reads the LVGL version from `firmware/dependencies.lock` and uses the same RGB565 color format as the board, so what you see is what the board shows.
+
+**Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (fonts, color format, refresh period). When `ui/ui.c` needs a new font, enable it in both; the simulator fails to compile if you forget.
+
 ## Changing the logo
 
-The idle screen shows `assets/logo_240.png`. Replace it with any PNG and rebuild: it is embedded in the firmware as-is and decoded into PSRAM at boot (see `decode_png()` in `firmware/main/ui.c`).
+The idle screen shows `assets/logo_240.png`. Replace it with any PNG and rebuild: it is embedded in the firmware as-is and decoded into PSRAM at boot (see `firmware/main/png_image.c`).
