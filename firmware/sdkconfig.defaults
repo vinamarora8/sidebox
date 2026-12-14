@@ -1,0 +1,30 @@
+CONFIG_IDF_TARGET="esp32p4"
+
+# Our board has an ESP32-P4 chip revision v1.3. ESP-IDF 5.5 targets v3.x by default, so opt
+# into the older revisions. (If you have a v3.x board, remove this, delete `sdkconfig`, rebuild.)
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+
+# Flash / partitions
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# 32MB in-package PSRAM (LVGL frame buffers live here)
+CONFIG_SPIRAM=y
+CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+CONFIG_SPIRAM_SPEED_200M=y
+
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_FREERTOS_HZ=1000
+
+# Board
+CONFIG_BSP_LCD_TYPE_720_720_4_INCH=y
+
+# The panel refreshes at ~59Hz (38MHz DPI clock / (840 x 764) total). LVGL's default 33ms
+# refresh period caps the UI at ~30fps, so redraw (and poll touch) every 16ms instead.
+CONFIG_LV_DEF_REFR_PERIOD=16
+CONFIG_ESP_LVGL_ADAPTER_ENABLE_FPS_STATS=y
+
+# LVGL fonts used by the demo
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_FONT_MONTSERRAT_48=y

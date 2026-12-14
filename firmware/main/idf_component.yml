@@ -1,0 +1,6 @@
+dependencies:
+  idf: ">=5.5.5"
+  # Board support package: display (ST7703 over MIPI-DSI), GT911 touch, LVGL, audio, SD
+  waveshare/esp32_p4_wifi6_touch_lcd_4b: "^3.0.2"
+  lvgl/lvgl: "^9"
+  espressif/libpng: "^1.6"
