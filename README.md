@@ -8,11 +8,11 @@ Right now it shows what's playing in Spotify (album art, title, artist, album an
 
 ## Quick start
 
-You need a Mac with the Spotify desktop app, the board, two USB-C cables, and [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+You need a Mac with the Spotify desktop app, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`).
 
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
 2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
-3. Also plug in the **USB OTG** port: it's the board's link to the Mac. We keep both ports connected (whether OTG alone can power the board isn't tested yet).
+3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for flashing and logs.
 4. Install the Mac helper, which runs in the background and starts at login:
    ```bash
    host/login-item.sh install
@@ -46,10 +46,10 @@ Each feature has two halves:
 - GT911 capacitive touch (I2C on GPIO7/8)
 - ES8311 codec + mic, microSD, 2x USB-C
 
-The board has two USB-C ports, and during development both are plugged into the Mac:
+The board has two USB-C ports, and either one can power it:
 
-- **USB TO UART** (a CH343P bridge): power, flashing and logs. Shows up as `USB Single Serial`.
-- **USB OTG** (native USB 2.0 HS): the link to the Mac helper. Shows up as `sidebox`: a serial port, plus a HID device reserved for the macropad.
+- **USB OTG** (native USB 2.0 HS): the link to the Mac helper, and all you need day to day. Shows up as `sidebox`: a serial port, plus a HID device reserved for the macropad.
+- **USB TO UART** (a CH343P bridge): flashing and logs, so it's also plugged in during development. Shows up as `USB Single Serial`.
 
 Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [BSP](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b).
 

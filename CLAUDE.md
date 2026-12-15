@@ -58,7 +58,7 @@ sim/build/sidebox-sim --tap 360,624 --screenshot out.png   # scripted touch + sc
 
 ## Board quirks
 
-- Two USB-C ports. **UART** (`/dev/cu.usbmodem5C930130471`, "USB Single Serial"): flashing and logs. **OTG** (`/dev/cu.usbmodem1234561`, "sidebox"): the helper's link, plus a HID device reserved for the macropad.
+- Two USB-C ports, either can power the board. **OTG** (`/dev/cu.usbmodem1234561`, "sidebox"): the helper's link, plus a HID device reserved for the macropad; all that's needed day to day. **UART** (`/dev/cu.usbmodem5C930130471` on this board, "USB Single Serial"): flashing and logs.
 - Opening the UART port (e.g. to read logs) resets the board. The helper reconnects on its own.
 - ESP32-P4 chip revision v1.3, so `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`.
 - Fonts are ASCII-only: the helper folds text with `board_text()`.
