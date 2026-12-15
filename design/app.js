@@ -6,14 +6,13 @@
 
 'use strict';
 
-// Sample data, standing in for what the Mac sends. `cover` draws a stand-in for album art
-// and `tint` is the dark color taken from it (spotify.art's `tint`).
+// Sample data, standing in for what the Mac sends. `cover` draws a stand-in for album art.
 const TRACKS = [
-  { title: 'Low Tide', artist: 'Marlowe Park', durationMs: 221000, tint: '#111f38',
+  { title: 'Low Tide', artist: 'Marlowe Park', durationMs: 221000,
     cover: { bg: '#27477a', sun: [152, 136, 74, '#f4a259'], band: [196, '#132a4d'], dot: [245, 49, 9, '#f6e7c8'] } },
-  { title: 'Paper Lanterns', artist: 'The Night Shift', durationMs: 187000, tint: '#2e1118',
+  { title: 'Paper Lanterns', artist: 'The Night Shift', durationMs: 187000,
     cover: { bg: '#8c2433', sun: [104, 112, 68, '#f7c650'], band: [304, '#8c2433'], dot: [210, 202, 52, '#ef7f45'] } },
-  { title: 'Slow Motion Summer', artist: 'Ines Calder', durationMs: 254000, tint: '#0f271d',
+  { title: 'Slow Motion Summer', artist: 'Ines Calder', durationMs: 254000,
     cover: { bg: '#2f7a59', sun: [250, 54, 100, '#f6b9c6'], band: [228, '#1d4d38'], dot: [70, 172, 22, '#ffe27a'] } },
 ];
 const USAGE = { session: 42, weekly: 61, fable: 28 }; // percent of each Claude limit used
@@ -26,7 +25,6 @@ const state = { playing: true, track: 0, positionMs: 84000, volume: 62, muted: f
 
 const $ = (id) => document.getElementById(id);
 const screen = $('screen');
-const options = new URLSearchParams(location.search);
 
 /* --- Actions (board -> Mac) ----------------------------------------------------------------- */
 
@@ -55,7 +53,7 @@ const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) 
 
 // Restart a one-shot CSS animation (style.css, "Motion") on an element
 function replay(element, name) {
-  element.classList.remove('in-next', 'in-prev', 'nudge-next', 'nudge-prev', 'roll', 'swap');
+  element.classList.remove('in-next', 'in-prev', 'fade-in', 'nudge-next', 'nudge-prev', 'roll');
   void element.offsetWidth; // makes the browser notice the class went away
   element.classList.add(name);
 }
@@ -77,7 +75,6 @@ function renderTrack() {
   $('duration').textContent = clock(track.durationMs);
   $('art-img').style.backgroundImage = coverUrl(track.cover);
   $('backdrop').style.backgroundImage = coverUrl(track.cover);
-  screen.style.backgroundColor = track.tint;
 }
 
 function renderPlayback() {
@@ -151,10 +148,8 @@ function changeTrack(direction, auto = false) {
   state.positionMs = 0;
   if (!restart) {
     state.track = (state.track + direction + TRACKS.length) % TRACKS.length;
-    const from = direction > 0 ? 'in-next' : 'in-prev';
-    replay($('track'), from);
-    replay($('art-img'), from);
-    replay($('backdrop'), 'swap');
+    replay($('track'), direction > 0 ? 'in-next' : 'in-prev');
+    replay($('art-img'), 'fade-in');
   }
   render();
 }
@@ -227,24 +222,6 @@ function tick() {
   renderClock();
 }
 
-// Viewing options, from the URL: ?motion=safe and ?backdrop=flat (style.css explains both)
-function applyOptions() {
-  const safe = options.get('motion') === 'safe', flat = options.get('backdrop') === 'flat';
-  screen.classList.toggle('safe', safe);
-  screen.classList.toggle('flat', flat);
-  const link = (id, on, motion, backdrop) => {
-    const query = new URLSearchParams();
-    if (motion) query.set('motion', 'safe');
-    if (backdrop) query.set('backdrop', 'flat');
-    $(id).href = `?${query}`;
-    $(id).classList.toggle('on', on);
-  };
-  link('opt-full', !safe, false, flat);
-  link('opt-safe', safe, true, flat);
-  link('opt-blur', !flat, safe, false);
-  link('opt-flat', flat, safe, true);
-}
-
 // The screen is 720 board pixels; shrink it (never enlarge) to fit a small window
 function fit() {
   const scale = Math.min(1, (innerWidth - 32) / 720, (innerHeight - 150) / 720);
@@ -260,7 +237,6 @@ watchArt();
 watchRail();
 addEventListener('resize', fit);
 
-applyOptions();
 fit();
 renderUsage();
 renderClock();
