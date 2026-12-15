@@ -260,6 +260,13 @@ expect "held rail moves away: the drag ends there" "volume.set level=87" \
 expect "the same layout again changes nothing for the finger" "spotify.play_pause" \
     --touch 556,438,200,0 $DEFAULT --touch 556,438,200,240
 
+# The UI only passes the rotation on, and stays upright itself
+TURNED="--layout sim/layouts/turned.json"
+got=$($SIM $DEFAULT $TURNED $DEFAULT --tap 556,438 --screenshot sim/build/screens/touch.png |
+    sed -nE '/^(rotation|action)/p' | paste -sd ' ' -)
+[[ "$got" == "rotation: 90 action: spotify.play_pause" ]] || fail "turned: got [$got]"
+echo "  ok: turned: passed on once, and touches stay the same"
+
 # expect_same "<name>" "<sim args>" "<sim args>": two runs that end on the same screen
 expect_same() {
     $SIM $2 --screenshot sim/build/screens/same-1.png >/dev/null

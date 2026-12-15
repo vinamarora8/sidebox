@@ -1,9 +1,10 @@
-// sidebox firmware: board glue only. Brings up the display and USB, and connects the UI
+// sidebox firmware: board glue only. Brings up the display (display.c) and USB, and connects the UI
 // (ui/, shared with the desktop simulator) to the Mac helper's protocol (link.c,
 // docs/protocol.md), and updates its own firmware (update.c). Features live in ui/widgets/,
 // not here.
 
 #include "bsp/esp-bsp.h"
+#include "display.h"
 #include "esp_log.h"
 #include "link.h"
 #include "perf.h"
@@ -20,13 +21,14 @@ extern const uint8_t logo_png_end[] asm("_binary_logo_240_png_end");
 
 static ui_platform_t platform = {
     .send = link_send, // called from the LVGL task
+    .set_rotation = display_set_rotation,
 };
 
 void app_main(void)
 {
     update_init(); // first, so that firmware that hangs further down is rolled back
 
-    lv_display_t *disp = bsp_display_start();
+    lv_display_t *disp = display_start();
     if (disp == NULL) {
         ESP_LOGE(TAG, "display init failed");
         return;

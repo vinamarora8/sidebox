@@ -150,6 +150,17 @@ function reset() {
   if (canReset() && !drag) change(resetLayout());
 }
 
+// Turn what the sidebox shows by 90 or -90 degrees (clockwise), for when it stands another way round.
+// Here everything stays upright.
+const canRotate = () => layout !== null && !fileError;
+function rotate(degrees) {
+  if (!canRotate() || drag) return;
+  const rotation = ((layout.rotation ?? 0) + degrees + 360) % 360;
+  change({ ...layout, rotation });
+  notice = `${rotation ? `Turned by ${rotation}°` : 'Not turned anymore'}. The sidebox restarts to show it.`;
+  render();
+}
+
 function step(index, dx, dy) {
   const widgets = mover(layout.widgets, index).step(dx, dy);
   if (!widgets) {
@@ -341,6 +352,8 @@ function render() {
   document.body.classList.toggle('unplugged', !connected);
   document.body.classList.toggle('unsaved', Boolean(saveError));
   document.body.classList.toggle('locked', Boolean(fileError));
+  $('rotate-left').setAttribute('aria-disabled', !canRotate());
+  $('rotate-right').setAttribute('aria-disabled', !canRotate());
   $('undo').setAttribute('aria-disabled', !canUndo());
   $('reset').setAttribute('aria-disabled', !canReset());
   $('retry').hidden = !saveError;
@@ -357,6 +370,8 @@ board.addEventListener('pointerup', drop);
 board.addEventListener('pointercancel', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
 board.addEventListener('lostpointercapture', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
 
+$('rotate-left').addEventListener('click', () => rotate(-90));
+$('rotate-right').addEventListener('click', () => rotate(90));
 $('undo').addEventListener('click', undoLast);
 $('reset').addEventListener('click', reset);
 $('retry').addEventListener('click', save);

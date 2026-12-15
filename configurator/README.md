@@ -20,7 +20,8 @@ The page has no build step and needs no server. The widgets are the ones from [`
 - Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go off the screen, or press Esc, and nothing changes.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Cmd-Z undoes.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
-- **Reset** goes back to the default layout. This is also how a hidden widget of that layout comes back, until there is a library ([#50](https://github.com/vinamarora8/sidebox/issues/50)).
+- The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
+- **Reset** goes back to the default layout. This is also how a hidden widget of that layout comes back, until there is a library ([#50](https://github.com/vinamarora8/sidebox/issues/50)). The rotation stays.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
 

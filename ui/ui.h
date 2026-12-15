@@ -13,7 +13,9 @@
 
 typedef struct {
     const void *logo; // LVGL image source for the "waiting for the Mac" screen, or NULL
-    void (*send)(const cJSON *msg); // send a message ({"action": ...}) to the Mac helper
+    void (*send)(const cJSON *msg);        // send a message ({"action": ...}) to the Mac helper
+    void (*set_rotation)(int32_t degrees); // turn the screen clockwise: 0, 90, 180 or 270. Called
+                                           // with every layout, so mostly nothing changes
 } ui_platform_t;
 
 // Build the UI on the active screen. `platform` must outlive the UI.

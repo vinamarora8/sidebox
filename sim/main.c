@@ -24,7 +24,8 @@
 // the clock 250ms into a new minute, start it at :59 and wait 550.
 // --layout rearranges the widgets like the real helper does when its layout file changes, also in
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
-// first one, it's the helper's default layout. sim/layouts/ has a few.
+// first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation`
+// in it is only printed (`rotation: 90`): the picture stays upright.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 
 #include <math.h>
@@ -546,6 +547,12 @@ static void on_macro_action(const cJSON *msg)
     macro_changed = true;
 }
 
+// ui_platform_t.set_rotation. The board restarts to do this. Here it's only printed
+static void on_rotation(int32_t degrees)
+{
+    printf("rotation: %d\n", (int)degrees);
+}
+
 // ui_platform_t.send: an action from the UI. React like Spotify or the Mac would; the new state
 // goes out from the main loop, like the real helper's reply.
 static void on_action(const cJSON *msg)
@@ -771,7 +778,7 @@ int main(int argc, char **argv)
     lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(touch, script_read_cb);
 
-    static ui_platform_t platform = { .send = on_action };
+    static ui_platform_t platform = { .send = on_action, .set_rotation = on_rotation };
     platform.logo = png_image(SIDEBOX_ROOT "/assets/logo_240.png");
     if (scene->fonts) {
         build_specimen();
