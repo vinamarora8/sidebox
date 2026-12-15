@@ -19,6 +19,9 @@
  *   24px  screen margin: screen edge to the nearest element, on all four sides
  *   28px  gutter: between neighbouring blocks, both ways
  *   20px  tile padding: tile edge to the nearest ink inside it (see "Tiles")
+ *
+ * Between the margins, a row is either two halves (322px each) or five buttons (112px each),
+ * with gutters between them. The rows are 182, 322 and 112px tall.
  */
 
 :root {
@@ -27,7 +30,8 @@
   --text-dim: rgba(255, 255, 255, 0.68);  /* labels, artist, date, times */
   --surface: rgba(255, 255, 255, 0.1);    /* tiles */
   --track: rgba(255, 255, 255, 0.16);     /* the unfilled part of a bar */
-  --rail: rgba(255, 255, 255, 0.13);      /* the unfilled part of the volume rail, mute button */
+  --button: rgba(255, 255, 255, 0.13);    /* the volume button and the macros */
+  --slider: #2b2d34;                      /* the unfilled part of the volume slider. Opaque: it's over the art */
   --muted-fill: rgba(255, 255, 255, 0.3); /* volume fill while muted */
   --on-white: #0b0c10;                    /* icons on a white button */
   --session: #e8956d;
@@ -35,7 +39,7 @@
   --fable: #6cc9a4;
 
   /* Type. On the board every size and weight is its own bitmap font, so this is the whole
-   * list: 20 regular, 24 regular, 40 semibold, and the clock digits at 138. */
+   * list: 20 regular, 24 regular, 40 semibold, and the clock digits at 150. */
   --font-text: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-clock: "Bebas Neue", sans-serif; /* only the characters 0-9 and ":" */
 
@@ -46,12 +50,16 @@
 
 /* ---- Layout --------------------------------------------------------------------------- */
 /*
- *   x:  24 ........ 100 | 128 ............ 408 | 436 ............ 696     (720 wide)
- *       volume rail       clock tile             Claude tile                y  24..192
- *       (y 24..592)       album art              title, artist              y 220..500
- *                         seek bar across both columns                      y 528..534
- *                         times                                             y 544..570
- *       mute (620..696)   prev    play/pause    next                        y 600..696
+ *   x:  24 ................ 346 | 374 ................ 696                    (720 wide)
+ *       clock tile                Claude tile                                  y  24..206
+ *       album art                 title, artist (end at y 397)                 y 234..556
+ *                                 seek bar                                     y 411..417
+ *                                 times                                        y 425..445
+ *                                 prev   play/pause   next                     y 460..556
+ *
+ *   x:  24 .. 136 | 164 .. 276 | 304 .. 416 | 444 .. 556 | 584 .. 696
+ *       volume      macro        macro        macro        macro               y 584..696
+ *       (the open slider covers y 234..696)
  */
 
 .screen {
@@ -62,21 +70,16 @@
 }
 .screen > * { position: absolute; }
 
-/* Volume */
-.rail-zone { left: 0; top: 0; width: 114px; height: 606px; } /* the touch area: wider than the rail */
-.rail { position: absolute; left: 24px; top: 24px; width: 76px; height: 568px; }
-.rail-fill { position: absolute; left: 0; right: 0; bottom: 0; } /* height = level, set by app.js */
-.mute { left: 24px; top: 620px; width: 76px; height: 76px; }
-
 /* Tiles. The padding is not 20px on every side because the 20px is measured to the ink:
  * text sits a few px inside its line box, so those sides get a little less padding. */
-.tile { top: 24px; height: 168px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
-.clock { left: 128px; width: 280px; padding: 20px 20px 17px; align-items: center; }
-.usage { left: 436px; width: 260px; padding: 17px 20px 20px; }
+.tile { top: 24px; width: 322px; height: 182px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+.clock { left: 24px; padding: 20px 20px 17px; align-items: center; }
+.usage { left: 374px; padding: 17px 20px 20px; }
 
-/* Clock: digit tops on the top margin, the date's baseline on the bottom one, both centered.
+/* Clock: digit tops on the top margin, the date's baseline on the bottom one, both centered,
+ * and 20px between them too.
  * The time's box is cut off right under the digits, which also hides digits rolling in. */
-.clock-time { flex: none; height: 100px; margin-top: -1px; line-height: 0.84; white-space: nowrap; overflow: hidden; }
+.clock-time { flex: none; height: 110px; margin-top: -2px; line-height: 0.84; white-space: nowrap; overflow: hidden; }
 .clock-time span { display: inline-block; position: relative; }
 .clock-time .colon { top: -0.07em; } /* the font's colon sits low next to digits */
 .clock-date { line-height: 24px; }
@@ -90,23 +93,34 @@
 .usage-pace { position: absolute; bottom: -3px; width: 3px; height: 14px; } /* left = pace, set by app.js */
 
 /* Player */
-.art { left: 128px; top: 220px; width: 280px; height: 280px; overflow: hidden; }
+.art { left: 24px; top: 234px; width: 322px; height: 322px; overflow: hidden; }
 .art-img { position: absolute; inset: 0; }
-.track { left: 436px; top: 220px; width: 260px; height: 280px; display: flex; flex-direction: column; justify-content: flex-end; } /* text rests on the art's bottom edge */
+.track { left: 374px; top: 226px; width: 322px; height: 171px; display: flex; flex-direction: column; justify-content: flex-end; } /* text rests on the seek bar. 3 lines reach the art's top edge */
 /* 3 lines at most, and a longer title ends in "...". A word wider than the column breaks. */
 .track-title { line-height: 1.08; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: break-word; text-wrap: balance; }
 .track-artist { line-height: 1.3; margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.seek { left: 128px; top: 528px; width: 568px; height: 6px; overflow: hidden; }
+.seek { left: 374px; top: 411px; width: 322px; height: 6px; overflow: hidden; }
 .seek-fill { height: 6px; } /* width = position / duration, set by app.js */
-.times { left: 128px; top: 544px; width: 568px; display: flex; justify-content: space-between; }
+.times { left: 374px; top: 425px; width: 322px; line-height: 20px; display: flex; justify-content: space-between; }
 
-/* Transport: centered under the player. play/pause 96px at x 364..460, y 600..696;
- * prev and next 80px at x 236..316 and 508..588, y 608..688. Sizes match the firmware. */
-.transport { left: 128px; top: 576px; width: 568px; height: 144px; display: flex; align-items: center; justify-content: center; gap: 48px; }
+/* Transport: on the art's bottom edge. play/pause 96px at x 487..583, y 460..556;
+ * prev and next 80px at x 374..454 and 616..696, y 468..548 */
+.transport { left: 374px; top: 460px; width: 322px; height: 96px; display: flex; align-items: center; justify-content: space-between; }
 .skip { width: 80px; height: 80px; }
 .play { position: relative; width: 96px; height: 96px; }
 .play svg { position: absolute; left: 32.25px; top: 30px; } /* centered on the glyph box, as an LVGL label is */
 .play .icon-play { left: 36.25px; } /* 4px right: a triangle's weight is on its left, so centered it looks off */
+
+/* Volume: grows from the bottom, so the icon stays where it is. Open, it ends at the art's top edge */
+.volume { left: 24px; bottom: 24px; width: 112px; height: 112px; overflow: hidden; z-index: 1; } /* over the art */
+.screen.volume-open .volume { height: 462px; }
+.volume::before { content: ""; position: absolute; left: 0; bottom: 0; width: 112px; height: 112px; } /* the ring */
+.volume-fill { position: absolute; left: 0; right: 0; bottom: 0; } /* height = level, set by app.js */
+.volume svg { position: absolute; left: 29px; bottom: 29px; }
+
+/* Macros */
+.macros { left: 164px; top: 584px; display: flex; gap: 28px; }
+.macro { width: 112px; height: 112px; }
 
 /* The art behind everything, blurred. It is bigger than the screen so its soft edges stay
  * out of view. On the board this is a finished image from the Mac (see README). */
@@ -121,18 +135,26 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
 .backdrop { background-size: cover; filter: blur(90px) brightness(0.4) saturate(1.2); }
 
 .btn { touch-action: none; }
-.rail-zone { touch-action: none; cursor: ns-resize; }
-.rail { display: block; border-radius: 38px; background: var(--rail); overflow: hidden; }
-.rail-fill { display: block; background-color: var(--text); }
-.screen.muted .rail-fill { background-color: var(--muted-fill); }
-.mute { border-radius: 50%; background-color: var(--rail); display: flex; align-items: center; justify-content: center; }
-.screen.muted .mute { background-color: #fff; color: var(--on-white); }
+
+/* Volume. Closed, a 5px ring shows the level, clockwise from the top. Muted, the button is white and
+ * has no ring. --level is set by app.js */
+.volume { border-radius: 56px; background-color: var(--button); touch-action: none; }
+.volume::before { border-radius: 50%; background: conic-gradient(var(--text) calc(var(--level) * 1%), var(--track) 0); -webkit-mask: radial-gradient(circle, transparent 50.5px, #000 51px); mask: radial-gradient(circle, transparent 50.5px, #000 51px); }
+.screen.muted:not(.volume-open) .volume { background-color: #fff; color: var(--on-white); }
+.screen.muted .volume::before { opacity: 0; }
+/* Open, it is a slider: the fill replaces the ring, and the icon turns dark once the fill is behind it */
+.volume-fill { background-color: var(--text); opacity: 0; }
+.screen.volume-open .volume { background-color: var(--slider); }
+.screen.volume-open .volume::before { opacity: 0; }
+.screen.volume-open .volume-fill { opacity: 1; }
+.screen.muted .volume-fill { background-color: var(--muted-fill); }
+.screen.volume-open.icon-covered:not(.muted) .volume { color: var(--on-white); }
 /* The speaker shows the level: one wave above 0, two from 50 up, a cross when silent */
 .wave { opacity: 0; }
 .screen:not(.silent) .wave-1, .screen.loud .wave-2, .screen.silent .wave-x { opacity: 1; }
 
 .tile { border-radius: 28px; background-color: var(--surface); }
-.clock-time { font-family: var(--font-clock); font-size: 138px; font-variant-numeric: normal; }
+.clock-time { font-family: var(--font-clock); font-size: 150px; font-variant-numeric: normal; }
 .clock-date { font-size: 24px; color: var(--text-dim); }
 .usage-label { color: var(--text-dim); }
 .usage-bar { border-radius: 4px; background: var(--track); }
@@ -157,13 +179,15 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
 .icon-play, .screen:not(.playing) .icon-pause { opacity: 0; transform: scale(0.6); }
 .screen:not(.playing) .icon-play { opacity: 1; transform: scale(1); }
 
+.macro { border-radius: 50%; background-color: var(--button); display: flex; align-items: center; justify-content: center; }
+.macro.on { background-color: #fff; color: var(--on-white); }
+
 /* ---- Motion --------------------------------------------------------------------------- */
 /* Rule of thumb: things move only when touched or when something really changed. Nothing
  * loops. Big images never move or scale, because the board is too slow for that: they fade
  * quickly or cut. */
 
-/* Buttons: grow while held, with the same motion as the volume rail, and spring back on release
- * or when the finger drags off. At 1.1 the mute button gets as wide as the held rail (84px). */
+/* Buttons: grow while held, and spring back on release or when the finger drags off */
 .btn { transition: transform 260ms var(--spring-soft), background-color 200ms, color 200ms; }
 .btn.pressed { transform: scale(1.1); transition-duration: 260ms, 60ms, 60ms; } /* colors are quicker on the way in */
 .skip.pressed { background-color: rgba(255, 255, 255, 0.14); }
@@ -177,12 +201,14 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
 .nudge-next { animation: nudge-next 300ms cubic-bezier(0.3, 1.5, 0.5, 1); }
 .nudge-prev { animation: nudge-prev 300ms cubic-bezier(0.3, 1.5, 0.5, 1); }
 
-/* Volume: the rail fattens while held, and the fill follows the finger with no lag. Away
- * from a drag (mute, a change from the Mac) the fill eases. */
-.rail { transition: left 260ms var(--spring-soft), width 260ms var(--spring-soft); }
-.screen.dragging .rail { left: 20px; width: 84px; }
-.rail-fill { transition: height 260ms var(--out), background-color 200ms; }
-.screen.dragging .rail-fill { transition: background-color 200ms; }
+/* Volume: grows like a button while held, then stretches into the slider. The fill follows the
+ * finger with no lag. Away from a drag (a change from the Mac) it eases. */
+.volume { transition: height 260ms var(--out), transform 260ms var(--spring-soft), background-color 120ms, color 120ms; }
+.volume.pressed { transform: scale(1.1); }
+.screen.volume-open .volume { transform: none; }
+.volume::before { transition: opacity 120ms; }
+.volume-fill { transition: height 260ms var(--out), background-color 200ms; }
+.screen.dragging .volume-fill { transition: background-color 200ms; }
 .wave { transition: opacity 150ms; }
 
 /* Seek bar: glides between position updates (app.js ticks every 250ms) */

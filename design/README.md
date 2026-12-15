@@ -27,7 +27,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 
 ## Reading the design
 
-**Grid.** Three numbers place everything: the screen margin, the gutter and the tile padding. They are defined at the top of the "Tokens" section in `style.css`. The comment at the top of the "Layout" section maps every block to its coordinates, and the file's header comment says how big a board pixel is.
+**Grid.** Three numbers place everything: the screen margin, the gutter and the tile padding. Between the margins, a row is either two equal halves or five buttons. All of this is defined at the top of the "Tokens" section in `style.css`. The comment at the top of the "Layout" section maps every block to its coordinates, and the file's header comment says how big a board pixel is.
 
 **Type.** On the board every size and weight is its own bitmap font, so the design uses only four. They are listed with the type tokens in `style.css`.
 
@@ -41,10 +41,12 @@ There is no build step and no server. The page runs on sample data: three made-u
 **Touch.** `app.js` is the reference for behavior. A few things are easy to miss:
 
 - A button acts when the finger lifts, and only if it is still on the button (or within `SLOP_PX` of it). Dragging off cancels, dragging back presses it again.
-- The volume rail is a *relative* drag: the level moves by how far the finger moved, so a stray touch never jumps the volume.
+- Volume and mute share one button. A tap mutes. A drag up or down stretches the button into a slider, and so does holding it still. The `VOLUME_*` constants say how far and how long.
+- The drag is *relative*: the level moves by how far the finger moved, so a stray touch never jumps the volume.
+- The slider closes on its own. While it is open, a touch anywhere else only closes it.
 - Moving the level unmutes.
 - "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
-- Play/pause flips at once, without waiting for the Mac.
+- Play/pause flips at once, without waiting for the Mac. So do the macros that have an on and an off.
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
@@ -65,4 +67,6 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 
 ## History
 
-The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` matches board F as of 2026-12-14. From here on, changes are made in this directory.
+The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` started as board F on 2026-12-14. From then on, changes are made in this directory.
+
+On 2026-12-15 the volume rail became a button, which freed its column. The player got wider, its transport moved next to the art, and the bottom row became buttons.
