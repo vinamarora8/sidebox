@@ -51,6 +51,8 @@ There is no build step and no server. The page runs on sample data: three made-u
 - The transport icons and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in two small fonts with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts.
 - The speaker is drawn for this design. `tools/make-images.py` converts it from `index.html`, one image per path, into `ui/images/`.
 
+**Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `style.css`, so a change there has to be copied over. The simulator shows the same image for these three tracks.
+
 ## Motion
 
 All durations and curves are in the "Motion" section at the end of `style.css`.
@@ -60,12 +62,6 @@ _Rule of thumb:_ things move only when touched or when something really changed.
 Big images never move or scale, because the board is too slow for that (it takes ~14ms just to redraw a 240px image). On a track change the title and artist slide in, the new art fades in quickly, and the backdrop cuts. While paused, the art only dims.
 
 The motion is deliberately plain for now. Richer versions were tried (the art sliding in, shrinking while paused, the backdrop cross-fading) and set aside until the basics run on the board.
-
-## What the board does not have yet
-
-| In the design | Needs |
-|---|---|
-| Blurred backdrop | The board can't blur. The Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. |
 
 ## History
 

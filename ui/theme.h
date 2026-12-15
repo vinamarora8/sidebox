@@ -15,10 +15,15 @@
 // The others are white at some opacity. Not pre-mixed, because what's behind them varies.
 #define THEME_OPA(alpha)     ((lv_opa_t)((alpha) * 255 + 0.5f))
 #define THEME_OPA_TEXT_DIM   THEME_OPA(0.68f) // labels, artist, date, times
-#define THEME_OPA_SURFACE    THEME_OPA(0.10f) // tiles
-#define THEME_OPA_TRACK      THEME_OPA(0.16f) // the unfilled part of a bar
-#define THEME_OPA_RAIL       THEME_OPA(0.13f) // the unfilled part of the volume rail, mute button
 #define THEME_OPA_MUTED_FILL THEME_OPA(0.30f) // volume fill while muted
+// The faint ones would come out dark and green: in 16-bit color LVGL blends in steps of 1/32 and
+// rounds down, which costs red and blue twice as much as green. Going up to the next step, with a
+// hint of pink, cancels that out: on average they look like the design's white at `alpha`.
+#define THEME_GLASS            0xf7ebf7
+#define THEME_OPA_GLASS(alpha) ((lv_opa_t)((int)((alpha) * 32 + 0.999f) * 8))
+#define THEME_OPA_SURFACE      THEME_OPA_GLASS(0.10f) // tiles
+#define THEME_OPA_TRACK        THEME_OPA_GLASS(0.16f) // the unfilled part of a bar
+#define THEME_OPA_RAIL         THEME_OPA_GLASS(0.13f) // the unfilled volume rail, mute button
 // Grid
 #define THEME_MARGIN   24 // screen edge to the nearest element
 #define THEME_GUTTER   28 // between neighbouring blocks

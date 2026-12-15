@@ -209,7 +209,7 @@ static void rail_styles_init(void)
     lv_style_set_y(&st_rail, 24);
     lv_style_set_size(&st_rail, 76, RAIL_H);
     lv_style_set_radius(&st_rail, 38);
-    lv_style_set_bg_color(&st_rail, lv_color_white());
+    lv_style_set_bg_color(&st_rail, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_rail, THEME_OPA_RAIL);
     lv_style_set_transition(&st_rail, &fatten);
 
@@ -237,9 +237,11 @@ static void mute_styles_init(void)
     lv_style_transition_dsc_init(&fade, opacity, theme_path_ease, 150, 0, NULL);
 
     lv_style_init(&st_mute);
+    lv_style_set_bg_color(&st_mute, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_mute, THEME_OPA_RAIL);
 
     lv_style_init(&st_mute_muted);
+    lv_style_set_bg_color(&st_mute_muted, lv_color_white());
     lv_style_set_bg_opa(&st_mute_muted, LV_OPA_COVER);
 
     lv_style_init(&st_icon);

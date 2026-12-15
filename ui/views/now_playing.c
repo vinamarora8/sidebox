@@ -1,6 +1,7 @@
 // Now Playing (Spotify): album art, track info, progress and playback controls.
 //
-// Topics: spotify.state, spotify.art. Actions: spotify.play_pause / next / prev.
+// Topics: spotify.state, spotify.art, spotify.backdrop.
+// Actions: spotify.play_pause / next / prev.
 // See docs/protocol.md.
 //
 // Model: LVGL subjects (observable values) for everything on screen. Messages only update the
@@ -14,11 +15,12 @@
 #include "views.h"
 
 // Numbers from design/style.css ("Layout" and "Look") and design/app.js
-#define ART_SIDE    280 // px; the helper sends art at this size
-#define TRACK_W     260 // px; the title and artist column
-#define TITLE_LINES 3   // at most; a longer title ends in "..."
-#define TICK_MS     250 // how often the seek bar is refreshed
-#define SWIPE_PX    30  // a sideways drag on the art longer than this is a skip, not a tap
+#define ART_SIDE      280 // px; the helper sends art at this size
+#define BACKDROP_SIDE 720 // px; the whole screen, also sent at this size
+#define TRACK_W       260 // px; the title and artist column
+#define TITLE_LINES   3   // at most; a longer title ends in "..."
+#define TICK_MS       250 // how often the seek bar is refreshed
+#define SWIPE_PX      30  // a sideways drag on the art longer than this is a skip, not a tap
 // After a play/pause tap, keep showing our guess for this long: a spotify.state already on its
 // way from before the tap would otherwise flip the icon back for a moment.
 #define GUESS_MS 1000
@@ -88,7 +90,6 @@ static void nudge(int32_t direction)
 static lv_subject_t *s_active;   // bool: Spotify has something loaded
 static lv_subject_t *s_playing;  // bool
 static lv_subject_t *s_progress; // 0..1000
-static lv_subject_t *s_art;      // const lv_image_dsc_t *
 static lv_subject_t *s_title, *s_artist, *s_pos_text, *s_dur_text;
 
 // Playback position, interpolated between messages
@@ -99,12 +100,16 @@ static bool guessed;        // play/pause was tapped at all (guess_tick is valid
 static int32_t skip_direction = 1; // the last skip on the board: +1 next, -1 previous
 static uint32_t skip_tick;         // when that was
 
-// Album art is copied out of the message. Two descriptors alternate, so the subject always gets
-// a new pointer and the image widget reloads.
-static uint8_t *art_buf;
-static size_t art_buf_len;
-static lv_image_dsc_t art_dsc[2];
-static int art_idx;
+// An image from the Mac, copied out of its message. Two descriptors alternate, so the subject
+// always gets a new pointer and the image widget reloads.
+typedef struct {
+    lv_subject_t *subject; // const lv_image_dsc_t *, NULL until the first one arrives
+    uint8_t *buf;
+    lv_image_dsc_t dsc[2];
+    int idx;
+} mac_image_t;
+
+static mac_image_t art, backdrop;
 
 static lv_subject_t *string_subject(void)
 {
@@ -118,7 +123,8 @@ static void model_init(void)
     s_active = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_playing = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_progress = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    s_art = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
+    art.subject = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
+    backdrop.subject = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
     s_title = string_subject();
     s_artist = string_subject();
     s_pos_text = string_subject();
@@ -206,38 +212,41 @@ static void on_state(const cJSON *msg)
     refresh_progress();
 }
 
-static void on_art(const cJSON *header, const uint8_t *data, size_t len)
+// Returns whether it's a new image
+static bool on_image(mac_image_t *image, int32_t side, const cJSON *header, const uint8_t *data,
+                     size_t len)
 {
     int32_t w = ui_json_int(header, "w", 0);
     int32_t h = ui_json_int(header, "h", 0);
-    if (strcmp(ui_json_str(header, "format", ""), "rgb565") != 0 || w <= 0 || h <= 0 ||
-        w > ART_SIDE || h > ART_SIDE || len != (size_t)w * h * 2) {
-        LV_LOG_WARN("ignoring bad spotify.art (%dx%d, %u bytes)", (int)w, (int)h, (unsigned)len);
-        return;
+    const size_t want_len = (size_t)side * side * 2;
+    if (strcmp(ui_json_str(header, "format", ""), "rgb565") != 0 || w != side || h != side ||
+        len != want_len) {
+        LV_LOG_WARN("ignoring bad %s (%dx%d, %u bytes)", ui_json_str(header, "topic", ""), (int)w,
+                    (int)h, (unsigned)len);
+        return false;
     }
-    if (art_dsc[art_idx].data_size == len && memcmp(art_buf, data, len) == 0) {
-        return; // the helper resends it when it reconnects: nothing changed, so nothing fades
+    const uint8_t *shown = image->dsc[image->idx].data;
+    if (shown && memcmp(shown, data, len) == 0) {
+        return false; // the helper resends it when it reconnects
     }
-    if (art_buf_len < len) {
-        lv_free(art_buf);
-        art_buf = lv_malloc(len); // lands in PSRAM on the board
-        art_buf_len = art_buf ? len : 0;
-        if (!art_buf) {
-            return;
+    if (!image->buf) {
+        image->buf = lv_malloc(len); // lands in PSRAM on the board
+        if (!image->buf) {
+            return false;
         }
     }
-    memcpy(art_buf, data, len);
+    memcpy(image->buf, data, len);
 
-    art_idx ^= 1;
-    lv_image_dsc_t *dsc = &art_dsc[art_idx];
-    *dsc = (lv_image_dsc_t){ .data_size = (uint32_t)len, .data = art_buf };
+    image->idx ^= 1;
+    lv_image_dsc_t *dsc = &image->dsc[image->idx];
+    *dsc = (lv_image_dsc_t){ .data_size = (uint32_t)len, .data = image->buf };
     dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
     dsc->header.cf = LV_COLOR_FORMAT_RGB565;
     dsc->header.w = w;
     dsc->header.h = h;
     dsc->header.stride = w * 2;
-    lv_subject_set_pointer(s_art, dsc);
-    fade_art_in();
+    lv_subject_set_pointer(image->subject, dsc);
+    return true;
 }
 
 static void on_message(const char *topic, const cJSON *msg)
@@ -250,7 +259,11 @@ static void on_message(const char *topic, const cJSON *msg)
 static void on_blob(const char *topic, const cJSON *header, const uint8_t *data, size_t len)
 {
     if (strcmp(topic, "spotify.art") == 0) {
-        on_art(header, data, len);
+        if (on_image(&art, ART_SIDE, header, data, len)) {
+            fade_art_in();
+        }
+    } else if (strcmp(topic, "spotify.backdrop") == 0) {
+        on_image(&backdrop, BACKDROP_SIDE, header, data, len);
     }
 }
 
@@ -320,7 +333,7 @@ static void styles_init(void)
     lv_style_set_margin_top(&st_artist, 14);
 
     lv_style_init(&st_seek);
-    lv_style_set_bg_color(&st_seek, lv_color_white());
+    lv_style_set_bg_color(&st_seek, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_seek, THEME_OPA_TRACK);
     lv_style_set_radius(&st_seek, 3);
 
@@ -440,6 +453,13 @@ static void art_touch_cb(lv_event_t *e)
     }
 }
 
+// The art again, blurred and darkened by the Mac, behind everything. It's a big image that every
+// redraw starts from, so it never moves or fades: a new one just cuts in.
+static void build_backdrop(lv_obj_t *parent)
+{
+    lv_image_bind_src(lv_image_create(parent), backdrop.subject);
+}
+
 static lv_obj_t *place(lv_obj_t *obj, int32_t x, int32_t y, int32_t w, int32_t h)
 {
     lv_obj_set_pos(obj, x, y);
@@ -457,7 +477,7 @@ static void build_art(lv_obj_t *parent)
     art_image = lv_image_create(box);
     lv_obj_add_style(art_image, &st_art_image, 0);
     lv_obj_add_style(art_image, &st_art_paused, STATE_PAUSED);
-    lv_image_bind_src(art_image, s_art);
+    lv_image_bind_src(art_image, art.subject);
     lv_obj_bind_bool(art_image, s_playing, update_paused);
 }
 
@@ -574,6 +594,7 @@ static void build_player(lv_obj_t *root)
 {
     lv_obj_t *player = place(theme_cont(root), 0, 0, LV_PCT(100), LV_PCT(100));
     lv_obj_bind_bool(player, s_active, set_shown);
+    build_backdrop(player); // first, so it's under the rest
     build_art(player);
     build_track(player);
     build_seek(player);
