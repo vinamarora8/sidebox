@@ -1,4 +1,4 @@
-// The editor: shows the layout, and lets you move the widgets around.
+// The editor: shows the layout, and lets you move the widgets around, and on and off the screen.
 //
 // It talks to the Mac only through `sidebox` (see README.md). Where things land is up to room.js.
 
@@ -10,15 +10,16 @@ const OUTSIDE_PX = 20;   // the pointer may be this far off the screen (in board
 const SETTLE_MS = 70;    // the others move once the pointer slows down, so that they don't jump about
 const UPDATING_MS = 450; // how long "Updating…" stays at least, so that it can be read
 
-// The widgets that the design has: what to call them, and how round their corners are
+// The widgets that the design has: what to call them, how round their corners are, and where to find
+// them in the library, where the groups have the same order as here
 const KNOWN = {
-  rail: { name: 'Volume rail', corner: 56 },
-  mute: { name: 'Mute', corner: 56 },
-  clock: { name: 'Clock', corner: 28 },
-  claude: { name: 'Claude usage', corner: 28 },
-  player: { name: 'Player', corner: 22 },
-  macro: { corner: 56 }, // called after what it does
-  github: { name: 'GitHub notifications', corner: 56 },
+  rail: { name: 'Volume rail', corner: 56, group: 'Music and sound' },
+  mute: { name: 'Mute', corner: 56, group: 'Music and sound' },
+  clock: { name: 'Clock', corner: 28, group: 'Information' },
+  claude: { name: 'Claude usage', corner: 28, group: 'Information' },
+  player: { name: 'Player', corner: 22, group: 'Music and sound' },
+  macro: { corner: 56, group: 'Buttons' }, // called after what it does
+  github: { name: 'GitHub notifications', corner: 56, group: 'Buttons' },
 };
 const UNKNOWN_CORNER = 28;
 
@@ -39,8 +40,15 @@ let saveError = '';
 let fileError = '';    // what's wrong with the file. Nothing can be moved until it's fixed
 let notice = '';       // about the last thing the user did
 
-// { index, place, pointer, startX, startY, grabX, grabY, mover, timer, target }, while a widget is
-// held. `mover` is there once it's a drag and not just a click, `target` is the layout it would give
+// While a widget is held:
+//   widget, key             which one. From the library, its x and y are missing
+//   item                    what was pressed: its place on the screen, or its card in the library
+//   isNew                   it's from the library
+//   pointer, startX, startY
+//   grabX, grabY            where in the widget the pointer is, in board pixels
+//   mover                   only once it's a drag, and not just a click
+//   timer
+//   target                  the layout that letting go would give, if it would change something
 let drag = null;
 
 // Two layouts with the same content. The order of the fields doesn't matter, but that of the
@@ -161,6 +169,41 @@ function rotate(degrees) {
   render();
 }
 
+const isOnScreen = (key) => layout.widgets.some((widget) => keyOf(widget) === key);
+const without = (key) => ({ ...layout, widgets: layout.widgets.filter((widget) => keyOf(widget) !== key) });
+
+// A new widget in the place of one with the same size, if the pointer is on that. Null if not.
+function swapIn(widget, x, y) {
+  const old = layout.widgets.find((each) => isKnown(each) && each.w === widget.w && each.h === widget.h &&
+    x >= each.x && x < each.x + each.w && y >= each.y && y < each.y + each.h);
+  return old ? layout.widgets.map((each) => (each === old ? { ...widget, x: old.x, y: old.y } : each)) : null;
+}
+
+const NOT_IN_LIBRARY = 'This one isn’t in the list, so it can only be removed in the layout file.';
+
+// Both are for the keyboard. The focus goes along with the widget.
+function takeOff(widget) {
+  if (!isKnown(widget)) {
+    notice = NOT_IN_LIBRARY;
+    return render();
+  }
+  const key = keyOf(widget);
+  change(without(key));
+  cards.get(key).card.focus();
+  $('spoken').textContent = `${nameOf(widget)}: not on the screen`;
+}
+
+function putOn(widget) {
+  const widgets = mover([...layout.widgets, widget], layout.widgets.length).anywhere();
+  if (!widgets) {
+    notice = 'There’s no room for it. Take something off the screen first.';
+    return render();
+  }
+  change({ ...layout, widgets });
+  shown.get(keyOf(widget)).place.focus();
+  $('spoken').textContent = describe(widgets.at(-1));
+}
+
 function step(index, dx, dy) {
   const widgets = mover(layout.widgets, index).step(dx, dy);
   if (!widgets) {
@@ -184,42 +227,67 @@ function grab(event) {
   // The same pointer again, so its release got lost. Moves with no `buttons` would show that earlier,
   // but a WKWebView also says that for the last moves of a quick drag.
   if (event.pointerId === drag?.pointer) cancelDrag();
-  const place = event.target.closest('.place');
+  const item = event.target.closest('.place, .card');
   // Ctrl-click is a right click on a Mac. A second finger doesn't take over from the first.
-  if (!place || drag || event.button !== 0 || event.ctrlKey || fileError) return;
-  const index = layout.widgets.findIndex((widget) => keyOf(widget) === place.dataset.key);
-  const { x, y } = boardPoint(event);
-  place.setPointerCapture(event.pointerId); // also when the pointer leaves the window
+  if (!item || drag || event.button !== 0 || event.ctrlKey || fileError || !layout) return;
+  const { key } = item.dataset;
+  const isNew = !isOnScreen(key);
+  const widget = isNew ? cards.get(key).widget : layout.widgets.find((each) => keyOf(each) === key);
+  const box = (item.querySelector('.mini') ?? item).getBoundingClientRect();
+  const within = (part) => Math.min(Math.max(part, 0), 1); // a card is bigger than the widget in it
+  item.setPointerCapture(event.pointerId); // also when the pointer leaves the window
   drag = {
-    index, place, pointer: event.pointerId,
+    widget, key, item, isNew, pointer: event.pointerId,
     startX: event.clientX, startY: event.clientY,
-    grabX: x - layout.widgets[index].x, grabY: y - layout.widgets[index].y,
+    grabX: within((event.clientX - box.left) / box.width) * widget.w,
+    grabY: within((event.clientY - box.top) / box.height) * widget.h,
     mover: null, timer: null, target: null,
   };
+}
+
+function isOverLibrary(event) {
+  const box = $('library').getBoundingClientRect();
+  return event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom;
 }
 
 function follow(event) {
   if (event.pointerId !== drag?.pointer) return;
   if (!drag.mover) {
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_PX) return;
-    drag.mover = mover(layout.widgets, drag.index);
+    const widgets = drag.isNew ? [...layout.widgets, drag.widget] : layout.widgets;
+    drag.mover = mover(widgets, widgets.indexOf(drag.widget));
     notice = '';
     render();
   }
   const { x, y } = boardPoint(event);
-  moveTo(drag.place, x - drag.grabX, y - drag.grabY);
+  const { place } = shown.get(drag.key);
+  moveTo(place, x - drag.grabX, y - drag.grabY);
+  place.classList.toggle('small', isOverLibrary(event));
   clearTimeout(drag.timer);
   drag.timer = setTimeout(() => aim(event), SETTLE_MS);
 }
 
-// Find out where the widget would land, and show it
+// Find out what letting go here would do, and show it
 function aim(event) {
   const { x, y } = boardPoint(event);
   const inside = Math.min(x, y) > -OUTSIDE_PX && Math.max(x, y) < SCREEN_PX + OUTSIDE_PX;
-  const widgets = inside ? drag.mover.near(x - drag.grabX, y - drag.grabY) : null;
-  drag.target = widgets && { ...layout, widgets };
-  notice = inside && !widgets ? 'There’s no room for it here.' : '';
+  drag.target = null;
+  notice = '';
+  if (isOverLibrary(event)) aimAtLibrary();
+  else if (inside) aimAtScreen(x, y);
   render();
+}
+
+function aimAtLibrary() {
+  if (drag.isNew) return; // back to where it was
+  if (isKnown(drag.widget)) drag.target = without(drag.key);
+  else notice = NOT_IN_LIBRARY;
+}
+
+function aimAtScreen(x, y) {
+  const widgets = drag.mover.near(x - drag.grabX, y - drag.grabY) ?? (drag.isNew ? swapIn(drag.widget, x, y) : null);
+  if (widgets) drag.target = { ...layout, widgets };
+  else notice = `There’s no room for it here.${drag.isNew ? ' Take something off first, or drop it on a widget of the same size.' : ''}`;
 }
 
 function drop(event) {
@@ -245,7 +313,7 @@ function cancelDrag() {
 
 function endDrag() {
   clearTimeout(drag.timer);
-  if (drag.mover) drag.place.blur(); // the pointer focused it
+  if (drag.mover) drag.item.blur(); // the pointer focused it
   drag = null;
 }
 
@@ -266,6 +334,12 @@ function describe(widget) {
 
 const shown = new Map(); // the widgets on the page, by keyOf(): { place, refresh }
 
+function makeFace(widget) {
+  const { element, render: refresh } = createWidget(widget.type, { id: widget.id });
+  element.inert = true;
+  return { face: element, refresh };
+}
+
 function makePlace(widget) {
   const place = document.createElement('div');
   place.className = 'place';
@@ -277,13 +351,12 @@ function makePlace(widget) {
   let face;
   let refresh = () => {};
   if (isKnown(widget)) {
-    ({ element: face, render: refresh } = createWidget(widget.type, { id: widget.id }));
+    ({ face, refresh } = makeFace(widget));
   } else {
     face = document.createElement('div');
     face.className = 'widget unknown';
     face.textContent = nameOf(widget);
   }
-  face.inert = true;
   place.append(face);
   board.append(place);
   return { place, refresh };
@@ -296,35 +369,100 @@ function moveTo(element, x, y) {
 }
 
 function renderBoard() {
-  const widgets = (drag?.target ?? layout)?.widgets ?? [];
+  let widgets = (drag?.target ?? layout)?.widgets ?? [];
+  const landing = drag?.target?.widgets.find((widget) => keyOf(widget) === drag.key);
+  // What's held is always there, also if it's not on the screen before or after
+  if (drag?.mover && !widgets.some((widget) => keyOf(widget) === drag.key)) widgets = [...widgets, drag.widget];
   const keys = new Set(widgets.map(keyOf));
   for (const [key, { place }] of shown) {
     if (keys.has(key)) continue;
     place.remove();
     shown.delete(key);
   }
-  widgets.forEach((widget, index) => {
+  for (const widget of widgets) {
     const key = keyOf(widget);
     if (!shown.has(key)) shown.set(key, makePlace(widget));
     const { place } = shown.get(key);
-    const held = Boolean(drag?.mover) && drag.index === index;
+    const held = Boolean(drag?.mover) && drag.key === key;
     place.classList.toggle('held', held);
+    if (held) place.firstChild.style.transformOrigin = `${drag.grabX}px ${drag.grabY}px`;
     place.style.width = `${widget.w}px`;
     place.style.height = `${widget.h}px`;
-    place.setAttribute('aria-label', `${describe(widget)}. Arrow keys move it.`);
+    place.setAttribute('aria-label', held && !landing
+      ? nameOf(widget)
+      : `${describe(widget)}. Arrow keys move it${isKnown(widget) ? ', Delete takes it off the screen' : ''}.`);
     if (!held) moveTo(place, widget.x, widget.y);
-  });
+  }
 
   const slot = $('slot');
-  slot.classList.toggle('on', Boolean(drag?.target));
-  if (drag?.target) {
-    const widget = widgets[drag.index];
-    moveTo(slot, widget.x, widget.y);
-    slot.style.width = `${widget.w}px`;
-    slot.style.height = `${widget.h}px`;
-    slot.style.setProperty('--corner', `${cornerOf(widget)}px`);
+  slot.classList.toggle('on', Boolean(landing));
+  if (landing) {
+    moveTo(slot, landing.x, landing.y);
+    slot.style.width = `${landing.w}px`;
+    slot.style.height = `${landing.h}px`;
+    slot.style.setProperty('--corner', `${cornerOf(landing)}px`);
   }
 }
+
+/* --- The library ---------------------------------------------------------------------------- */
+
+// A card for each widget there is, by keyOf(): { widget, card, refresh }. Only the ones that aren't
+// on the screen are visible, so this never has to be saved or kept in step with the layout.
+const cards = new Map();
+
+function makeLibrary() {
+  const widgets = Object.keys(KNOWN)
+    .flatMap((type) => (type === 'macro' ? Object.keys(MACROS).map((id) => ({ type, id })) : { type }));
+  for (const group of new Set(Object.values(KNOWN).map((known) => known.group))) {
+    const title = document.createElement('h3');
+    title.textContent = group;
+    const list = document.createElement('div');
+    list.className = 'cards';
+    const empty = document.createElement('p');
+    empty.textContent = 'All on the screen';
+    $('library').append(title, list, empty);
+    for (const widget of widgets) if (KNOWN[widget.type].group === group) makeCard(widget, list);
+  }
+}
+
+function makeCard(type, list) {
+  const { face, refresh } = makeFace(type);
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.key = keyOf(type);
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-roledescription', 'widget that is not on the screen');
+  card.setAttribute('aria-label', `${nameOf(type)}. Enter puts it on the screen.`);
+  card.title = nameOf(type);
+  const mini = document.createElement('div');
+  mini.className = 'mini';
+  mini.append(face);
+  card.append(mini);
+  list.append(card);
+  // How big a widget is, is only in its stylesheet
+  const widget = { ...type, w: face.offsetWidth, h: face.offsetHeight };
+  card.style.setProperty('--corner', `${cornerOf(type)}px`);
+  card.style.setProperty('--w', widget.w);
+  card.style.setProperty('--h', widget.h);
+  cards.set(keyOf(type), { widget, card, refresh });
+}
+
+function renderLibrary() {
+  const onScreen = new Set((drag?.target ?? layout)?.widgets.map(keyOf));
+  for (const [key, { card }] of cards) {
+    const away = Boolean(drag?.mover) && drag.key === key;
+    card.classList.toggle('away', away);
+    // The one that's being dragged out stays, since it gets the pointer's events
+    card.hidden = !layout || (onScreen.has(key) && !(away && drag.isNew));
+  }
+  for (const list of $('library').querySelectorAll('.cards')) {
+    list.nextElementSibling.hidden = !layout || list.querySelector('.card:not([hidden])') !== null;
+  }
+  $('library').classList.toggle('target', Boolean(drag?.target) && !onScreen.has(drag.key));
+}
+
+/* --- Around it ------------------------------------------------------------------------------ */
 
 function renderStatus() {
   const updating = updatingTimer !== null || (unsaved && !saveError);
@@ -339,7 +477,7 @@ function message() {
   if (fileError) return `The layout can’t be read: ${fileError}.${canReset() ? ' Fix the file, or press Reset to start over.' : ''}`;
   if (notice) return notice;
   if (!connected) return 'Changes are saved, and show up once it’s connected.';
-  return 'Drag widgets to rearrange them. The others make room.';
+  return 'Drag widgets to rearrange them, or to the left to take them off the screen.';
 }
 
 // Only when it's different, since screen readers read it again every time
@@ -360,15 +498,16 @@ function render() {
   setText('message', message());
   renderStatus();
   renderBoard();
+  renderLibrary();
 }
 
 /* --- Wiring --------------------------------------------------------------------------------- */
 
-board.addEventListener('pointerdown', grab);
-board.addEventListener('pointermove', follow);
-board.addEventListener('pointerup', drop);
-board.addEventListener('pointercancel', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
-board.addEventListener('lostpointercapture', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
+$('main').addEventListener('pointerdown', grab);
+$('main').addEventListener('pointermove', follow);
+$('main').addEventListener('pointerup', drop);
+$('main').addEventListener('pointercancel', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
+$('main').addEventListener('lostpointercapture', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
 
 $('rotate-left').addEventListener('click', () => rotate(-90));
 $('rotate-right').addEventListener('click', () => rotate(90));
@@ -384,18 +523,33 @@ addEventListener('keydown', (event) => {
     event.preventDefault();
     return undoLast();
   }
-  const place = document.activeElement.closest('.place');
-  const arrow = ARROWS[event.key];
-  if (!place || !arrow || command || event.altKey || drag || fileError) return;
-  event.preventDefault();
-  step(layout.widgets.findIndex((widget) => keyOf(widget) === place.dataset.key), ...arrow);
+  const item = document.activeElement.closest('.place, .card');
+  if (!item || command || event.altKey || drag || fileError) return;
+  if (pressKey(item, event.key)) event.preventDefault();
 });
 
+// Returns whether the key does something to the widget with the focus
+function pressKey(item, pressed) {
+  if (item.matches('.card')) {
+    if (pressed !== 'Enter' && pressed !== ' ') return false;
+    putOn(cards.get(item.dataset.key).widget);
+    return true;
+  }
+  const index = layout.widgets.findIndex((widget) => keyOf(widget) === item.dataset.key);
+  if (pressed in ARROWS) step(index, ...ARROWS[pressed]);
+  else if (pressed === 'Delete' || pressed === 'Backspace') takeOff(layout.widgets[index]);
+  else return false;
+  return true;
+}
+
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
-setInterval(() => shown.forEach(({ refresh }) => refresh()), 1000); // the clock
+makeLibrary();
+setInterval(() => [...shown.values(), ...cards.values()].forEach(({ refresh }) => refresh()), 1000); // the clock
 // style.css makes the sidebox as big as fits. The board in it has a fixed size, so scale it along.
 new ResizeObserver(([{ contentRect }]) => {
-  board.style.transform = `scale(${contentRect.width / SCREEN_PX})`;
+  const scale = contentRect.width / SCREEN_PX;
+  board.style.transform = `scale(${scale})`;
+  board.style.setProperty('--scale', scale);
 }).observe($('device'));
 
 sidebox.onchange = () => enqueue(read);
