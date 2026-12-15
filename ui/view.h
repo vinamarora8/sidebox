@@ -12,7 +12,10 @@
 typedef struct {
     const char *name;
 
-    // Build the view inside `root`: a full-screen container owned by the shell.
+    // Build the view inside `root`: a container owned by the shell, placed and sized by `layout`
+    // in ui.c. It isn't clickable, so touches that miss the view's own widgets reach the views
+    // under it. To draw outside it, set LV_OBJ_FLAG_OVERFLOW_VISIBLE on it and say how far with
+    // lv_obj_set_ext_draw_size(): LVGL still clips at the edge with only the flag.
     void (*create)(lv_obj_t *root);
 
     // A message from the Mac. Every view sees every topic and ignores the ones it doesn't use.

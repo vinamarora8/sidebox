@@ -1,12 +1,12 @@
 # sidebox: notes for agents
 
-A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. Today it shows Spotify's now playing with touch controls. It's growing into a macropad plus small displays (volume slider, Claude plan usage, date/time, ...), possibly as several swipeable views or one dashboard. Features are designed as we go, so expect requests the current structure didn't anticipate.
+A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. Today it shows Spotify's now playing with touch controls. It's growing into a macropad plus small displays (volume slider, Claude plan usage, date/time, ...), all visible at once on one fixed dashboard. Features are designed as we go, so expect requests the current structure didn't anticipate.
 
 ## Architecture
 
 ```
 ui/               All UI. Plain LVGL, no platform code: builds for the board and sim/.
-  ui.c              Shell: hosts views, routes messages, "waiting for the Mac" screen
+  ui.c              Shell: lays out views, routes messages, "waiting for the Mac" screen
   theme.c/.h        Shared colors, fonts, text styles, layout helpers
   view.h            The view interface (create, on_message, on_blob, ui_send_action)
   views/<feature>.c One self-contained view per feature (its model, styles, widgets)

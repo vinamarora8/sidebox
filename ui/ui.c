@@ -1,8 +1,8 @@
-// The shell: hosts the feature views, routes messages from the Mac to them, and covers
-// everything with a "waiting for the Mac" screen while the helper isn't connected.
+// The shell: lays the feature views out as one dashboard, routes messages from the Mac to them,
+// and covers everything with a "waiting for the Mac" screen while the helper isn't connected.
 //
-// There's only one view so far. How to move between views (pages, tabs, one dashboard...) is
-// decided when the second one arrives; views don't depend on it.
+// Every view is on screen at once, each in its own rectangle (see `layout`). Views don't know
+// where they are or what's next to them.
 
 #include "ui.h"
 
@@ -11,10 +11,16 @@
 
 #define STALE_MS 5000 // the helper sends `clock` every second; give up after this long
 
-static const ui_view_t *const views[] = {
-    &now_playing_view,
+// Where each view goes, in board pixels. The numbers come from "Layout" in design/style.css.
+// Later entries draw on top of earlier ones, and get touches first.
+static const struct {
+    const ui_view_t *view;
+    int32_t x, y, w, h;
+} layout[] = {
+    // Full screen and at the bottom: it owns the backdrop, which is made from the album art
+    { &now_playing_view, 0, 0, 720, 720 },
 };
-#define VIEW_COUNT (sizeof(views) / sizeof(views[0]))
+#define VIEW_COUNT (sizeof(layout) / sizeof(layout[0]))
 
 static const ui_platform_t *platform;
 static lv_subject_t *s_connected; // bool: a message arrived in the last STALE_MS
@@ -33,8 +39,8 @@ void ui_on_message(const cJSON *msg)
     mark_alive();
     const char *topic = ui_json_str(msg, "topic", "");
     for (size_t i = 0; i < VIEW_COUNT; i++) {
-        if (views[i]->on_message) {
-            views[i]->on_message(topic, msg);
+        if (layout[i].view->on_message) {
+            layout[i].view->on_message(topic, msg);
         }
     }
 }
@@ -44,8 +50,8 @@ void ui_on_blob(const cJSON *header, const uint8_t *data, size_t len)
     mark_alive();
     const char *topic = ui_json_str(header, "topic", "");
     for (size_t i = 0; i < VIEW_COUNT; i++) {
-        if (views[i]->on_blob) {
-            views[i]->on_blob(topic, header, data, len);
+        if (layout[i].view->on_blob) {
+            layout[i].view->on_blob(topic, header, data, len);
         }
     }
 }
@@ -112,9 +118,10 @@ void ui_init(const ui_platform_t *p)
 
     for (size_t i = 0; i < VIEW_COUNT; i++) {
         lv_obj_t *root = theme_cont(scr);
-        lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-        lv_obj_set_hidden(root, i != 0); // see the note at the top of the file
-        views[i]->create(root);
+        lv_obj_set_pos(root, layout[i].x, layout[i].y);
+        lv_obj_set_size(root, layout[i].w, layout[i].h);
+        lv_obj_set_clickable(root, false); // let touches through to the views under it
+        layout[i].view->create(root);
     }
 
     build_waiting_screen(scr); // last, so it covers the views
