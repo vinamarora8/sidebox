@@ -27,15 +27,17 @@ build() {
     fi
 }
 
+ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
+PY_FILES="host tools"
 C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/views/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c')
 
-step "Python (host/): ruff"
+step "Python: ruff"
 if ((FIX)); then
-    uv run --project host ruff check --fix host
-    uv run --project host ruff format host
+    ruff check --fix $PY_FILES
+    ruff format $PY_FILES
 fi
-uv run --project host ruff check host
-uv run --project host ruff format --check host
+ruff check $PY_FILES
+ruff format --check $PY_FILES
 
 step "C: clang-format"
 if ((FIX)); then
@@ -50,7 +52,7 @@ SIM=sim/build/sidebox-sim
 
 step "Simulator: scenes -> sim/build/screens/"
 mkdir -p sim/build/screens
-for scene in playing paused long idle waiting; do
+for scene in playing paused long idle waiting fonts; do
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done

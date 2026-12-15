@@ -5,7 +5,7 @@
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
 //                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS] ...
 //
-// Scenes: playing (default), paused, long, idle, waiting
+// Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI)
 // --tap / --swipe / --touch play scripted touches (in order) before the screenshot, and every
 // action the UI sends is printed, so touch handling can be tested without a window. --touch is a
 // tap with its own timing, to catch an animation midway: 200,0 is still held down in the
@@ -22,6 +22,7 @@
 #include "lvgl.h"
 #include "lvgl_private.h" // lv_image_decoder_dsc_t internals (decoded pixels)
 #include "src/libs/lodepng/lodepng.h"
+#include "theme.h"
 #include "ui.h"
 
 #define SCREEN    720
@@ -34,6 +35,7 @@ typedef struct {
     bool active, playing;
     const char *title, *artist, *album;
     uint32_t duration_ms, position_ms;
+    bool fonts; // show the font specimen instead of the UI
 } scene_t;
 
 #define TRACK                                                                                      \
@@ -50,6 +52,7 @@ static const scene_t scenes[] = {
       .duration_ms = 3725000, .position_ms = 1999000 },
     { "idle", true, .active = false },
     { "waiting", false },
+    { "fonts", false, .fonts = true },
 };
 
 static uint32_t now_ms(void)
@@ -272,6 +275,36 @@ static void on_action(const cJSON *msg)
     state_changed = true;
 }
 
+/* --- Font specimen ----------------------------------------------------------------------- */
+
+// Every font of the design, to hold against the same text in a browser
+static void build_specimen(void)
+{
+#define ASCII                                                                                      \
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 "                            \
+    "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+    static const struct {
+        int32_t y;
+        const lv_style_t *style;
+        const char *text;
+    } lines[] = {
+        { 24, &theme_text_clock, "0123456789:" },
+        { 144, &theme_text_40, "Neon Afternoon 42%" },
+        { 192, &theme_text_40, ASCII },
+        { 400, &theme_text_24_dim, "Monday, Dec 14 The Placeholders" },
+        { 432, &theme_text_24_dim, ASCII },
+        { 556, &theme_text_20, "Session 42% 1:24 3:34" },
+        { 584, &theme_text_20_dim, ASCII },
+    };
+    theme_init();
+    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), 0);
+    for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+        lv_obj_t *label = theme_label(lv_screen_active(), lines[i].style, lines[i].text);
+        lv_obj_set_pos(label, 24, lines[i].y);
+        lv_obj_set_width(label, SCREEN - 2 * 24);
+    }
+}
+
 /* --- Scripted touch input ---------------------------------------------------------------- */
 
 typedef struct {
@@ -387,7 +420,11 @@ int main(int argc, char **argv)
 
     static ui_platform_t platform = { .send = on_action };
     platform.logo = png_image(SIDEBOX_ROOT "/assets/logo_240.png");
-    ui_init(&platform);
+    if (scene->fonts) {
+        build_specimen();
+    } else {
+        ui_init(&platform);
+    }
 
     playing = scene->playing;
     title = scene->title;

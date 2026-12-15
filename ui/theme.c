@@ -1,5 +1,11 @@
 #include "theme.h"
 
+lv_style_t theme_text_20;
+lv_style_t theme_text_20_dim;
+lv_style_t theme_text_24_dim;
+lv_style_t theme_text_40;
+lv_style_t theme_text_clock;
+
 lv_style_t theme_text_title;
 lv_style_t theme_text_heading;
 lv_style_t theme_text_subtitle;
@@ -89,6 +95,15 @@ static void button_styles_init(void)
 
 void theme_init(void)
 {
+    text_style(&theme_text_20, THEME_FONT_20, THEME_TEXT);
+    text_style(&theme_text_20_dim, THEME_FONT_20, THEME_TEXT);
+    lv_style_set_text_opa(&theme_text_20_dim, THEME_OPA_TEXT_DIM);
+    text_style(&theme_text_24_dim, THEME_FONT_24, THEME_TEXT);
+    lv_style_set_text_opa(&theme_text_24_dim, THEME_OPA_TEXT_DIM);
+    text_style(&theme_text_40, THEME_FONT_40, THEME_TEXT);
+    lv_style_set_text_letter_space(&theme_text_40, -1); // -0.02em = -0.8px, but LVGL takes whole px
+    text_style(&theme_text_clock, THEME_FONT_CLOCK, THEME_TEXT);
+
     text_style(&theme_text_title, THEME_FONT_L, THEME_TEXT);
     text_style(&theme_text_heading, THEME_FONT_M, THEME_TEXT);
     text_style(&theme_text_subtitle, THEME_FONT_M, THEME_TEXT_2);

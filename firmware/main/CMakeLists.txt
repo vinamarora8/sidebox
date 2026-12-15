@@ -5,3 +5,6 @@ idf_component_register(
     INCLUDE_DIRS "." "../../ui"
     EMBED_FILES "../../assets/logo_240.png"
 )
+
+include(../../ui/fonts.cmake)
+add_design_fonts(${COMPONENT_LIB})

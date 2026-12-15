@@ -38,6 +38,7 @@ Each feature has two halves:
 | `sim/` | Desktop simulator for `ui/` |
 | `docs/` | Protocol spec |
 | `tools/check.sh` | Lint, format, simulator tests, firmware build |
+| `tools/make-fonts.py` | Converts the design's fonts for LVGL (run by the builds) |
 
 ## Hardware
 
@@ -56,13 +57,15 @@ Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), 
 ## Setup (macOS, one time)
 
 ```bash
-brew install uv cmake ninja dfu-util ccache sdl2-compat clang-format
+brew install uv node cmake ninja dfu-util ccache sdl2-compat clang-format
 mkdir -p ~/esp && cd ~/esp
 git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git
 cd esp-idf && ./install.sh esp32p4
 ```
 
 This takes ~10 minutes and ~2GB of disk. No serial driver is needed on macOS: the board shows up as `/dev/cu.usbmodem*`.
+
+**Note:** A fresh clone only builds on a Mac. The UI's text font is the Mac's own (San Francisco), which we can't commit, so the first build converts it into `ui/fonts/` (takes a few seconds). That step runs [`tools/make-fonts.py`](tools/make-fonts.py) with `uv` and `node`, and downloads its two dependencies the first time.
 
 ## Build and flash
 
@@ -108,7 +111,7 @@ The simulator runs the board's UI in a 720x720 window, fed by a fake helper, so 
 
 ```bash
 cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
-sim/build/sidebox-sim --scene paused                       # playing, paused, long, idle, waiting
+sim/build/sidebox-sim --scene paused                       # playing, paused, long, idle, waiting, fonts
 sim/build/sidebox-sim --art cover.png                      # any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
 sim/build/sidebox-sim --swipe 500,216,220,216 --tap 360,624 --screenshot out.png
@@ -119,12 +122,12 @@ sim/build/sidebox-sim --touch 360,624,200,60 --screenshot out.png
 
 The first configure downloads LVGL (~1 minute); rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.
 
-**Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (fonts, color format, refresh period). A new font goes in both; the simulator fails to compile if you forget.
+**Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (LVGL's built-in fonts, color format, refresh period). A new built-in font goes in both; the simulator fails to compile if you forget.
 
 ## Development
 
 - Every change goes through a branch and a PR.
-- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the helper, checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~20 seconds.
+- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python code, checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~20 seconds.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
 ## Changing the logo

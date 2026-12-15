@@ -48,6 +48,8 @@ FetchContent_MakeAvailable(cjson)
 file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c ../ui/views/*.c)
 
 add_executable(sidebox-sim main.c ${UI_SOURCES} ${cjson_SOURCE_DIR}/cJSON.c)
+include(../ui/fonts.cmake)
+add_design_fonts(sidebox-sim)
 target_include_directories(sidebox-sim PRIVATE ../ui ${cjson_SOURCE_DIR})
 target_link_libraries(sidebox-sim PRIVATE lvgl::lvgl)
 target_compile_options(sidebox-sim PRIVATE -Wall)
