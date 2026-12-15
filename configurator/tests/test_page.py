@@ -144,9 +144,9 @@ def moved(layout: dict, positions: dict[tuple, tuple]) -> dict:
     return layout | {"widgets": widgets}
 
 
-MIC, LOCK = ("macro", "mic"), ("macro", "lock")
-SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), LOCK: (164, 584)})
-MIC_NAME, LOCK_NAME = "Mute the microphone", "Lock the Mac"
+MIC, GITHUB = ("macro", "mic"), ("github", None)
+SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), GITHUB: (164, 584)})
+MIC_NAME, GITHUB_NAME = "Mute the microphone", "GitHub notifications"
 
 
 # --- Opening it ---------------------------------------------------------------------------------
@@ -156,6 +156,7 @@ def test_opens_without_the_mac(page: Page):
     """A double click on index.html: sample data, and the default layout."""
     page.goto(PAGE)
     expect(page.locator(".place")).to_have_count(len(DEFAULT_LAYOUT["widgets"]))
+    expect(page.locator(".unknown")).to_have_count(0)  # a new widget has to be added to the page
     layout = page.evaluate("sidebox.get().then(({ layout }) => layout)")
     for widgets in (layout["widgets"], default := list(DEFAULT_LAYOUT["widgets"])):
         widgets.sort(key=lambda widget: (widget["x"], widget["y"]))  # each has its own order
@@ -183,7 +184,7 @@ def test_drag_moves_the_others_and_saves(open_editor):
     editor.drag(MIC_NAME, 590, 570)
     expect(editor.page.locator("#slot")).to_have_class("slot on")
     editor.page.wait_for_timeout(SETTLE_MS)
-    assert editor.shown()[LOCK_NAME] == [164, 584]  # already out of the way
+    assert editor.shown()[GITHUB_NAME] == [164, 584]  # already out of the way
     assert editor.saves == []  # but not before it's dropped
     editor.page.mouse.up()
     assert editor.saves == [SWAPPED]
@@ -258,7 +259,7 @@ def test_cancelled_drag(open_editor, event):
 def test_release_that_got_lost(open_editor):
     """The next press starts over, instead of being stuck with the widget from before."""
     editor = open_editor()
-    editor.drag(LOCK_NAME, 300, 300)
+    editor.drag(GITHUB_NAME, 300, 300)
     editor.page.evaluate(
         """(label) => document.querySelector(`.place[aria-label^="${label}"]`).dispatchEvent(
              new PointerEvent('pointerdown', { bubbles: true, pointerId: drag.pointer }))""",
@@ -407,7 +408,7 @@ BY_HAND = {
         {"type": "weather", "x": 300, "y": 11, "w": 300, "h": 100, "city": "<b>Delft</b>"},
         {"type": "macro", "id": "coffee", "x": 31, "y": 333, "w": 112, "h": 112, "cups": None},
         {"type": "constructor", "x": 600, "y": 600, "w": 50, "h": 50},
-        {"type": "macro", "id": "lock", "x": 401, "y": 402, "w": 112, "h": 112, "icon": "key"},
+        {"type": "github", "x": 401, "y": 402, "w": 112, "h": 112, "icon": "key"},
     ],
 }
 
@@ -446,8 +447,8 @@ def test_reset_keeps_fields_it_doesnt_know(open_editor):
     editor.page.locator("#reset").click()
     file = editor.file
     assert file["comment"] == "mine"
-    assert [w for w in file["widgets"] if w.get("id") == "lock"] == [
-        next(w for w in DEFAULT_LAYOUT["widgets"] if w.get("id") == "lock") | {"icon": "key"}
+    assert [w for w in file["widgets"] if w["type"] == "github"] == [
+        next(w for w in DEFAULT_LAYOUT["widgets"] if w["type"] == "github") | {"icon": "key"}
     ]
 
 

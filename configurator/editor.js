@@ -18,6 +18,7 @@ const KNOWN = {
   claude: { name: 'Claude usage', corner: 28 },
   player: { name: 'Player', corner: 22 },
   macro: { corner: 56 }, // called after what it does
+  github: { name: 'GitHub notifications', corner: 56 },
 };
 const UNKNOWN_CORNER = 28;
 

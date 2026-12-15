@@ -51,7 +51,7 @@ tools/check.sh    Lint, format, helper, editor and simulator tests, firmware bui
 - A widget doesn't know where it is either: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. All widgets exist from the start, and one that's not in the layout is only hidden.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
-- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs a name in `KNOWN` in `editor.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
+- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name in `KNOWN` in `editor.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.

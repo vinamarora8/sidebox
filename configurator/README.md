@@ -13,12 +13,13 @@ There is no build step and no server. The widgets are the ones from [`design/`](
 - Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go off the screen, or press Esc, and nothing changes.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Cmd-Z undoes.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
-- **Reset** goes back to the default layout. This is also how a hidden widget comes back, until there is a library ([#50](https://github.com/vinamarora8/sidebox/issues/50)).
+- **Reset** goes back to the default layout. This is also how a hidden widget of that layout comes back, until there is a library ([#50](https://github.com/vinamarora8/sidebox/issues/50)).
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
 
 - Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
-- Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others. Only Reset removes it, since the default layout fills the screen.
+- Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others.
+- Only Reset removes widgets: the ones that aren't in the default layout (e.g. the lock button), since that one fills the screen. Undo brings them back.
 - If the file changes while the page is open, the page shows the new layout and undo starts over.
 - While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
 
