@@ -15,7 +15,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 - **`index.html`:** what is on the screen, block by block.
 - **`style.css`:** the tokens (grid, color, type), then layout, look and motion. Every length inside `.screen` is in board pixels.
 - **`app.js`:** behavior. What each touch does, and which action it sends to the Mac.
-- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
+- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport and macro icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
 ## Rules
 
@@ -48,7 +48,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
-- The transport icons and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in two small fonts with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts.
+- The transport and macro icons and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The macro icons have no name in LVGL, so theirs are in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
 - The speaker is drawn for this design. `tools/make-images.py` converts it from `index.html`, one image per path, into `ui/images/`.
 
 **Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `style.css`, so a change there has to be copied over. The simulator shows the same image for these three tracks.

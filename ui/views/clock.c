@@ -10,11 +10,12 @@
 #include "views.h"
 
 // Numbers from design/style.css: "Tiles" and "Clock" in "Layout", `roll` in "Motion"
-#define PAD_TOP       (THEME_TILE_PAD - 1) // the digits' box starts 1px above the tile's padding
-#define TIME_H        100 // ends right under the digits, which hides the ones rolling in
-#define TIME_INK_Y    1   // puts the digits' baseline where the browser has it, 99px down the box
-#define COLON_RAISE   10  // 0.07em. The font's colon sits low next to digits
-#define ROLL_FROM     41  // 0.3em
+#define TIME_Y        26
+#define TIME_H        88 // ends right under the digits, which hides the ones rolling in
+#define TIME_INK_Y    1  // puts the digits' baseline where the browser has it, 87px down the box
+#define DATE_BASELINE 28 // up from the tile's bottom edge
+#define COLON_RAISE   8  // 0.07em. The font's colon sits low next to digits
+#define ROLL_FROM     36 // 0.3em
 #define ROLL_MS       460
 #define ROLL_DELAY_MS 45 // after the digit to its left
 
@@ -98,7 +99,7 @@ static void create(lv_obj_t *root)
     // As wide as its characters and centered, like the date
     lv_obj_t *time_row = theme_cont(tile);
     lv_obj_set_size(time_row, LV_SIZE_CONTENT, TIME_H);
-    lv_obj_align(time_row, LV_ALIGN_TOP_MID, 0, PAD_TOP);
+    lv_obj_align(time_row, LV_ALIGN_TOP_MID, 0, TIME_Y);
     lv_obj_set_style_pad_top(time_row, TIME_INK_Y, 0);
     lv_obj_set_flex_flow(time_row, LV_FLEX_FLOW_ROW);
     for (size_t i = 0; i < TIME_CHARS; i++) {
@@ -106,8 +107,8 @@ static void create(lv_obj_t *root)
     }
 
     date_label = theme_label(tile, &theme_text_24_dim, "");
-    // Its baseline goes on the tile's padding, not the bottom of its line
-    lv_obj_align(date_label, LV_ALIGN_BOTTOM_MID, 0, THEME_FONT_24->base_line - THEME_TILE_PAD);
+    // DATE_BASELINE is to its baseline, not the bottom of its line
+    lv_obj_align(date_label, LV_ALIGN_BOTTOM_MID, 0, THEME_FONT_24->base_line - DATE_BASELINE);
 }
 
 const ui_view_t clock_view = {

@@ -249,8 +249,9 @@ function toggleMute() {
 
 // What each one does is up to the Mac. One with an on and an off flips at once, like play/pause.
 function runMacro(button) {
-  if ('toggle' in button.dataset) button.classList.toggle('on');
-  send('macro.run', { id: button.dataset.macro });
+  const params = { id: button.dataset.macro };
+  if ('toggle' in button.dataset) params.on = button.classList.toggle('on');
+  send('macro.run', params);
 }
 
 /* --- Wiring --------------------------------------------------------------------------------- */

@@ -39,9 +39,10 @@ DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"
 TABULAR = {str(i): f"{name}.tnum" for i, name in enumerate(DIGITS)}  # tabular-nums in style.css
 RAISED_COLON = {":": "colon.uc"}  # between digits, as in "1:24"
 
-# The icons ui/ uses at each size, as codepoints from LVGL's lv_symbol_def.h. LVGL draws an empty
-# box for one that isn't listed.
+# The icons ui/ uses at each size, as codepoints from LVGL's lv_symbol_def.h, or else from
+# ui/theme.h. LVGL draws an empty box for one that isn't listed.
 ICONS_36 = (0xF048, 0xF04B, 0xF04C, 0xF051)  # PREV, PLAY, PAUSE, NEXT
+ICONS_46 = (0xF131, 0xF186, 0xF565, 0xF023)  # MIC_SLASH, MOON, CROP, LOCK
 ICONS_48 = (0xF001,)  # AUDIO
 
 
@@ -95,7 +96,8 @@ def convert_icons(out: Path, px: int, icons: tuple[int, ...], line: tuple[int, i
     """The same pixels as the icons in LVGL's Montserrat fonts, which are made with hinting on.
 
     `line` is the (line height, baseline) of the Montserrat font of that size. By default they'd
-    come from the icons' own height, which puts a centered icon 1px lower.
+    come from the icons' own height, which puts a centered icon 1px lower. That's where the design
+    has the 46px ones, so their baseline is 1px lower than Montserrat's.
     """
     convert(FONT_AWESOME, out, px, "--range", ",".join(map(hex, icons)))
     code = out.read_text()
@@ -126,8 +128,9 @@ def main() -> None:
             convert_text(ttf, tmp / f"{name}.c", px, "--range", f"{ASCII[0]}-{ASCII[1]}")
         # No kerning: the design places the clock's digits one by one
         clock = ("--symbols", "0123456789:", "--no-kerning")
-        convert_text(BEBAS_NEUE, tmp / "font_clock.c", 138, *clock)
+        convert_text(BEBAS_NEUE, tmp / "font_clock.c", 120, *clock)
         convert_icons(tmp / "font_icons_36.c", 36, ICONS_36, line=(40, 7))
+        convert_icons(tmp / "font_icons_46.c", 46, ICONS_46, line=(50, 8))
         convert_icons(tmp / "font_icons_48.c", 48, ICONS_48, line=(52, 9))
         for font in tmp.glob("*.c"):
             os.replace(font, OUT / font.name)

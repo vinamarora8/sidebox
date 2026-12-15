@@ -1,6 +1,6 @@
 // Now Playing (Spotify): album art, track info, progress and playback controls.
 //
-// Topics: spotify.state, spotify.art, spotify.backdrop.
+// Topics: spotify.state, spotify.art.
 // Actions: spotify.play_pause / next / prev.
 // See docs/protocol.md.
 //
@@ -11,16 +11,19 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "mac_image.h"
 #include "theme.h"
 #include "views.h"
 
 // Numbers from design/style.css ("Layout" and "Look") and design/app.js
-#define ART_SIDE      280 // px; the helper sends art at this size
-#define BACKDROP_SIDE 720 // px; the whole screen, also sent at this size
-#define TRACK_W       260 // px; the title and artist column
-#define TITLE_LINES   3   // at most; a longer title ends in "..."
-#define TICK_MS       250 // how often the seek bar is refreshed
-#define SWIPE_PX      30  // a sideways drag on the art longer than this is a skip, not a tap
+#define ART_SIDE    252 // px; the helper sends art at this size
+#define PLAYER_W    532 // px
+#define PLAYER_H    322 // px
+#define TRACK_X     280 // px; the column with the title, the artist and the transport
+#define TRACK_W     252 // px
+#define TITLE_LINES 2   // at most; a longer title ends in "..."
+#define TICK_MS     250 // how often the seek bar is refreshed
+#define SWIPE_PX    30  // a sideways drag on the art longer than this is a skip, not a tap
 // After a play/pause tap, keep showing our guess for this long: a spotify.state already on its
 // way from before the tap would otherwise flip the icon back for a moment.
 #define GUESS_MS 1000
@@ -100,16 +103,7 @@ static bool guessed;        // play/pause was tapped at all (guess_tick is valid
 static int32_t skip_direction = 1; // the last skip on the board: +1 next, -1 previous
 static uint32_t skip_tick;         // when that was
 
-// An image from the Mac, copied out of its message. Two descriptors alternate, so the subject
-// always gets a new pointer and the image widget reloads.
-typedef struct {
-    lv_subject_t *subject; // const lv_image_dsc_t *, NULL until the first one arrives
-    uint8_t *buf;
-    lv_image_dsc_t dsc[2];
-    int idx;
-} mac_image_t;
-
-static mac_image_t art, backdrop;
+static mac_image_t art;
 
 static lv_subject_t *string_subject(void)
 {
@@ -123,8 +117,7 @@ static void model_init(void)
     s_active = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_playing = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_progress = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    art.subject = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
-    backdrop.subject = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
+    mac_image_init(&art);
     s_title = string_subject();
     s_artist = string_subject();
     s_pos_text = string_subject();
@@ -212,43 +205,6 @@ static void on_state(const cJSON *msg)
     refresh_progress();
 }
 
-// Returns whether it's a new image
-static bool on_image(mac_image_t *image, int32_t side, const cJSON *header, const uint8_t *data,
-                     size_t len)
-{
-    int32_t w = ui_json_int(header, "w", 0);
-    int32_t h = ui_json_int(header, "h", 0);
-    const size_t want_len = (size_t)side * side * 2;
-    if (strcmp(ui_json_str(header, "format", ""), "rgb565") != 0 || w != side || h != side ||
-        len != want_len) {
-        LV_LOG_WARN("ignoring bad %s (%dx%d, %u bytes)", ui_json_str(header, "topic", ""), (int)w,
-                    (int)h, (unsigned)len);
-        return false;
-    }
-    const uint8_t *shown = image->dsc[image->idx].data;
-    if (shown && memcmp(shown, data, len) == 0) {
-        return false; // the helper resends it when it reconnects
-    }
-    if (!image->buf) {
-        image->buf = lv_malloc(len); // lands in PSRAM on the board
-        if (!image->buf) {
-            return false;
-        }
-    }
-    memcpy(image->buf, data, len);
-
-    image->idx ^= 1;
-    lv_image_dsc_t *dsc = &image->dsc[image->idx];
-    *dsc = (lv_image_dsc_t){ .data_size = (uint32_t)len, .data = image->buf };
-    dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
-    dsc->header.cf = LV_COLOR_FORMAT_RGB565;
-    dsc->header.w = w;
-    dsc->header.h = h;
-    dsc->header.stride = w * 2;
-    lv_subject_set_pointer(image->subject, dsc);
-    return true;
-}
-
 static void on_message(const char *topic, const cJSON *msg)
 {
     if (strcmp(topic, "spotify.state") == 0) {
@@ -258,12 +214,8 @@ static void on_message(const char *topic, const cJSON *msg)
 
 static void on_blob(const char *topic, const cJSON *header, const uint8_t *data, size_t len)
 {
-    if (strcmp(topic, "spotify.art") == 0) {
-        if (on_image(&art, ART_SIDE, header, data, len)) {
-            fade_art_in();
-        }
-    } else if (strcmp(topic, "spotify.backdrop") == 0) {
-        on_image(&backdrop, BACKDROP_SIDE, header, data, len);
+    if (strcmp(topic, "spotify.art") == 0 && mac_image_update(&art, ART_SIDE, header, data, len)) {
+        fade_art_in();
     }
 }
 
@@ -330,7 +282,7 @@ static void styles_init(void)
 
     lv_style_init(&st_artist);
     lv_style_set_width(&st_artist, LV_PCT(100));
-    lv_style_set_margin_top(&st_artist, 14);
+    lv_style_set_margin_top(&st_artist, 13);
 
     lv_style_init(&st_seek);
     lv_style_set_bg_color(&st_seek, lv_color_hex(THEME_GLASS));
@@ -400,7 +352,7 @@ static void next_clicked_cb(lv_event_t *e)
 // Returns the icon
 static lv_obj_t *skip_button(lv_obj_t *parent, const char *icon, lv_event_cb_t clicked_cb)
 {
-    lv_obj_t *btn = theme_button(parent, 80, icon);
+    lv_obj_t *btn = theme_button(parent, 76, icon);
     lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
     lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, NULL);
     return lv_obj_get_child(btn, 0);
@@ -453,13 +405,6 @@ static void art_touch_cb(lv_event_t *e)
     }
 }
 
-// The art again, blurred and darkened by the Mac, behind everything. It's a big image that every
-// redraw starts from, so it never moves or fades: a new one just cuts in.
-static void build_backdrop(lv_obj_t *parent)
-{
-    lv_image_bind_src(lv_image_create(parent), backdrop.subject);
-}
-
 static lv_obj_t *place(lv_obj_t *obj, int32_t x, int32_t y, int32_t w, int32_t h)
 {
     lv_obj_set_pos(obj, x, y);
@@ -469,7 +414,7 @@ static lv_obj_t *place(lv_obj_t *obj, int32_t x, int32_t y, int32_t w, int32_t h
 
 static void build_art(lv_obj_t *parent)
 {
-    lv_obj_t *box = place(theme_cont(parent), 128, 220, ART_SIDE, ART_SIDE);
+    lv_obj_t *box = place(theme_cont(parent), 0, 0, ART_SIDE, ART_SIDE);
     lv_obj_add_style(box, &st_art, 0);
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, NULL);
@@ -526,14 +471,13 @@ static void balance_title_cb(lv_observer_t *observer, lv_subject_t *subject)
     lv_obj_set_width(title, width);
 }
 
-// Title and artist, resting on the art's bottom edge
+// Title and artist, level with the art's top edge
 static void build_track(lv_obj_t *parent)
 {
-    track_text = place(theme_cont(parent), 436, 220, TRACK_W, ART_SIDE);
+    track_text = place(theme_cont(parent), TRACK_X, -8, TRACK_W, 127);
     lv_obj_set_clickable(track_text, false); // from the left it slides in over the art's edge
     lv_obj_set_flex_flow(track_text, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(track_text, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_bottom(track_text, 2, 0); // the rest of the artist's line-height
+    lv_obj_set_style_pad_top(track_text, 5, 0); // puts the baselines where the browser has them
 
     lv_obj_t *title = theme_label(track_text, &theme_text_40, "");
     lv_obj_add_style(title, &st_title, 0);
@@ -552,29 +496,29 @@ static void build_track(lv_obj_t *parent)
 // The bar, with the elapsed and total time under its ends
 static void build_seek(lv_obj_t *parent)
 {
-    lv_obj_t *bar = place(lv_bar_create(parent), 128, 528, 568, 6);
+    lv_obj_t *bar = place(lv_bar_create(parent), 0, 284, PLAYER_W, 6);
     lv_obj_add_style(bar, &st_seek, LV_PART_MAIN);
     lv_obj_add_style(bar, &st_seek_fill, LV_PART_INDICATOR);
     lv_bar_set_range(bar, 0, 1000);
     lv_bar_bind_value(bar, s_progress);
 
-    const int32_t y = 550; // 544 in the design, where the line is taller than the font
+    const int32_t y = 299; // 298 in the design, plus 1 to have the browser's baseline
     lv_obj_t *pos = theme_label(parent, &theme_text_20_dim, "");
-    lv_obj_set_pos(pos, 128, y);
+    lv_obj_set_pos(pos, 0, y);
     lv_label_bind_text(pos, s_pos_text, NULL);
 
     lv_obj_t *dur = theme_label(parent, &theme_text_20_dim, "");
-    lv_obj_align(dur, LV_ALIGN_TOP_RIGHT, -THEME_MARGIN, y);
+    lv_obj_align(dur, LV_ALIGN_TOP_RIGHT, 0, y);
     lv_label_bind_text(dur, s_dur_text, NULL);
 }
 
-// prev | play/pause | next
+// prev | play/pause | next, on the art's bottom edge
 static void build_transport(lv_obj_t *parent)
 {
-    lv_obj_t *row = place(theme_cont(parent), 128, 576, 568, 144);
+    lv_obj_t *row = theme_box(parent, TRACK_X, 156, TRACK_W, 96);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 48, 0);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
 
     prev_icon = skip_button(row, LV_SYMBOL_PREV, prev_clicked_cb);
     play_button(row);
@@ -592,9 +536,8 @@ static void build_idle(lv_obj_t *root)
 
 static void build_player(lv_obj_t *root)
 {
-    lv_obj_t *player = place(theme_cont(root), 0, 0, LV_PCT(100), LV_PCT(100));
+    lv_obj_t *player = theme_box(root, 0, 0, PLAYER_W, PLAYER_H);
     lv_obj_bind_bool(player, s_active, set_shown);
-    build_backdrop(player); // first, so it's under the rest
     build_art(player);
     build_track(player);
     build_seek(player);

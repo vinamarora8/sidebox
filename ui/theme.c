@@ -11,6 +11,7 @@ lv_style_t theme_text_clock;
 static lv_style_t st_bare, st_tile;
 // A style holds one transition, and scale and colors move differently: two styles per state
 static lv_style_t st_btn, st_btn_colors, st_btn_pressed, st_btn_pressed_colors;
+static lv_style_t st_glass_btn, st_glass_btn_on;
 
 /* --- Motion ------------------------------------------------------------------------------ */
 
@@ -94,6 +95,15 @@ static void button_styles_init(void)
 
     lv_style_init(&st_btn_pressed_colors);
     lv_style_set_transition(&st_btn_pressed_colors, &press_colors);
+
+    lv_style_init(&st_glass_btn);
+    lv_style_set_bg_color(&st_glass_btn, lv_color_hex(THEME_GLASS));
+    lv_style_set_bg_opa(&st_glass_btn, THEME_OPA_RAIL);
+
+    lv_style_init(&st_glass_btn_on);
+    lv_style_set_bg_color(&st_glass_btn_on, lv_color_white());
+    lv_style_set_bg_opa(&st_glass_btn_on, LV_OPA_COVER);
+    lv_style_set_text_color(&st_glass_btn_on, lv_color_hex(THEME_ON_WHITE));
 }
 
 void theme_init(void)
@@ -128,6 +138,16 @@ lv_obj_t *theme_cont(lv_obj_t *parent)
     lv_obj_add_style(c, &st_bare, 0);
     lv_obj_set_scrollable(c, false);
     return c;
+}
+
+lv_obj_t *theme_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    lv_obj_t *box = theme_cont(parent);
+    lv_obj_set_pos(box, x - THEME_ROOM, y - THEME_ROOM);
+    lv_obj_set_size(box, w + 2 * THEME_ROOM, h + 2 * THEME_ROOM);
+    lv_obj_set_style_pad_all(box, THEME_ROOM, 0);
+    lv_obj_set_clickable(box, false);
+    return box;
 }
 
 lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place)
@@ -197,6 +217,14 @@ lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon)
         lv_label_set_text(label, icon);
         lv_obj_center(label);
     }
+    return btn;
+}
+
+lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const char *icon)
+{
+    lv_obj_t *btn = theme_button(parent, size, icon);
+    lv_obj_add_style(btn, &st_glass_btn, 0);
+    lv_obj_add_style(btn, &st_glass_btn_on, LV_STATE_CHECKED);
     return btn;
 }
 

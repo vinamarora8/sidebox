@@ -8,7 +8,7 @@ import io
 import numpy as np
 from PIL import Image
 
-ART_SIDE = 280  # px; must match ART_SIDE in ui/views/now_playing.c
+ART_SIDE = 252  # px; must match ART_SIDE in ui/views/now_playing.c
 
 # The backdrop's look, from `.screen` and `.backdrop` in design/style.css
 BACKDROP_SIDE = 720  # px, the whole screen

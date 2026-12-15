@@ -11,18 +11,22 @@
 
 #define STALE_MS 5000 // the helper sends `clock` every second; give up after this long
 
-// Where each view goes, in board pixels. The numbers come from "Layout" in design/style.css.
+// Where each widget goes, in board pixels. The numbers come from "Layout" in design/style.css.
 // Later entries draw on top of earlier ones, and get touches first.
 static const struct {
     const ui_view_t *view;
     int32_t x, y, w, h;
 } layout[] = {
-    // Full screen and at the bottom: it owns the backdrop, which is made from the album art
-    { &now_playing_view, 0, 0, 720, 720 },
-    { &clock_view, 128, 24, 280, 168 },
-    { &claude_view, 436, 24, 260, 168 },
-    // The left edge, as wide as the rail's touch area
-    { &volume_view, 0, 0, 114, 720 },
+    { &backdrop_view, 0, 0, 720, 720 },
+    { &volume_rail_view, 24, 24, 112, 532 },
+    { &clock_view, 164, 24, 252, 182 },
+    { &claude_view, 444, 24, 252, 182 },
+    { &now_playing_view, 164, 234, 532, 322 },
+    { &volume_mute_view, 24, 584, 112, 112 },
+    { &macro_mic_view, 164, 584, 112, 112 },
+    { &macro_focus_view, 304, 584, 112, 112 },
+    { &macro_screenshot_view, 444, 584, 112, 112 },
+    { &macro_lock_view, 584, 584, 112, 112 },
 };
 #define VIEW_COUNT (sizeof(layout) / sizeof(layout[0]))
 
@@ -121,11 +125,7 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_style_bg_color(scr, lv_color_hex(THEME_SCREEN), 0);
 
     for (size_t i = 0; i < VIEW_COUNT; i++) {
-        lv_obj_t *root = theme_cont(scr);
-        lv_obj_set_pos(root, layout[i].x, layout[i].y);
-        lv_obj_set_size(root, layout[i].w, layout[i].h);
-        lv_obj_set_clickable(root, false); // let touches through to the views under it
-        layout[i].view->create(root);
+        layout[i].view->create(theme_box(scr, layout[i].x, layout[i].y, layout[i].w, layout[i].h));
     }
 
     build_waiting_screen(scr); // last, so it covers the views

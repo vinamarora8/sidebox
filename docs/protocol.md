@@ -17,7 +17,7 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 
 - **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
 - **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
-- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by one board view (`ui/views/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). The exception is `firmware.*`, which is about the board itself: see [Firmware updates](#firmware-updates).
+- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its views on the board (`ui/views/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). The exception is `firmware.*`, which is about the board itself: see [Firmware updates](#firmware-updates).
 - When the helper (re)connects it resends every topic's current value, so the board never has to ask.
 
 Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
@@ -52,7 +52,7 @@ Sent on every change and at least once a second.
 Sent when the album art changes.
 
 ```json
-{"topic": "spotify.art", "w": 280, "h": 280, "format": "rgb565"}
+{"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
 ```
 
 - Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the view expects (`ART_SIDE` in `ui/views/now_playing.c`).
@@ -92,6 +92,18 @@ The Mac's output volume. Sent on every change and at least once a second. The he
 - `available`: false when the output device has no volume control (e.g. some HDMI and USB outputs); then the other fields are absent.
 - `level`: 0..100. It is kept while muted.
 
+### `macro.state`
+
+The macros that have an on and an off. Sent on every change and at least once a second.
+
+```json
+{"topic": "macro.state", "mic": false, "focus": null}
+```
+
+- `mic`: true while the Mac's microphone (the default input device) is muted. The helper polls it every 100ms, so a change made on the Mac shows up right away.
+- `focus`: true while do not disturb is on. It's what the board last asked for: macOS doesn't let the helper read it, so a change made on the Mac doesn't show up.
+- `null` when the Mac can't turn it on and off: no microphone or one without a mute, or the shortcuts for do not disturb don't exist (see the README). The button then does nothing.
+
 ## Actions (board → Mac)
 
 | Action | Params | Effect |
@@ -101,6 +113,8 @@ The Mac's output volume. Sent on every change and at least once a second. The he
 | `spotify.prev` | | Restart the track, or go to the previous one in its first 3s |
 | `volume.set` | `level`: 0..100 | Set the output volume, and unmute (like the menu bar slider) |
 | `volume.mute` | `muted`: bool | Mute or unmute the output |
+| `macro.run` | `id`: `"mic"` or `"focus"`. `on`: bool | Mute or unmute the microphone, or turn do not disturb on or off |
+| `macro.run` | `id`: `"screenshot"` or `"lock"` | Open the screenshot toolbar (like Cmd-Shift-5), or lock the screen |
 
 While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release.
 

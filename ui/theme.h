@@ -23,11 +23,13 @@
 #define THEME_OPA_GLASS(alpha) ((lv_opa_t)((int)((alpha) * 32 + 0.999f) * 8))
 #define THEME_OPA_SURFACE      THEME_OPA_GLASS(0.10f) // tiles
 #define THEME_OPA_TRACK        THEME_OPA_GLASS(0.16f) // the unfilled part of a bar
-#define THEME_OPA_RAIL         THEME_OPA_GLASS(0.13f) // the unfilled volume rail, mute button
+#define THEME_OPA_RAIL         THEME_OPA_GLASS(0.13f) // the unfilled volume rail, glass buttons
 // Grid
 #define THEME_MARGIN   24 // screen edge to the nearest element
 #define THEME_GUTTER   28 // between neighbouring blocks
 #define THEME_TILE_PAD 20 // tile edge to the nearest ink inside it
+
+#define THEME_ROOM 24 // how far things may stick out of a theme_box(), on every side
 
 // Colors of the look before design/. Each one goes away with its last user.
 #define THEME_BG        0x0b1220 // screen background (top of the gradient)
@@ -42,14 +44,21 @@ LV_FONT_DECLARE(font_clock)
 #define THEME_FONT_20    (&font_20)    // San Francisco, regular
 #define THEME_FONT_24    (&font_24)    // San Francisco, regular
 #define THEME_FONT_40    (&font_40)    // San Francisco, semibold
-#define THEME_FONT_CLOCK (&font_clock) // Bebas Neue at 138px, only "0-9" and ":"
+#define THEME_FONT_CLOCK (&font_clock) // Bebas Neue at 120px, only "0-9" and ":"
 
 // Icons (LV_SYMBOL_*), from Font Awesome. Each font has only the ones used at its size: to use
 // another, add it to tools/make-fonts.py.
 LV_FONT_DECLARE(font_icons_48)
+LV_FONT_DECLARE(font_icons_46)
 LV_FONT_DECLARE(font_icons_36)
-#define THEME_FONT_XL (&font_icons_48)
-#define THEME_FONT_L  (&font_icons_36)
+#define THEME_FONT_XL       (&font_icons_48)
+#define THEME_FONT_ICONS_46 (&font_icons_46) // macros
+#define THEME_FONT_L        (&font_icons_36)
+// Icons that LVGL has no name for, as UTF-8
+#define THEME_SYMBOL_MIC_SLASH "\xEF\x84\xB1" // U+F131
+#define THEME_SYMBOL_MOON      "\xEF\x86\x86" // U+F186
+#define THEME_SYMBOL_CROP      "\xEF\x95\xA5" // U+F565
+#define THEME_SYMBOL_LOCK      "\xEF\x80\xA3" // U+F023
 
 // Text styles (font + color only, so views can add their own layout styles on top)
 extern lv_style_t theme_text_20;
@@ -62,6 +71,13 @@ void theme_init(void);
 
 // Invisible, non-scrollable container: no background, border or padding
 lv_obj_t *theme_cont(lv_obj_t *parent);
+
+// A theme_cont() for what's at (x, y) and `w` x `h` px, which may stick out by up to THEME_ROOM: a
+// pressed button grows, a touch area is bigger than what it's for. LVGL clips drawing and touches
+// to the parent, so the box is that much bigger, with the difference as padding: inside it, (0, 0)
+// and 100% are still the ones of the area asked for. Touches that miss everything in it go to
+// what's under it.
+lv_obj_t *theme_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h);
 
 // Full-size flex column; children are stacked along `main_place` and centered horizontally
 lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place);
@@ -81,6 +97,10 @@ bool theme_finger_on(lv_event_t *e);
 // Changes to those colors are animated too. Pressed, it reaches up to 6% of `size` past each
 // edge: leave that much room in the parent, which clips it.
 lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon);
+
+// A theme_button() on a see-through circle. White with a dark icon while it's LV_STATE_CHECKED
+// (on).
+lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const char *icon);
 
 // Animation curves (lv_anim_path_cb_t)
 int32_t theme_path_spring_soft(const lv_anim_t *a); // overshoots a little: presses, pops
