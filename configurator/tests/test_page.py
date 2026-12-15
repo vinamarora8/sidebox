@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
-from sidebox_host.providers.layout import DEFAULT, check
+from sidebox_host.layout_file import DEFAULT, check
 
 PAGE = (Path(__file__).parents[1] / "index.html").as_uri()
 DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())

@@ -22,18 +22,23 @@ firmware/main/    Board glue only: display + USB bring-up, protocol framing (lin
 host/             Mac helper (uv project). Always running, as a login item (login-item.sh).
                   Also `sidebox-otg-update`, which updates the board's firmware (update.py)
   sidebox_host/providers/<feature>.py  One provider per feature: topics out, actions in
+  sidebox_host/layout_file.py          Where the layout file is, and what may be in it. The Mac app runs
+                                       this too, with macOS's Python 3.9: no packages, nothing newer
+  sidebox_host/connected.py            A lock that tells the Mac app whether the board is connected
   sidebox_host/default_layout.json     Where the widgets go, unless the user has a layout.json
   tests/                               pytest
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches. layouts/ has
                   layouts for its tests
 design/           The screen as a working web page. Source of truth for look, layout and motion
-configurator/     The editor: a page to move the widgets around, which a Mac window will show (#47)
+configurator/     The editor: a page to move the widgets around, and the Mac app that shows it
   editor.js         The page: dragging, keyboard, undo, saving
   room.js           Where widgets land, and how the others make room. The only code that knows the grid
   sample.js         Stands in for the Mac, so that the page also works in a browser
-  tests/            room.js runs in osascript, test_page.py in WebKit
+  mac/              The app, in Swift. build.sh makes "Sidebox", with the page packed inside, and
+                    "Sidebox Dev", which reads it from the repo
+  tests/            room.js runs in osascript, test_page.py in WebKit, mac.swift without a window
 docs/protocol.md  Framing + every topic and action. The single source of truth.
-tools/check.sh    Lint, format, helper, editor and simulator tests, firmware build
+tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, firmware build
 ```
 
 **A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its topics/actions in `docs/protocol.md`, registered in `widgets/widgets.h` + `widgets` in `ui.c` and `providers/__init__.py`, with a place in `default_layout.json`. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
@@ -52,6 +57,7 @@ tools/check.sh    Lint, format, helper, editor and simulator tests, firmware bui
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. All widgets exist from the start, and one that's not in the layout is only hidden.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
 - `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name in `KNOWN` in `editor.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
+- The Mac app only reads and writes the layout file. It never talks to the board or the helper. A new file that the page or `layout_file.py` needs also has to be packed by `configurator/mac/build.sh`.
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.
@@ -83,6 +89,7 @@ uv run --project host sidebox-host                  # the helper in a terminal (
 sim/build/sidebox-sim --scene paused                # simulator window
 open design/index.html                              # the design, in a browser
 open configurator/index.html                        # the editor, in a browser, with sample data
+configurator/mac/build.sh [dev]                     # the Mac app, into ~/Applications. Ask first
 sim/build/sidebox-sim --tap 556,438 --screenshot out.png   # scripted touch + screenshot
 sim/build/sidebox-sim --layout sim/layouts/flipped.json    # with the widgets somewhere else
 ```

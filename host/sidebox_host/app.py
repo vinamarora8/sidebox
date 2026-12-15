@@ -10,6 +10,7 @@ import time
 
 from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
+from sidebox_host.connected import ConnectedLock
 from sidebox_host.link import Link, LinkError
 from sidebox_host.providers import ALL, Provider
 
@@ -46,6 +47,7 @@ def dispatch(providers: list[Provider], board: Link, msg: dict) -> None:
 def run(port: str | None) -> None:
     providers = [cls() for cls in ALL]
     board = Link(port)
+    connected = ConnectedLock()
     next_connect = 0.0
     log.info("looking for sidebox...")
 
@@ -65,6 +67,7 @@ def run(port: str | None) -> None:
         except LinkError as e:
             log.info("lost connection to sidebox (%s), retrying", e)
             board.close()
+        connected.update(board.connected)
 
 
 def main() -> None:

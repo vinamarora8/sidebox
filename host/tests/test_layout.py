@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 
 import pytest
+from sidebox_host.layout_file import DEFAULT
 from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
 from sidebox_host.providers import ALL
-from sidebox_host.providers.layout import DEFAULT, POLL_S, Layout
+from sidebox_host.providers.layout import POLL_S, Layout
 
 DEFAULT_WIDGETS = json.loads(DEFAULT.read_text())["widgets"]
 

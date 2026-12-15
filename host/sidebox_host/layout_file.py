@@ -1,0 +1,145 @@
+"""The layout file: where it is, what may be in it, and reading and writing it.
+
+The helper uses it as a module. The Mac app (configurator/mac/) has a copy packed inside and runs it
+with the Mac's own Python, so this has to work with Python 3.9 and no packages:
+
+    python3 -m sidebox_host.layout_file read FILE    prints {"layout", "defaultLayout"}, or "error"
+                                                     instead of "layout" if FILE has a mistake
+    python3 -m sidebox_host.layout_file save FILE    writes the layout from stdin to FILE
+
+If it fails, the last line on stderr says why, for the user.
+
+Checked here: the positions, and that the board can take the message at all. Which widgets there are
+is up to the board: it skips the ones it doesn't know.
+"""
+
+import itertools
+import json
+import os
+import sys
+from pathlib import Path
+
+from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
+
+LAYOUT = Path.home() / "Library/Application Support/sidebox/layout.json"
+DEFAULT = Path(__file__).with_name("default_layout.json")
+
+SCREEN = 720  # px, both ways
+
+
+class LayoutError(Exception):
+    """What's wrong with a layout file, for the user."""
+
+
+def load(file: Path) -> dict:
+    """What's in a layout file, or the default layout if it doesn't exist."""
+    try:
+        content = file.read_bytes()
+    except FileNotFoundError:
+        content = DEFAULT.read_bytes()
+    except OSError as e:
+        raise LayoutError(f"can't read it ({e.strerror})") from e
+    return parse(content)
+
+
+def save(layout: dict, file: Path) -> None:
+    """Write a layout file in one go, so that nobody ever reads half of it."""
+    file = file.resolve()  # if it's a link, keep it one
+    new = file.with_name(f"{file.name}.new")
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        new.write_text(to_text(layout), encoding="utf-8")
+        os.replace(new, file)
+    except OSError as e:
+        raise LayoutError(f"can't write the file ({e.strerror})") from e
+
+
+def parse(content: bytes) -> dict:
+    try:
+        layout = json.loads(content)
+    except (ValueError, RecursionError) as e:
+        raise LayoutError(f"not valid JSON ({e})") from e
+    if not isinstance(layout, dict) or not isinstance(layout.get("widgets"), list):
+        raise LayoutError('it has no list of "widgets"')
+    check(layout["widgets"])
+    return layout
+
+
+def to_text(layout: dict) -> str:
+    """The layout as JSON with one widget per line, so that it's easy to edit by hand."""
+
+    def dumps(value: object) -> str:
+        return json.dumps(value, ensure_ascii=False)
+
+    widgets = ",\n".join(f"    {dumps(widget)}" for widget in layout["widgets"])
+    fields = {name: dumps(value) for name, value in layout.items()}
+    fields["widgets"] = f"[\n{widgets}\n  ]"
+    lines = ",\n".join(f"  {dumps(name)}: {text}" for name, text in fields.items())
+    return f"{{\n{lines}\n}}\n"
+
+
+def check(widgets: list) -> None:
+    """Raise LayoutError unless every widget has its own place on the screen, and the board can take
+    them all in one message."""
+    for widget in widgets:
+        check_widget(widget)
+    for a, b in itertools.combinations(widgets, 2):
+        if (a["type"], a.get("id")) == (b["type"], b.get("id")):
+            raise LayoutError(f"{label(a)} is in it twice")
+        if overlap(a, b):
+            raise LayoutError(f"{label(a)} and {label(b)} overlap")
+    length = len(encode_json({"topic": "layout", "widgets": widgets})) - HEADER_LEN
+    if length > MAX_JSON_LEN:
+        raise LayoutError(f"too long for the board ({length} bytes, {MAX_JSON_LEN} at most)")
+
+
+def check_widget(widget: object) -> None:
+    # Not isinstance() for the numbers: in Python, True is an int
+    if (
+        not isinstance(widget, dict)
+        or not isinstance(widget.get("type"), str)
+        or not isinstance(widget.get("id", ""), str)
+        or any(type(widget.get(key)) is not int for key in ("x", "y", "w", "h"))
+    ):
+        raise LayoutError(f"not a widget with a type, x, y, w and h (in px): {widget}")
+    # The board has little memory for nested lists, and can't read Python's NaN and Infinity
+    if not all(isinstance(value, (str, int, type(None))) for value in widget.values()):
+        raise LayoutError(f"{label(widget)} has a field that isn't text, a whole number or a bool")
+    x, y, w, h = widget["x"], widget["y"], widget["w"], widget["h"]
+    if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > SCREEN or y + h > SCREEN:
+        raise LayoutError(f"{label(widget)} isn't completely on the screen")
+
+
+def label(widget: dict) -> str:
+    """What to call a widget in a message: `clock`, or `macro mic` if its type has several."""
+    return f"{widget['type']} {widget.get('id', '')}".strip()
+
+
+def overlap(a: dict, b: dict) -> bool:
+    return (
+        a["x"] < b["x"] + b["w"]
+        and b["x"] < a["x"] + a["w"]
+        and a["y"] < b["y"] + b["h"]
+        and b["y"] < a["y"] + a["h"]
+    )
+
+
+def main() -> None:
+    _, command, path = sys.argv
+    file = Path(path)
+    try:
+        if command == "save":
+            save(parse(sys.stdin.buffer.read()), file)
+            return
+        state = {"defaultLayout": load(DEFAULT)}
+        try:
+            state["layout"] = load(file)
+        except LayoutError as e:
+            state["error"] = str(e)
+        print(json.dumps(state))
+    except LayoutError as e:
+        sys.exit(str(e))
+
+
+if __name__ == "__main__":
+    main()

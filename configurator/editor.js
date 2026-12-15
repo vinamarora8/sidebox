@@ -327,7 +327,7 @@ function message() {
   if (saveError) return `That couldn’t be saved: ${saveError}. Your changes are still here.`;
   if (fileError) return `The layout can’t be read: ${fileError}.${canReset() ? ' Fix the file, or press Reset to start over.' : ''}`;
   if (notice) return notice;
-  if (!connected) return 'Changes are saved, and show up when you plug it in.';
+  if (!connected) return 'Changes are saved, and show up once it’s connected.';
   return 'Drag widgets to rearrange them. The others make room.';
 }
 
