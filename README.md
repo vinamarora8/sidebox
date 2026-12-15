@@ -123,7 +123,7 @@ The first configure downloads LVGL (~1 minute); rebuilds take a couple of second
 
 - Every change goes through a branch and a PR.
 - Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the helper, checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~20 seconds.
-- `CLAUDE.md` has the architecture rules both humans and Claude follow.
+- `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
 ## Changing the logo
 
