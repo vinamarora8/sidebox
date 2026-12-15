@@ -3,7 +3,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.69.1"]
 # ///
-"""Convert the design's fonts (the type tokens in design/style.css) into LVGL fonts in ui/fonts/.
+"""Convert the design's fonts (the type tokens in design/style.css) and icons into LVGL fonts in
+ui/fonts/.
 
 No need to run this by hand: the simulator and firmware builds do it when a font is missing or
 older than this script (see ui/fonts.cmake).
@@ -13,6 +14,7 @@ Mac's system fonts, and ui/fonts/ stays out of git.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "ui/fonts"
 SAN_FRANCISCO = Path("/System/Library/Fonts/SFNS.ttf")
 BEBAS_NEUE = ROOT / "design/fonts/BebasNeue-Regular.ttf"
+FONT_AWESOME = ROOT / "design/fonts/FontAwesome5-Solid+Brands+Regular.woff"  # LVGL's own copy
 LV_FONT_CONV = "lv_font_conv@1.5.3"
 
 ASCII = (0x20, 0x7E)  # what the helper's board_text() lets through
@@ -35,6 +38,11 @@ ASCII = (0x20, 0x7E)  # what the helper's board_text() lets through
 DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 TABULAR = {str(i): f"{name}.tnum" for i, name in enumerate(DIGITS)}  # tabular-nums in style.css
 RAISED_COLON = {":": "colon.uc"}  # between digits, as in "1:24"
+
+# The icons ui/ uses at each size, as codepoints from LVGL's lv_symbol_def.h. LVGL draws an empty
+# box for one that isn't listed.
+ICONS_36 = (0xF048, 0xF04B, 0xF04C, 0xF051)  # PREV, PLAY, PAUSE, NEXT
+ICONS_48 = (0xF001,)  # AUDIO
 
 
 def san_francisco(px: int, weight: int, swaps: dict[str, str]) -> TTFont:
@@ -72,11 +80,30 @@ def interpolate(points: dict[float, float], x: float) -> float:
 
 def convert(ttf: Path, out: Path, px: int, *options: str) -> None:
     """Write `ttf` as an LVGL font, named after the output file."""
-    # Browsers on a Mac don't hint, and hinting makes the 40px font 2px shorter
-    args = ["--font", ttf, "--autohint-off", *options]
+    args = ["--font", ttf, *options]
     args += ["--size", str(px), "--bpp", "4", "--no-compress"]
     args += ["--format", "lvgl", "--lv-include", "lvgl.h", "-o", out]
     subprocess.run(["npx", "--yes", LV_FONT_CONV, *args], check=True)
+
+
+def convert_text(ttf: Path, out: Path, px: int, *options: str) -> None:
+    # Browsers on a Mac don't hint, and hinting makes the 40px font 2px shorter
+    convert(ttf, out, px, "--autohint-off", *options)
+
+
+def convert_icons(out: Path, px: int, icons: tuple[int, ...], line: tuple[int, int]) -> None:
+    """The same pixels as the icons in LVGL's Montserrat fonts, which are made with hinting on.
+
+    `line` is the (line height, baseline) of the Montserrat font of that size. By default they'd
+    come from the icons' own height, which puts a centered icon 1px lower.
+    """
+    convert(FONT_AWESOME, out, px, "--range", ",".join(map(hex, icons)))
+    code = out.read_text()
+    for field, value in zip(("line_height", "base_line"), line, strict=True):
+        code, count = re.subn(rf"(\.{field} = )\d+", rf"\g<1>{value}", code)
+        if count != 1:
+            sys.exit(f"error: can't set {field} in {out.name}. Did lv_font_conv's output change?")
+    out.write_text(code)
 
 
 def main() -> None:
@@ -96,9 +123,12 @@ def main() -> None:
         ):
             ttf = tmp / f"{name}.ttf"
             san_francisco(px, weight, swaps).save(ttf)
-            convert(ttf, tmp / f"{name}.c", px, "--range", f"{ASCII[0]}-{ASCII[1]}")
+            convert_text(ttf, tmp / f"{name}.c", px, "--range", f"{ASCII[0]}-{ASCII[1]}")
         # No kerning: the design places the clock's digits one by one
-        convert(BEBAS_NEUE, tmp / "font_clock.c", 138, "--symbols", "0123456789:", "--no-kerning")
+        clock = ("--symbols", "0123456789:", "--no-kerning")
+        convert_text(BEBAS_NEUE, tmp / "font_clock.c", 138, *clock)
+        convert_icons(tmp / "font_icons_36.c", 36, ICONS_36, line=(40, 7))
+        convert_icons(tmp / "font_icons_48.c", 48, ICONS_48, line=(52, 9))
         for font in tmp.glob("*.c"):
             os.replace(font, OUT / font.name)
 

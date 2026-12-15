@@ -39,10 +39,12 @@ LV_FONT_DECLARE(font_clock)
 #define THEME_FONT_40    (&font_40)    // San Francisco, semibold
 #define THEME_FONT_CLOCK (&font_clock) // Bebas Neue at 138px, only "0-9" and ":"
 
-// Icons (LV_SYMBOL_*) live in LVGL's built-in fonts. Each one must be enabled in
-// firmware/sdkconfig.defaults and sim/lv_conf.h.
-#define THEME_FONT_XL (&lv_font_montserrat_48)
-#define THEME_FONT_L  (&lv_font_montserrat_36)
+// Icons (LV_SYMBOL_*), from Font Awesome. Each font has only the ones used at its size: to use
+// another, add it to tools/make-fonts.py.
+LV_FONT_DECLARE(font_icons_48)
+LV_FONT_DECLARE(font_icons_36)
+#define THEME_FONT_XL (&font_icons_48)
+#define THEME_FONT_L  (&font_icons_36)
 
 // Text styles (font + color only, so views can add their own layout styles on top)
 extern lv_style_t theme_text_20;

@@ -15,7 +15,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 - **`index.html`:** what is on the screen, block by block.
 - **`style.css`:** the tokens (grid, color, type), then layout, look and motion. Every length inside `.screen` is in board pixels.
 - **`app.js`:** behavior. What each touch does, and which action it sends to the Mac.
-- **`fonts/`:** Bebas Neue, used for the clock digits, with its license (SIL OFL 1.1).
+- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
 ## Rules
 
@@ -36,7 +36,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 - Text is San Francisco, the Mac's system font. Apple licenses it for Apple platforms only, so a converted copy can't be committed: it is converted from the local Mac at build time and stays out of git.
 - What the browser does with San Francisco on its own is baked into the fonts: the optical size and tracking of each size, digits of equal width, and the raised colon in times (20px only).
 - The title's `letter-spacing` is not baked in: it is part of its text style in `ui/theme.c`. LVGL only takes whole pixels.
-- `sim/build/sidebox-sim --scene fonts` shows all four, to compare with a browser. Text in the browser looks a little heavier, because macOS thickens it when it draws it.
+- `sim/build/sidebox-sim --scene fonts` shows the four text fonts, to compare with a browser. Text in the browser looks a little heavier, because macOS thickens it when it draws it.
 
 **Touch.** `app.js` is the reference for behavior. A few things are easy to miss:
 
@@ -45,7 +45,10 @@ There is no build step and no server. The page runs on sample data: three made-u
 - "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
 - Play/pause flips at once, without waiting for the Mac.
 
-**Icons.** `tools/make-images.py` converts the speaker in `index.html` for LVGL, one image per path, into `ui/images/`. The builds run it on their own.
+**Icons on the board.** They come from two places, and the builds convert both on their own.
+
+- The transport icons and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in two small fonts with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts.
+- The speaker is drawn for this design. `tools/make-images.py` converts it from `index.html`, one image per path, into `ui/images/`.
 
 ## Motion
 
@@ -62,7 +65,6 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 | In the design | Needs |
 |---|---|
 | Blurred backdrop | The board can't blur. The Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. |
-| Rounded transport icons | Nothing: they are LVGL's built-in symbols, as in the firmware today. |
 
 ## History
 
