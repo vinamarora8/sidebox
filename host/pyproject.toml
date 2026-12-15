@@ -15,7 +15,10 @@ sidebox-host = "sidebox_host.app:main"
 sidebox-otg-update = "sidebox_host.update:main"
 
 [dependency-groups]
-dev = ["ruff>=0.8"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]

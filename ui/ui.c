@@ -1,11 +1,14 @@
-// The shell: lays the widgets out as one dashboard in front of the backdrop, routes messages from
-// the Mac to them, and covers everything with a "waiting for the Mac" screen while the helper isn't
-// connected.
+// The shell: puts the widgets where the Mac says (topic: layout), in front of the backdrop, and
+// routes messages from the Mac to them. A "waiting for the Mac" screen covers everything until
+// there is a layout, and while the helper isn't connected.
 //
-// Every widget is on screen at once, each in its own rectangle (see `layout`). Widgets don't know
-// where they are or what's next to them.
+// Every widget is built at startup. One that's not in the layout is hidden, but still gets its
+// messages, so it's up to date when it comes back. Widgets don't know where they are or what's next
+// to them.
 
 #include "ui.h"
+
+#include <string.h>
 
 #include "backdrop.h"
 #include "theme.h"
@@ -13,46 +16,120 @@
 
 #define STALE_MS 5000 // the helper sends `clock` every second; give up after this long
 
-// Where each widget goes, in board pixels. The numbers come from "Layout" in design/style.css.
-// Later entries draw on top of earlier ones, and get touches first.
+// Every widget: what the Mac calls it in `layout`, and the size it's built for, in board pixels
+// (from "Layout" in design/style.css)
 static const struct {
+    const char *type;
+    const char *id; // which one, for a type that has several
     const ui_widget_t *widget;
-    int32_t x, y, w, h;
-} layout[] = {
+    int32_t w, h;
+} widgets[] = {
     // clang-format off: it would put two on a line
-    { &volume_rail_widget, 24, 24, 112, 532 },
-    { &clock_widget, 164, 24, 252, 182 },
-    { &claude_widget, 444, 24, 252, 182 },
-    { &player_widget, 164, 234, 532, 322 },
-    { &volume_mute_widget, 24, 584, 112, 112 },
-    { &macro_mic_widget, 164, 584, 112, 112 },
-    { &macro_awake_widget, 304, 584, 112, 112 },
-    { &macro_screenshot_widget, 444, 584, 112, 112 },
-    { &macro_lock_widget, 584, 584, 112, 112 },
+    { "rail", "", &volume_rail_widget, 112, 532 },
+    { "clock", "", &clock_widget, 252, 182 },
+    { "claude", "", &claude_widget, 252, 182 },
+    { "player", "", &player_widget, 532, 322 },
+    { "mute", "", &volume_mute_widget, 112, 112 },
+    { "macro", "mic", &macro_mic_widget, 112, 112 },
+    { "macro", "awake", &macro_awake_widget, 112, 112 },
+    { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
+    { "macro", "lock", &macro_lock_widget, 112, 112 },
     // clang-format on
 };
-#define WIDGET_COUNT (sizeof(layout) / sizeof(layout[0]))
+#define WIDGET_COUNT (sizeof(widgets) / sizeof(widgets[0]))
 
 static const ui_platform_t *platform;
-static lv_subject_t *s_connected; // bool: a message arrived in the last STALE_MS
+static lv_obj_t *roots[WIDGET_COUNT]; // the box of each widget
+static cJSON *layout;                 // `widgets` in the last `layout`, NULL until there is one
+static lv_subject_t *s_ready; // bool: there is a layout, and a message arrived in the last STALE_MS
 static uint32_t last_msg_tick;
+
+/* --- Layout ------------------------------------------------------------------------------ */
+
+// The index in `widgets` of the one that `place` (an entry in the layout) is for, or -1
+static int find_widget(const cJSON *place)
+{
+    const char *type = ui_json_str(place, "type", "");
+    const char *id = ui_json_str(place, "id", "");
+    for (size_t i = 0; i < WIDGET_COUNT; i++) {
+        if (strcmp(type, widgets[i].type) == 0 && strcmp(id, widgets[i].id) == 0) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static void show_widget(const cJSON *place)
+{
+    int i = find_widget(place);
+    if (i < 0) { // the Mac may be newer than this firmware
+        LV_LOG_WARN("skipping unknown widget: %s %s", ui_json_str(place, "type", "(no type)"),
+                    ui_json_str(place, "id", ""));
+        return;
+    }
+    if (ui_json_int(place, "w", 0) != widgets[i].w || ui_json_int(place, "h", 0) != widgets[i].h) {
+        LV_LOG_WARN("%s stays %dx%d, the only size it has", widgets[i].type, (int)widgets[i].w,
+                    (int)widgets[i].h);
+    }
+    theme_box_set_pos(roots[i], ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
+    lv_obj_set_hidden(roots[i], false);
+}
+
+// For when what's under the finger is about to change. The widget it's on gets
+// LV_EVENT_INDEV_RESET, and nothing else happens until the finger lifts.
+static void drop_touches(void)
+{
+    for (lv_indev_t *indev = lv_indev_get_next(NULL); indev; indev = lv_indev_get_next(indev)) {
+        if (lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED) {
+            lv_indev_reset(indev, NULL);
+            lv_indev_wait_release(indev); // or it would press what's there now
+        }
+    }
+}
+
+static void on_layout(const cJSON *msg)
+{
+    const cJSON *places = cJSON_GetObjectItemCaseSensitive(msg, "widgets");
+    if (!cJSON_IsArray(places)) {
+        LV_LOG_WARN("ignoring a layout without widgets");
+        return;
+    }
+    if (cJSON_Compare(places, layout, true)) {
+        return; // the helper resends it when it reconnects
+    }
+    cJSON_Delete(layout);
+    layout = cJSON_Duplicate(places, true);
+
+    drop_touches();
+    for (size_t i = 0; i < WIDGET_COUNT; i++) {
+        lv_obj_set_hidden(roots[i], true);
+    }
+    const cJSON *place;
+    cJSON_ArrayForEach(place, layout)
+    {
+        show_widget(place);
+    }
+}
 
 /* --- Messages in and out ----------------------------------------------------------------- */
 
 static void mark_alive(void)
 {
     last_msg_tick = lv_tick_get();
-    lv_subject_set_int(s_connected, 1);
+    lv_subject_set_int(s_ready, layout != NULL);
 }
 
 void ui_on_message(const cJSON *msg)
 {
-    mark_alive();
     const char *topic = ui_json_str(msg, "topic", "");
+    if (strcmp(topic, "layout") == 0) {
+        on_layout(msg);
+    }
+    mark_alive();
     backdrop_on_message(topic, msg);
     for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        if (layout[i].widget->on_message) {
-            layout[i].widget->on_message(topic, msg);
+        if (widgets[i].widget->on_message) {
+            widgets[i].widget->on_message(topic, msg);
         }
     }
 }
@@ -63,8 +140,8 @@ void ui_on_blob(const cJSON *header, const uint8_t *data, size_t len)
     const char *topic = ui_json_str(header, "topic", "");
     backdrop_on_blob(topic, header, data, len);
     for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        if (layout[i].widget->on_blob) {
-            layout[i].widget->on_blob(topic, header, data, len);
+        if (widgets[i].widget->on_blob) {
+            widgets[i].widget->on_blob(topic, header, data, len);
         }
     }
 }
@@ -99,8 +176,8 @@ bool ui_json_bool(const cJSON *obj, const char *key, bool fallback)
 
 static void staleness_cb(lv_timer_t *t)
 {
-    if (lv_subject_get_int(s_connected) && lv_tick_elaps(last_msg_tick) > STALE_MS) {
-        lv_subject_set_int(s_connected, 0);
+    if (lv_subject_get_int(s_ready) && lv_tick_elaps(last_msg_tick) > STALE_MS) {
+        lv_subject_set_int(s_ready, 0);
     }
 }
 
@@ -108,7 +185,7 @@ static void build_waiting_screen(lv_obj_t *scr)
 {
     lv_obj_t *waiting = theme_column(scr, LV_FLEX_ALIGN_CENTER);
     theme_set_background(waiting, THEME_BG);
-    lv_obj_bind_bool(waiting, s_connected, lv_obj_set_hidden);
+    lv_obj_bind_bool(waiting, s_ready, lv_obj_set_hidden);
 
     if (platform->logo) {
         lv_image_set_src(lv_image_create(waiting), platform->logo);
@@ -123,7 +200,7 @@ void ui_init(const ui_platform_t *p)
 {
     platform = p;
     theme_init();
-    s_connected = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    s_ready = lv_subject_create(LV_SUBJECT_TYPE_INT);
 
     lv_obj_t *scr = lv_screen_active();
     lv_obj_set_scrollable(scr, false);
@@ -131,8 +208,9 @@ void ui_init(const ui_platform_t *p)
 
     backdrop_create(theme_box(scr, 0, 0, 720, 720)); // first, so it's behind the widgets
     for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        layout[i].widget->create(
-            theme_box(scr, layout[i].x, layout[i].y, layout[i].w, layout[i].h));
+        roots[i] = theme_box(scr, 0, 0, widgets[i].w, widgets[i].h);
+        lv_obj_set_hidden(roots[i], true); // until it's in a layout
+        widgets[i].widget->create(roots[i]);
     }
 
     build_waiting_screen(scr); // last, so it covers the widgets

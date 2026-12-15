@@ -143,11 +143,16 @@ lv_obj_t *theme_cont(lv_obj_t *parent)
 lv_obj_t *theme_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h)
 {
     lv_obj_t *box = theme_cont(parent);
-    lv_obj_set_pos(box, x - THEME_ROOM, y - THEME_ROOM);
+    theme_box_set_pos(box, x, y);
     lv_obj_set_size(box, w + 2 * THEME_ROOM, h + 2 * THEME_ROOM);
     lv_obj_set_style_pad_all(box, THEME_ROOM, 0);
     lv_obj_set_clickable(box, false);
     return box;
+}
+
+void theme_box_set_pos(lv_obj_t *box, int32_t x, int32_t y)
+{
+    lv_obj_set_pos(box, x - THEME_ROOM, y - THEME_ROOM);
 }
 
 lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place)

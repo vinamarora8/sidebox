@@ -49,7 +49,7 @@ Each feature has two halves:
 | `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
 | `docs/` | Protocol spec |
-| `tools/check.sh` | Lint, format, simulator tests, firmware build |
+| `tools/check.sh` | Lint, format, helper and simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 | `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
@@ -122,7 +122,7 @@ uv run --project host sidebox-otg-update
 
 This sends the last build, so build first. It takes ~25 seconds: ~8 to send the firmware, a restart, and ~10 to check that it works. The command stops the background helper meanwhile, and starts it again at the end.
 
-**If the new firmware doesn't work**, the board goes back to the previous one, and the command says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the clock is sent during the check) aren't caught. The board can then usually still be updated.
+**If the new firmware doesn't work**, the board goes back to the previous one, and the command says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the layout and the clock are sent during the check) aren't caught. The board can then usually still be updated.
 
 ## The Mac helper
 
@@ -159,6 +159,24 @@ uv run --project host sidebox-host
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
+### Moving the widgets around
+
+Where the widgets go is in a file on the Mac, so moving one doesn't need new firmware. Start from a copy of the default layout:
+
+```bash
+cp host/sidebox_host/default_layout.json ~/Library/Application\ Support/sidebox/layout.json
+```
+
+Then edit the copy. The board follows as soon as you save it.
+
+- `x` and `y` are a widget's top left corner, in board pixels. The screen is 720x720.
+- Leave a widget out to hide it.
+- Keep `w` and `h` as they are, since every widget has only one size for now.
+- If there's a mistake in the file (bad JSON, widgets that overlap or go off the screen), the board keeps the last good layout, and `host/login-item.sh logs` says what's wrong.
+- Delete the file to go back to the default.
+
+`sim/layouts/flipped.json` is an example with everything somewhere else. See [`layout`](docs/protocol.md#layout) for the details.
+
 ## Simulator
 
 The simulator runs the board's UI in a 720x720 window, fed by a fake helper, so UI work doesn't need a flash cycle:
@@ -177,6 +195,8 @@ sim/build/sidebox-sim --time 2026-12-14T09:59:59 --wait 550 --screenshot out.png
 # ^ start the clock at this time, let 550ms pass: catches 9:59 turning into 10:00
 sim/build/sidebox-sim --drag 80,400,80,267,1000 --screenshot out.png
 # ^ drag the volume rail up over 1s (optional: hold still for that many ms, then UP_MS as in --touch)
+sim/build/sidebox-sim --layout sim/layouts/flipped.json --tap 416,368 --screenshot out.png
+# ^ move the widgets around (any layout file), then tap: play/pause is somewhere else now
 ```
 
 The first configure downloads LVGL into `~/Library/Caches/sidebox`, which all worktrees share; rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.
@@ -204,7 +224,7 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 ## Development
 
 - Every change goes through a branch and a PR.
-- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python code, checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~20 seconds.
+- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python code and tests the helper, checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~40 seconds.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
 ## Changing the logo

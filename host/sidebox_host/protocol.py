@@ -8,6 +8,7 @@ JSON = 0x01  # payload: JSON object
 BLOB = 0x02  # payload: hdr_len:u32le, JSON header, binary data
 
 _HEADER = struct.Struct("<2sBI")  # magic, type, len
+HEADER_LEN = _HEADER.size
 MAX_JSON_LEN = 4096
 
 

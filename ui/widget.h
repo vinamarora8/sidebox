@@ -12,8 +12,11 @@
 typedef struct {
     const char *name;
 
-    // Build the widget inside `root`: a theme_box() owned by the shell, placed and sized by
-    // `layout` in ui.c. The widget's top left corner is (0, 0), wherever on the screen that is.
+    // Build the widget inside `root`: a theme_box() owned by the shell, with the size it has in
+    // ui.c. The widget's top left corner is (0, 0), wherever on the screen that is.
+    //
+    // The shell moves, hides and shows `root` when the Mac says so, also in the middle of a touch.
+    // That touch then ends with LV_EVENT_INDEV_RESET: no LV_EVENT_RELEASED, no LV_EVENT_CLICKED.
     void (*create)(lv_obj_t *root);
 
     // A message from the Mac. Every widget sees every topic and ignores the ones it doesn't use.
