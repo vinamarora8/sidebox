@@ -91,12 +91,6 @@ function renderVolume() {
   screen.classList.toggle('silent', heard === 0);
   screen.classList.toggle('loud', heard >= 50);
   $('rail-fill').style.height = `${state.volume}%`;
-
-  // The readout sits beside the top of the fill, but never leaves the rail's height
-  const rail = $('rail'), readout = $('vol-readout');
-  const fillTop = rail.offsetTop + rail.offsetHeight * (1 - state.volume / 100);
-  readout.textContent = Math.round(state.volume);
-  readout.style.top = `${clamp(fillTop - readout.offsetHeight / 2, rail.offsetTop, rail.offsetTop + rail.offsetHeight - readout.offsetHeight)}px`;
 }
 
 function renderUsage() {
