@@ -52,7 +52,7 @@
 /*
  *   x:  24 .. 136 | 164 .............. 416 | 444 .............. 696           (720 wide)
  *       volume      clock tile               Claude tile                      y  24..206
- *       rail        album art                title, artist                    y 234..486
+ *       rail        album art (to y 486)     title, artist                    y 238..365
  *       (y 24..556)                          prev  play/pause  next           y 390..486
  *                   seek bar across both columns                              y 518..524
  *                   times                                                     y 532..552
@@ -100,7 +100,9 @@
 /* Player */
 .art { left: 164px; top: 234px; width: 252px; height: 252px; overflow: hidden; }
 .art-img { position: absolute; inset: 0; }
-.track { left: 444px; top: 226px; width: 252px; height: 127px; } /* 8px above the art, so the capitals are level with its top edge */
+/* The title always starts at the same height, with one line or two: its capitals are 12px below the
+ * art's top edge (they sit 8px inside the box). */
+.track { left: 444px; top: 238px; width: 252px; height: 127px; }
 /* 2 lines at most, and a longer title ends in "...". A word wider than the column breaks. */
 .track-title { line-height: 1.08; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; text-wrap: balance; }
 .track-artist { line-height: 1.3; margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -108,9 +110,10 @@
 .seek-fill { height: 6px; } /* width = position / duration, set by app.js */
 .times { left: 164px; top: 532px; width: 532px; line-height: 20px; display: flex; justify-content: space-between; }
 
-/* Transport: under the title, on the art's bottom edge. play/pause 96px at x 522..618, y 390..486;
- * prev and next 76px at x 444..520 and 620..696, y 400..476 */
-.transport { left: 444px; top: 390px; width: 252px; height: 96px; display: flex; align-items: center; justify-content: space-between; }
+/* Transport: on the art's bottom edge, centered between the art and the seek bar's right end (x 416..696).
+ * play/pause 96px at x 508..604, y 390..486; prev and next 76px at x 418..494 and 618..694, y 400..476.
+ * Held, prev and next grow 2px past both ends, so prev just covers the art's edge. */
+.transport { left: 418px; top: 390px; width: 276px; height: 96px; display: flex; align-items: center; justify-content: space-between; }
 .skip { width: 76px; height: 76px; }
 .play { position: relative; width: 96px; height: 96px; }
 .play svg { position: absolute; left: 32.25px; top: 30px; } /* centered on the glyph box, as an LVGL label is */
