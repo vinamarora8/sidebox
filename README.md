@@ -135,6 +135,24 @@ The first configure downloads LVGL into `~/Library/Caches/sidebox`, which all wo
 
 **Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (LVGL's color format and refresh period), so a change to one of those goes in both.
 
+## Build caches
+
+All worktrees share two caches, so a new one doesn't start from scratch. Neither needs regular cleaning:
+
+- **Compiled files** (`ccache`), used by both builds. It deletes old files itself once it reaches its size limit (5GB by default).
+- **The simulator's LVGL and cJSON**, in `~/Library/Caches/sidebox/<name>-<version>`. Don't edit these: a change there ends up in every worktree's simulator. Old versions are never deleted (LVGL is ~300MB each), so remove them when you want the space.
+
+If something seems off:
+
+- **The simulator and the board behave differently, or only the simulator's build fails** (e.g. undefined symbols when linking): the shared LVGL may have been edited, or be missing files. The board has its own copy, in `firmware/managed_components/`. `git -C ~/Library/Caches/sidebox/lvgl-v<version> status` should show no changes. If it does, delete `~/Library/Caches/sidebox`: the next configure downloads it again.
+- **The build can't find `ccache`:** it was uninstalled after the build folder was made. Delete `sim/build` and `firmware/build`.
+
+To reset both caches, run this while nothing is building. It also clears `ccache` for your other projects:
+
+```bash
+rm -rf ~/Library/Caches/sidebox && ccache -C
+```
+
 ## Development
 
 - Every change goes through a branch and a PR.
