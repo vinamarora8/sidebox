@@ -48,6 +48,7 @@ Where the widgets go. It's the first thing the helper sends when it connects, an
 | `claude` | | 252x182 |
 | `player` | | 532x322 |
 | `macro` | `mic`, `awake`, `screenshot` or `lock` | 112x112 |
+| `github` | | 112x112 |
 
 What the board does with it:
 
@@ -145,6 +146,18 @@ The macros that have an on and an off. Sent on every change and at least once a 
 - `awake`: true while the helper keeps the Mac from sleeping and turning off its screen. It's false again when the helper restarts.
 - `null` when the Mac can't turn it on and off: `mic` without a microphone, or with one that can't be muted. The button then does nothing.
 
+### `github.notifications`
+
+What's in the GitHub inbox. Sent on every change. The helper asks GitHub once a minute, so it can be that far behind.
+
+```json
+{"topic": "github.notifications", "unread": 2, "read": 6}
+```
+
+- `unread`: how many are unread.
+- `read`: how many are read, but not done.
+- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). The board shows no badge then, like for 0.
+
 ## Actions (board → Mac)
 
 | Action | Params | Effect |
@@ -156,6 +169,7 @@ The macros that have an on and an off. Sent on every change and at least once a 
 | `volume.mute` | `muted`: bool | Mute or unmute the output |
 | `macro.run` | `id`: `"mic"` or `"awake"`. `on`: bool | Mute or unmute the microphone, or keep the Mac awake or let it sleep again |
 | `macro.run` | `id`: `"screenshot"` or `"lock"` | Open the screenshot toolbar (like Cmd-Shift-5), or lock the screen |
+| `github.open` | | Open the GitHub notifications page in the browser |
 
 While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release.
 

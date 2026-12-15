@@ -55,12 +55,14 @@ SIM=sim/build/sidebox-sim
 
 step "Simulator: scenes -> sim/build/screens/"
 mkdir -p sim/build/screens
-for scene in playing paused long idle waiting fonts muted no_volume macros_on; do
+for scene in playing paused long idle waiting fonts muted no_volume macros_on inbox_full inbox_empty; do
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done
 $SIM --touch 556,438,200,0 --screenshot sim/build/screens/pressed.png >/dev/null
 echo "  pressed (play/pause held down)"
+$SIM --touch 640,640,200,0 --screenshot sim/build/screens/github_pressed.png >/dev/null
+echo "  github_pressed (the badges grow along with the button)"
 $SIM --time 2026-12-14T15:34:59 --wait 550 --screenshot sim/build/screens/minute.png >/dev/null
 echo "  minute (3:34 -> 3:35, only the last digit is rolling in)"
 $SIM --time 2026-12-14T09:59:59 --wait 550 --screenshot sim/build/screens/hour.png >/dev/null
@@ -160,12 +162,17 @@ expect "microphone again, right away" 'macro.run id="mic" on=true macro.run id="
 expect "microphone and keep awake, already on" \
     'macro.run id="mic" on=false macro.run id="awake" on=false' \
     --scene macros_on --tap 220,640 --tap 360,640
-expect "screenshot and lock" 'macro.run id="screenshot" macro.run id="lock"' \
-    --tap 500,640 --tap 640,640
+expect "screenshot" 'macro.run id="screenshot"' --tap 500,640
 expect "no microphone: its button does nothing" 'macro.run id="awake" on=true' \
     --scene no_mic --tap 220,640 --tap 360,640
-expect "macros work with nothing playing" 'macro.run id="lock"' --scene idle --tap 640,640
-expect "drag from one macro to the next" "" --swipe 500,640,640,640
+expect "macros work with nothing playing" 'macro.run id="screenshot"' --scene idle --tap 500,640
+expect "drag from one macro to the next" "" --swipe 360,640,500,640
+
+# GitHub
+expect "GitHub button" "github.open" --tap 640,640
+expect "tap on a badge" "github.open github.open" --tap 678,602 --tap 678,678
+expect "GitHub button with no badges" "github.open" --scene inbox_empty --tap 640,640
+expect "drag off the GitHub button cancels" "" --swipe 640,640,640,540
 
 # Layouts. What the widgets do may not depend on where they are
 DEFAULT="--layout host/sidebox_host/default_layout.json"
@@ -177,8 +184,9 @@ expect "flipped: tap and swipe on art" "spotify.play_pause spotify.next" \
 expect "flipped: volume" "volume.set level=87 volume.mute muted=true" \
     $FLIPPED --drag 640,500,640,367,0 --tap 640,80
 expect "flipped: macros" \
-    'macro.run id="mic" on=true macro.run id="awake" on=true macro.run id="screenshot" macro.run id="lock"' \
-    $FLIPPED --tap 500,80 --tap 360,80 --tap 220,80 --tap 80,80
+    'macro.run id="mic" on=true macro.run id="awake" on=true macro.run id="screenshot"' \
+    $FLIPPED --tap 500,80 --tap 360,80 --tap 220,80
+expect "flipped: GitHub" "github.open" $FLIPPED --tap 80,80
 expect "flipped and back" "spotify.play_pause" \
     $FLIPPED --wait 100 $DEFAULT --tap 556,438
 

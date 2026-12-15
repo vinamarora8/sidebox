@@ -33,10 +33,12 @@
   --track: rgba(255, 255, 255, 0.16);     /* the unfilled part of a bar */
   --rail: rgba(255, 255, 255, 0.13);      /* the unfilled part of the volume rail, glass buttons */
   --muted-fill: rgba(255, 255, 255, 0.3); /* volume fill while muted */
-  --on-white: #0b0c10;                    /* icons on a white button */
+  --on-white: #0b0c10;                    /* icons and text on white, or on another light color */
   --session: #e8956d;
   --weekly: #7aa7f0;
   --fable: #6cc9a4;
+  --unread: #e5484d;
+  --read: #f2c14e;
 
   /* Type. On the board every size and weight is its own bitmap font, so this is the whole
    * list: 20 regular, 24 regular, 40 semibold, and the clock digits at 120. */

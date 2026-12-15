@@ -12,7 +12,7 @@
 //       (y 24..556) player                                                    y 234..556
 //
 //   x:  24 .. 136 | 164 .. 276 | 304 .. 416 | 444 .. 556 | 584 .. 696
-//       mute        macro        macro        macro        macro              y 584..696
+//       mute        macro        macro        macro        github             y 584..696
 const LAYOUT = [
   { type: 'rail', x: 24, y: 24 },
   { type: 'mute', x: 24, y: 584 },
@@ -22,7 +22,7 @@ const LAYOUT = [
   { type: 'macro', id: 'mic', x: 164, y: 584 },
   { type: 'macro', id: 'awake', x: 304, y: 584 },
   { type: 'macro', id: 'screenshot', x: 444, y: 584 },
-  { type: 'macro', id: 'lock', x: 584, y: 584 },
+  { type: 'github', x: 584, y: 584 },
 ];
 
 const TICK_MS = 250; // how often the clock and seek bar are refreshed

@@ -8,7 +8,7 @@ A desk companion for the Mac.
 
 [Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Design](design/README.md) · [Protocol](docs/protocol.md)
 
-<img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player and macro buttons">
+<img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player, macro buttons and GitHub notifications">
 
 <sub>The current design, with sample data. Open [`design/index.html`](design/index.html) in a browser to try it.</sub>
 
@@ -16,7 +16,7 @@ A desk companion for the Mac.
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
-Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom four macro buttons: mute the microphone, keep the Mac awake, screenshot and lock.
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom three macro buttons: mute the microphone, keep the Mac awake and screenshot. The last button shows your GitHub notifications, unread (red) and read but not done (yellow), and opens them in the browser.
 
 ## Quick start
 
@@ -155,7 +155,9 @@ uv run --project host sidebox-host
 - **Microphone:** mutes the Mac's default input device. The button follows changes made on the Mac.
 - **Keep awake:** while it's on, the Mac doesn't go to sleep or turn off its screen by itself. Closing the lid still puts it to sleep. It turns off when the helper restarts.
 - **Screenshot:** opens the screenshot toolbar, like Cmd-Shift-5.
-- **Lock:** locks the screen.
+- **Lock:** locks the screen. It's not in the default layout: to use it, put it in your own (see [the layout file](docs/protocol.md#layout)).
+
+**GitHub:** the helper asks GitHub for your notification counts once a minute, through its command line tool. It needs `gh` (`brew install gh`), logged in with `gh auth login`. The helper never sees your credentials.
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 

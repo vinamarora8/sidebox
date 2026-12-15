@@ -9,7 +9,7 @@
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
 // no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic,
-// no_layout (the Mac sends everything but the layout)
+// no_layout (the Mac sends everything but the layout), inbox_full, inbox_empty (GitHub's)
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
 // uv run --project host tools/make-backdrops.py cover.png backdrop.png
@@ -110,6 +110,8 @@ typedef struct {
     bool macros_on;   // the microphone is muted and the Mac is kept awake
     bool no_mic;      // the Mac has no microphone that can be muted
     bool no_layout;
+    bool inbox_full; // more GitHub notifications than a badge can show
+    bool inbox_empty;
 } scene_t;
 
 static const scene_t scenes[] = {
@@ -126,6 +128,8 @@ static const scene_t scenes[] = {
     { "macros_on", true, &tracks[0], .playing = true, .position_ms = 84000, .macros_on = true },
     { "no_mic", true, &tracks[0], .playing = true, .position_ms = 84000, .no_mic = true },
     { "no_layout", true, &tracks[0], .playing = true, .position_ms = 84000, .no_layout = true },
+    { "inbox_full", true, &tracks[0], .playing = true, .position_ms = 84000, .inbox_full = true },
+    { "inbox_empty", true, &tracks[0], .playing = true, .position_ms = 84000, .inbox_empty = true },
 };
 
 static bool simulated_time;
@@ -468,6 +472,15 @@ static void send_macro_state(void)
     deliver(msg);
 }
 
+static void send_github_notifications(int unread, int read)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "github.notifications");
+    cJSON_AddNumberToObject(msg, "unread", unread);
+    cJSON_AddNumberToObject(msg, "read", read);
+    deliver(msg);
+}
+
 // Prints `action: NAME key=value ...`
 static void print_action(const char *action, const cJSON *msg)
 {
@@ -524,6 +537,9 @@ static void on_action(const cJSON *msg)
     if (strcmp(action, "macro.run") == 0) {
         on_macro_action(msg);
         return;
+    }
+    if (strcmp(action, "github.open") == 0) {
+        return; // it only opens a web page
     }
 
     pos_base = fake_position();
@@ -750,6 +766,13 @@ int main(int argc, char **argv)
         send_spotify();
         send_volume_state();
         send_macro_state();
+        if (scene->inbox_full) {
+            send_github_notifications(128, 42);
+        } else if (scene->inbox_empty) {
+            send_github_notifications(0, 0);
+        } else {
+            send_github_notifications(2, 6); // NOTIFICATIONS in design/widgets/github.js
+        }
     }
 
     uint32_t last_beat = now_ms();

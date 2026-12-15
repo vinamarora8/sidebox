@@ -34,6 +34,7 @@ static const struct {
     { "macro", "awake", &macro_awake_widget, 112, 112 },
     { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
     { "macro", "lock", &macro_lock_widget, 112, 112 },
+    { "github", "", &github_widget, 112, 112 },
     // clang-format on
 };
 #define WIDGET_COUNT (sizeof(widgets) / sizeof(widgets[0]))

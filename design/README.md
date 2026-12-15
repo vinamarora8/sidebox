@@ -8,14 +8,14 @@ The sidebox screen as a working web page. This directory is the source of truth 
 open design/index.html
 ```
 
-There is no build step and no server. The page runs on sample data: three made-up tracks, made-up Claude usage, and the real time. Under the screen it lists the actions the board would send for each touch.
+There is no build step and no server. The page runs on sample data: three made-up tracks, made-up Claude usage and GitHub notifications, and the real time. Under the screen it lists the actions the board would send for each touch.
 
 ## Files
 
 - **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
 - **`index.html`, `app.js`:** the page. Where each widget goes (`LAYOUT`), and the list of actions under the screen.
-- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport and macro icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
+- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport, macro and GitHub icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
 ## Using a widget somewhere else
 
@@ -60,7 +60,7 @@ There can be any number of the same widget, each with its own state. The comment
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
-- The transport and macro icons and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The macro icons have no name in LVGL, so theirs are in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
+- The transport and macro icons, the GitHub mark and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The macro icons have no name in LVGL, so theirs are in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
 - The speaker is drawn for this design. `tools/make-images.py` converts it from `widgets/volume.js`, one image per path, into `ui/images/`.
 
 **Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `theme.css`, so a change there has to be copied over. The simulator shows the same image for these three tracks.
@@ -79,4 +79,4 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 
 The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` started as board F on 2026-12-14. From then on, changes are made in this directory.
 
-On 2026-12-15 the transport moved next to the art, which freed the bottom row for macros. The rail and the buttons got bigger.
+On 2026-12-15 the transport moved next to the art, which freed the bottom row for macros. The rail and the buttons got bigger. Later that day GitHub notifications took the place of the lock button, which is still there as a widget.

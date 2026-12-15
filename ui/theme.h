@@ -8,10 +8,12 @@
 // Colors (0xRRGGBB)
 #define THEME_SCREEN   0x07080b // behind everything
 #define THEME_TEXT     0xffffff
-#define THEME_ON_WHITE 0x0b0c10 // icons and text on a white button
+#define THEME_ON_WHITE 0x0b0c10 // icons and text on white, or on another light color
 #define THEME_SESSION  0xe8956d
 #define THEME_WEEKLY   0x7aa7f0
 #define THEME_FABLE    0x6cc9a4
+#define THEME_UNREAD   0xe5484d
+#define THEME_READ     0xf2c14e
 // The others are white at some opacity. Not pre-mixed, because what's behind them varies.
 #define THEME_OPA(alpha)     ((lv_opa_t)((alpha) * 255 + 0.5f))
 #define THEME_OPA_TEXT_DIM   THEME_OPA(0.68f) // labels, artist, date, times
@@ -52,13 +54,14 @@ LV_FONT_DECLARE(font_icons_48)
 LV_FONT_DECLARE(font_icons_46)
 LV_FONT_DECLARE(font_icons_36)
 #define THEME_FONT_XL       (&font_icons_48)
-#define THEME_FONT_ICONS_46 (&font_icons_46) // macros
+#define THEME_FONT_ICONS_46 (&font_icons_46) // macros, GitHub
 #define THEME_FONT_L        (&font_icons_36)
 // Icons that LVGL has no name for, as UTF-8
 #define THEME_SYMBOL_MIC_SLASH "\xEF\x84\xB1" // U+F131
 #define THEME_SYMBOL_COFFEE    "\xEF\x83\xB4" // U+F0F4
 #define THEME_SYMBOL_CROP      "\xEF\x95\xA5" // U+F565
 #define THEME_SYMBOL_LOCK      "\xEF\x80\xA3" // U+F023
+#define THEME_SYMBOL_GITHUB    "\xEF\x82\x9B" // U+F09B
 
 // Text styles (font + color only, so widgets can add their own layout styles on top)
 extern lv_style_t theme_text_20;
