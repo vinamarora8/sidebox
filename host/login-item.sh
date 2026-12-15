@@ -25,6 +25,7 @@ LOG="$HOME/Library/Logs/sidebox-host.log"
 HOST_DIR=$(cd "$(dirname "$0")" && pwd)
 DOMAIN="gui/$(id -u)"
 SERVICE="$DOMAIN/$LABEL"
+STOP_TIMEOUT_S=10 # launchd kills a helper that doesn't quit within 5s
 
 write_agent() {
     local uv
@@ -80,6 +81,23 @@ login_items() {
     osascript -e "tell application \"System Events\" to $1" 2>/dev/null
 }
 
+loaded() { launchctl print "$SERVICE" >/dev/null 2>&1; }
+
+# Wait until the helper is gone: `bootout` returns while it's still quitting. Until then it can
+# hold the board's port, and `bootstrap` fails.
+stop_helper() {
+    launchctl bootout "$SERVICE" || return
+    local end=$((SECONDS + STOP_TIMEOUT_S))
+    while loaded; do
+        if ((SECONDS >= end)); then
+            echo "The helper is still quitting after ${STOP_TIMEOUT_S}s. Check it with:" \
+                "host/login-item.sh status" >&2
+            return 1
+        fi
+        sleep 0.05
+    done
+}
+
 install() {
     uv sync --project "$HOST_DIR" --quiet # so the first start doesn't have to
     write_agent
@@ -89,7 +107,7 @@ install() {
             >/dev/null || echo "Couldn't add the login item. Add '$APP' in System Settings >" \
             "General > Login Items yourself."
     fi
-    launchctl bootout "$SERVICE" 2>/dev/null || true
+    if loaded; then stop_helper; fi
     launchctl bootstrap "$DOMAIN" "$PLIST"
     echo "Installed and started. Logs: $LOG"
 }
@@ -102,7 +120,7 @@ uninstall() {
 }
 
 status() {
-    if ! launchctl print "$SERVICE" >/dev/null 2>&1; then
+    if ! loaded; then
         echo "Not running. Start it with: host/login-item.sh start (or install)"
         return
     fi
@@ -115,7 +133,7 @@ case "${1:-}" in
 install) install ;;
 uninstall) uninstall ;;
 start) launchctl bootstrap "$DOMAIN" "$PLIST" && echo "Started." ;;
-stop) launchctl bootout "$SERVICE" && echo "Stopped until the next login (or: start)." ;;
+stop) stop_helper && echo "Stopped until the next login (or: start)." ;;
 restart) launchctl kickstart -k "$SERVICE" && echo "Restarted." ;;
 status) status ;;
 logs) tail -n 50 -f "$LOG" ;;
