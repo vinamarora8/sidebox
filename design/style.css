@@ -40,8 +40,7 @@
   --font-clock: "Bebas Neue", sans-serif; /* only the characters 0-9 and ":" */
 
   /* Curves */
-  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);      /* overshoots a little: presses, pops */
-  --spring-soft: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --spring-soft: cubic-bezier(0.3, 1.6, 0.5, 1); /* overshoots a little: presses, pops */
   --out: cubic-bezier(0.2, 0.9, 0.3, 1);         /* fast start, soft landing: things arriving */
 }
 
@@ -163,9 +162,10 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
  * loops. Big images never move or scale, because the board is too slow for that: they fade
  * quickly or cut. */
 
-/* Buttons: shrink at once on touch-down, spring back on release or when the finger drags off */
-.btn { transition: transform 280ms var(--spring), background-color 200ms, color 200ms; }
-.btn.pressed { transform: scale(0.9); transition-duration: 60ms; }
+/* Buttons: grow while held, with the same motion as the volume rail, and spring back on release
+ * or when the finger drags off. At 1.1 the mute button gets as wide as the held rail (84px). */
+.btn { transition: transform 260ms var(--spring-soft), background-color 200ms, color 200ms; }
+.btn.pressed { transform: scale(1.1); transition-duration: 260ms, 60ms, 60ms; } /* colors are quicker on the way in */
 .skip.pressed { background-color: rgba(255, 255, 255, 0.14); }
 
 /* play/pause: the new icon pops in place. No rotation. */

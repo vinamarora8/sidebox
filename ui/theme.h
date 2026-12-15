@@ -75,16 +75,15 @@ lv_obj_t *theme_tile(lv_obj_t *parent);
 bool theme_finger_on(lv_event_t *e);
 
 // Round button showing `icon` (an LV_SYMBOL_*, the button's first child), or nothing yet if it's
-// NULL: for views that draw their own icon. Shrinks while pressed and springs back. Like on a
+// NULL: for views that draw their own icon. Grows while pressed and springs back. Like on a
 // phone, dragging off it cancels: LV_EVENT_CLICKED only arrives if the finger lifts on the button.
 // It's a white icon on nothing: add styles for a background or another icon color, also per state.
-// Changes to those colors are animated too. On the way back it grows ~1px past `size`: leave that
-// much room in the parent, which clips it.
+// Changes to those colors are animated too. Pressed, it reaches up to 6% of `size` past each
+// edge: leave that much room in the parent, which clips it.
 lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon);
 
 // Animation curves (lv_anim_path_cb_t)
-int32_t theme_path_spring(const lv_anim_t *a);      // overshoots a little: presses, pops
-int32_t theme_path_spring_soft(const lv_anim_t *a); // the same, a bit less
+int32_t theme_path_spring_soft(const lv_anim_t *a); // overshoots a little: presses, pops
 int32_t theme_path_out(const lv_anim_t *a);         // fast start, soft landing: things arriving
 int32_t theme_path_ease(const lv_anim_t *a);        // CSS `ease`: where the design names no curve
 

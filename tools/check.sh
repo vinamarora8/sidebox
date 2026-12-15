@@ -88,7 +88,7 @@ expect() {
     echo "  ok: $name"
 }
 expect "play/pause button" "spotify.play_pause" --tap 412,648
-expect "edge of a button, which shrinks away from the finger" "spotify.play_pause" --touch 457,648,200,240
+expect "edge of a button" "spotify.play_pause" --touch 457,648,200,240
 expect "second tap while the button springs back" "spotify.play_pause spotify.play_pause" \
     --touch 412,648,48,48 --touch 412,648,48,240
 expect "prev + next buttons" "spotify.prev spotify.next" --tap 276,648 --tap 548,648
