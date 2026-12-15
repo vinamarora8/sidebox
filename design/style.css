@@ -118,6 +118,7 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
 .screen { background-color: #07080b; } /* only shows if there is no art */
 .backdrop { background-size: cover; filter: blur(90px) brightness(0.4) saturate(1.2); }
 
+.btn { touch-action: none; }
 .rail-zone { touch-action: none; cursor: ns-resize; }
 .rail { display: block; border-radius: 38px; background: var(--rail); overflow: hidden; }
 .rail-fill { display: block; background-color: var(--text); }
@@ -158,10 +159,10 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
  * loops. Big images never move or scale, because the board is too slow for that: they fade
  * quickly or cut. */
 
-/* Buttons: shrink at once on touch-down, spring back on release */
+/* Buttons: shrink at once on touch-down, spring back on release or when the finger drags off */
 .btn { transition: transform 280ms var(--spring), background-color 200ms, color 200ms; }
-.btn:active { transform: scale(0.9); transition-duration: 60ms; }
-.skip:active { background-color: rgba(255, 255, 255, 0.14); }
+.btn.pressed { transform: scale(0.9); transition-duration: 60ms; }
+.skip.pressed { background-color: rgba(255, 255, 255, 0.14); }
 
 /* play/pause: the new icon pops in place. No rotation. */
 .play svg { transition: opacity 140ms, transform 280ms var(--spring-soft); }

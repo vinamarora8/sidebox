@@ -66,11 +66,15 @@ lv_obj_t *theme_label(lv_obj_t *parent, const lv_style_t *style, const char *tex
 // Rounded, see-through box for a widget (clock, usage). The padding is up to the view.
 lv_obj_t *theme_tile(lv_obj_t *parent);
 
+// Whether the finger is on the object that got this touch event, or close enough to count
+bool theme_finger_on(lv_event_t *e);
+
 // Round button showing `icon` (an LV_SYMBOL_*, the button's first child), or nothing yet if it's
-// NULL: for views that draw their own icon. Shrinks while pressed and springs back. It's a white
-// icon on nothing: add styles for a background or another icon color, also per state. Changes to
-// those colors are animated too. On the way back it grows ~1px past `size`: leave that much room in
-// the parent, which clips it.
+// NULL: for views that draw their own icon. Shrinks while pressed and springs back. Like on a
+// phone, dragging off it cancels: LV_EVENT_CLICKED only arrives if the finger lifts on the button.
+// It's a white icon on nothing: add styles for a background or another icon color, also per state.
+// Changes to those colors are animated too. On the way back it grows ~1px past `size`: leave that
+// much room in the parent, which clips it.
 lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon);
 
 // Animation curves (lv_anim_path_cb_t)

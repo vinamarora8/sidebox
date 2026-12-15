@@ -40,6 +40,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 
 **Touch.** `app.js` is the reference for behavior. A few things are easy to miss:
 
+- A button acts when the finger lifts, and only if it is still on the button (or within `SLOP_PX` of it). Dragging off cancels, dragging back presses it again.
 - The volume rail is a *relative* drag: the level moves by how far the finger moved, so a stray touch never jumps the volume.
 - Moving the level unmutes.
 - "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
