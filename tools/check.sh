@@ -54,6 +54,8 @@ for scene in playing paused long idle waiting; do
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done
+$SIM --touch 360,624,200,0 --screenshot sim/build/screens/pressed.png >/dev/null
+echo "  pressed (play/pause held down)"
 
 step "Simulator: touch tests"
 # expect "<name>" "<actions the UI should send, space separated>" <sim args...>
@@ -66,6 +68,9 @@ expect() {
     echo "  ok: $name"
 }
 expect "play/pause button" "spotify.play_pause" --tap 360,624
+expect "edge of a button, which shrinks away from the finger" "spotify.play_pause" --touch 405,624,200,240
+expect "second tap while the button springs back" "spotify.play_pause spotify.play_pause" \
+    --touch 360,624,48,48 --touch 360,624,48,240
 expect "prev + next buttons" "spotify.prev spotify.next" --tap 224,624 --tap 496,624
 expect "tap on art" "spotify.play_pause" --tap 360,216
 expect "swipe art left" "spotify.next" --swipe 500,216,220,216

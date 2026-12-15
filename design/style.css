@@ -103,6 +103,7 @@
 .skip { width: 80px; height: 80px; }
 .play { position: relative; width: 96px; height: 96px; }
 .play svg { position: absolute; left: 32.25px; top: 30px; } /* centered on the glyph box, as an LVGL label is */
+.play .icon-play { left: 36.25px; } /* 4px right: a triangle's weight is on its left, so centered it looks off */
 
 /* The art behind everything, blurred. It is bigger than the screen so its soft edges stay
  * out of view. On the board this is a finished image from the Mac (see README). */

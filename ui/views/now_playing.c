@@ -185,7 +185,7 @@ static void on_blob(const char *topic, const cJSON *header, const uint8_t *data,
 static lv_style_t st_title, st_artist, st_album, st_time;
 static lv_style_t st_art_card, st_placeholder, st_dimmed;
 static lv_style_t st_bar_track, st_bar_fill;
-static lv_style_t st_ctrl, st_ctrl_pressed, st_ctrl_main, st_ctrl_main_pressed;
+static lv_style_t st_skip_pressed, st_play;
 
 // A centered line of track info, `margin` below the previous one
 static void track_line_style(lv_style_t *st, int32_t margin, bool one_line, const lv_font_t *font)
@@ -197,18 +197,6 @@ static void track_line_style(lv_style_t *st, int32_t margin, bool one_line, cons
     if (one_line) { // needed for "..." truncation
         lv_style_set_height(st, lv_font_get_line_height(font));
     }
-}
-
-static void round_button_style(lv_style_t *st, int32_t size, uint32_t bg, lv_opa_t bg_opa,
-                               uint32_t icon)
-{
-    lv_style_init(st);
-    lv_style_set_size(st, size, size);
-    lv_style_set_radius(st, LV_RADIUS_CIRCLE);
-    lv_style_set_bg_color(st, lv_color_hex(bg));
-    lv_style_set_bg_opa(st, bg_opa);
-    lv_style_set_text_font(st, THEME_FONT_L);
-    lv_style_set_text_color(st, lv_color_hex(icon));
 }
 
 static void styles_init(void)
@@ -245,13 +233,12 @@ static void styles_init(void)
     lv_style_set_bg_opa(&st_bar_fill, LV_OPA_COVER);
     lv_style_set_radius(&st_bar_fill, 3);
 
-    // Playback controls: round icon buttons; play/pause is the big filled one
-    round_button_style(&st_ctrl, 80, 0xffffff, LV_OPA_TRANSP, THEME_TEXT);
-    lv_style_init(&st_ctrl_pressed);
-    lv_style_set_bg_opa(&st_ctrl_pressed, LV_OPA_20);
-    round_button_style(&st_ctrl_main, 96, 0xffffff, LV_OPA_COVER, THEME_BG);
-    lv_style_init(&st_ctrl_main_pressed);
-    lv_style_set_bg_color(&st_ctrl_main_pressed, lv_color_hex(THEME_TEXT_2));
+    lv_style_init(&st_skip_pressed);
+    lv_style_set_bg_opa(&st_skip_pressed, THEME_OPA(0.14f));
+
+    lv_style_init(&st_play); // the big filled one
+    lv_style_set_bg_opa(&st_play, LV_OPA_COVER);
+    lv_style_set_text_color(&st_play, lv_color_hex(THEME_ON_WHITE));
 }
 
 /* --- Widgets ----------------------------------------------------------------------------- */
@@ -264,6 +251,8 @@ static void set_shown(lv_obj_t *obj, bool shown)
 static void set_play_icon(lv_obj_t *label, bool playing)
 {
     lv_label_set_text(label, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    // A triangle's weight is on its left, so it looks off when its box is centered
+    lv_obj_set_style_translate_x(label, playing ? 0 : 4, 0);
 }
 
 static void play_pause(void)
@@ -282,19 +271,19 @@ static void skip_clicked_cb(lv_event_t *e)
     ui_send_action(lv_event_get_user_data(e), NULL);
 }
 
-static lv_obj_t *control_button(lv_obj_t *parent, const char *icon, lv_style_t *style,
-                                lv_style_t *pressed, lv_event_cb_t clicked_cb, const char *action)
+static void skip_button(lv_obj_t *parent, const char *icon, const char *action)
 {
-    lv_obj_t *btn = lv_button_create(parent);
-    lv_obj_remove_style_all(btn); // drop the theme's look, keep the button behavior
-    lv_obj_add_style(btn, style, 0);
-    lv_obj_add_style(btn, pressed, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, (void *)action);
+    lv_obj_t *btn = theme_button(parent, 80, icon);
+    lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(btn, skip_clicked_cb, LV_EVENT_CLICKED, (void *)action);
+}
 
-    lv_obj_t *label = lv_label_create(btn);
-    lv_label_set_text(label, icon);
-    lv_obj_center(label);
-    return btn;
+static void play_button(lv_obj_t *parent)
+{
+    lv_obj_t *btn = theme_button(parent, 96, LV_SYMBOL_PLAY);
+    lv_obj_add_style(btn, &st_play, 0);
+    lv_obj_add_event_cb(btn, play_pause_clicked_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_bind_bool(lv_obj_get_child(btn, 0), s_playing, set_play_icon);
 }
 
 // Album art: tap toggles play/pause, swipe left/right skips. LVGL can still send CLICKED at
@@ -390,18 +379,15 @@ static void build_controls(lv_obj_t *parent)
 {
     lv_obj_t *row = theme_cont(parent);
     lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_margin_top(row, 18, 0);
+    lv_obj_set_style_margin_top(row, 14, 0);
+    lv_obj_set_style_pad_all(row, 4, 0); // room for the buttons to spring back past their size
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 48, 0);
 
-    control_button(row, LV_SYMBOL_PREV, &st_ctrl, &st_ctrl_pressed, skip_clicked_cb,
-                   "spotify.prev");
-    lv_obj_t *play = control_button(row, LV_SYMBOL_PLAY, &st_ctrl_main, &st_ctrl_main_pressed,
-                                    play_pause_clicked_cb, NULL);
-    lv_obj_bind_bool(lv_obj_get_child(play, 0), s_playing, set_play_icon);
-    control_button(row, LV_SYMBOL_NEXT, &st_ctrl, &st_ctrl_pressed, skip_clicked_cb,
-                   "spotify.next");
+    skip_button(row, LV_SYMBOL_PREV, "spotify.prev");
+    play_button(row);
+    skip_button(row, LV_SYMBOL_NEXT, "spotify.next");
 }
 
 static void create(lv_obj_t *root)
