@@ -14,7 +14,8 @@
 
 // Numbers from design/style.css ("Layout" and "Look") and design/app.js
 #define ART_SIDE    280 // px; the helper sends art at this size
-#define TITLE_LINES 3   // at most; the rest of a longer title is cut off
+#define TRACK_W     260 // px; the title and artist column
+#define TITLE_LINES 3   // at most; a longer title ends in "..."
 #define TICK_MS     250 // how often the seek bar is refreshed
 #define SWIPE_PX    30  // a sideways drag on the art longer than this is a skip, not a tap
 // After a play/pause tap, keep showing our guess for this long: a spotify.state already on its
@@ -192,7 +193,6 @@ static void styles_init(void)
     // A line of text is as tall as its font in LVGL (40 and 24px), and as its line-height in the
     // design (43.2 and 31.2px). The spacing here makes up for that: the baselines match.
     lv_style_init(&st_title);
-    lv_style_set_width(&st_title, LV_PCT(100));
     lv_style_set_text_line_space(&st_title, 3);
 
     lv_style_init(&st_artist);
@@ -306,10 +306,55 @@ static void build_art(lv_obj_t *parent)
     lv_obj_bind_style(art, &st_art_paused, 0, s_playing, 0);
 }
 
+static lv_point_t title_size(lv_obj_t *title, const char *text, int32_t max_width)
+{
+    lv_point_t size;
+    lv_text_get_size(&size, text, lv_obj_get_style_text_font(title, 0),
+                     lv_obj_get_style_text_letter_space(title, 0),
+                     lv_obj_get_style_text_line_space(title, 0), max_width, LV_TEXT_FLAG_NONE);
+    return size;
+}
+
+static int32_t widest_word(lv_obj_t *title, const char *text)
+{
+    char words[TEXT_LEN]; // one per line
+    lv_strlcpy(words, text, sizeof(words));
+    for (char *c = words; *c; c++) {
+        if (*c == ' ') {
+            *c = '\n';
+        }
+    }
+    return title_size(title, words, LV_COORD_MAX).x;
+}
+
+// `text-wrap: balance`: make the title as narrow as it can be without needing another line or
+// breaking a word, so its lines come out about equally long. Like in a browser, a title that gets
+// cut off isn't balanced.
+static void balance_title_cb(lv_observer_t *observer, lv_subject_t *subject)
+{
+    lv_obj_t *title = lv_observer_get_target_obj(observer);
+    const char *text = lv_subject_get_string(subject);
+    int32_t width = TRACK_W;
+    const int32_t height = title_size(title, text, width).y;
+    const int32_t line = lv_font_get_line_height(THEME_FONT_40);
+    if (height < line * (TITLE_LINES + 1)) {
+        int32_t low = widest_word(title, text);
+        while (low < width) { // binary search
+            int32_t mid = (low + width) / 2;
+            if (title_size(title, text, mid).y > height) {
+                low = mid + 1;
+            } else {
+                width = mid;
+            }
+        }
+    }
+    lv_obj_set_width(title, width);
+}
+
 // Title and artist, resting on the art's bottom edge
 static void build_track(lv_obj_t *parent)
 {
-    lv_obj_t *track = place(theme_cont(parent), 436, 220, 260, ART_SIDE);
+    lv_obj_t *track = place(theme_cont(parent), 436, 220, TRACK_W, ART_SIDE);
     lv_obj_set_flex_flow(track, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(track, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_bottom(track, 2, 0); // the rest of the artist's line-height
@@ -317,7 +362,9 @@ static void build_track(lv_obj_t *parent)
     lv_obj_t *title = theme_label(track, &theme_text_40, "");
     lv_obj_add_style(title, &st_title, 0);
     lv_label_set_max_lines(title, TITLE_LINES);
+    lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_DOTS);
     lv_label_bind_text(title, s_title, NULL);
+    lv_subject_add_observer_obj(s_title, balance_title_cb, title, NULL);
 
     lv_obj_t *artist = theme_label(track, &theme_text_24_dim, "");
     lv_obj_add_style(artist, &st_artist, 0);
