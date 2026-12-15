@@ -4,7 +4,7 @@
 
 A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays (volume, Claude usage, time, ...).
 
-Right now it shows what's playing in Spotify (album art, title, artist, album and a progress bar), with touch controls for play/pause and skipping tracks.
+Right now it shows what's playing in Spotify (album art, title, artist, album and a progress bar), with touch controls for play/pause and skipping tracks. A volume slider and mute button for the Mac's output sit down the left edge.
 
 ## Quick start
 
@@ -108,11 +108,13 @@ The simulator runs the board's UI in a 720x720 window, fed by a fake helper, so 
 
 ```bash
 cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
-sim/build/sidebox-sim --scene paused                       # playing, paused, long, idle, waiting
+sim/build/sidebox-sim --scene paused                       # see `sidebox-sim --help` for scenes
 sim/build/sidebox-sim --art cover.png                      # any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
-sim/build/sidebox-sim --swipe 500,216,220,216 --tap 360,624 --screenshot out.png
+sim/build/sidebox-sim --swipe 548,216,268,216 --tap 408,624 --screenshot out.png
 # ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
+sim/build/sidebox-sim --drag 48,500,48,100,1000 --screenshot out.png
+# ^ drag the volume slider up over 1s (optional 6th number: hold still for that many ms)
 ```
 
 The first configure downloads LVGL (~1 minute); rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.

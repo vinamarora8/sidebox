@@ -50,30 +50,50 @@ SIM=sim/build/sidebox-sim
 
 step "Simulator: scenes -> sim/build/screens/"
 mkdir -p sim/build/screens
-for scene in playing paused long idle waiting; do
+for scene in playing paused long idle waiting muted no_volume; do
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done
 
 step "Simulator: touch tests"
-# expect "<name>" "<actions the UI should send, space separated>" <sim args...>
+# The actions the UI sends during a simulator run, space separated
+actions() {
+    $SIM "$@" --screenshot sim/build/screens/touch.png | sed -n 's/^action: //p' | xargs
+}
+# expect "<name>" "<actions the UI should send>" <sim args...>
 expect() {
     local name=$1 want=$2
     shift 2
     local got
-    got=$($SIM "$@" --screenshot sim/build/screens/touch.png | sed -n 's/^action: //p' | xargs)
+    got=$(actions "$@")
     [[ "$got" == "$want" ]] || fail "$name: expected [$want], got [$got]"
     echo "  ok: $name"
 }
-expect "play/pause button" "spotify.play_pause" --tap 360,624
-expect "prev + next buttons" "spotify.prev spotify.next" --tap 224,624 --tap 496,624
-expect "tap on art" "spotify.play_pause" --tap 360,216
-expect "swipe art left" "spotify.next" --swipe 500,216,220,216
-expect "swipe art right" "spotify.prev" --swipe 220,216,500,216
-expect "small wobble on art is a tap" "spotify.play_pause" --swipe 360,216,375,220
-expect "tap on title does nothing" "" --tap 360,436
-expect "nothing playing: no controls" "" --scene idle --tap 360,624
-expect "helper not running: no controls" "" --scene waiting --tap 360,624
+# Now playing, right of the rail: art centered at 408,216, controls at y=624
+expect "play/pause button" "spotify.play_pause" --tap 408,624
+expect "prev + next buttons" "spotify.prev spotify.next" --tap 272,624 --tap 544,624
+expect "tap on art" "spotify.play_pause" --tap 408,216
+expect "swipe art left" "spotify.next" --swipe 548,216,268,216
+expect "swipe art right" "spotify.prev" --swipe 268,216,548,216
+expect "small wobble on art is a tap" "spotify.play_pause" --swipe 408,216,423,220
+expect "tap on title does nothing" "" --tap 408,436
+expect "nothing playing: no controls" "" --scene idle --tap 408,624
+expect "helper not running: no controls" "" --scene waiting --tap 408,624
+
+# Volume, in the rail at x=48: slider from y=36 (100) down to y=564 (0), mute button at y=624
+expect "tap on volume slider" "volume.set level=50" --tap 48,300
+expect "mute button" "volume.mute muted=true" --tap 48,624
+expect "muted: mute button unmutes" "volume.mute muted=false" --scene muted --tap 48,624
+expect "volume changes on the Mac don't move a held slider" "volume.set level=69" \
+    --scene volume_keys --drag 48,300,48,200,0,1000
+expect "no volume control: no volume controls" "" --scene no_volume --tap 48,300 --tap 48,624
+expect "helper not running: no volume controls" "" --scene waiting --tap 48,300
+# A slow drag (1s, ~60 touch samples) is throttled to ~10 volume.set, ending where it let go
+got=$(actions --drag 48,540,48,20,1000)
+n=$(grep -o volume.set <<<"$got" | wc -l | xargs)
+[[ "$got" == *"volume.set level=100" ]] && ((n >= 5 && n <= 14)) ||
+    fail "slow volume drag: expected ~10 volume.set ending with level=100, got [$got]"
+echo "  ok: slow volume drag is throttled ($n updates)"
 
 step "Firmware: build"
 if ! command -v idf.py >/dev/null; then

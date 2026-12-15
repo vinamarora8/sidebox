@@ -14,9 +14,10 @@ import urllib.request
 from collections import OrderedDict
 
 import numpy as np
-from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
+from Foundation import NSDistributedNotificationCenter, NSObject
 from PIL import Image
 
+from sidebox_host.applescript import compile_script
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 from sidebox_host.text import board_text
@@ -58,14 +59,6 @@ COMMANDS = {
 }
 
 
-def _compile(source: str) -> NSAppleScript:
-    script = NSAppleScript.alloc().initWithSource_(source)
-    ok, err = script.compileAndReturnError_(None)
-    if not ok:
-        raise RuntimeError(f"AppleScript failed to compile: {err}")
-    return script
-
-
 # Set by Spotify's distributed notification. A module global, because the observer is an
 # Objective-C object.
 _changed = False
@@ -93,10 +86,10 @@ class Spotify(Provider):
     name = "spotify"
 
     def __init__(self) -> None:
-        self.read_script = _compile(READ_SCRIPT)
+        self.read_script = compile_script(READ_SCRIPT)
         # `if ... is running` so a command never launches Spotify
         self.commands = {
-            action: _compile(
+            action: compile_script(
                 f'if application "Spotify" is running then\n'
                 f'tell application "Spotify"\n{body}\nend tell\nend if'
             )

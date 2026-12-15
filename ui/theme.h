@@ -28,6 +28,10 @@ extern lv_style_t theme_text_subtitle; // M, secondary
 extern lv_style_t theme_text_caption;  // S, tertiary
 extern lv_style_t theme_text_hint;     // S, hint
 
+// Round icon button (e.g. next track, mute): just the icon, highlighted while pressed
+extern lv_style_t theme_icon_button;
+extern lv_style_t theme_icon_button_pressed;
+
 void theme_init(void);
 
 // Invisible, non-scrollable container: no background, border or padding
@@ -37,6 +41,11 @@ lv_obj_t *theme_cont(lv_obj_t *parent);
 lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place);
 
 lv_obj_t *theme_label(lv_obj_t *parent, const lv_style_t *style, const char *text);
+
+// A button showing `icon` (an LV_SYMBOL_*), with `style` and `pressed` instead of LVGL's look.
+// The icon label is the button's first child.
+lv_obj_t *theme_button(lv_obj_t *parent, const char *icon, const lv_style_t *style,
+                       const lv_style_t *pressed);
 
 // The standard screen background: a vertical gradient from `top` (0xRRGGBB) to THEME_BG_BOTTOM
 void theme_set_background(lv_obj_t *obj, uint32_t top);

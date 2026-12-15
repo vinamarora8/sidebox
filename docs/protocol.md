@@ -58,6 +58,17 @@ Sent when the album art changes.
 - Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the view expects (`ART_SIDE` in `ui/views/now_playing.c`).
 - `tint`: `0xRRGGBB` background color derived from the art.
 
+### `volume.state`
+
+The Mac's output volume. Sent on every change and at least once a second. The helper polls it every 100ms, so changes made on the Mac (volume keys, menu bar) show up right away.
+
+```json
+{"topic": "volume.state", "available": true, "level": 44, "muted": false}
+```
+
+- `available`: false when the output device has no volume control (e.g. some HDMI and USB outputs); then the other fields are absent.
+- `level`: 0..100.
+
 ## Actions (board → Mac)
 
 | Action | Params | Effect |
@@ -65,3 +76,7 @@ Sent when the album art changes.
 | `spotify.play_pause` | | Toggle playback in Spotify |
 | `spotify.next` | | Next track |
 | `spotify.prev` | | Restart the track, or go to the previous one in its first 3s |
+| `volume.set` | `level`: 0..100 | Set the output volume, and unmute (like the menu bar slider) |
+| `volume.mute` | `muted`: bool | Mute or unmute the output |
+
+While the volume slider is dragged, the board sends at most ~10 `volume.set` a second, and the final value on release.

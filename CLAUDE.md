@@ -1,12 +1,13 @@
 # sidebox: notes for Claude
 
-A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. Today it shows Spotify's now playing with touch controls. It's growing into a macropad plus small displays (volume slider, Claude plan usage, date/time, ...), possibly as several swipeable views or one dashboard. Features are designed as we go, so expect requests the current structure didn't anticipate.
+A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. Today it shows Spotify's now playing with touch controls, plus a volume slider for the Mac. It's growing into a macropad plus small displays (volume slider, Claude plan usage, date/time, ...), possibly as several swipeable views or one dashboard. Features are designed as we go, so expect requests the current structure didn't anticipate.
 
 ## Architecture
 
 ```
 ui/               All UI. Plain LVGL, no platform code: builds for the board and sim/.
-  ui.c              Shell: hosts views, routes messages, "waiting for the Mac" screen
+  ui.c              Shell: hosts views (main area + an always-visible rail on the left), routes
+                    messages, "waiting for the Mac" screen
   theme.c/.h        Shared colors, fonts, text styles, layout helpers
   view.h            The view interface (create, on_message, on_blob, ui_send_action)
   views/<feature>.c One self-contained view per feature (its model, styles, widgets)
@@ -18,7 +19,7 @@ docs/protocol.md  Framing + every topic and action. The single source of truth.
 tools/check.sh    Lint, format, simulator tests, firmware build
 ```
 
-**A feature is:** `ui/views/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its topics/actions in `docs/protocol.md`, registered in `views/views.h` + `ui.c` and `providers/__init__.py`. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
+**A feature is:** `ui/views/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its topics/actions in `docs/protocol.md`, registered in `views/views.h` + `ui.c` (which also says where the view goes: main area or rail) and `providers/__init__.py`. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
 
 ## Rules
 
@@ -53,7 +54,7 @@ idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash
 host/login-item.sh restart | stop | start | status | logs   # the background helper
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window
-sim/build/sidebox-sim --tap 360,624 --screenshot out.png   # scripted touch + screenshot
+sim/build/sidebox-sim --tap 408,624 --screenshot out.png   # scripted touch (--swipe, --drag too) + screenshot
 ```
 
 ## Board quirks

@@ -12,8 +12,9 @@
 #include "theme.h"
 #include "views.h"
 
-#define ART_SIDE 360 // px; the helper sends art at this size
-#define TICK_MS  200 // progress bar interpolation rate
+#define ART_SIDE   360        // px; the helper sends art at this size
+#define TICK_MS    200        // progress bar interpolation rate
+#define LINE_WIDTH LV_PCT(92) // track info and progress bar, of the area the shell gives us
 
 /* --- Model ------------------------------------------------------------------------------- */
 
@@ -160,30 +161,18 @@ static void on_blob(const char *topic, const cJSON *header, const uint8_t *data,
 static lv_style_t st_title, st_artist, st_album, st_time;
 static lv_style_t st_art_card, st_placeholder, st_dimmed;
 static lv_style_t st_bar_track, st_bar_fill;
-static lv_style_t st_ctrl, st_ctrl_pressed, st_ctrl_main, st_ctrl_main_pressed;
+static lv_style_t st_ctrl_main, st_ctrl_main_pressed;
 
 // A centered line of track info, `margin` below the previous one
 static void track_line_style(lv_style_t *st, int32_t margin, bool one_line, const lv_font_t *font)
 {
     lv_style_init(st);
-    lv_style_set_width(st, 640);
+    lv_style_set_width(st, LINE_WIDTH);
     lv_style_set_text_align(st, LV_TEXT_ALIGN_CENTER);
     lv_style_set_margin_top(st, margin);
     if (one_line) { // needed for "..." truncation
         lv_style_set_height(st, lv_font_get_line_height(font));
     }
-}
-
-static void round_button_style(lv_style_t *st, int32_t size, uint32_t bg, lv_opa_t bg_opa,
-                               uint32_t icon)
-{
-    lv_style_init(st);
-    lv_style_set_size(st, size, size);
-    lv_style_set_radius(st, LV_RADIUS_CIRCLE);
-    lv_style_set_bg_color(st, lv_color_hex(bg));
-    lv_style_set_bg_opa(st, bg_opa);
-    lv_style_set_text_font(st, THEME_FONT_L);
-    lv_style_set_text_color(st, lv_color_hex(icon));
 }
 
 static void styles_init(void)
@@ -221,10 +210,13 @@ static void styles_init(void)
     lv_style_set_radius(&st_bar_fill, 3);
 
     // Playback controls: round icon buttons; play/pause is the big filled one
-    round_button_style(&st_ctrl, 80, 0xffffff, LV_OPA_TRANSP, THEME_TEXT);
-    lv_style_init(&st_ctrl_pressed);
-    lv_style_set_bg_opa(&st_ctrl_pressed, LV_OPA_20);
-    round_button_style(&st_ctrl_main, 96, 0xffffff, LV_OPA_COVER, THEME_BG);
+    lv_style_init(&st_ctrl_main);
+    lv_style_set_size(&st_ctrl_main, 96, 96);
+    lv_style_set_radius(&st_ctrl_main, LV_RADIUS_CIRCLE);
+    lv_style_set_bg_color(&st_ctrl_main, lv_color_white());
+    lv_style_set_bg_opa(&st_ctrl_main, LV_OPA_COVER);
+    lv_style_set_text_font(&st_ctrl_main, THEME_FONT_L);
+    lv_style_set_text_color(&st_ctrl_main, lv_color_hex(THEME_BG));
     lv_style_init(&st_ctrl_main_pressed);
     lv_style_set_bg_color(&st_ctrl_main_pressed, lv_color_hex(THEME_TEXT_2));
 }
@@ -247,17 +239,10 @@ static void control_clicked_cb(lv_event_t *e)
 }
 
 static lv_obj_t *control_button(lv_obj_t *parent, const char *action, const char *icon,
-                                lv_style_t *style, lv_style_t *pressed)
+                                const lv_style_t *style, const lv_style_t *pressed)
 {
-    lv_obj_t *btn = lv_button_create(parent);
-    lv_obj_remove_style_all(btn); // drop the theme's look, keep the button behavior
-    lv_obj_add_style(btn, style, 0);
-    lv_obj_add_style(btn, pressed, LV_STATE_PRESSED);
+    lv_obj_t *btn = theme_button(parent, icon, style, pressed);
     lv_obj_add_event_cb(btn, control_clicked_cb, LV_EVENT_CLICKED, (void *)action);
-
-    lv_obj_t *label = lv_label_create(btn);
-    lv_label_set_text(label, icon);
-    lv_obj_center(label);
     return btn;
 }
 
@@ -325,7 +310,7 @@ static void build_track_info(lv_obj_t *parent)
 static void build_progress(lv_obj_t *parent)
 {
     lv_obj_t *row = theme_cont(parent);
-    lv_obj_set_size(row, 620, LV_SIZE_CONTENT);
+    lv_obj_set_size(row, LINE_WIDTH, LV_SIZE_CONTENT);
     lv_obj_set_style_margin_top(row, 22, 0);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -359,11 +344,13 @@ static void build_controls(lv_obj_t *parent)
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 48, 0);
 
-    control_button(row, "spotify.prev", LV_SYMBOL_PREV, &st_ctrl, &st_ctrl_pressed);
+    control_button(row, "spotify.prev", LV_SYMBOL_PREV, &theme_icon_button,
+                   &theme_icon_button_pressed);
     lv_obj_t *play = control_button(row, "spotify.play_pause", LV_SYMBOL_PLAY, &st_ctrl_main,
                                     &st_ctrl_main_pressed);
     lv_obj_bind_bool(lv_obj_get_child(play, 0), s_playing, set_play_icon);
-    control_button(row, "spotify.next", LV_SYMBOL_NEXT, &st_ctrl, &st_ctrl_pressed);
+    control_button(row, "spotify.next", LV_SYMBOL_NEXT, &theme_icon_button,
+                   &theme_icon_button_pressed);
 }
 
 static void create(lv_obj_t *root)

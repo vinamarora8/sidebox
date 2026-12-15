@@ -1,13 +1,14 @@
 // sidebox desktop simulator: runs the board's UI (ui/) in a 720x720 SDL window, or renders one
 // frame to a PNG. A fake Mac helper feeds it the same messages the real one sends
-// (docs/protocol.md) and reacts to its actions the way Spotify would.
+// (docs/protocol.md) and reacts to its actions the way Spotify and the Mac would.
 //
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
-//                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] ...
+//                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--drag X1,Y1,X2,Y2,MS[,HOLD_MS]] ...
 //
-// Scenes: playing (default), paused, long, idle, waiting
-// --tap / --swipe play scripted touches (in order) before the screenshot, and every action the
-// UI sends is printed, so touch handling can be tested without a window.
+// Scenes: playing (default), paused, long, idle, waiting, muted, no_volume, volume_keys
+// --tap / --swipe / --drag play scripted touches (in order) before the screenshot, and every
+// action the UI sends is printed (`action: volume.set level=40`), so touch handling can be tested
+// without a window. --drag slides from X1,Y1 to X2,Y2 over MS, then holds still for HOLD_MS.
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -22,8 +23,9 @@
 #include "src/libs/lodepng/lodepng.h"
 #include "ui.h"
 
-#define SCREEN   720
-#define ART_SIDE 360 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
+#define SCREEN    720
+#define ART_SIDE  360 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
+#define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
 
 typedef struct {
     const char *name;
@@ -31,6 +33,9 @@ typedef struct {
     bool active, playing;
     const char *title, *artist, *album;
     uint32_t duration_ms, position_ms;
+    int volume; // 0..100, or -1: the Mac's output device has no volume control
+    bool muted;
+    bool volume_keys; // the Mac's volume keeps changing, as if someone pressed the volume keys
 } scene_t;
 
 #define TRACK                                                                                      \
@@ -38,15 +43,18 @@ typedef struct {
     .album = "Lorem Ipsum (Deluxe Edition)", .duration_ms = 214000, .position_ms = 83000
 
 static const scene_t scenes[] = {
-    { "playing", true, TRACK, .playing = true },
-    { "paused", true, TRACK, .playing = false },
+    { "playing", true, TRACK, .playing = true, .volume = 60 },
+    { "paused", true, TRACK, .playing = false, .volume = 60 },
     { "long", true, .active = true, .playing = true,
       .title = "This Song Title Is Far Too Long To Fit On A Four Inch Screen",
       .artist = "An Artist With An Unreasonably Long Name, Featuring Several Friends",
       .album = "The Album Name Is Also Rather Long (Remastered 2026 Anniversary Edition)",
-      .duration_ms = 3725000, .position_ms = 1999000 },
-    { "idle", true, .active = false },
+      .duration_ms = 3725000, .position_ms = 1999000, .volume = 25 },
+    { "idle", true, .active = false, .volume = 60 },
     { "waiting", false },
+    { "muted", true, TRACK, .playing = true, .volume = 60, .muted = true },
+    { "no_volume", true, TRACK, .playing = true, .volume = -1 },
+    { "volume_keys", true, TRACK, .playing = true, .volume = 60, .volume_keys = true },
 };
 
 static uint32_t now_ms(void)
@@ -195,6 +203,9 @@ static bool playing;
 static const char *title;
 static uint32_t pos_base, pos_start; // position = pos_base + time since pos_start (if playing)
 static bool state_changed;           // an action changed the fake Spotify state
+static int volume;                   // the fake Mac's output volume, -1 for no volume control
+static bool muted;
+static bool volume_changed; // send volume.state from the main loop
 
 static uint32_t fake_position(void)
 {
@@ -233,6 +244,18 @@ static void send_spotify_state(void)
     deliver(msg);
 }
 
+static void send_volume_state(void)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "volume.state");
+    cJSON_AddBoolToObject(msg, "available", volume >= 0);
+    if (volume >= 0) {
+        cJSON_AddNumberToObject(msg, "level", volume);
+        cJSON_AddBoolToObject(msg, "muted", muted);
+    }
+    deliver(msg);
+}
+
 static void send_art(const char *art_path)
 {
     uint32_t tint;
@@ -247,14 +270,46 @@ static void send_art(const char *art_path)
     cJSON_Delete(header);
 }
 
-// ui_platform_t.send: an action from the UI. React like Spotify would; the new state goes out
-// from the main loop, like the real helper's reply.
+// Prints `action: NAME key=value ...`
+static void print_action(const char *action, const cJSON *msg)
+{
+    printf("action: %s", action);
+    const cJSON *param;
+    cJSON_ArrayForEach(param, msg)
+    {
+        if (strcmp(param->string, "action") != 0) {
+            char *value = cJSON_PrintUnformatted(param);
+            printf(" %s=%s", param->string, value);
+            cJSON_free(value);
+        }
+    }
+    printf("\n");
+    fflush(stdout);
+}
+
+// Volume actions: react like the Mac would
+static void on_volume_action(const char *action, const cJSON *msg)
+{
+    if (strcmp(action, "volume.set") == 0) {
+        volume = (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(msg, "level"));
+        muted = false;
+    } else if (strcmp(action, "volume.mute") == 0) {
+        muted = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(msg, "muted"));
+    }
+    volume_changed = true;
+}
+
+// ui_platform_t.send: an action from the UI. React like Spotify or the Mac would; the new state
+// goes out from the main loop, like the real helper's reply.
 static void on_action(const cJSON *msg)
 {
     const char *action = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(msg, "action"));
     action = action ? action : "?";
-    printf("action: %s\n", action);
-    fflush(stdout);
+    print_action(action, msg);
+    if (strncmp(action, "volume.", 7) == 0) {
+        on_volume_action(action, msg);
+        return;
+    }
 
     pos_base = fake_position();
     pos_start = now_ms();
@@ -292,13 +347,20 @@ static void script_tap(int x, int y)
     script_add(x, y, false, 15);
 }
 
-static void script_swipe(int x1, int y1, int x2, int y2)
+// Press at (x1,y1), slide to (x2,y2) over `ms`, hold still for `hold_ms`, release
+static void script_drag(int x1, int y1, int x2, int y2, int ms, int hold_ms)
 {
-    const int steps = 12; // one sample per indev read (~16ms): ~200ms swipe
+    int steps = ms / SAMPLE_MS > 0 ? ms / SAMPLE_MS : 1;
     for (int i = 0; i <= steps; i++) {
         script_add(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, true, 1);
     }
+    script_add(x2, y2, true, hold_ms / SAMPLE_MS);
     script_add(x2, y2, false, 15);
+}
+
+static void script_swipe(int x1, int y1, int x2, int y2)
+{
+    script_drag(x1, y1, x2, y2, 200, 0);
 }
 
 static void script_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
@@ -318,9 +380,11 @@ static void script_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
-                    "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] ...\n"
-                    "scenes:");
+    fprintf(
+        stderr,
+        "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
+        "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--drag X1,Y1,X2,Y2,MS[,HOLD_MS]]\n"
+        "scenes:");
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         fprintf(stderr, " %s", scenes[i].name);
     }
@@ -332,7 +396,7 @@ int main(int argc, char **argv)
 {
     const char *scene_name = "playing", *art_path = NULL, *screenshot = NULL;
     for (int i = 1; i < argc; i++) {
-        int x1, y1, x2, y2;
+        int x1, y1, x2, y2, ms, hold_ms = 0;
         if (i + 1 < argc && strcmp(argv[i], "--scene") == 0) {
             scene_name = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--art") == 0) {
@@ -345,6 +409,9 @@ int main(int argc, char **argv)
         } else if (i + 1 < argc && strcmp(argv[i], "--swipe") == 0 &&
                    sscanf(argv[++i], "%d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4) {
             script_swipe(x1, y1, x2, y2);
+        } else if (i + 1 < argc && strcmp(argv[i], "--drag") == 0 &&
+                   sscanf(argv[++i], "%d,%d,%d,%d,%d,%d", &x1, &y1, &x2, &y2, &ms, &hold_ms) >= 5) {
+            script_drag(x1, y1, x2, y2, ms, hold_ms);
         } else {
             usage();
         }
@@ -381,25 +448,38 @@ int main(int argc, char **argv)
     title = scene->title;
     pos_base = scene->position_ms;
     pos_start = now_ms();
+    volume = scene->volume;
+    muted = scene->muted;
     if (scene->helper_running) {
         send_clock();
         send_spotify_state();
+        send_volume_state();
         if (scene->active) {
             send_art(art_path);
         }
     }
 
-    uint32_t last_beat = now_ms();
+    uint32_t last_beat = now_ms(), last_key = now_ms();
     while (!screenshot || script_pos < script_len) {
         uint32_t idle = lv_timer_handler();
         if (scene->helper_running && now_ms() - last_beat >= 1000) {
             last_beat = now_ms();
             send_clock();
-            state_changed = true;
+            state_changed = true; // the real helper also resends these at least once a second
+            volume_changed = true;
+        }
+        if (scene->volume_keys && now_ms() - last_key >= 100) {
+            last_key = now_ms();
+            volume = (volume + 6) % 100;
+            volume_changed = true;
         }
         if (state_changed) {
             state_changed = false;
             send_spotify_state();
+        }
+        if (volume_changed) {
+            volume_changed = false;
+            send_volume_state();
         }
         usleep((idle < 2 ? idle : 2) * 1000);
     }

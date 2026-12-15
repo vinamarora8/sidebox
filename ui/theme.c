@@ -5,6 +5,8 @@ lv_style_t theme_text_heading;
 lv_style_t theme_text_subtitle;
 lv_style_t theme_text_caption;
 lv_style_t theme_text_hint;
+lv_style_t theme_icon_button;
+lv_style_t theme_icon_button_pressed;
 
 static lv_style_t st_bare;
 
@@ -22,6 +24,16 @@ void theme_init(void)
     text_style(&theme_text_subtitle, THEME_FONT_M, THEME_TEXT_2);
     text_style(&theme_text_caption, THEME_FONT_S, THEME_TEXT_3);
     text_style(&theme_text_hint, THEME_FONT_S, THEME_TEXT_4);
+
+    lv_style_init(&theme_icon_button);
+    lv_style_set_size(&theme_icon_button, 80, 80);
+    lv_style_set_radius(&theme_icon_button, LV_RADIUS_CIRCLE);
+    lv_style_set_bg_color(&theme_icon_button, lv_color_white());
+    lv_style_set_bg_opa(&theme_icon_button, LV_OPA_TRANSP);
+    lv_style_set_text_font(&theme_icon_button, THEME_FONT_L);
+    lv_style_set_text_color(&theme_icon_button, lv_color_hex(THEME_TEXT));
+    lv_style_init(&theme_icon_button_pressed);
+    lv_style_set_bg_opa(&theme_icon_button_pressed, LV_OPA_20);
 
     lv_style_init(&st_bare);
     lv_style_set_bg_opa(&st_bare, LV_OPA_TRANSP);
@@ -54,6 +66,20 @@ lv_obj_t *theme_label(lv_obj_t *parent, const lv_style_t *style, const char *tex
     lv_obj_add_style(l, style, 0);
     lv_label_set_text(l, text);
     return l;
+}
+
+lv_obj_t *theme_button(lv_obj_t *parent, const char *icon, const lv_style_t *style,
+                       const lv_style_t *pressed)
+{
+    lv_obj_t *btn = lv_button_create(parent);
+    lv_obj_remove_style_all(btn); // drop the theme's look, keep the button behavior
+    lv_obj_add_style(btn, style, 0);
+    lv_obj_add_style(btn, pressed, LV_STATE_PRESSED);
+
+    lv_obj_t *label = lv_label_create(btn);
+    lv_label_set_text(label, icon);
+    lv_obj_center(label);
+    return btn;
 }
 
 void theme_set_background(lv_obj_t *obj, uint32_t top)
