@@ -64,11 +64,11 @@ The widget you drop is fixed, and `room.js` looks for the cheapest way to place 
 
 ## Tests
 
-`tools/check.sh` runs both:
+`tools/check.sh` runs both, in ~10 seconds:
 
 ```bash
-osascript -l JavaScript configurator/tests/room.js   # making room. ~10 seconds
-uv run --project host --group browser pytest --browser webkit configurator/tests   # the page. ~25 seconds
+osascript -l JavaScript configurator/tests/room.js   # making room
+uv run --project host --group browser pytest -n 4 --browser webkit configurator/tests   # the page
 ```
 
 The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). `--browser chromium --browser-channel chrome` runs them in Chrome instead.

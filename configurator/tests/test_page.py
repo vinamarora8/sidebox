@@ -48,6 +48,7 @@ class Editor:
         page.add_init_script(FAKE_MAC % json.dumps(state))
         page.goto(PAGE)
         page.emulate_media(reduced_motion="reduce")  # so that everything is where it ends up
+        page.wait_for_function("board.style.transform")  # has its size. Takes a while on a busy Mac
         self.settle()
 
     def settle(self) -> None:
@@ -289,8 +290,9 @@ def test_no_room(open_editor):
 
 def test_smaller_window(open_editor):
     editor = open_editor()
+    before = editor.page.evaluate("board.style.transform")
     editor.page.set_viewport_size({"width": 400, "height": 420})
-    editor.settle()
+    editor.page.wait_for_function("(before) => board.style.transform !== before", arg=before)
     editor.drop(MIC_NAME, 590, 570)
     assert editor.saves == [SWAPPED]
 

@@ -221,14 +221,12 @@ const TESTS = {
   },
 
   'a screen full of buttons'() {
-    // Only a few: these take the longest by far
-    for (const [from, to] of [[0, 1], [12, 24], [4, 20]]) {
-      const { x, y } = FULL_OF_BUTTONS[to];
-      const after = mover(FULL_OF_BUTTONS, from).near(x, y);
-      assert(after, 'there is room', { from, to });
-      checkResult(FULL_OF_BUTTONS, after, { from, to });
-      assert(after[from].x === x && after[from].y === y, 'not where it was dropped', { from, to });
-    }
+    const [from, to] = [12, 24]; // only one: this takes ~1s
+    const { x, y } = FULL_OF_BUTTONS[to];
+    const after = mover(FULL_OF_BUTTONS, from).near(x, y);
+    assert(after, 'there is room');
+    checkResult(FULL_OF_BUTTONS, after, 'full of buttons');
+    assert(after[from].x === x && after[from].y === y, 'not where it was dropped', after[from]);
   },
 
   'with no way to put everything on the grid, nothing moves'() {

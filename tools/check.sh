@@ -17,7 +17,8 @@ fail() { printf '\033[31mFAIL: %s\033[0m\n' "$*"; exit 1; }
 
 # Build with `$@`, logging to $LOG. Fails on errors, and on warnings in our own code.
 LOG=$(mktemp)
-trap 'rm -f "$LOG"' EXIT
+ROOM_LOG=$(mktemp)
+trap 'rm -f "$LOG" "$ROOM_LOG"' EXIT
 build() {
     if ! "$@" >"$LOG" 2>&1; then
         grep -E 'error' "$LOG" | head -20
@@ -43,14 +44,17 @@ ruff format --check $PY_FILES
 step "Python: tests"
 uv run --project host pytest --quiet host/tests
 
-step "Editor: making room"
-osascript -l JavaScript configurator/tests/room.js
-
-step "Editor: page tests, in WebKit"
+step "Editor: making room, and page tests in WebKit"
+# Side by side, since each takes a few seconds
+osascript -l JavaScript configurator/tests/room.js >"$ROOM_LOG" 2>&1 &
+ROOM_PID=$!
 browser() { uv run --project host --group browser "$@"; }
 # Does nothing if it's already there. GC would delete the browsers of other projects
 PLAYWRIGHT_SKIP_BROWSER_GC=1 browser playwright install webkit
-browser pytest --quiet --disable-warnings --browser webkit configurator/tests
+browser pytest --quiet --disable-warnings --numprocesses 4 --browser webkit \
+    configurator/tests
+wait $ROOM_PID || { cat "$ROOM_LOG"; fail "making room"; }
+cat "$ROOM_LOG"
 
 step "C: clang-format"
 if ((FIX)); then
