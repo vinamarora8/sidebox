@@ -36,6 +36,7 @@ tools/check.sh    Lint, format, simulator tests, firmware build
 - A protocol change updates `docs/protocol.md`, the view and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. View-specific styles stay in the view.
 - `sim/lv_conf.h` mirrors `firmware/sdkconfig.defaults` for LVGL's color format and refresh period. All fonts come from `tools/make-fonts.py`, and so do the `LV_SYMBOL_*` icons: a new one gets added there.
+- Don't delete `firmware/sdkconfig` unless you're testing a config change: it forces a full firmware rebuild. A change to `sdkconfig.defaults` does need it, since an existing `sdkconfig` keeps its old values.
 - No dead code, commented-out code or speculative abstractions. Delete instead.
 - Code should read well: short functions, comments that say *why*, names over comments.
 

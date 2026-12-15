@@ -24,4 +24,8 @@
 #define LV_SDL_RENDER_MODE LV_DISPLAY_RENDER_MODE_DIRECT
 #define LV_SDL_DIRECT_EXIT 1  // closing the window quits
 
+// On by default. They're 410 files we don't use (CMake's CONFIG_LV_BUILD_* follow these).
+#define LV_BUILD_EXAMPLES 0
+#define LV_BUILD_DEMOS 0
+
 #endif

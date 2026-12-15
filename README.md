@@ -77,7 +77,7 @@ idf.py -C firmware build
 idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash monitor   # Ctrl+] to quit the monitor
 ```
 
-Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board. The first build takes a few minutes since it compiles all of ESP-IDF and LVGL.
+Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board. The first build takes a few minutes since it compiles all of ESP-IDF and LVGL. Full builds after that are faster, also in other worktrees, since both builds reuse compiled files through `ccache` (see [`tools/ccache.cmake`](tools/ccache.cmake)).
 
 **Note:** Our board has ESP32-P4 chip revision v1.3, so `sdkconfig.defaults` sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (ESP-IDF 5.5 targets v3.x by default). For a v3.x board, remove that line, delete `firmware/sdkconfig`, and rebuild.
 
@@ -131,7 +131,7 @@ sim/build/sidebox-sim --drag 62,400,62,258,1000 --screenshot out.png
 # ^ drag the volume rail up over 1s (optional: hold still for that many ms, then UP_MS as in --touch)
 ```
 
-The first configure downloads LVGL (~1 minute); rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.
+The first configure downloads LVGL into `~/Library/Caches/sidebox`, which all worktrees share; rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.
 
 **Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (LVGL's color format and refresh period), so a change to one of those goes in both.
 
