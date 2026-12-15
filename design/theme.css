@@ -15,7 +15,7 @@
 
 /* ---- Tokens --------------------------------------------------------------------------- */
 
-/* Grid. Three numbers place everything in LAYOUT (app.js) and in the widgets; don't add a fourth.
+/* Grid. Three numbers place everything in LAYOUT (layout.js) and in the widgets; don't add a fourth.
  *   24px  screen margin: screen edge to the nearest element, on all four sides
  *   28px  gutter: between neighbouring blocks, both ways
  *   20px  tile padding: tile edge to the nearest ink inside it (see "Widgets")

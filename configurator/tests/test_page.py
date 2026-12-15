@@ -1,0 +1,586 @@
+"""The editor page, in a real browser with real mouse and keyboard input.
+
+tools/check.sh runs these in WebKit, which is what the app uses. The page talks to FAKE_MAC below,
+so nothing here touches the real layout file.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, expect
+from sidebox_host.providers.layout import DEFAULT, check
+
+PAGE = (Path(__file__).parents[1] / "index.html").as_uri()
+DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
+
+expect.set_options(timeout=2000)
+
+SETTLE_MS = 300  # more than the page waits before the other widgets move
+
+# What the Mac window will provide (see README.md), with a layout file that's only a variable.
+# `saves` is every layout that got saved. `fail` makes saving fail, `hold` keeps saves waiting.
+FAKE_MAC = """
+window.mac = { saves: [], fail: null, hold: null, state: %s };
+window.sidebox = {
+  get: async () => structuredClone(mac.state),
+  save: async (layout) => {
+    const copy = structuredClone(layout);
+    if (mac.hold) await mac.hold;
+    if (mac.fail) throw new Error(mac.fail);
+    mac.state.layout = copy;
+    delete mac.state.error;
+    mac.saves.push(copy);
+  },
+};
+"""
+
+
+class Editor:
+    """The page with a layout, and what one can do with it. Positions are in board pixels."""
+
+    def __init__(self, page: Page, layout: dict, **state) -> None:
+        self.page = page
+        self.errors: list[str] = []
+        page.set_default_timeout(2000)
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        state = {"defaultLayout": DEFAULT_LAYOUT, "connected": True, "layout": layout} | state
+        page.add_init_script(FAKE_MAC % json.dumps(state))
+        page.goto(PAGE)
+        page.emulate_media(reduced_motion="reduce")  # so that everything is where it ends up
+        page.wait_for_function("board.style.transform")  # has its size. Takes a while on a busy Mac
+        self.settle()
+
+    def settle(self) -> None:
+        """Wait until the page has heard back from the Mac."""
+        self.page.evaluate("new Promise((done) => setTimeout(done, 50))")
+
+    # What the page shows
+
+    def place(self, name: str):
+        return self.page.locator(f'.place[aria-label^="{name}:"]')
+
+    def shown(self) -> dict[str, tuple]:
+        """Where each widget is: {name: (x, y)}."""
+        return self.page.evaluate("""() => Object.fromEntries(
+          [...document.querySelectorAll('.place')].map((place) => {
+            const { e, f } = new DOMMatrix(getComputedStyle(place).transform);
+            return [place.ariaLabel.split(':')[0], [Math.round(e), Math.round(f)]];
+          }))""")
+
+    @property
+    def message(self):
+        return self.page.locator("#message")
+
+    @property
+    def status(self):
+        return self.page.locator("#status")
+
+    # What was saved
+
+    @property
+    def saves(self) -> list[dict]:
+        self.settle()
+        return self.page.evaluate("mac.saves")
+
+    @property
+    def file(self) -> dict:
+        self.settle()
+        return self.page.evaluate("mac.state.layout")
+
+    # What the user does
+
+    def point(self, x: float, y: float) -> tuple[float, float]:
+        box = self.page.locator("#board").bounding_box()
+        scale = box["width"] / 720
+        return box["x"] + x * scale, box["y"] + y * scale
+
+    def press(self, name: str) -> tuple[float, float]:
+        """Press a widget, 30px from its corner. Returns where that is."""
+        x, y = self.shown()[name]
+        self.page.mouse.move(*self.point(x + 30, y + 30))
+        self.page.mouse.down()
+        return x + 30, y + 30
+
+    def drag(self, name: str, x: float, y: float, steps: int = 5) -> None:
+        """Drag a widget to (x, y), and hold it there."""
+        self.press(name)
+        self.page.mouse.move(*self.point(x + 30, y + 30), steps=steps)
+
+    def drop(self, name: str, x: float, y: float, steps: int = 5) -> None:
+        self.drag(name, x, y, steps)
+        self.page.mouse.up()
+
+    # What happens on the Mac
+
+    def mac(self, script: str) -> None:
+        """Change something there, and tell the page."""
+        self.page.evaluate(f"{{ {script}; sidebox.onchange(); }}")
+        self.settle()
+
+
+@pytest.fixture
+def open_editor(page: Page):
+    editors = []
+
+    def open_editor(layout: dict = DEFAULT_LAYOUT, **state) -> Editor:
+        editors.append(Editor(page, layout, **state))
+        return editors[-1]
+
+    yield open_editor
+    for editor in editors:
+        assert editor.errors == []
+        for save in editor.saves:
+            check(save["widgets"])  # the helper's rules: no overlaps, nothing off the screen, ...
+
+
+def moved(layout: dict, positions: dict[tuple, tuple]) -> dict:
+    """The layout with some widgets somewhere else: {(type, id): (x, y)}."""
+    widgets = [
+        widget | dict(zip("xy", positions[key], strict=True)) if key in positions else widget
+        for widget in layout["widgets"]
+        for key in [(widget["type"], widget.get("id"))]
+    ]
+    return layout | {"widgets": widgets}
+
+
+MIC, GITHUB = ("macro", "mic"), ("github", None)
+SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), GITHUB: (164, 584)})
+MIC_NAME, GITHUB_NAME = "Mute the microphone", "GitHub notifications"
+
+
+# --- Opening it ---------------------------------------------------------------------------------
+
+
+def test_opens_without_the_mac(page: Page):
+    """A double click on index.html: sample data, and the default layout."""
+    page.goto(PAGE)
+    expect(page.locator(".place")).to_have_count(len(DEFAULT_LAYOUT["widgets"]))
+    expect(page.locator(".unknown")).to_have_count(0)  # a new widget has to be added to the page
+    layout = page.evaluate("sidebox.get().then(({ layout }) => layout)")
+    for widgets in (layout["widgets"], default := list(DEFAULT_LAYOUT["widgets"])):
+        widgets.sort(key=lambda widget: (widget["x"], widget["y"]))  # each has its own order
+    assert layout["widgets"] == default
+
+
+def test_opening_it_saves_nothing(open_editor):
+    editor = open_editor()
+    editor.page.wait_for_timeout(SETTLE_MS)
+    assert editor.saves == []
+    expect(editor.status).to_have_text("Connected")
+
+
+def test_widgets_dont_react_to_touches(open_editor):
+    editor = open_editor()
+    editor.page.mouse.click(*editor.point(556, 438))  # play/pause
+    expect(editor.page.locator(".player")).to_have_class("widget player playing")
+
+
+# --- Dragging -----------------------------------------------------------------------------------
+
+
+def test_drag_moves_the_others_and_saves(open_editor):
+    editor = open_editor()
+    editor.drag(MIC_NAME, 590, 570)
+    expect(editor.page.locator("#slot")).to_have_class("slot on")
+    editor.page.wait_for_timeout(SETTLE_MS)
+    assert editor.shown()[GITHUB_NAME] == [164, 584]  # already out of the way
+    assert editor.saves == []  # but not before it's dropped
+    editor.page.mouse.up()
+    assert editor.saves == [SWAPPED]
+    expect(editor.page.locator("#slot")).to_have_class("slot")
+    expect(editor.status).to_have_text("Updating…")
+    expect(editor.status).to_have_text("Connected")
+
+
+def test_letting_go_very_quickly(open_editor):
+    """Faster than the others would move out of the way, with a single move in between."""
+    editor = open_editor()
+    editor.drop(MIC_NAME, 590, 570, steps=1)
+    assert editor.saves == [SWAPPED]
+
+
+def test_dropped_off_the_screen(open_editor):
+    editor = open_editor()
+    before = editor.shown()
+    editor.drag(MIC_NAME, 590, 570)
+    editor.page.wait_for_timeout(SETTLE_MS)
+    for x, y in [(-200, 300), (300, -90), (10_000, 10_000)]:  # the last one is off the window, too
+        editor.page.mouse.move(*editor.point(x, y), steps=3)
+        editor.page.wait_for_timeout(SETTLE_MS)
+    others = {name: at for name, at in before.items() if name != MIC_NAME}
+    assert {name: at for name, at in editor.shown().items() if name != MIC_NAME} == others
+    editor.page.mouse.up()
+    assert editor.shown() == before
+    assert editor.saves == []
+
+
+def test_quickly_dropped_off_the_screen(open_editor):
+    editor = open_editor()
+    before = editor.shown()
+    editor.drop(MIC_NAME, 300, -200, steps=1)
+    assert editor.shown() == before
+    assert editor.saves == []
+
+
+def test_escape_cancels_a_drag(open_editor):
+    editor = open_editor()
+    before = editor.shown()
+    editor.drag(MIC_NAME, 590, 570)
+    editor.page.wait_for_timeout(SETTLE_MS)
+    editor.page.keyboard.press("Escape")
+    assert editor.shown() == before
+    editor.page.mouse.move(*editor.point(300, 300))  # the button is still down
+    editor.page.mouse.up()
+    editor.page.wait_for_timeout(SETTLE_MS)
+    assert editor.shown() == before
+    assert editor.saves == []
+    editor.drop(MIC_NAME, 590, 570)  # and the next one works
+    assert editor.saves == [SWAPPED]
+
+
+@pytest.mark.parametrize("event", ["pointercancel", "lostpointercapture"])
+def test_cancelled_drag(open_editor, event):
+    editor = open_editor()
+    before = editor.shown()
+    editor.drag(MIC_NAME, 590, 570)
+    # The only one that isn't real input: a mouse can't cancel
+    editor.page.evaluate(
+        """(type) => document.querySelector('.held').dispatchEvent(
+             new PointerEvent(type, { bubbles: true, pointerId: drag.pointer }))""",
+        event,
+    )
+    editor.page.mouse.up()
+    editor.page.wait_for_timeout(SETTLE_MS)
+    assert editor.shown() == before
+    assert editor.saves == []
+
+
+def test_release_that_got_lost(open_editor):
+    """The next press starts over, instead of being stuck with the widget from before."""
+    editor = open_editor()
+    editor.drag(GITHUB_NAME, 300, 300)
+    editor.page.evaluate(
+        """(label) => document.querySelector(`.place[aria-label^="${label}"]`).dispatchEvent(
+             new PointerEvent('pointerdown', { bubbles: true, pointerId: drag.pointer }))""",
+        MIC_NAME,
+    )
+    expect(editor.page.locator(".held")).to_have_count(0)
+    editor.page.mouse.up()
+    assert editor.saves == []
+
+
+def test_other_buttons_dont_drag(open_editor):
+    editor = open_editor()
+    editor.page.mouse.move(*editor.point(194, 614))
+    editor.page.mouse.down(button="right")
+    editor.page.mouse.move(*editor.point(620, 614), steps=5)
+    editor.page.mouse.up(button="right")
+    assert editor.saves == []
+
+
+def test_no_room(open_editor):
+    """The player is so wide that the rail only fits left or right of it, not in the middle."""
+    editor = open_editor()
+    before = editor.shown()
+    editor.drop("Volume rail", 304, 24)
+    expect(editor.message).to_contain_text("no room for it here")
+    assert editor.shown() == before
+    assert editor.saves == []
+
+
+def test_smaller_window(open_editor):
+    editor = open_editor()
+    before = editor.page.evaluate("board.style.transform")
+    editor.page.set_viewport_size({"width": 400, "height": 420})
+    editor.page.wait_for_function("(before) => board.style.transform !== before", arg=before)
+    editor.drop(MIC_NAME, 590, 570)
+    assert editor.saves == [SWAPPED]
+
+
+# --- Keyboard -----------------------------------------------------------------------------------
+
+
+def test_arrow_keys(open_editor):
+    editor = open_editor()
+    editor.place(MIC_NAME).focus()
+    editor.page.keyboard.press("ArrowRight")
+    assert editor.shown()[MIC_NAME] == [304, 584]
+    expect(editor.page.locator("#spoken")).to_have_text(f"{MIC_NAME}: column 5, row 9")
+    editor.page.keyboard.press("ArrowLeft")
+    editor.page.keyboard.press("ArrowUp")
+    assert editor.shown()[MIC_NAME][1] < 584
+    assert len(editor.saves) == 3
+    expect(editor.place(MIC_NAME)).to_be_focused()
+
+
+def test_arrow_key_with_no_room(open_editor):
+    editor = open_editor()
+    editor.place("Volume rail").focus()
+    editor.page.keyboard.press("ArrowLeft")
+    expect(editor.message).to_contain_text("no room for it that way")
+    assert editor.saves == []
+
+
+def test_clicked_widget_moves_with_the_arrow_keys(open_editor):
+    editor = open_editor()
+    editor.press(MIC_NAME)
+    editor.page.mouse.up()
+    editor.page.keyboard.press("ArrowRight")
+    assert editor.shown()[MIC_NAME] == [304, 584]
+
+
+def test_everything_can_be_reached_with_tab(open_editor):
+    """And it's visible where the focus is. WebKit skips buttons by default."""
+    editor = open_editor(SWAPPED)
+    seen = []
+    for _ in range(2 + len(DEFAULT_LAYOUT["widgets"])):
+        editor.page.keyboard.press("Tab")
+        seen.append(
+            editor.page.evaluate("""() => {
+              const element = document.activeElement;
+              const { outlineStyle } = getComputedStyle(element);
+              const ring = getComputedStyle(element, '::after').borderTopColor;
+              const visible = outlineStyle !== 'none' || ring === 'rgb(61, 155, 255)';
+              return [element.id || element.ariaLabel.split(':')[0], visible];
+            }""")
+        )
+    assert seen == [[name, True] for name in ["undo", "reset", *editor.shown()]]
+
+
+def test_buttons_from_the_keyboard(open_editor):
+    editor = open_editor(SWAPPED)
+    editor.page.locator("#reset").focus()
+    editor.page.keyboard.press("Enter")
+    assert editor.file == DEFAULT_LAYOUT
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("Space")
+    assert editor.file == SWAPPED
+    expect(editor.page.locator("#undo")).to_be_focused()  # even though there's nothing left to undo
+    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "true")
+
+
+# --- Undo and Reset -----------------------------------------------------------------------------
+
+
+def test_undo(open_editor):
+    editor = open_editor()
+    editor.drop(MIC_NAME, 590, 570)
+    editor.drop("Player", 164, 24)
+    first, second = editor.saves
+    assert first != second
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == first
+    editor.page.locator("#undo").click()
+    assert editor.file == DEFAULT_LAYOUT
+    editor.page.keyboard.press("Meta+z")  # nothing left
+    assert len(editor.saves) == 4
+
+
+def test_undo_waits_for_the_end_of_a_drag(open_editor):
+    editor = open_editor()
+    editor.drop(MIC_NAME, 590, 570)
+    editor.drag("Player", 164, 24)
+    editor.page.keyboard.press("Meta+z")
+    editor.page.mouse.up()
+    assert len(editor.saves) == 2
+    assert editor.saves[1] != DEFAULT_LAYOUT
+
+
+def test_hidden_widget_stays_hidden_until_reset(open_editor):
+    layout = {"widgets": [w for w in DEFAULT_LAYOUT["widgets"] if w["type"] != "clock"]}
+    editor = open_editor(layout)
+    assert "Clock" not in editor.shown()
+    editor.drop(MIC_NAME, 590, 570)
+    assert len(editor.file["widgets"]) == len(layout["widgets"])
+    editor.page.locator("#reset").click()
+    assert editor.file == DEFAULT_LAYOUT
+    assert editor.shown()["Clock"] == [164, 24]
+    expect(editor.page.locator("#reset")).to_have_attribute("aria-disabled", "true")
+
+
+# --- What's in the file -------------------------------------------------------------------------
+
+BY_HAND = {
+    "comment": "mine",
+    "widgets": [
+        {"type": "clock", "x": 5, "y": 7, "w": 252, "h": 182, "face": "round", "seconds": True},
+        {"type": "weather", "x": 300, "y": 11, "w": 300, "h": 100, "city": "<b>Delft</b>"},
+        {"type": "macro", "id": "coffee", "x": 31, "y": 333, "w": 112, "h": 112, "cups": None},
+        {"type": "constructor", "x": 600, "y": 600, "w": 50, "h": 50},
+        {"type": "github", "x": 401, "y": 402, "w": 112, "h": 112, "icon": "key"},
+    ],
+}
+
+
+def test_layout_off_the_grid_is_shown_as_it_is(open_editor):
+    editor = open_editor(BY_HAND)
+    assert list(editor.shown().values()) == [[w["x"], w["y"]] for w in BY_HAND["widgets"]]
+    editor.press("Clock")  # only a click
+    editor.page.mouse.up()
+    editor.page.wait_for_timeout(SETTLE_MS)
+    assert editor.saves == []
+
+
+def test_moving_puts_everything_on_the_grid_and_loses_nothing(open_editor):
+    editor = open_editor(BY_HAND)
+    editor.drop("Clock", 24, 500)
+    file = editor.file
+    assert all((w["x"] - 24) % 70 == 0 and (w["y"] - 24) % 70 == 0 for w in file["widgets"])
+
+    def without_positions(layout: dict) -> dict:
+        return layout | {"widgets": [w | {"x": 0, "y": 0} for w in layout["widgets"]]}
+
+    assert without_positions(file) == without_positions(BY_HAND)
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == BY_HAND
+
+
+def test_unknown_widgets_are_boxes_with_their_name(open_editor):
+    editor = open_editor(BY_HAND)
+    names = ["weather", "macro coffee", "constructor"]
+    assert editor.page.locator(".unknown").all_text_contents() == names
+
+
+def test_reset_keeps_fields_it_doesnt_know(open_editor):
+    editor = open_editor(BY_HAND)
+    editor.page.locator("#reset").click()
+    file = editor.file
+    assert file["comment"] == "mine"
+    assert [w for w in file["widgets"] if w["type"] == "github"] == [
+        next(w for w in DEFAULT_LAYOUT["widgets"] if w["type"] == "github") | {"icon": "key"}
+    ]
+
+
+# --- Saving that fails --------------------------------------------------------------------------
+
+
+def test_failed_save_is_visible_and_loses_nothing(open_editor):
+    editor = open_editor()
+    editor.page.evaluate("mac.fail = 'the disk is full'")
+    editor.drop(MIC_NAME, 590, 570)
+    expect(editor.message).to_contain_text("the disk is full")
+    expect(editor.status).to_have_text("Not saved")
+    assert editor.shown()[MIC_NAME] == [584, 584]
+
+    # Plugging it out and in has nothing to do with the file, so the change has to survive that
+    editor.mac("mac.state.connected = false")
+    editor.mac("mac.state.connected = true")
+    assert editor.shown()[MIC_NAME] == [584, 584]
+    expect(editor.message).to_contain_text("the disk is full")
+
+    editor.page.evaluate("mac.fail = null")
+    editor.page.get_by_role("button", name="Try again").click()
+    assert editor.file == SWAPPED
+    expect(editor.status).to_have_text("Connected")
+    expect(editor.page.locator("#retry")).to_be_hidden()
+
+
+def test_next_move_after_a_failed_save_saves_both(open_editor):
+    editor = open_editor()
+    editor.page.evaluate("mac.fail = 'the disk is full'")
+    editor.drop(MIC_NAME, 590, 570)
+    expect(editor.status).to_have_text("Not saved")
+    editor.page.evaluate("mac.fail = null")
+    editor.drop("Player", 164, 24)
+    file = editor.file
+    assert [(w["x"], w["y"]) for w in file["widgets"] if w.get("id") == "mic"] == [(584, 584)]
+    assert [(w["x"], w["y"]) for w in file["widgets"] if w["type"] == "player"] == [(164, 24)]
+    expect(editor.status).to_have_text("Connected")
+
+
+def test_moving_on_while_a_save_takes_long(open_editor):
+    editor = open_editor()
+    editor.page.evaluate("void (mac.hold = new Promise((done) => { mac.release = done; }))")
+    editor.drop(MIC_NAME, 590, 570)
+    editor.drop("Player", 164, 24)
+    editor.mac("")  # answers may not be older than what's on the page
+    assert editor.shown()["Player"] == [164, 24]
+    editor.page.evaluate("mac.release()")
+    assert editor.shown()["Player"] == [164, 24]
+    assert editor.file["widgets"] == editor.saves[-1]["widgets"]
+    assert [(w["x"], w["y"]) for w in editor.file["widgets"] if w["type"] == "player"] == [
+        (164, 24)
+    ]
+    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "false")
+
+
+# --- Changes from outside -----------------------------------------------------------------------
+
+
+def test_connection(open_editor):
+    editor = open_editor(connected=False)
+    expect(editor.status).to_have_text("Not connected")
+    editor.drop(MIC_NAME, 590, 570)
+    assert editor.saves == [SWAPPED]
+    editor.mac("mac.state.connected = true")
+    expect(editor.status).to_have_text("Connected")
+    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "false")
+
+
+def test_file_edited_by_hand(open_editor):
+    editor = open_editor()
+    editor.drop(MIC_NAME, 590, 570)
+    editor.mac(f"mac.state.layout = {json.dumps(BY_HAND)}")
+    assert editor.shown()["Clock"] == [5, 7]
+    editor.page.keyboard.press("Meta+z")  # would throw away what was done by hand
+    assert editor.file == BY_HAND
+
+
+def test_file_edited_during_a_drag(open_editor):
+    editor = open_editor()
+    editor.drag("Clock", 300, 300)
+    editor.mac("")  # nothing changed: the drag goes on
+    expect(editor.page.locator(".held")).to_have_count(1)
+    editor.mac(f"mac.state.layout = {json.dumps(BY_HAND)}")
+    expect(editor.page.locator(".held")).to_have_count(0)
+    editor.page.mouse.up()
+    assert editor.shown()["Clock"] == [5, 7]
+    assert editor.saves == []
+
+
+def test_file_edited_while_something_isnt_saved(open_editor):
+    editor = open_editor()
+    editor.page.evaluate("mac.fail = 'the disk is full'")
+    editor.drop(MIC_NAME, 590, 570)
+    expect(editor.status).to_have_text("Not saved")
+    editor.mac(f"mac.fail = null; mac.state.layout = {json.dumps(BY_HAND)}")
+    assert editor.shown()["Clock"] == [5, 7]
+    editor.page.keyboard.press("Meta+z")  # what I did is still there
+    assert editor.file == SWAPPED
+
+
+def test_mistake_in_the_file(open_editor):
+    """Moving something would overwrite what's being edited by hand, so only Reset does that."""
+    editor = open_editor()
+    before = editor.shown()
+    editor.mac("mac.state.error = 'clock and mute overlap'")
+    expect(editor.message).to_contain_text("clock and mute overlap")
+    editor.drop(MIC_NAME, 590, 570)
+    editor.place(MIC_NAME).focus()
+    editor.page.keyboard.press("ArrowRight")
+    assert editor.shown() == before
+    assert editor.saves == []
+    editor.mac(f"delete mac.state.error; mac.state.layout = {json.dumps(SWAPPED)}")
+    assert editor.shown()[MIC_NAME] == [584, 584]
+    expect(editor.message).not_to_contain_text("overlap")
+
+
+def test_mistake_in_the_file_that_was_taken_back(open_editor):
+    editor = open_editor()
+    editor.drop(MIC_NAME, 590, 570)
+    editor.mac("mac.state.error = 'not valid JSON'")
+    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "true")
+    editor.mac("delete mac.state.error")
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == DEFAULT_LAYOUT
+
+
+def test_mistake_in_the_file_right_from_the_start(open_editor):
+    editor = open_editor(error="not valid JSON", layout=None)
+    assert editor.shown() == {}
+    expect(editor.message).to_contain_text("not valid JSON")
+    editor.page.locator("#reset").click()
+    assert editor.file == DEFAULT_LAYOUT
+    expect(editor.status).to_have_text("Connected")
+    expect(editor.message).not_to_contain_text("not valid JSON")

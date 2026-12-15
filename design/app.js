@@ -1,29 +1,10 @@
-// sidebox screen design: the page. Where each widget goes, and what happens around them: time
-// passes, and it lists the actions the board would send to the Mac.
+// sidebox screen design: the page. It puts the widgets on the screen, and has what happens around
+// them: time passes, and it lists the actions the board would send to the Mac.
 //
-// How the widgets look and what a touch does is in theme.* and widgets/.
+// Where the widgets go is in layout.js. How they look and what a touch does is in theme.* and
+// widgets/.
 
 'use strict';
-
-// Where each widget goes: its top left corner, in board pixels. Its size is in its stylesheet.
-//
-//   x:  24 .. 136 | 164 .............. 416 | 444 .............. 696           (720 wide)
-//       rail        clock                    claude                           y  24..206
-//       (y 24..556) player                                                    y 234..556
-//
-//   x:  24 .. 136 | 164 .. 276 | 304 .. 416 | 444 .. 556 | 584 .. 696
-//       mute        macro        macro        macro        github             y 584..696
-const LAYOUT = [
-  { type: 'rail', x: 24, y: 24 },
-  { type: 'mute', x: 24, y: 584 },
-  { type: 'clock', x: 164, y: 24 },
-  { type: 'claude', x: 444, y: 24 },
-  { type: 'player', x: 164, y: 234 },
-  { type: 'macro', id: 'mic', x: 164, y: 584 },
-  { type: 'macro', id: 'awake', x: 304, y: 584 },
-  { type: 'macro', id: 'screenshot', x: 444, y: 584 },
-  { type: 'github', x: 584, y: 584 },
-];
 
 const TICK_MS = 250; // how often the clock and seek bar are refreshed
 

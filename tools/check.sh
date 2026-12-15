@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run before every commit (and before opening a PR). Everything must pass.
 #
-#   tools/check.sh          lint + format, helper tests, simulator scenes + touch tests, firmware build
+#   tools/check.sh          lint + format, helper and editor tests, simulator scenes + touch tests,
+#                           firmware build
 #   tools/check.sh --fix    apply ruff and clang-format fixes first
 #
 # Scene screenshots land in sim/build/screens/ for a visual check.
@@ -16,7 +17,8 @@ fail() { printf '\033[31mFAIL: %s\033[0m\n' "$*"; exit 1; }
 
 # Build with `$@`, logging to $LOG. Fails on errors, and on warnings in our own code.
 LOG=$(mktemp)
-trap 'rm -f "$LOG"' EXIT
+ROOM_LOG=$(mktemp)
+trap 'rm -f "$LOG" "$ROOM_LOG"' EXIT
 build() {
     if ! "$@" >"$LOG" 2>&1; then
         grep -E 'error' "$LOG" | head -20
@@ -28,7 +30,7 @@ build() {
 }
 
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
-PY_FILES="host tools"
+PY_FILES="host tools configurator"
 C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c')
 
 step "Python: ruff"
@@ -41,6 +43,18 @@ ruff format --check $PY_FILES
 
 step "Python: tests"
 uv run --project host pytest --quiet host/tests
+
+step "Editor: making room, and page tests in WebKit"
+# Side by side, since each takes a few seconds
+osascript -l JavaScript configurator/tests/room.js >"$ROOM_LOG" 2>&1 &
+ROOM_PID=$!
+browser() { uv run --project host --group browser "$@"; }
+# Does nothing if it's already there. GC would delete the browsers of other projects
+PLAYWRIGHT_SKIP_BROWSER_GC=1 browser playwright install webkit
+browser pytest --quiet --disable-warnings --numprocesses 4 --browser webkit \
+    configurator/tests
+wait $ROOM_PID || { cat "$ROOM_LOG"; fail "making room"; }
+cat "$ROOM_LOG"
 
 step "C: clang-format"
 if ((FIX)); then
