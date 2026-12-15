@@ -8,7 +8,7 @@
 //                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
-// no_volume, volume_keys, ending (the next track starts on its own, 300ms in)
+// no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
 // uv run --project host tools/make-backdrops.py cover.png backdrop.png
@@ -38,7 +38,7 @@
 #include "ui.h"
 
 #define SCREEN    720
-#define ART_SIDE  280 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
+#define ART_SIDE  252 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
 #define VOLUME    62  // where the fake Mac's volume starts, like in design/app.js
 #define KEY_MS    100 // between two steps of the fake volume keys
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
@@ -102,6 +102,8 @@ typedef struct {
     bool muted;
     bool no_volume;   // the Mac's output device has no volume control
     bool volume_keys; // the Mac's volume keeps changing, like when its volume keys are held
+    bool macros_on;   // the microphone is muted and the Mac is kept awake
+    bool no_mic;      // the Mac has no microphone that can be muted
 } scene_t;
 
 static const scene_t scenes[] = {
@@ -115,6 +117,8 @@ static const scene_t scenes[] = {
     { "no_volume", true, &tracks[0], .playing = true, .position_ms = 84000, .no_volume = true },
     { "ending", true, &tracks[0], .playing = true, .position_ms = 221000 - SETTLE_MS - 300 },
     { "volume_keys", true, &tracks[0], .playing = true, .position_ms = 84000, .volume_keys = true },
+    { "macros_on", true, &tracks[0], .playing = true, .position_ms = 84000, .macros_on = true },
+    { "no_mic", true, &tracks[0], .playing = true, .position_ms = 84000, .no_mic = true },
 };
 
 static bool simulated_time;
@@ -304,6 +308,10 @@ static bool volume_available; // the Mac's output device has a volume control
 static bool muted;
 static bool volume_changed; // an action (or the fake volume keys) changed the fake Mac's volume
 
+static bool mic_muted, awake; // the macros that have an on and an off
+static bool no_mic;           // the Mac has no microphone that can be muted
+static bool macro_changed;    // an action changed one
+
 static uint32_t fake_position(void)
 {
     if (!track) {
@@ -426,6 +434,19 @@ static void send_volume_state(void)
     deliver(msg);
 }
 
+static void send_macro_state(void)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "macro.state");
+    if (no_mic) {
+        cJSON_AddNullToObject(msg, "mic");
+    } else {
+        cJSON_AddBoolToObject(msg, "mic", mic_muted);
+    }
+    cJSON_AddBoolToObject(msg, "awake", awake);
+    deliver(msg);
+}
+
 // Prints `action: NAME key=value ...`
 static void print_action(const char *action, const cJSON *msg)
 {
@@ -455,6 +476,19 @@ static void on_volume_action(const char *action, const cJSON *msg)
     volume_changed = true;
 }
 
+// macro.run: only the ones with an on and an off leave a trace here
+static void on_macro_action(const cJSON *msg)
+{
+    const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(msg, "id"));
+    bool on = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(msg, "on"));
+    if (strcmp(id, "mic") == 0) {
+        mic_muted = on;
+    } else if (strcmp(id, "awake") == 0) {
+        awake = on;
+    }
+    macro_changed = true;
+}
+
 // ui_platform_t.send: an action from the UI. React like Spotify or the Mac would; the new state
 // goes out from the main loop, like the real helper's reply.
 static void on_action(const cJSON *msg)
@@ -464,6 +498,10 @@ static void on_action(const cJSON *msg)
     print_action(action, msg);
     if (strncmp(action, "volume.", 7) == 0) {
         on_volume_action(action, msg);
+        return;
+    }
+    if (strcmp(action, "macro.run") == 0) {
+        on_macro_action(msg);
         return;
     }
 
@@ -665,11 +703,14 @@ int main(int argc, char **argv)
     pos_start = clock_start = now_ms();
     muted = scene->muted;
     volume_available = !scene->no_volume;
+    mic_muted = awake = scene->macros_on;
+    no_mic = scene->no_mic;
     if (scene->helper_running) {
         send_clock();
         send_claude_usage();
         send_spotify();
         send_volume_state();
+        send_macro_state();
     }
 
     uint32_t last_beat = now_ms();
@@ -681,6 +722,7 @@ int main(int argc, char **argv)
             send_clock();
             state_changed = true;
             volume_changed = true;
+            macro_changed = true;
         }
         if (scene->volume_keys && now_ms() >= next_key) {
             next_key += KEY_MS;
@@ -695,6 +737,10 @@ int main(int argc, char **argv)
         if (volume_changed) {
             volume_changed = false;
             send_volume_state();
+        }
+        if (macro_changed) {
+            macro_changed = false;
+            send_macro_state();
         }
         sleep_ms(LV_CLAMP(1, idle, 2)); // never 0, or simulated time would stand still
     }

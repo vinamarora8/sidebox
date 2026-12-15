@@ -4,7 +4,7 @@
 
 A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays (volume, Claude usage, time, ...).
 
-Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Down the left edge are a volume rail and a mute button for the Mac's output.
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom four macro buttons: mute the microphone, keep the Mac awake, screenshot and lock.
 
 ## Quick start
 
@@ -27,7 +27,7 @@ The board is a smart display for a helper app running on the Mac. The helper gat
 
 Each feature has two halves:
 
-- **A view on the board** (`ui/views/<feature>.c`), written with [LVGL](https://lvgl.io). The UI is plain LVGL with no board-specific code, so it also runs in a desktop simulator.
+- **A view on the board** (`ui/views/<feature>.c`), or a few, written with [LVGL](https://lvgl.io). The UI is plain LVGL with no board-specific code, so it also runs in a desktop simulator.
 - **A provider in the helper** (`host/sidebox_host/providers/<feature>.py`) that publishes the feature's topics and handles its actions.
 
 | Directory | What's in it |
@@ -138,6 +138,13 @@ uv run --project host sidebox-host
 
 **Volume:** the helper checks the Mac's output volume 10 times a second, so the rail follows the volume keys and the menu bar. This needs no permission. Outputs without a volume control (e.g. some HDMI displays) leave the rail and mute doing nothing.
 
+**Macros:** what each button does is in `host/sidebox_host/providers/macro.py`.
+
+- **Microphone:** mutes the Mac's default input device. The button follows changes made on the Mac.
+- **Keep awake:** while it's on, the Mac doesn't go to sleep or turn off its screen by itself. Closing the lid still puts it to sleep. It turns off when the helper restarts.
+- **Screenshot:** opens the screenshot toolbar, like Cmd-Shift-5.
+- **Lock:** locks the screen.
+
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
 ## Simulator
@@ -150,13 +157,13 @@ sim/build/sidebox-sim --scene paused                       # see `sidebox-sim --
 uv run --project host tools/make-backdrops.py cover.png backdrop.png
 sim/build/sidebox-sim --art cover.png --backdrop backdrop.png   # any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
-sim/build/sidebox-sim --swipe 388,360,148,360 --tap 412,648 --screenshot out.png
+sim/build/sidebox-sim --swipe 400,360,180,360 --tap 570,438 --screenshot out.png
 # ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
-sim/build/sidebox-sim --touch 412,648,200,60 --screenshot out.png
+sim/build/sidebox-sim --touch 570,438,200,60 --screenshot out.png
 # ^ hold for 200ms, let go, screenshot 60ms later: catches an animation midway
 sim/build/sidebox-sim --time 2026-12-14T09:59:59 --wait 550 --screenshot out.png
 # ^ start the clock at this time, let 550ms pass: catches 9:59 turning into 10:00
-sim/build/sidebox-sim --drag 62,400,62,258,1000 --screenshot out.png
+sim/build/sidebox-sim --drag 80,400,80,267,1000 --screenshot out.png
 # ^ drag the volume rail up over 1s (optional: hold still for that many ms, then UP_MS as in --touch)
 ```
 

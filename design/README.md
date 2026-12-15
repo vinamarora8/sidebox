@@ -15,7 +15,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 - **`index.html`:** what is on the screen, block by block.
 - **`style.css`:** the tokens (grid, color, type), then layout, look and motion. Every length inside `.screen` is in board pixels.
 - **`app.js`:** behavior. What each touch does, and which action it sends to the Mac.
-- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
+- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport and macro icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
 ## Rules
 
@@ -27,7 +27,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 
 ## Reading the design
 
-**Grid.** Three numbers place everything: the screen margin, the gutter and the tile padding. They are defined at the top of the "Tokens" section in `style.css`. The comment at the top of the "Layout" section maps every block to its coordinates, and the file's header comment says how big a board pixel is.
+**Grid.** Three numbers place everything: the screen margin, the gutter and the tile padding. They set up five equal columns, and every block spans one or more of them. All of this is defined at the top of the "Tokens" section in `style.css`. The comment at the top of the "Layout" section maps every block to its coordinates, and the file's header comment says how big a board pixel is.
 
 **Type.** On the board every size and weight is its own bitmap font, so the design uses only four. They are listed with the type tokens in `style.css`.
 
@@ -44,11 +44,11 @@ There is no build step and no server. The page runs on sample data: three made-u
 - The volume rail is a *relative* drag: the level moves by how far the finger moved, so a stray touch never jumps the volume.
 - Moving the level unmutes.
 - "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
-- Play/pause flips at once, without waiting for the Mac.
+- Play/pause flips at once, without waiting for the Mac. So do the macros that have an on and an off.
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
-- The transport icons and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in two small fonts with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts.
+- The transport and macro icons and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The macro icons have no name in LVGL, so theirs are in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
 - The speaker is drawn for this design. `tools/make-images.py` converts it from `index.html`, one image per path, into `ui/images/`.
 
 **Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `style.css`, so a change there has to be copied over. The simulator shows the same image for these three tracks.
@@ -65,4 +65,6 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 
 ## History
 
-The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` matches board F as of 2026-12-14. From here on, changes are made in this directory.
+The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` started as board F on 2026-12-14. From then on, changes are made in this directory.
+
+On 2026-12-15 the transport moved next to the art, which freed the bottom row for macros. The rail and the buttons got bigger.

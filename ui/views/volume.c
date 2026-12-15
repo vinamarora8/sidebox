@@ -1,4 +1,5 @@
-// Volume: the Mac's output volume as a rail to drag, with a mute button under it.
+// Volume: the Mac's output volume, as two views: a rail to drag, and a mute button. They share the
+// model, so a touch on one shows on the other right away.
 //
 // Topics: volume.state. Actions: volume.set, volume.mute. See docs/protocol.md.
 //
@@ -15,7 +16,8 @@
 #include "theme.h"
 #include "views.h"
 
-#define RAIL_H    568 // px; dragging this far is 0 to 100
+#define RAIL_H    532 // px; dragging this far is 0 to 100
+#define ZONE_OUT  24  // px; the touch area starts this far above and left of the rail
 #define SEND_MS   100 // at most ~10 volume.set a second while dragging
 #define SETTLE_MS 300 // after a touch, until the Mac has caught up with what we sent
 
@@ -30,10 +32,13 @@ static lv_subject_t *s_available; // bool: the Mac's output device has a volume 
 static lv_subject_t *s_muted;     // bool
 static lv_subject_t *s_heard;     // 0..100: the level, or 0 while muted
 static int32_t level;             // 0..100, kept while muted
-static int32_t level_px;          // the same as a height; in between two levels during a drag
 
+// Whichever view is created first does it
 static void model_init(void)
 {
+    if (s_available) {
+        return;
+    }
     s_available = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_muted = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_heard = lv_subject_create(LV_SUBJECT_TYPE_INT);
@@ -49,6 +54,8 @@ static void set_volume(int32_t new_level, bool muted)
 /* --- Fill -------------------------------------------------------------------------------- */
 
 static lv_obj_t *fill;
+static int32_t level_px;         // its height; in between two levels during a drag
+static int32_t shown_level = -1; // the level that stands for, -1 until there is one
 
 static void fill_height_cb(void *obj, int32_t height)
 {
@@ -115,6 +122,7 @@ static void drag_to(int32_t y)
     int32_t new_level = (level_px * 100 + RAIL_H / 2) / RAIL_H;
     if (new_level != level) {
         set_volume(new_level, false); // moving the level unmutes
+        shown_level = new_level;
         unsent = true;
     }
 }
@@ -156,31 +164,43 @@ static void mute_clicked_cb(lv_event_t *e)
 
 /* --- Messages ---------------------------------------------------------------------------- */
 
+// Both views pass it on, so it may run twice for one message: the second time changes nothing
 static void on_state(const cJSON *msg)
 {
     if (held || waiting_for_mac()) {
         return; // see the note at the top. The helper resends the state every second
     }
-    bool was_available = lv_subject_get_int(s_available);
     bool available = ui_json_bool(msg, "available", false);
     lv_subject_set_int(s_available, available);
     if (!available) {
         return;
     }
-    int32_t old_level = level;
     set_volume(LV_CLAMP(0, ui_json_int(msg, "level", 0), 100), ui_json_bool(msg, "muted", false));
-    if (level == old_level) {
-        return; // leave the fill where a drag left it, up to half a level off
+}
+
+static void show_level(void)
+{
+    if (!lv_subject_get_int(s_available) || level == shown_level) {
+        return; // also leaves the fill where a drag left it, up to half a level off
     }
     level_px = (level * RAIL_H + 50) / 100;
-    if (was_available) {
-        fill_ease();
-    } else {
+    if (shown_level < 0) {
         fill_jump(); // the first level: there's nothing to ease from
+    } else {
+        fill_ease();
+    }
+    shown_level = level;
+}
+
+static void rail_on_message(const char *topic, const cJSON *msg)
+{
+    if (strcmp(topic, "volume.state") == 0) {
+        on_state(msg);
+        show_level();
     }
 }
 
-static void on_message(const char *topic, const cJSON *msg)
+static void mute_on_message(const char *topic, const cJSON *msg)
 {
     if (strcmp(topic, "volume.state") == 0) {
         on_state(msg);
@@ -194,7 +214,7 @@ static void on_message(const char *topic, const cJSON *msg)
 #define STATE_SHOWN LV_STATE_USER_1 // a part of the speaker icon that's visible right now
 
 static lv_style_t st_rail, st_rail_held, st_fill, st_fill_muted;
-static lv_style_t st_mute, st_mute_muted, st_icon, st_icon_muted, st_wave, st_wave_shown;
+static lv_style_t st_icon, st_icon_muted, st_wave, st_wave_shown;
 
 static void rail_styles_init(void)
 {
@@ -205,21 +225,21 @@ static void rail_styles_init(void)
     lv_style_transition_dsc_init(&dim, color, theme_path_ease, 200, 0, NULL);
 
     lv_style_init(&st_rail);
-    lv_style_set_x(&st_rail, 24);
-    lv_style_set_y(&st_rail, 24);
-    lv_style_set_size(&st_rail, 76, RAIL_H);
-    lv_style_set_radius(&st_rail, 38);
+    lv_style_set_x(&st_rail, ZONE_OUT);
+    lv_style_set_y(&st_rail, ZONE_OUT);
+    lv_style_set_size(&st_rail, 112, RAIL_H);
+    lv_style_set_radius(&st_rail, 56);
     lv_style_set_bg_color(&st_rail, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_rail, THEME_OPA_RAIL);
     lv_style_set_transition(&st_rail, &fatten);
 
     lv_style_init(&st_rail_held);
-    lv_style_set_x(&st_rail_held, 20);
-    lv_style_set_width(&st_rail_held, 84);
+    lv_style_set_x(&st_rail_held, ZONE_OUT - 6);
+    lv_style_set_width(&st_rail_held, 124);
 
     lv_style_init(&st_fill);
     lv_style_set_size(&st_fill, LV_PCT(100), RAIL_H);
-    lv_style_set_radius(&st_fill, 38);
+    lv_style_set_radius(&st_fill, 56);
     lv_style_set_bg_color(&st_fill, lv_color_hex(THEME_TEXT));
     lv_style_set_bg_opa(&st_fill, LV_OPA_COVER);
     lv_style_set_transition(&st_fill, &dim);
@@ -228,21 +248,13 @@ static void rail_styles_init(void)
     lv_style_set_bg_opa(&st_fill_muted, THEME_OPA_MUTED_FILL);
 }
 
-static void mute_styles_init(void)
+static void icon_styles_init(void)
 {
     static const lv_style_prop_t color[] = { LV_STYLE_IMAGE_RECOLOR, 0 };
     static const lv_style_prop_t opacity[] = { LV_STYLE_OPA, 0 };
     static lv_style_transition_dsc_t recolor, fade;
     lv_style_transition_dsc_init(&recolor, color, theme_path_ease, 200, 0, NULL);
     lv_style_transition_dsc_init(&fade, opacity, theme_path_ease, 150, 0, NULL);
-
-    lv_style_init(&st_mute);
-    lv_style_set_bg_color(&st_mute, lv_color_hex(THEME_GLASS));
-    lv_style_set_bg_opa(&st_mute, THEME_OPA_RAIL);
-
-    lv_style_init(&st_mute_muted);
-    lv_style_set_bg_color(&st_mute_muted, lv_color_white());
-    lv_style_set_bg_opa(&st_mute_muted, LV_OPA_COVER);
 
     lv_style_init(&st_icon);
     lv_style_set_image_recolor(&st_icon, lv_color_hex(THEME_TEXT));
@@ -278,7 +290,8 @@ static lv_obj_t *untouchable(lv_obj_t *parent)
 static void build_rail(lv_obj_t *root)
 {
     lv_obj_t *zone = theme_cont(root); // the touch area, wider than the rail
-    lv_obj_set_size(zone, 114, 606);
+    lv_obj_set_pos(zone, -ZONE_OUT, -ZONE_OUT);
+    lv_obj_set_size(zone, 150, 570);
     lv_obj_set_state_trickle(zone, true); // the rail shows that the zone is pressed
     lv_obj_bind_bool(zone, s_available, set_enabled);
     lv_obj_add_event_cb(zone, rail_event_cb, LV_EVENT_ALL, NULL);
@@ -336,10 +349,7 @@ static void update_cross(lv_obj_t *cross, int32_t heard)
 
 static void build_mute_button(lv_obj_t *root)
 {
-    lv_obj_t *btn = theme_button(root, 76, NULL);
-    lv_obj_set_pos(btn, 24, 620);
-    lv_obj_add_style(btn, &st_mute, 0);
-    lv_obj_add_style(btn, &st_mute_muted, LV_STATE_CHECKED);
+    lv_obj_t *btn = theme_glass_button(root, 112, NULL);
     lv_obj_add_event_cb(btn, mute_clicked_cb, LV_EVENT_CLICKED, NULL);
 
     icon_part(btn, &speaker_body);
@@ -352,17 +362,28 @@ static void build_mute_button(lv_obj_t *root)
     lv_obj_bind_bool(btn, s_available, set_enabled);
 }
 
-static void create(lv_obj_t *root)
+static void rail_create(lv_obj_t *root)
 {
     model_init();
     rail_styles_init();
-    mute_styles_init();
     build_rail(root);
+}
+
+static void mute_create(lv_obj_t *root)
+{
+    model_init();
+    icon_styles_init();
     build_mute_button(root);
 }
 
-const ui_view_t volume_view = {
-    .name = "volume",
-    .create = create,
-    .on_message = on_message,
+const ui_view_t volume_rail_view = {
+    .name = "volume_rail",
+    .create = rail_create,
+    .on_message = rail_on_message,
+};
+
+const ui_view_t volume_mute_view = {
+    .name = "volume_mute",
+    .create = mute_create,
+    .on_message = mute_on_message,
 };
