@@ -8,6 +8,7 @@ macOS asks once for permission to control Spotify (Privacy & Security > Automati
 """
 
 import io
+import logging
 import time
 import urllib.request
 from collections import OrderedDict
@@ -21,6 +22,9 @@ from sidebox_host.providers.base import Provider
 from sidebox_host.text import board_text
 
 POLL_S = 1.0
+NOT_AUTHORIZED = -1743  # AppleScript error: the user hasn't allowed controlling Spotify
+
+log = logging.getLogger(__name__)
 ART_SIDE = 360  # px; must match ART_SIDE in ui/views/now_playing.c (shown unscaled)
 
 SEP = "\x1f"  # ASCII unit separator, won't show up in track names
@@ -106,6 +110,7 @@ class Spotify(Provider):
         self.sent_art_url: str | None = None
         self.next_poll = 0.0
         self.last_desc = ""
+        self.warned_denied = False
 
     def on_connect(self, board: Link) -> None:
         self.sent_art_url = None
@@ -118,12 +123,12 @@ class Spotify(Provider):
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         script = self.commands.get(action)
         if script is None:
-            print(f"  unknown action: {action}")
+            log.warning("unknown action %s", action)
             return
-        print(f"  {action}")
+        log.info("%s", action)
         result, err = script.executeAndReturnError_(None)
         if result is None:
-            print(f"  {action} failed: {err}")
+            log.warning("%s failed: %s", action, err)
         self.refresh(board)  # report the new state right away
 
     def refresh(self, board: Link) -> None:
@@ -138,7 +143,7 @@ class Spotify(Provider):
             else "nothing playing"
         )
         if desc != self.last_desc:
-            print(desc)
+            log.info("%s", desc)
             self.last_desc = desc
 
         board.send("spotify.state", **state)
@@ -155,12 +160,16 @@ class Spotify(Provider):
         """Spotify's current state (as sent to the board) and artwork URL."""
         result, err = self.read_script.executeAndReturnError_(None)
         if result is None:
-            if err and err.get("NSAppleScriptErrorNumber") == -1743:
-                raise PermissionError(
-                    "Not allowed to control Spotify. Enable it in System Settings > "
-                    "Privacy & Security > Automation, then rerun."
+            # Keep running when denied: the other providers still work, and access may be
+            # granted later without a restart
+            denied = err and err.get("NSAppleScriptErrorNumber") == NOT_AUTHORIZED
+            if denied and not self.warned_denied:
+                log.warning(
+                    "not allowed to control Spotify; allow it in System Settings > "
+                    "Privacy & Security > Automation"
                 )
-            return {"active": False}, None  # e.g. Spotify quit mid-call
+                self.warned_denied = True
+            return {"active": False}, None  # also when Spotify quit mid-call
         out = result.stringValue()
         if out == "none":
             return {"active": False}, None
@@ -184,7 +193,7 @@ class Spotify(Provider):
             with urllib.request.urlopen(url, timeout=5) as resp:
                 art = _encode_art(resp.read())
         except (OSError, ValueError) as e:  # network errors, bad image data
-            print(f"  could not fetch album art: {e}")
+            log.warning("could not fetch album art: %s", e)
             return None
         self.art_cache[url] = art
         if len(self.art_cache) > 16:

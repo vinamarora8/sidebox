@@ -65,13 +65,23 @@ If the board isn't detected in download mode, hold **BOOT**, tap **RESET**, rele
 
 ## The Mac helper
 
-With the board plugged in through **both** ports:
+The helper runs in the background, starts at login, and is restarted if it exits:
 
 ```bash
+host/login-item.sh install    # once (and again if you move the repo)
+host/login-item.sh status     # also: restart, stop, start, logs, uninstall
+```
+
+It finds the board by its USB name and reconnects if the board reboots or gets unplugged. Until it connects, the board shows "Waiting for the Mac". The first run asks for permission to control Spotify (System Settings > Privacy & Security > Automation). Logs go to `~/Library/Logs/sidebox-host.log`.
+
+To run it in a terminal instead (e.g. while working on it), stop the background one first, since only one helper can talk to the board:
+
+```bash
+host/login-item.sh stop
 uv run --project host sidebox-host
 ```
 
-It finds the board by its USB name and reconnects if the board reboots or gets unplugged. Until it connects, the board shows "Waiting for the Mac". The first run asks for permission to control Spotify (System Settings > Privacy & Security > Automation).
+**Note:** The usual home for background agents, `~/Library/LaunchAgents`, is locked by IT on this Mac (MDM). So the agent lives in `~/Library/Application Support/sidebox/`, and a tiny app (`~/Applications/sidebox helper.app`, in Login Items) loads it at each login.
 
 **Spotify:** the helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. Touch controls are run in Spotify directly (not as system media keys, which macOS may send to another app). Prev works like Spotify's own button: it restarts the track unless you're in its first 3 seconds.
 

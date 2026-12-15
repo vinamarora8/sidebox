@@ -11,7 +11,7 @@ ui/               All UI. Plain LVGL, no platform code: builds for the board and
   view.h            The view interface (create, on_message, on_blob, ui_send_action)
   views/<feature>.c One self-contained view per feature (its model, styles, widgets)
 firmware/main/    Board glue only: display + USB bring-up, protocol framing (link.c)
-host/             Mac helper (uv project). Must always be running (login item).
+host/             Mac helper (uv project). Always running, as a login item (login-item.sh)
   sidebox_host/providers/<feature>.py  One provider per feature: topics out, actions in
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches
 docs/protocol.md  Framing + every topic and action. The single source of truth.
@@ -39,6 +39,7 @@ tools/check.sh    Lint, format, simulator tests, firmware build
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
 - Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI.
+- The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG). Claude can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
 
@@ -49,7 +50,8 @@ tools/check.sh                                      # before every commit
 . ~/esp/esp-idf/export.sh                           # once per shell, for idf.py
 idf.py -C firmware build
 idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash
-uv run --project host sidebox-host                  # the Mac helper
+host/login-item.sh restart | stop | start | status | logs   # the background helper
+uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window
 sim/build/sidebox-sim --tap 360,624 --screenshot out.png   # scripted touch + screenshot
 ```
