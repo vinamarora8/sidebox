@@ -70,6 +70,11 @@ What the board does with it:
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
 - A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), the same one twice (`type` and `id`), and more than fits in a message (4 KiB).
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is. Other fields can only be text, whole numbers, booleans or `null`.
+- An entry can also have settings for its widget. The helper acts on them, and the board ignores them:
+
+| `type` | Setting | |
+|---|---|---|
+| `github` | `show_unread`, `show_read` | `false` turns the badge off (see [`github.notifications`](#githubnotifications)) |
 
 ### `clock`
 
@@ -159,7 +164,7 @@ The macros that have an on and an off. Sent on every change and at least once a 
 
 ### `github.notifications`
 
-What's in the GitHub inbox. Sent on every change. The helper asks GitHub once a minute, so it can be that far behind.
+What's in the GitHub inbox, for the badges. Sent on every change. The helper asks GitHub once a minute, so it can be that far behind.
 
 ```json
 {"topic": "github.notifications", "unread": 2, "read": 6}
@@ -167,7 +172,7 @@ What's in the GitHub inbox. Sent on every change. The helper asks GitHub once a 
 
 - `unread`: how many are unread.
 - `read`: how many are read, but not done.
-- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). The board shows no badge then, like for 0.
+- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the layout file. The board shows no badge then, like for 0.
 
 ## Actions (board → Mac)
 

@@ -4,6 +4,8 @@ Topic: github.notifications. Action: github.open, which opens them in the browse
 
 The numbers come from GitHub's API through its command line tool, `gh`. It uses its own login, so no
 credentials pass through here. Needs `gh auth login`.
+
+Each badge can be turned off in the layout file, with the settings of the `github` widget.
 """
 
 import json
@@ -13,14 +15,18 @@ import re
 import shutil
 import subprocess
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
+from sidebox_host.layout_file import LAYOUT, LayoutError, load
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 
 POLL_S = 60.0  # what GitHub asks for, in its X-Poll-Interval header
 KEEP_S = 10 * 60.0  # how long the last numbers stay up while fetching fails
 TIMEOUT_S = 30.0  # it normally takes well under 1s
+SETTINGS_POLL_S = 0.1  # a read takes well under 1ms
 
 # The login item runs with a minimal PATH, so also look where Homebrew installs it
 GH_PATH = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin"])
@@ -34,7 +40,7 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Notifications:
-    """The fields of github.notifications. None: we don't know."""
+    """The fields of github.notifications. None: we don't know, or the badge is turned off."""
 
     unread: int | None = None
     read: int | None = None
@@ -91,8 +97,12 @@ def parse_count(response: str) -> int:
 class GitHub(Provider):
     name = "github"
 
-    def __init__(self) -> None:
+    def __init__(self, layout_file: Path = LAYOUT) -> None:
+        self.layout_file = layout_file
+        self.settings: dict = {}  # the widget's entry in the layout file
+        self.next_settings_poll = 0.0
         self.notifications = UNKNOWN
+        self.sent = UNKNOWN
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.fetch: Future[Notifications] | None = None  # the one in progress
         self.next_poll = 0.0
@@ -100,19 +110,25 @@ class GitHub(Provider):
         self.last_error = ""
 
     def on_connect(self, board: Link) -> None:
+        self.read_settings()
         self.send(board)
 
     def tick(self, board: Link, now: float) -> None:
+        if now >= self.next_settings_poll:
+            self.next_settings_poll = now + SETTINGS_POLL_S
+            self.read_settings()
+        self.poll_github(board, now)
+        if self.shown() != self.sent:
+            self.send(board)
+
+    def poll_github(self, board: Link, now: float) -> None:
         if self.fetch is None:
             if board.connected and now >= self.next_poll:
                 self.fetch = self.worker.submit(fetch_notifications)
         elif self.fetch.done():
             fetch, self.fetch = self.fetch, None
             self.next_poll = now + POLL_S
-            notifications = self.result(fetch, now)
-            if notifications != self.notifications:
-                self.notifications = notifications
-                self.send(board)
+            self.notifications = self.result(fetch, now)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         if action != "github.open":
@@ -134,5 +150,24 @@ class GitHub(Provider):
         self.expires = now + KEEP_S
         return notifications
 
+    # SHIM: the board gets these settings with the layout, and could hide the badges itself. But its
+    # widgets have no way to read settings yet, so this reads the layout file a second time.
+    def read_settings(self) -> None:
+        with suppress(LayoutError):  # the layout provider logs it. Keep the last good ones
+            widgets = load(self.layout_file)["widgets"]
+            self.settings = next((w for w in widgets if w["type"] == self.name), {})
+
+    def shown(self) -> Notifications:
+        """The numbers, without the ones whose badge is turned off."""
+
+        def on(setting: str) -> bool:
+            return self.settings.get(setting) is not False
+
+        return Notifications(
+            unread=self.notifications.unread if on("show_unread") else None,
+            read=self.notifications.read if on("show_read") else None,
+        )
+
     def send(self, board: Link) -> None:
-        board.send("github.notifications", **asdict(self.notifications))
+        self.sent = self.shown()
+        board.send("github.notifications", **asdict(self.sent))

@@ -1,4 +1,4 @@
-// The editor: shows the layout, and lets you move the widgets around.
+// The editor: shows the layout, and lets you move the widgets around and change their settings.
 //
 // It talks to the Mac only through `sidebox` (see README.md). Where things land is up to room.js.
 
@@ -10,7 +10,9 @@ const OUTSIDE_PX = 20;   // the pointer may be this far off the screen (in board
 const SETTLE_MS = 70;    // the others move once the pointer slows down, so that they don't jump about
 const UPDATING_MS = 450; // how long "Updating…" stays at least, so that it can be read
 
-// The widgets that the design has: what to call them, and how round their corners are
+// The widgets that the design has: what to call them, and how round their corners are. A widget with
+// `settings` also has what it shows with those (`stateOf`). Each setting is a field in the layout
+// that is on unless it's false. They are listed in docs/protocol.md.
 const KNOWN = {
   rail: { name: 'Volume rail', corner: 56 },
   mute: { name: 'Mute', corner: 56 },
@@ -18,9 +20,25 @@ const KNOWN = {
   claude: { name: 'Claude usage', corner: 28 },
   player: { name: 'Player', corner: 22 },
   macro: { corner: 56 }, // called after what it does
-  github: { name: 'GitHub notifications', corner: 56 },
+  github: {
+    name: 'GitHub notifications',
+    corner: 56,
+    settings: {
+      title: 'Show a badge for',
+      fields: [
+        { field: 'show_unread', label: 'Unread', color: '--unread' },
+        { field: 'show_read', label: 'Read, but not done', color: '--read' },
+      ],
+    },
+    // No number for a badge that's off, like the helper does it
+    stateOf: (widget) => ({
+      unread: isOn(widget, 'show_unread') ? NOTIFICATIONS.unread : null,
+      read: isOn(widget, 'show_read') ? NOTIFICATIONS.read : null,
+    }),
+  },
 };
 const UNKNOWN_CORNER = 28;
+const isOn = (widget, field) => widget[field] !== false;
 
 const $ = (id) => document.getElementById(id);
 const board = $('board');
@@ -38,6 +56,7 @@ let unsaved = false;   // `layout` is still on its way to the file, or didn't ge
 let saveError = '';
 let fileError = '';    // what's wrong with the file. Nothing can be moved until it's fixed
 let notice = '';       // about the last thing the user did
+let selected = null;   // the widget in the settings panel, by keyOf()
 
 // { index, place, pointer, startX, startY, grabX, grabY, mover, timer, target }, while a widget is
 // held. `mover` is there once it's a drag and not just a click, `target` is the layout it would give
@@ -161,6 +180,12 @@ function rotate(degrees) {
   render();
 }
 
+function changeSetting(field, value) {
+  const widgets = layout.widgets.map((widget) => (
+    keyOf(widget) === selected ? { ...widget, [field]: value } : widget));
+  change({ ...layout, widgets });
+}
+
 function step(index, dx, dy) {
   const widgets = mover(layout.widgets, index).step(dx, dy);
   if (!widgets) {
@@ -226,6 +251,7 @@ function drop(event) {
   if (event.pointerId !== drag?.pointer) return;
   follow(event); // it may be somewhere else than at the last move
   if (!drag.mover) { // a click: the widget has the focus now, so the arrow keys move it
+    select(drag.place.dataset.key);
     drag = null;
     return;
   }
@@ -249,6 +275,27 @@ function endDrag() {
   drag = null;
 }
 
+/* --- Selecting a widget, to see its settings ------------------------------------------------ */
+
+function select(key) {
+  selected = key;
+  render();
+}
+
+// Anywhere around the widgets. The buttons at the top don't count: Undo is also for settings.
+function clickAway(event) {
+  if (selected && !event.target.closest('.place, .panel, .bar')) select(null);
+}
+
+// To its settings and back, for the keyboard
+function enterPanel(place) {
+  select(place.dataset.key);
+  $('panel').querySelector('input')?.focus();
+}
+function leavePanel() {
+  if ($('panel').contains(document.activeElement)) shown.get(selected)?.place.focus();
+}
+
 /* --- Showing it ----------------------------------------------------------------------------- */
 
 const isKnown = ({ type, id }) => Object.hasOwn(KNOWN, type) &&
@@ -264,7 +311,7 @@ function describe(widget) {
   return `${nameOf(widget)}: column ${Math.round(x) + 1}, row ${Math.round(y) + 1}`;
 }
 
-const shown = new Map(); // the widgets on the page, by keyOf(): { place, refresh }
+const shown = new Map(); // the widgets on the page, by keyOf(): { place, refresh, update }
 
 function makePlace(widget) {
   const place = document.createElement('div');
@@ -276,8 +323,17 @@ function makePlace(widget) {
   place.style.setProperty('--corner', `${cornerOf(widget)}px`);
   let face;
   let refresh = () => {};
+  let update = () => {};
   if (isKnown(widget)) {
-    ({ element: face, render: refresh } = createWidget(widget.type, { id: widget.id }));
+    const { stateOf } = KNOWN[widget.type];
+    const state = stateOf?.(widget); // without one, the widget shows its sample data
+    ({ element: face, render: refresh } = createWidget(widget.type, { id: widget.id, state }));
+    if (stateOf) {
+      update = (next) => {
+        Object.assign(state, stateOf(next));
+        refresh();
+      };
+    }
   } else {
     face = document.createElement('div');
     face.className = 'widget unknown';
@@ -286,7 +342,7 @@ function makePlace(widget) {
   face.inert = true;
   place.append(face);
   board.append(place);
-  return { place, refresh };
+  return { place, refresh, update };
 }
 
 const cornerOf = (widget) => (isKnown(widget) ? KNOWN[widget.type].corner : UNKNOWN_CORNER);
@@ -306,12 +362,14 @@ function renderBoard() {
   widgets.forEach((widget, index) => {
     const key = keyOf(widget);
     if (!shown.has(key)) shown.set(key, makePlace(widget));
-    const { place } = shown.get(key);
+    const { place, update } = shown.get(key);
+    update(widget);
     const held = Boolean(drag?.mover) && drag.index === index;
     place.classList.toggle('held', held);
+    place.classList.toggle('selected', key === selected);
     place.style.width = `${widget.w}px`;
     place.style.height = `${widget.h}px`;
-    place.setAttribute('aria-label', `${describe(widget)}. Arrow keys move it.`);
+    place.setAttribute('aria-label', `${describe(widget)}. Arrow keys move it, Enter shows its settings.`);
     if (!held) moveTo(place, widget.x, widget.y);
   });
 
@@ -324,6 +382,57 @@ function renderBoard() {
     slot.style.height = `${widget.h}px`;
     slot.style.setProperty('--corner', `${cornerOf(widget)}px`);
   }
+}
+
+// The widget that the panel was made for, by keyOf(). It's only made again for another one, so that a
+// switch keeps the focus after it was pressed.
+let panelFor = null;
+
+function renderPanel() {
+  const widget = layout?.widgets.find((each) => keyOf(each) === selected);
+  const key = widget && keyOf(widget); // undefined without one, so never the null from above
+  if (panelFor !== key) {
+    panelFor = key;
+    $('panel').replaceChildren(...makeSettings(widget));
+  }
+  for (const input of $('panel').querySelectorAll('input')) {
+    input.checked = isOn(widget, input.name);
+    input.disabled = Boolean(fileError);
+  }
+}
+
+function makeSettings(widget) {
+  if (!widget) return [hint('Click a widget to see its settings.')];
+  const title = document.createElement('h2');
+  title.textContent = nameOf(widget);
+  const settings = isKnown(widget) && KNOWN[widget.type].settings;
+  if (!settings) return [title, hint('This one has no settings.')];
+  const group = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = settings.title;
+  group.append(legend, ...settings.fields.map(makeSwitch));
+  return [title, group];
+}
+
+function makeSwitch({ field, label, color }) {
+  const row = document.createElement('label');
+  const dot = document.createElement('span');
+  dot.className = 'widget dot'; // the design's colors only exist in a widget
+  dot.style.backgroundColor = `var(${color})`;
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('role', 'switch');
+  input.name = field;
+  input.tabIndex = 0; // without it, WebKit skips it when tabbing
+  input.addEventListener('change', () => changeSetting(field, input.checked));
+  row.append(dot, label, input);
+  return row;
+}
+
+function hint(text) {
+  const line = document.createElement('p');
+  line.textContent = text;
+  return line;
 }
 
 function renderStatus() {
@@ -360,6 +469,7 @@ function render() {
   setText('message', message());
   renderStatus();
   renderBoard();
+  renderPanel();
 }
 
 /* --- Wiring --------------------------------------------------------------------------------- */
@@ -369,6 +479,7 @@ board.addEventListener('pointermove', follow);
 board.addEventListener('pointerup', drop);
 board.addEventListener('pointercancel', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
 board.addEventListener('lostpointercapture', (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); });
+addEventListener('pointerdown', clickAway);
 
 $('rotate-left').addEventListener('click', () => rotate(-90));
 $('rotate-right').addEventListener('click', () => rotate(90));
@@ -378,7 +489,7 @@ $('retry').addEventListener('click', save);
 
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') return cancelDrag();
+  if (event.key === 'Escape') return drag ? cancelDrag() : leavePanel();
   const command = event.metaKey || event.ctrlKey;
   if (command && !event.shiftKey && event.key.toLowerCase() === 'z') {
     event.preventDefault();
@@ -386,8 +497,10 @@ addEventListener('keydown', (event) => {
   }
   const place = document.activeElement.closest('.place');
   const arrow = ARROWS[event.key];
-  if (!place || !arrow || command || event.altKey || drag || fileError) return;
+  const press = event.key === 'Enter' || event.key === ' ';
+  if (!place || !(arrow || press) || command || event.altKey || drag || fileError) return;
   event.preventDefault();
+  if (press) return enterPanel(place);
   step(layout.widgets.findIndex((widget) => keyOf(widget) === place.dataset.key), ...arrow);
 });
 

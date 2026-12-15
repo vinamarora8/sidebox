@@ -31,20 +31,25 @@
   <button class="tool" id="reset" tabindex="0">Reset</button>
 </header>
 
-<main class="pane">
-  <div class="device" id="device">
-    <!-- 720x720 board pixels, scaled by editor.js to fit the window. It puts the widgets in it. -->
-    <div class="board" id="board">
-      <div class="screen"><div class="backdrop" id="backdrop"></div></div>
-      <div class="slot" id="slot" aria-hidden="true"></div>
+<main class="main">
+  <div class="pane">
+    <div class="device" id="device">
+      <!-- 720x720 board pixels, scaled by editor.js to fit the window. It puts the widgets in it. -->
+      <div class="board" id="board">
+        <div class="screen"><div class="backdrop" id="backdrop"></div></div>
+        <div class="slot" id="slot" aria-hidden="true"></div>
+      </div>
     </div>
+
+    <footer class="foot">
+      <span id="message" role="status"></span>
+      <button class="tool" id="retry" tabindex="0" hidden>Try again</button>
+      <span class="spoken" id="spoken" role="status"></span>
+    </footer>
   </div>
 
-  <footer class="foot">
-    <span id="message" role="status"></span>
-    <button class="tool" id="retry" tabindex="0" hidden>Try again</button>
-    <span class="spoken" id="spoken" role="status"></span>
-  </footer>
+  <!-- The settings of the selected widget. editor.js fills it in. -->
+  <aside class="panel" id="panel" aria-label="Widget settings"></aside>
 </main>
 
 <script src="../design/theme.js"></script>

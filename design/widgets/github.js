@@ -16,7 +16,7 @@ WIDGETS.github = (element, { state = { ...NOTIFICATIONS }, send }) => {
     </button>`;
   onTap(element.querySelector('.btn'), () => send('github.open'));
 
-  // No badge for 0, and none for `null`: the Mac doesn't know
+  // No badge for 0, and none for `null`: the Mac doesn't know, or the badge is turned off
   return function render() {
     for (const badge of element.querySelectorAll('.badge')) {
       const count = state[badge.dataset.count];

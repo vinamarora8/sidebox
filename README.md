@@ -16,7 +16,7 @@ A desk companion for the Mac.
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
-Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom three macro buttons: mute the microphone, keep the Mac awake and screenshot. The last button shows your GitHub notifications, unread (red) and read but not done (yellow), and opens them in the browser.
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom three macro buttons: mute the microphone, keep the Mac awake and screenshot. The last button shows your GitHub notifications, unread (red) and read but not done (yellow), and opens them in the browser. Each of the two badges can be turned off in the Mac app.
 
 ## Quick start
 
