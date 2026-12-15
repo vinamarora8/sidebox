@@ -122,7 +122,7 @@ class Editor:
     def drag_card(self, name: str, x: float, y: float) -> None:
         """Drag a widget out of the library by its middle, so that this is at (x, y)."""
         self.card(name).scroll_into_view_if_needed()
-        box = self.card(name).locator(".mini").bounding_box()
+        box = self.card(name).bounding_box()
         self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         self.page.mouse.down()
         self.page.mouse.move(*self.point(x, y), steps=5)
@@ -367,8 +367,7 @@ def test_everything_can_be_reached_with_tab(open_editor):
             editor.page.evaluate("""() => {
               const element = document.activeElement;
               const { outlineStyle } = getComputedStyle(element);
-              const framed = element.querySelector('.mini') ?? element;
-              const ring = getComputedStyle(framed, '::after').borderTopColor;
+              const ring = getComputedStyle(element, '::after').borderTopColor;
               const visible = outlineStyle !== 'none' || ring === 'rgb(61, 155, 255)';
               return [element.id || element.ariaLabel.split(/[:.]/)[0], visible];
             }""")
@@ -454,7 +453,7 @@ def test_new_widget_takes_the_place_of_one_with_the_same_size(open_editor):
 def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
     """Wherever it's held: here at its left edge, over the right half of the other one."""
     editor = open_editor()
-    box = editor.card(LOCK_NAME).locator(".mini").bounding_box()
+    box = editor.card(LOCK_NAME).bounding_box()
     editor.page.mouse.move(box["x"] + 2, box["y"] + box["height"] / 2)
     editor.page.mouse.down()
     editor.page.mouse.move(*editor.point(255, 640), steps=5)
