@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidebox</title>
+
+<!-- The widgets, straight from the design -->
+<link rel="stylesheet" href="../design/theme.css">
+<link rel="stylesheet" href="../design/widgets/volume.css">
+<link rel="stylesheet" href="../design/widgets/clock.css">
+<link rel="stylesheet" href="../design/widgets/claude.css">
+<link rel="stylesheet" href="../design/widgets/player.css">
+<link rel="stylesheet" href="../design/widgets/macro.css">
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="bar">
+  <span class="status" id="status" role="status"></span>
+  <!-- tabindex: without it, WebKit skips buttons when tabbing -->
+  <button class="tool" id="undo" tabindex="0">Undo</button>
+  <button class="tool" id="reset" tabindex="0">Reset</button>
+</header>
+
+<main class="pane">
+  <div class="device" id="device">
+    <!-- 720x720 board pixels, scaled by editor.js to fit the window. It puts the widgets in it. -->
+    <div class="board" id="board">
+      <div class="screen"><div class="backdrop" id="backdrop"></div></div>
+      <div class="slot" id="slot" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span id="message" role="status"></span>
+    <button class="tool" id="retry" tabindex="0" hidden>Try again</button>
+    <span class="spoken" id="spoken" role="status"></span>
+  </footer>
+</main>
+
+<script src="../design/theme.js"></script>
+<script src="../design/widgets/volume.js"></script>
+<script src="../design/widgets/clock.js"></script>
+<script src="../design/widgets/claude.js"></script>
+<script src="../design/widgets/player.js"></script>
+<script src="../design/widgets/macro.js"></script>
+<script src="../design/layout.js"></script>
+<script src="sample.js"></script>
+<script src="room.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

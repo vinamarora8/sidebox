@@ -48,8 +48,9 @@ Each feature has two halves:
 | `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
 | `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
+| `configurator/` | The editor to move the widgets around, as a web page. The [Mac app around it](https://github.com/vinamarora8/sidebox/issues/47) is still to come |
 | `docs/` | Protocol spec |
-| `tools/check.sh` | Lint, format, helper and simulator tests, firmware build |
+| `tools/check.sh` | Lint, format, helper, editor and simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 | `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
@@ -226,7 +227,7 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 ## Development
 
 - Every change goes through a branch and a PR.
-- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python code and tests the helper, checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~40 seconds.
+- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
 ## Changing the logo

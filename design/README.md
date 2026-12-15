@@ -14,12 +14,13 @@ There is no build step and no server. The page runs on sample data: three made-u
 
 - **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
-- **`index.html`, `app.js`:** the page. Where each widget goes (`LAYOUT`), and the list of actions under the screen.
+- **`layout.js`:** where each widget goes by default (`LAYOUT`).
+- **`index.html`, `app.js`:** the page, with the list of actions under the screen.
 - **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport, macro and GitHub icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
 ## Using a widget somewhere else
 
-A widget is one element with its own size, and everything in it is placed from its top left corner. It works on any page that loads the same stylesheets and scripts as `index.html`, except `app.js`:
+A widget is one element with its own size, and everything in it is placed from its top left corner. It works on any page that loads the same stylesheets and scripts as `index.html`, except `layout.js` and `app.js`:
 
 ```js
 const { element } = createWidget('macro', { id: 'mic' });
@@ -27,7 +28,7 @@ element.inert = true; // only show it: touches go to what's around it
 somewhere.append(element);
 ```
 
-There can be any number of the same widget, each with its own state. The comment above `createWidget()` in `theme.js` has the other options.
+There can be any number of the same widget, each with its own state. The comment above `createWidget()` in `theme.js` has the other options. The editor in [`configurator/`](../configurator/README.md) shows its widgets this way.
 
 ## Rules
 
@@ -39,7 +40,7 @@ There can be any number of the same widget, each with its own state. The comment
 
 ## Reading the design
 
-**Grid.** Three numbers place everything: the screen margin, the gutter and the tile padding. They set up five equal columns, and every widget spans one or more of them. All of this is defined at the top of the "Tokens" section in `theme.css`, and the file's header comment says how big a board pixel is. The comment above `LAYOUT` in `app.js` maps every widget to its coordinates. What's inside a widget is in the "Layout" section of its stylesheet.
+**Grid.** Three numbers place everything: the screen margin, the gutter and the tile padding. They set up five equal columns, and every widget spans one or more of them. All of this is defined at the top of the "Tokens" section in `theme.css`, and the file's header comment says how big a board pixel is. The comment above `LAYOUT` in `layout.js` maps every widget to its coordinates. What's inside a widget is in the "Layout" section of its stylesheet.
 
 **Type.** On the board every size and weight is its own bitmap font, so the design uses only four. They are listed with the type tokens in `theme.css`.
 

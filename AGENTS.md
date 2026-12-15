@@ -27,8 +27,13 @@ host/             Mac helper (uv project). Always running, as a login item (logi
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches. layouts/ has
                   layouts for its tests
 design/           The screen as a working web page. Source of truth for look, layout and motion
+configurator/     The editor: a page to move the widgets around, which a Mac window will show (#47)
+  editor.js         The page: dragging, keyboard, undo, saving
+  room.js           Where widgets land, and how the others make room. The only code that knows the grid
+  sample.js         Stands in for the Mac, so that the page also works in a browser
+  tests/            room.js runs in osascript, test_page.py in WebKit
 docs/protocol.md  Framing + every topic and action. The single source of truth.
-tools/check.sh    Lint, format, helper and simulator tests, firmware build
+tools/check.sh    Lint, format, helper, editor and simulator tests, firmware build
 ```
 
 **A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its topics/actions in `docs/protocol.md`, registered in `widgets/widgets.h` + `widgets` in `ui.c` and `providers/__init__.py`, with a place in `default_layout.json`. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
@@ -46,6 +51,7 @@ tools/check.sh    Lint, format, helper and simulator tests, firmware build
 - A widget doesn't know where it is either: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. All widgets exist from the start, and one that's not in the layout is only hidden.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
+- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs a name in `KNOWN` in `editor.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.
@@ -58,7 +64,7 @@ tools/check.sh    Lint, format, helper and simulator tests, firmware build
 ## Workflow
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
-- Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI, also with the widget somewhere else (`--layout`).
+- Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI, also with the widget somewhere else (`--layout`). Tests for the editor are in `configurator/tests/`.
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG) against `design/index.html`. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
@@ -76,6 +82,7 @@ host/login-item.sh restart | stop | start | status | logs   # the background hel
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window
 open design/index.html                              # the design, in a browser
+open configurator/index.html                        # the editor, in a browser, with sample data
 sim/build/sidebox-sim --tap 556,438 --screenshot out.png   # scripted touch + screenshot
 sim/build/sidebox-sim --layout sim/layouts/flipped.json    # with the widgets somewhere else
 ```

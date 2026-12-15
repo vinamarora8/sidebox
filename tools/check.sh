@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run before every commit (and before opening a PR). Everything must pass.
 #
-#   tools/check.sh          lint + format, helper tests, simulator scenes + touch tests, firmware build
+#   tools/check.sh          lint + format, helper and editor tests, simulator scenes + touch tests,
+#                           firmware build
 #   tools/check.sh --fix    apply ruff and clang-format fixes first
 #
 # Scene screenshots land in sim/build/screens/ for a visual check.
@@ -28,7 +29,7 @@ build() {
 }
 
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
-PY_FILES="host tools"
+PY_FILES="host tools configurator"
 C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c')
 
 step "Python: ruff"
@@ -41,6 +42,15 @@ ruff format --check $PY_FILES
 
 step "Python: tests"
 uv run --project host pytest --quiet host/tests
+
+step "Editor: making room"
+osascript -l JavaScript configurator/tests/room.js
+
+step "Editor: page tests, in WebKit"
+browser() { uv run --project host --group browser "$@"; }
+# Does nothing if it's already there. GC would delete the browsers of other projects
+PLAYWRIGHT_SKIP_BROWSER_GC=1 browser playwright install webkit
+browser pytest --quiet --disable-warnings --browser webkit configurator/tests
 
 step "C: clang-format"
 if ((FIX)); then

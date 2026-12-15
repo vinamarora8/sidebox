@@ -3,8 +3,8 @@
 Topic: layout.
 
 It comes from a file (LAYOUT), which is read again all the time, so the board rearranges as soon as
-it's saved. Without one it's DEFAULT, which has the positions from LAYOUT in design/app.js. A
-file with a mistake changes nothing on the board, and the log says what's wrong with it.
+it's saved. Without one it's DEFAULT, which has the positions from LAYOUT in design/layout.js.
+A file with a mistake changes nothing on the board, and the log says what's wrong with it.
 
 Checked here: the positions, and that the board can take the message at all. Which widgets there are
 is up to the board: it skips the ones it doesn't know.
