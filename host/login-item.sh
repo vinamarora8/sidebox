@@ -11,8 +11,8 @@
 #   host/login-item.sh logs        follow its log
 #
 # How: a launchd agent keeps the helper running. The usual place for agents,
-# ~/Library/LaunchAgents, is root-owned on this (MDM-managed) Mac, so the agent lives in a
-# folder we own, and a tiny Login Items app loads it at each login.
+# ~/Library/LaunchAgents, can be root-owned on organization-managed Macs, so the agent lives
+# in a folder we own, and a tiny Login Items app loads it at each login. No admin needed.
 #
 # Everything points at this checkout, so rerun `install` if you move the repo.
 set -euo pipefail
