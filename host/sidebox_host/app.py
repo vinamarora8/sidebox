@@ -4,6 +4,8 @@ Run with `uv run --project host sidebox-host [--port /dev/cu.usbmodemXXXX]`.
 """
 
 import argparse
+import contextlib
+import logging
 import time
 
 from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
@@ -12,6 +14,8 @@ from sidebox_host.link import Link, LinkError
 from sidebox_host.providers import ALL, Provider
 
 LOOP_S = 0.02  # how often providers tick and board actions are read
+
+log = logging.getLogger(__name__)
 
 
 def pump_run_loop(seconds: float) -> None:
@@ -36,14 +40,14 @@ def dispatch(providers: list[Provider], board: Link, msg: dict) -> None:
         if p.name == name:
             p.on_action(board, action, msg)
             return
-    print(f"  no provider for action: {action}")
+    log.warning("no provider for action %s", action)
 
 
 def run(port: str | None) -> None:
     providers = [cls() for cls in ALL]
     board = Link(port)
     next_connect = 0.0
-    print("Looking for sidebox... (Ctrl+C to quit)")
+    log.info("looking for sidebox...")
 
     while True:
         pump_run_loop(LOOP_S)
@@ -59,7 +63,7 @@ def run(port: str | None) -> None:
             for p in providers:
                 p.tick(board, now)
         except LinkError as e:
-            print(f"Lost connection to sidebox ({e}), retrying...")
+            log.info("lost connection to sidebox (%s), retrying", e)
             board.close()
 
 
@@ -67,9 +71,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="sidebox Mac helper")
     parser.add_argument("--port", help="the board's serial port (default: find it by USB name)")
     args = parser.parse_args()
-    try:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    with contextlib.suppress(KeyboardInterrupt):
         run(args.port)
-    except KeyboardInterrupt:
-        pass
-    except PermissionError as e:
-        raise SystemExit(str(e)) from None

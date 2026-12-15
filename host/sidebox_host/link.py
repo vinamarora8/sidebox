@@ -1,11 +1,15 @@
 """The USB serial connection to the board (its OTG port, named "sidebox")."""
 
+import logging
+
 import serial
 from serial.tools import list_ports
 
 from sidebox_host import protocol
 
 USB_PRODUCT = "sidebox"
+
+log = logging.getLogger(__name__)
 
 
 class LinkError(Exception):
@@ -39,7 +43,7 @@ class Link:
         except serial.SerialException:
             return False
         self.decoder.reset()
-        print(f"Connected to sidebox on {dev}")
+        log.info("connected to sidebox on %s", dev)
         return True
 
     def close(self) -> None:

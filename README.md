@@ -6,6 +6,21 @@ A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-
 
 Right now it shows what's playing in Spotify (album art, title, artist, album and a progress bar), with touch controls for play/pause and skipping tracks.
 
+## Quick start
+
+You need a Mac with the Spotify desktop app, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+
+1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
+2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
+3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for flashing and logs.
+4. Install the Mac helper, which runs in the background and starts at login:
+   ```bash
+   host/login-item.sh install
+   ```
+5. When macOS asks whether the helper may control Spotify, click **Allow**.
+
+Within a few seconds the board switches from "Waiting for the Mac" to what's playing. If it doesn't, check `host/login-item.sh status` and `host/login-item.sh logs`.
+
 ## How it's built
 
 The board is a smart display for a helper app running on the Mac. The helper gathers data (Spotify, the clock, ...) and sends it to the board over USB; the board sends back what you tap. See [`docs/protocol.md`](docs/protocol.md).
@@ -31,17 +46,17 @@ Each feature has two halves:
 - GT911 capacitive touch (I2C on GPIO7/8)
 - ES8311 codec + mic, microSD, 2x USB-C
 
-The board has two USB-C ports, and during development both are plugged into the Mac:
+The board has two USB-C ports, and either one can power it:
 
-- **USB TO UART** (a CH343P bridge): power, flashing and logs. Shows up as `USB Single Serial`.
-- **USB OTG** (native USB 2.0 HS): the link to the Mac helper. Shows up as `sidebox`: a serial port, plus a HID device reserved for the macropad.
+- **USB OTG** (native USB 2.0 HS): the link to the Mac helper, and all you need day to day. Shows up as `sidebox`: a serial port, plus a HID device reserved for the macropad.
+- **USB TO UART** (a CH343P bridge): flashing and logs, so it's also plugged in during development. Shows up as `USB Single Serial`.
 
 Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [BSP](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b).
 
 ## Setup (macOS, one time)
 
 ```bash
-brew install cmake ninja dfu-util ccache sdl2-compat clang-format
+brew install uv cmake ninja dfu-util ccache sdl2-compat clang-format
 mkdir -p ~/esp && cd ~/esp
 git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git
 cd esp-idf && ./install.sh esp32p4
@@ -57,7 +72,7 @@ idf.py -C firmware build
 idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash monitor   # Ctrl+] to quit the monitor
 ```
 
-Use the **USB TO UART** port here (`ls /dev/cu.usbmodem*` lists both ports; ours is `/dev/cu.usbmodem5C930130471`). Opening this port also resets the board. The first build takes a few minutes since it compiles all of ESP-IDF and LVGL.
+Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board. The first build takes a few minutes since it compiles all of ESP-IDF and LVGL.
 
 **Note:** Our board has ESP32-P4 chip revision v1.3, so `sdkconfig.defaults` sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (ESP-IDF 5.5 targets v3.x by default). For a v3.x board, remove that line, delete `firmware/sdkconfig`, and rebuild.
 
@@ -65,13 +80,23 @@ If the board isn't detected in download mode, hold **BOOT**, tap **RESET**, rele
 
 ## The Mac helper
 
-With the board plugged in through **both** ports:
+The helper runs in the background, starts at login, and is restarted if it exits:
 
 ```bash
+host/login-item.sh install    # once (and again if you move the repo)
+host/login-item.sh status     # also: restart, stop, start, logs, uninstall
+```
+
+It finds the board by its USB name and reconnects if the board reboots or gets unplugged. Until it connects, the board shows "Waiting for the Mac". The first run asks for permission to control Spotify (System Settings > Privacy & Security > Automation). Logs go to `~/Library/Logs/sidebox-host.log`.
+
+To run it in a terminal instead (e.g. while working on it), stop the background one first, since only one helper can talk to the board:
+
+```bash
+host/login-item.sh stop
 uv run --project host sidebox-host
 ```
 
-It finds the board by its USB name and reconnects if the board reboots or gets unplugged. Until it connects, the board shows "Waiting for the Mac". The first run asks for permission to control Spotify (System Settings > Privacy & Security > Automation).
+**How it starts at login:** a launchd agent keeps the helper running and restarts it if it exits. The usual home for agents, `~/Library/LaunchAgents`, can be locked on Macs managed by an organization (it is on ours), so the agent lives in `~/Library/Application Support/sidebox/` instead, and a tiny app in Login Items (`~/Applications/sidebox helper.app`) loads it at each login. This works the same on any Mac, with no admin rights needed. Everything points at your checkout of the repo, so rerun `install` if you move it.
 
 **Spotify:** the helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. Touch controls are run in Spotify directly (not as system media keys, which macOS may send to another app). Prev works like Spotify's own button: it restarts the track unless you're in its first 3 seconds.
 
