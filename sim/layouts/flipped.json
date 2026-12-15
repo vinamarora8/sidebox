@@ -1,6 +1,6 @@
 {
   "widgets": [
-    {"type": "macro", "id": "lock", "x": 24, "y": 24, "w": 112, "h": 112},
+    {"type": "github", "x": 24, "y": 24, "w": 112, "h": 112},
     {"type": "macro", "id": "screenshot", "x": 164, "y": 24, "w": 112, "h": 112},
     {"type": "macro", "id": "awake", "x": 304, "y": 24, "w": 112, "h": 112},
     {"type": "macro", "id": "mic", "x": 444, "y": 24, "w": 112, "h": 112},

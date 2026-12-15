@@ -1,0 +1,18 @@
+/* GitHub: a glass button (theme.css) with a badge per count */
+
+/* ---- Layout --------------------------------------------------------------------------- */
+
+/* The badges sit in the right corners of the widget, which puts them on the circle's edge. A wider
+ * number grows to the left. */
+.github { width: 112px; height: 112px; }
+.github .btn { position: relative; }
+.badge { position: absolute; right: 0; min-width: 36px; height: 36px; box-sizing: border-box; padding: 0 8px; text-align: center; line-height: 36px; }
+.badge[hidden] { display: none; }
+.badge[data-count="unread"] { top: 0; }
+.badge[data-count="read"] { bottom: 0; }
+
+/* ---- Look ----------------------------------------------------------------------------- */
+
+.badge { border-radius: 18px; font-size: 24px; }
+.badge[data-count="unread"] { background: var(--unread); }
+.badge[data-count="read"] { background: var(--read); color: var(--on-white); }

@@ -8,6 +8,6 @@
     {"type": "macro", "id": "mic", "x": 164, "y": 584, "w": 112, "h": 112},
     {"type": "macro", "id": "awake", "x": 304, "y": 584, "w": 112, "h": 112},
     {"type": "macro", "id": "screenshot", "x": 444, "y": 584, "w": 112, "h": 112},
-    {"type": "macro", "id": "lock", "x": 584, "y": 584, "w": 112, "h": 112}
+    {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112}
   ]
 }
