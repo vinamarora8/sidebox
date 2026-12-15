@@ -14,6 +14,9 @@
 
 #define ART_SIDE 360 // px; the helper sends art at this size
 #define TICK_MS  200 // progress bar interpolation rate
+// After a play/pause tap, keep showing our guess for this long: a spotify.state already on its
+// way from before the tap would otherwise flip the icon back for a moment.
+#define GUESS_MS 1000
 
 /* --- Model ------------------------------------------------------------------------------- */
 
@@ -28,6 +31,8 @@ static lv_subject_t *s_title, *s_artist, *s_album, *s_pos_text, *s_dur_text;
 
 // Playback position, interpolated between messages
 static uint32_t pos_ms, dur_ms, pos_tick;
+static uint32_t guess_tick; // when play/pause was last tapped
+static bool guessed;        // play/pause was tapped at all (guess_tick is valid)
 static uint32_t art_tint = THEME_BG;
 
 // Album art is copied out of the message. Two descriptors alternate, so the subject always gets
@@ -84,6 +89,24 @@ static void progress_tick_cb(lv_timer_t *t)
     }
 }
 
+// Flip play/pause on tap instead of waiting ~300ms for the helper to report it. Its next
+// spotify.state confirms the guess, or corrects it once GUESS_MS has passed.
+static void guess_play_pause(void)
+{
+    if (lv_subject_get_int(s_playing)) {
+        pos_ms += lv_tick_elaps(pos_tick); // freeze the bar where it is
+    }
+    pos_tick = lv_tick_get();
+    lv_subject_set_int(s_playing, !lv_subject_get_int(s_playing));
+    guess_tick = lv_tick_get();
+    guessed = true;
+}
+
+static bool guessing(void)
+{
+    return guessed && lv_tick_elaps(guess_tick) < GUESS_MS;
+}
+
 static void on_state(const cJSON *msg)
 {
     bool active = ui_json_bool(msg, "active", false);
@@ -97,7 +120,9 @@ static void on_state(const cJSON *msg)
     lv_subject_set_string(s_title, ui_json_str(msg, "title", ""));
     lv_subject_set_string(s_artist, ui_json_str(msg, "artist", ""));
     lv_subject_set_string(s_album, ui_json_str(msg, "album", ""));
-    lv_subject_set_int(s_playing, ui_json_bool(msg, "playing", false));
+    if (!guessing()) {
+        lv_subject_set_int(s_playing, ui_json_bool(msg, "playing", false));
+    }
 
     pos_ms = ui_json_int(msg, "position_ms", 0);
     dur_ms = ui_json_int(msg, "duration_ms", 0);
@@ -241,19 +266,30 @@ static void set_play_icon(lv_obj_t *label, bool playing)
     lv_label_set_text(label, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 }
 
-static void control_clicked_cb(lv_event_t *e)
+static void play_pause(void)
+{
+    guess_play_pause();
+    ui_send_action("spotify.play_pause", NULL);
+}
+
+static void play_pause_clicked_cb(lv_event_t *e)
+{
+    play_pause();
+}
+
+static void skip_clicked_cb(lv_event_t *e)
 {
     ui_send_action(lv_event_get_user_data(e), NULL);
 }
 
-static lv_obj_t *control_button(lv_obj_t *parent, const char *action, const char *icon,
-                                lv_style_t *style, lv_style_t *pressed)
+static lv_obj_t *control_button(lv_obj_t *parent, const char *icon, lv_style_t *style,
+                                lv_style_t *pressed, lv_event_cb_t clicked_cb, const char *action)
 {
     lv_obj_t *btn = lv_button_create(parent);
     lv_obj_remove_style_all(btn); // drop the theme's look, keep the button behavior
     lv_obj_add_style(btn, style, 0);
     lv_obj_add_style(btn, pressed, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(btn, control_clicked_cb, LV_EVENT_CLICKED, (void *)action);
+    lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, (void *)action);
 
     lv_obj_t *label = lv_label_create(btn);
     lv_label_set_text(label, icon);
@@ -280,7 +316,7 @@ static void art_event_cb(lv_event_t *e)
     }
     case LV_EVENT_CLICKED:
         if (!swiped) {
-            ui_send_action("spotify.play_pause", NULL);
+            play_pause();
         }
         break;
     default:
@@ -359,11 +395,13 @@ static void build_controls(lv_obj_t *parent)
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 48, 0);
 
-    control_button(row, "spotify.prev", LV_SYMBOL_PREV, &st_ctrl, &st_ctrl_pressed);
-    lv_obj_t *play = control_button(row, "spotify.play_pause", LV_SYMBOL_PLAY, &st_ctrl_main,
-                                    &st_ctrl_main_pressed);
+    control_button(row, LV_SYMBOL_PREV, &st_ctrl, &st_ctrl_pressed, skip_clicked_cb,
+                   "spotify.prev");
+    lv_obj_t *play = control_button(row, LV_SYMBOL_PLAY, &st_ctrl_main, &st_ctrl_main_pressed,
+                                    play_pause_clicked_cb, NULL);
     lv_obj_bind_bool(lv_obj_get_child(play, 0), s_playing, set_play_icon);
-    control_button(row, "spotify.next", LV_SYMBOL_NEXT, &st_ctrl, &st_ctrl_pressed);
+    control_button(row, LV_SYMBOL_NEXT, &st_ctrl, &st_ctrl_pressed, skip_clicked_cb,
+                   "spotify.next");
 }
 
 static void create(lv_obj_t *root)
