@@ -14,6 +14,7 @@ firmware/main/    Board glue only: display + USB bring-up, protocol framing (lin
 host/             Mac helper (uv project). Always running, as a login item (login-item.sh)
   sidebox_host/providers/<feature>.py  One provider per feature: topics out, actions in
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches
+design/           The screen as a working web page. Source of truth for look, layout and motion
 docs/protocol.md  Framing + every topic and action. The single source of truth.
 tools/check.sh    Lint, format, simulator tests, firmware build
 ```
@@ -27,6 +28,7 @@ tools/check.sh    Lint, format, simulator tests, firmware build
   2. The options, e.g. a shim vs. rearchitecting, each with a rough effort estimate (files touched, hours/sessions) and what the shim costs long-term.
   3. Your recommendation.
   Never silently shim. If the user picks a shim, mark it with a `// SHIM:` / `# SHIM:` comment saying why, so it's easy to find and undo later.
+- **`design/` is the source of truth for how the UI looks and moves.** A UI change starts there, in the same PR as the `ui/` change. Copy its numbers (board pixels, colors, durations) instead of eyeballing them. If the board can't do what it says, change the design with the user's OK; never let `ui/` and `design/` drift. See `design/README.md`.
 - `ui/` stays platform-free: no ESP-IDF, FreeRTOS or SDL includes. Anything platform-specific goes through `ui_platform_t`.
 - Views and providers don't know about each other; they only talk through topics and actions.
 - A protocol change updates `docs/protocol.md`, the view and the provider in the same PR.
@@ -40,7 +42,7 @@ tools/check.sh    Lint, format, simulator tests, firmware build
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
 - Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
-- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG). Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
+- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG) against `design/index.html`. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
 
 ## Commands
@@ -53,6 +55,7 @@ idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash
 host/login-item.sh restart | stop | start | status | logs   # the background helper
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window
+open design/index.html                              # the design, in a browser
 sim/build/sidebox-sim --tap 360,624 --screenshot out.png   # scripted touch + screenshot
 ```
 

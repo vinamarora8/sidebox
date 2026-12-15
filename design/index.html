@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sidebox: screen design</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- The board's 720x720 screen. Everything inside is positioned in board pixels (style.css). -->
+<div class="fit" id="fit">
+<div class="screen playing" id="screen">
+
+  <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+  <!-- Volume: a rail to drag, a readout that shows while dragging, and mute -->
+  <button class="rail-zone" id="rail-zone" aria-label="Volume: drag up or down">
+    <span class="rail" id="rail"><span class="rail-fill" id="rail-fill"></span></span>
+  </button>
+  <div class="vol-readout" id="vol-readout" aria-hidden="true"></div>
+  <button class="btn mute" id="mute" aria-label="Mute">
+    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3.5 9.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor"/>
+      <path class="wave wave-1" d="M14.5 9.5a3.5 3.5 0 0 1 0 5"/>
+      <path class="wave wave-2" d="M17 7a7 7 0 0 1 0 10"/>
+      <path class="wave wave-x" d="M15 9.5l5 5M20 9.5l-5 5"/>
+    </svg>
+  </button>
+
+  <!-- Clock widget -->
+  <section class="tile clock" aria-label="Clock">
+    <div class="clock-time" id="clock-time"></div>
+    <div class="clock-date" id="clock-date"></div>
+  </section>
+
+  <!-- Claude usage widget: one row per limit, filled in by app.js -->
+  <section class="tile usage" id="usage" aria-label="Claude usage">
+    <div class="usage-row" data-limit="session">
+      <div class="usage-head"><span class="usage-label">Session</span><span class="usage-value"></span></div>
+      <div class="usage-bar" aria-hidden="true"><div class="usage-fill"></div></div>
+    </div>
+    <div class="usage-row" data-limit="weekly">
+      <div class="usage-head"><span class="usage-label">Weekly</span><span class="usage-value"></span></div>
+      <div class="usage-bar" aria-hidden="true"><div class="usage-fill"></div></div>
+    </div>
+    <div class="usage-row" data-limit="fable">
+      <div class="usage-head"><span class="usage-label">Fable</span><span class="usage-value"></span></div>
+      <div class="usage-bar" aria-hidden="true"><div class="usage-fill"></div></div>
+    </div>
+  </section>
+
+  <!-- Player: no box behind it. Tap the art to play or pause, swipe it sideways to skip. -->
+  <button class="art" id="art" aria-label="Play or pause. Swipe sideways to skip">
+    <span class="art-img" id="art-img"></span>
+  </button>
+  <div class="track" id="track">
+    <div class="track-title" id="title"></div>
+    <div class="track-artist" id="artist"></div>
+  </div>
+  <div class="seek" aria-hidden="true"><div class="seek-fill" id="seek-fill"></div></div>
+  <div class="times"><span id="position"></span><span id="duration"></span></div>
+
+  <!-- Transport. Icons are LVGL's built-in symbols (Font Awesome 5 solid) at 36px. -->
+  <div class="transport">
+    <button class="btn skip" id="prev" aria-label="Previous track">
+      <svg width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M64 468V44c0-6.6 5.4-12 12-12h48c6.6 0 12 5.4 12 12v176.4l195.5-181C352.1 22.3 384 36.6 384 64v384c0 27.4-31.9 41.7-52.5 24.6L136 292.7V468c0 6.6-5.4 12-12 12H76c-6.6 0-12-5.4-12-12z"/></svg>
+    </button>
+    <button class="btn play" id="play" aria-label="Play or pause">
+      <svg class="icon-pause" width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M144 479H48c-26.5 0-48-21.5-48-48V79c0-26.5 21.5-48 48-48h96c26.5 0 48 21.5 48 48v352c0 26.5-21.5 48-48 48zm304-48V79c0-26.5-21.5-48-48-48h-96c-26.5 0-48 21.5-48 48v352c0 26.5 21.5 48 48 48h96c26.5 0 48-21.5 48-48z"/></svg>
+      <svg class="icon-play" width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M424.4 214.7L72.4 6.6C43.8-10.3 0 6.1 0 47.9V464c0 37.5 40.7 60.1 72.4 41.3l352-208c31.4-18.5 31.5-64.1 0-82.6z"/></svg>
+    </button>
+    <button class="btn skip" id="next" aria-label="Next track">
+      <svg width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M384 44v424c0 6.6-5.4 12-12 12h-48c-6.6 0-12-5.4-12-12V291.6l-195.5 181C95.9 489.7 64 475.4 64 448V64c0-27.4 31.9-41.7 52.5-24.6L312 219.3V44c0-6.6 5.4-12 12-12h48c6.6 0 12 5.4 12 12z"/></svg>
+    </button>
+  </div>
+
+</div>
+</div>
+
+<!-- Not part of the screen: what the board would send to the Mac, and the viewing options -->
+<aside class="notes">
+  <p>Actions the board would send:</p>
+  <ol id="log" class="log"><li class="log-empty">none yet: touch something</li></ol>
+  <p class="options">
+    Motion: <a href="?" id="opt-full">full</a> / <a href="?motion=safe" id="opt-safe">board-safe</a>
+    &nbsp;·&nbsp; Backdrop: <a href="?" id="opt-blur">blurred art</a> / <a href="?backdrop=flat" id="opt-flat">flat tint</a>
+  </p>
+</aside>
+
+<script src="app.js"></script>
+</body>
+</html>
