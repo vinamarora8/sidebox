@@ -63,14 +63,8 @@ static void fill_jump(void)
 
 static void fill_ease(void)
 {
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, fill);
-    lv_anim_set_exec_cb(&a, fill_height_cb);
-    lv_anim_set_values(&a, lv_obj_get_style_height(fill, 0), level_px);
-    lv_anim_set_duration(&a, 260);
-    lv_anim_set_path_cb(&a, theme_path_out);
-    lv_anim_start(&a); // replaces one that's still running
+    theme_animate(fill, fill_height_cb, lv_obj_get_style_height(fill, 0), level_px, 260,
+                  theme_path_out);
 }
 
 /* --- Touch ------------------------------------------------------------------------------- */

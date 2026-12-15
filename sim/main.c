@@ -8,7 +8,7 @@
 //                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
-// no_volume, volume_keys
+// no_volume, volume_keys, ending (the next track starts on its own, 300ms in)
 // --tap / --swipe / --touch / --drag play scripted touches (in order) before the screenshot, and
 // every action the UI sends is printed (`action: volume.set level=40`), so touch handling can be
 // tested without a window. --touch is a tap with its own timing, to catch an animation midway:
@@ -110,6 +110,7 @@ static const scene_t scenes[] = {
     { "fonts", false, .fonts = true },
     { "muted", true, &tracks[0], .playing = true, .position_ms = 84000, .muted = true },
     { "no_volume", true, &tracks[0], .playing = true, .position_ms = 84000, .no_volume = true },
+    { "ending", true, &tracks[0], .playing = true, .position_ms = 221000 - SETTLE_MS - 300 },
     { "volume_keys", true, &tracks[0], .playing = true, .position_ms = 84000, .volume_keys = true },
 };
 
@@ -373,6 +374,17 @@ static void change_track(int direction)
 {
     int i = track == &long_track ? 0 : (int)(track - tracks);
     track = &tracks[(i + direction + TRACK_COUNT) % TRACK_COUNT];
+}
+
+// A track that reaches its end is followed by the next one
+static void end_track(void)
+{
+    if (track && playing && fake_position() >= track->duration_ms) {
+        change_track(+1);
+        pos_base = 0;
+        pos_start = now_ms();
+        state_changed = true;
+    }
 }
 
 static void send_volume_state(void)
@@ -646,6 +658,7 @@ int main(int argc, char **argv)
             volume = (volume + 6) % 100;
             volume_changed = true;
         }
+        end_track();
         if (state_changed) {
             state_changed = false;
             send_spotify();

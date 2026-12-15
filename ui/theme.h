@@ -83,6 +83,11 @@ int32_t theme_path_spring_soft(const lv_anim_t *a); // the same, a bit less
 int32_t theme_path_out(const lv_anim_t *a);         // fast start, soft landing: things arriving
 int32_t theme_path_ease(const lv_anim_t *a);        // CSS `ease`: where the design names no curve
 
+// Call `exec_cb` on `obj` with values going `from` -> `to`. Replaces the same animation if it's
+// still running.
+void theme_animate(lv_obj_t *obj, lv_anim_exec_xcb_t exec_cb, int32_t from, int32_t to, uint32_t ms,
+                   lv_anim_path_cb_t path);
+
 // The background from before design/, only left on the waiting screen: a vertical gradient from
 // `top` (0xRRGGBB) to THEME_BG_BOTTOM
 void theme_set_background(lv_obj_t *obj, uint32_t top);

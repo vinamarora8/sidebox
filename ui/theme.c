@@ -45,6 +45,19 @@ int32_t theme_path_ease(const lv_anim_t *a)
     return cubic_bezier(a, 0.25f, 0.1f, 0.25f, 1);
 }
 
+void theme_animate(lv_obj_t *obj, lv_anim_exec_xcb_t exec_cb, int32_t from, int32_t to, uint32_t ms,
+                   lv_anim_path_cb_t path)
+{
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, obj);
+    lv_anim_set_exec_cb(&a, exec_cb);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, ms);
+    lv_anim_set_path_cb(&a, path);
+    lv_anim_start(&a);
+}
+
 /* --- Styles ------------------------------------------------------------------------------ */
 
 static void text_style(lv_style_t *st, const lv_font_t *font, lv_opa_t opa)
