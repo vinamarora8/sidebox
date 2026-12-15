@@ -11,7 +11,7 @@ const SETTLE_MS = 70;    // the others move once the pointer slows down, so that
 const UPDATING_MS = 450; // how long "Updating…" stays at least, so that it can be read
 
 // The widgets that the design has: what to call them, how round their corners are, and where to find
-// them in the library
+// them in the library, where the groups have the same order as here
 const KNOWN = {
   rail: { name: 'Volume rail', corner: 56, group: 'Music and sound' },
   mute: { name: 'Mute', corner: 56, group: 'Music and sound' },
@@ -22,7 +22,6 @@ const KNOWN = {
   github: { name: 'GitHub notifications', corner: 56, group: 'Buttons' },
 };
 const UNKNOWN_CORNER = 28;
-const GROUPS = ['Music and sound', 'Information', 'Buttons']; // from top to bottom
 
 const $ = (id) => document.getElementById(id);
 const board = $('board');
@@ -173,10 +172,10 @@ function rotate(degrees) {
 const isOnScreen = (key) => layout.widgets.some((widget) => keyOf(widget) === key);
 const without = (key) => ({ ...layout, widgets: layout.widgets.filter((widget) => keyOf(widget) !== key) });
 
-// A new widget in the place of one with the same size, if that's where it's dropped. Null if not.
+// A new widget in the place of one with the same size, if the pointer is on that. Null if not.
 function swapIn(widget, x, y) {
   const old = layout.widgets.find((each) => isKnown(each) && each.w === widget.w && each.h === widget.h &&
-    Math.abs(each.x - x) < each.w / 2 && Math.abs(each.y - y) < each.h / 2);
+    x >= each.x && x < each.x + each.w && y >= each.y && y < each.y + each.h);
   return old ? layout.widgets.map((each) => (each === old ? { ...widget, x: old.x, y: old.y } : each)) : null;
 }
 
@@ -275,7 +274,7 @@ function aim(event) {
   drag.target = null;
   notice = '';
   if (isOverLibrary(event)) aimAtLibrary();
-  else if (inside) aimAtScreen(x - drag.grabX, y - drag.grabY);
+  else if (inside) aimAtScreen(x, y);
   render();
 }
 
@@ -286,7 +285,7 @@ function aimAtLibrary() {
 }
 
 function aimAtScreen(x, y) {
-  const widgets = drag.mover.near(x, y) ?? (drag.isNew ? swapIn(drag.widget, x, y) : null);
+  const widgets = drag.mover.near(x - drag.grabX, y - drag.grabY) ?? (drag.isNew ? swapIn(drag.widget, x, y) : null);
   if (widgets) drag.target = { ...layout, widgets };
   else notice = `There’s no room for it here.${drag.isNew ? ' Take something off first, or drop it on a widget of the same size.' : ''}`;
 }
@@ -391,7 +390,7 @@ function renderBoard() {
     place.style.height = `${widget.h}px`;
     place.setAttribute('aria-label', held && !landing
       ? nameOf(widget)
-      : `${describe(widget)}. Arrow keys move it, Delete takes it off the screen.`);
+      : `${describe(widget)}. Arrow keys move it${isKnown(widget) ? ', Delete takes it off the screen' : ''}.`);
     if (!held) moveTo(place, widget.x, widget.y);
   }
 
@@ -414,7 +413,7 @@ const cards = new Map();
 function makeLibrary() {
   const widgets = Object.keys(KNOWN)
     .flatMap((type) => (type === 'macro' ? Object.keys(MACROS).map((id) => ({ type, id })) : { type }));
-  for (const group of GROUPS) {
+  for (const group of new Set(Object.values(KNOWN).map((known) => known.group))) {
     const title = document.createElement('h3');
     title.textContent = group;
     const list = document.createElement('div');
@@ -524,23 +523,23 @@ addEventListener('keydown', (event) => {
     event.preventDefault();
     return undoLast();
   }
-  const { key } = document.activeElement.closest('.place, .card')?.dataset ?? {};
-  if (!key || command || event.altKey || drag || fileError) return;
-  const action = isOnScreen(key) ? keyOnScreen(key, event.key) : keyInLibrary(key, event.key);
-  if (!action) return;
-  event.preventDefault();
-  action();
+  const item = document.activeElement.closest('.place, .card');
+  if (!item || command || event.altKey || drag || fileError) return;
+  if (pressKey(item, event.key)) event.preventDefault();
 });
 
-// What a key does to the widget with the focus, if anything
-function keyOnScreen(key, pressed) {
-  const index = layout.widgets.findIndex((widget) => keyOf(widget) === key);
-  if (pressed in ARROWS) return () => step(index, ...ARROWS[pressed]);
-  if (pressed === 'Delete' || pressed === 'Backspace') return () => takeOff(layout.widgets[index]);
-  return null;
-}
-function keyInLibrary(key, pressed) {
-  return pressed === 'Enter' || pressed === ' ' ? () => putOn(cards.get(key).widget) : null;
+// Returns whether the key does something to the widget with the focus
+function pressKey(item, pressed) {
+  if (item.matches('.card')) {
+    if (pressed !== 'Enter' && pressed !== ' ') return false;
+    putOn(cards.get(item.dataset.key).widget);
+    return true;
+  }
+  const index = layout.widgets.findIndex((widget) => keyOf(widget) === item.dataset.key);
+  if (pressed in ARROWS) step(index, ...ARROWS[pressed]);
+  else if (pressed === 'Delete' || pressed === 'Backspace') takeOff(layout.widgets[index]);
+  else return false;
+  return true;
 }
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);

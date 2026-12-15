@@ -451,6 +451,18 @@ def test_new_widget_takes_the_place_of_one_with_the_same_size(open_editor):
     assert editor.library == [MIC_NAME]
 
 
+def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
+    """Wherever it's held: here at its left edge, over the right half of the other one."""
+    editor = open_editor()
+    box = editor.card(LOCK_NAME).locator(".mini").bounding_box()
+    editor.page.mouse.move(box["x"] + 2, box["y"] + box["height"] / 2)
+    editor.page.mouse.down()
+    editor.page.mouse.move(*editor.point(255, 640), steps=5)
+    editor.page.mouse.up()
+    assert editor.shown()[LOCK_NAME] == [164, 584]
+    assert editor.library == [MIC_NAME]
+
+
 def test_new_widget_with_no_room(open_editor):
     editor = open_editor()
     editor.drag_card(LOCK_NAME, 430, 360)  # on the player
