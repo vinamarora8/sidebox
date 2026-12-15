@@ -13,10 +13,6 @@
 #include "esp_timer.h"
 #include "link.h"
 
-#ifndef CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
-#error "firmware/sdkconfig is older than sdkconfig.defaults: delete it and build again"
-#endif
-
 static const char *TAG = "update";
 
 #define TRIAL_MS       60000 // new firmware has this long after boot to prove that it works, ...

@@ -50,7 +50,7 @@ tools/check.sh    Lint, format, helper and simulator tests, firmware build
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.
 - `sim/lv_conf.h` mirrors `firmware/sdkconfig.defaults` for LVGL's color format and refresh period. All fonts come from `tools/make-fonts.py`, and so do the `LV_SYMBOL_*` icons: a new one gets added there.
-- Don't delete `firmware/sdkconfig` unless you're testing a config change: it forces a full firmware rebuild. A change to `sdkconfig.defaults` (e.g. after a `git pull`) does need it, since an existing `sdkconfig` keeps its old values.
+- Firmware settings go in `firmware/sdkconfig.defaults`, also to try one out. The build makes `firmware/sdkconfig` from it and replaces it all the time, so changes made there or with `idf.py menuconfig` don't last.
 - All worktrees share two build caches: `ccache`, and the simulator's LVGL in `~/Library/Caches/sidebox`. Never edit that LVGL: it would change every worktree's simulator, with no error. If a build acts weird, see "Build caches" in the README.
 - No dead code, commented-out code or speculative abstractions. Delete instead.
 - Code should read well: short functions, comments that say *why*, names over comments.

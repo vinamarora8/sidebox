@@ -90,9 +90,9 @@ idf.py -C firmware build
 
 The first build takes a few minutes since it compiles all of ESP-IDF and LVGL. Full builds after that are faster, also in other worktrees, since both builds reuse compiled files through `ccache` (see [`tools/ccache.cmake`](tools/ccache.cmake)).
 
-**Note:** `firmware/sdkconfig` is generated from `sdkconfig.defaults` by the first build, and isn't updated after that. When the defaults have changed, delete it and build again.
+**Note:** Firmware settings go in `firmware/sdkconfig.defaults`, also to try one out. The build generates `firmware/sdkconfig` from it and replaces it whenever something changed, so changes made there or with `idf.py menuconfig` don't last.
 
-**Note:** Our board has ESP32-P4 chip revision v1.3, so `sdkconfig.defaults` sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (ESP-IDF 5.5 targets v3.x by default). For a v3.x board, remove that line, delete `firmware/sdkconfig`, and rebuild.
+**Note:** Our board has ESP32-P4 chip revision v1.3, so `sdkconfig.defaults` sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (ESP-IDF 5.5 targets v3.x by default). For a v3.x board, remove that line and rebuild.
 
 ### First time: over UART
 
