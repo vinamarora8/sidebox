@@ -10,11 +10,6 @@ open design/index.html
 
 There is no build step and no server. The page runs on sample data: three made-up tracks, made-up Claude usage, and the real time. Under the screen it lists the actions the board would send for each touch.
 
-Two options are available as links under the screen, or in the URL:
-
-- `?motion=safe`: replaces the motion the board may not sustain with its fallback (see [Motion](#motion)).
-- `?backdrop=flat`: a flat tint of the album art instead of the blurred art.
-
 ## Files
 
 - **`index.html`:** what is on the screen, block by block.
@@ -28,6 +23,7 @@ Two options are available as links under the screen, or in the URL:
 2. **Copy the numbers.** Positions, sizes, colors, durations and curves are all written out in `style.css`. Take them from there; don't measure a screenshot or eyeball it.
 3. **Never let the two drift.** If the board can't do what the design says (too slow, no such font, ...), change the design here with the user's OK. Don't quietly do something else in `ui/`.
 4. **Keep it plain.** No framework, no build step, sample data only. It must keep opening with a double click.
+5. **No options.** The page shows one design: no switches, variants or alternative modes. Open questions are listed in this README, not built into the page.
 
 ## Reading the design
 
@@ -56,15 +52,9 @@ All durations and curves are in the "Motion" section at the end of `style.css`.
 
 _Rule of thumb:_ things move only when touched or when something really changed. Nothing loops.
 
-Lines marked `STRETCH` there move or scale a large image, which may be too slow on the board (it takes ~14ms just to redraw a 240px image). Each one has a fallback under "Board-safe" in the same section:
+Big images never move or scale, because the board is too slow for that (it takes ~14ms just to redraw a 240px image). On a track change the title and artist slide in, the new art fades in over 180ms, and the backdrop cuts. While paused, the art only dims.
 
-| Full | Board-safe |
-|---|---|
-| New album art slides in | It fades in over 180ms |
-| Art shrinks a little while paused | It only dims |
-| Backdrop cross-fades to the new art | It cuts |
-
-Implement the full version first, look at it on the board, and fall back per line if it stutters. The user confirms on the device either way.
+The motion is deliberately plain for now. Richer versions were tried (the art sliding in, shrinking while paused, the backdrop cross-fading) and set aside until the basics run on the board.
 
 ## What the board does not have yet
 
@@ -80,7 +70,6 @@ Implement the full version first, look at it on the board, and fall back per lin
 
 - **Text font on the board.** The design uses the Mac's system font (San Francisco). Apple licenses it for Apple platforms only, so a converted copy can't be committed here. Either convert it from the local Mac at build time and keep the output out of git, or use Inter, which is open and looks nearly the same.
 - **Mute icon height.** The mute button rests on the bottom margin, so its icon sits 10px lower than the transport icons. Raising it lines the icons up but leaves it 34px from the bottom edge.
-- **Which stretch motion survives.** That needs a look on the device.
 
 ## History
 
