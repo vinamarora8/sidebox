@@ -48,9 +48,9 @@ Each feature has two halves:
 | `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
 | `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
-| `configurator/` | The editor to move the widgets around, as a web page. The [Mac app around it](https://github.com/vinamarora8/sidebox/issues/47) is still to come |
+| `configurator/` | The Mac app to move the widgets around, and the page that it shows |
 | `docs/` | Protocol spec |
-| `tools/check.sh` | Lint, format, helper, editor and simulator tests, firmware build |
+| `tools/check.sh` | Lint, format, helper, editor, Mac app and simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 | `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
@@ -164,7 +164,15 @@ uv run --project host sidebox-host
 
 ### Moving the widgets around
 
-Where the widgets go is in a file on the Mac, so moving one doesn't need new firmware. Start from a copy of the default layout:
+The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. Build it once, and then open it from Spotlight:
+
+```bash
+configurator/mac/build.sh   # puts it into ~/Applications
+```
+
+It needs Apple's developer tools (`xcode-select --install`). See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
+
+**By hand:** where the widgets go is in a file on the Mac, which the app saves to. You can also edit it yourself. If there is none yet, start from a copy of the default layout:
 
 ```bash
 cp host/sidebox_host/default_layout.json ~/Library/Application\ Support/sidebox/layout.json
@@ -227,7 +235,7 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 ## Development
 
 - Every change goes through a branch and a PR.
-- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
+- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python and Swift code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
 ## Changing the logo

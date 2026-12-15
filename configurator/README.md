@@ -1,12 +1,19 @@
 # Configurator
 
-A page to move the widgets around on the sidebox. For now it runs in a browser, with sample data. The Mac window that shows it and saves to the real layout file comes with [#47](https://github.com/vinamarora8/sidebox/issues/47).
+A small Mac app to move the widgets around on the sidebox. It shows a page in a window and saves to the layout file, and the helper sends every change to the board.
+
+```bash
+configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~5 seconds
+open -a Sidebox
+```
+
+The page also works in a browser, with sample data and without saving anything:
 
 ```bash
 open configurator/index.html
 ```
 
-There is no build step and no server. The widgets are the ones from [`design/`](../design/README.md), so the two folders have to stay next to each other.
+The page has no build step and needs no server. The widgets are the ones from [`design/`](../design/README.md), so the two folders have to stay next to each other.
 
 ## What it does
 
@@ -23,11 +30,34 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - If the file changes while the page is open, the page shows the new layout and undo starts over.
 - While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
 
+## Two apps
+
+`build.sh` can build the app in two ways. Both can be installed at the same time.
+
+| | **Sidebox** | **Sidebox Dev** |
+|---|---|---|
+| For | Every day | Working on the page |
+| Build it with | `configurator/mac/build.sh` | `configurator/mac/build.sh dev` |
+| The page | Packed inside, so it doesn't need the repo | Read from the checkout that it was built in |
+| After a change to the page | Build it again | Press Cmd-R |
+| Layout file | `layout.json`, the real one | `layout-dev.json`, next to it. The helper doesn't read that one, so the board stays as it is |
+| Extras | | "Inspect Element" in the context menu |
+
+- The About window shows the commit that the app was built from.
+- A change to the Swift code needs a new build for both.
+- To use another layout file: `open -a "Sidebox Dev" --args -layout FILE` (quit it first, if it's open).
+- Building needs Apple's developer tools (`xcode-select --install`). So does running the app, since it checks the layout file with the Python that comes with them.
+
 ## Files
 
 - **`index.html`, `style.css`, `editor.js`:** the page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
 - **`sample.js`:** stands in for the Mac.
+- **`mac/`:** the app, in Swift.
+  - `App.swift` has the window and the menu.
+  - `Editor.swift` shows the page and connects it to the Mac.
+  - `LayoutFile.swift` reads and saves the layout file.
+  - `Connection.swift` knows if the sidebox is connected.
 
 ## The connection to the Mac
 
@@ -40,22 +70,17 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, or the sidebox was plugged in or out. The page then calls `get()` again |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
-- `connected` is whether the sidebox is plugged in.
-- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/providers/layout.py`).
+- `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
+- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
-In a WebKit window this can be a script that runs at document start, with two message handlers that reply (`WKScriptMessageHandlerWithReply`):
+In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
 
-```js
-window.sidebox = {
-  get: () => webkit.messageHandlers.get.postMessage(null).then(JSON.parse),
-  save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
-};
-```
+**The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. It runs that with `/usr/bin/python3`, which takes ~0.1s each time. This Python is older than the helper's (3.9), so that file can't use anything newer, or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
 
-**Important:** send the layout as text, as above. WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
+**Changes from outside:** the app looks at the file's date twice a second.
 
-The window also has to let the page read `design/`: give `loadFileURL:allowingReadAccessToURL:` the folder that has both.
+**`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The app only asks who holds it. While the firmware is being updated, the helper is stopped, so the app says "Not connected".
 
 ## Making room
 
@@ -65,7 +90,7 @@ The widget you drop is fixed, and `room.js` looks for the cheapest way to place 
 
 ## Tests
 
-`tools/check.sh` runs both, in ~10 seconds:
+`tools/check.sh` runs all of them side by side, in ~10 seconds:
 
 ```bash
 osascript -l JavaScript configurator/tests/room.js   # making room
@@ -73,3 +98,5 @@ uv run --project host --group browser pytest -n 4 --browser webkit configurator/
 ```
 
 The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). `--browser chromium --browser-channel chrome` runs them in Chrome instead.
+
+The tests for the Mac app are in `configurator/tests/mac.swift`. They connect the page to a temporary layout file, the same way as the app does, but never open a window. `tools/check.sh` has the commands for them.

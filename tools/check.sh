@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run before every commit (and before opening a PR). Everything must pass.
 #
-#   tools/check.sh          lint + format, helper and editor tests, simulator scenes + touch tests,
-#                           firmware build
-#   tools/check.sh --fix    apply ruff and clang-format fixes first
+#   tools/check.sh          lint + format, helper, editor and Mac app tests, simulator scenes +
+#                           touch tests, firmware build
+#   tools/check.sh --fix    apply ruff, swift-format and clang-format fixes first
 #
 # Scene screenshots land in sim/build/screens/ for a visual check.
 set -euo pipefail
@@ -18,7 +18,9 @@ fail() { printf '\033[31mFAIL: %s\033[0m\n' "$*"; exit 1; }
 # Build with `$@`, logging to $LOG. Fails on errors, and on warnings in our own code.
 LOG=$(mktemp)
 ROOM_LOG=$(mktemp)
-trap 'rm -f "$LOG" "$ROOM_LOG"' EXIT
+MAC_LOG=$(mktemp)
+MAC_DIR=$(mktemp -d) # not ~/Applications
+trap 'rm -rf "$LOG" "$ROOM_LOG" "$MAC_LOG" "$MAC_DIR"' EXIT
 build() {
     if ! "$@" >"$LOG" 2>&1; then
         grep -E 'error' "$LOG" | head -20
@@ -31,6 +33,7 @@ build() {
 
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
 PY_FILES="host tools configurator"
+SWIFT_FILES=$(git ls-files -co --exclude-standard 'configurator/*.swift')
 C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c')
 
 step "Python: ruff"
@@ -44,8 +47,22 @@ ruff format --check $PY_FILES
 step "Python: tests"
 uv run --project host pytest --quiet host/tests
 
-step "Editor: making room, and page tests in WebKit"
+step "Swift: swift-format"
+if ((FIX)); then
+    xcrun swift-format format --in-place $SWIFT_FILES
+fi
+xcrun swift-format lint --strict $SWIFT_FILES
+
+step "Editor: making room, the Mac app, and page tests in WebKit"
 # Side by side, since each takes a few seconds
+mac_app() {
+    configurator/mac/build.sh "$MAC_DIR" &&
+        xcrun swiftc -swift-version 6 -target "$(uname -m)-apple-macosx14.0" -o "$MAC_DIR/test" \
+            configurator/tests/mac.swift configurator/mac/{Editor,LayoutFile,Connection}.swift &&
+        "$MAC_DIR/test" "$MAC_DIR/Sidebox.app"
+}
+mac_app >"$MAC_LOG" 2>&1 &
+MAC_PID=$!
 osascript -l JavaScript configurator/tests/room.js >"$ROOM_LOG" 2>&1 &
 ROOM_PID=$!
 browser() { uv run --project host --group browser "$@"; }
@@ -55,6 +72,8 @@ browser pytest --quiet --disable-warnings --numprocesses 4 --browser webkit \
     configurator/tests
 wait $ROOM_PID || { cat "$ROOM_LOG"; fail "making room"; }
 cat "$ROOM_LOG"
+wait $MAC_PID || { cat "$MAC_LOG"; fail "the Mac app"; }
+tail -1 "$MAC_LOG"
 
 step "C: clang-format"
 if ((FIX)); then
