@@ -36,7 +36,7 @@ Where the widgets go. It's the first thing the helper sends when it connects, an
 ]}
 ```
 
-- `type`: which widget (see below). Macro buttons also have an `id`, the same one as in `macro.run`.
+- `type`: which widget (see below). Macro buttons also have an `id`, the same one as in `macro.run`. The others don't have one.
 - `x`, `y`: its top left corner, in board pixels. The screen is 720x720.
 - `w`, `h`: its size, in board pixels.
 
@@ -62,8 +62,8 @@ What the board does with it:
 **The layout file:** the helper (`host/sidebox_host/providers/layout.py`) takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`. It checks the file 10 times a second, so the board follows right after a save.
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
-- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, and the same one twice.
-- The helper doesn't know which widgets and sizes the board has, so it passes on everything else as it is.
+- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, the same one twice (`type` and `id`), and more than fits in a message (4 KiB).
+- The helper doesn't know which widgets and sizes the board has, so it passes on everything else as it is. Other fields can only be text, whole numbers, booleans or `null`.
 
 ### `clock`
 

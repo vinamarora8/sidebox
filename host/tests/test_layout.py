@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
 from sidebox_host.providers import ALL
 from sidebox_host.providers.layout import DEFAULT, POLL_S, Layout
 
@@ -82,6 +83,15 @@ def test_widgets_may_touch_each_other_and_the_edges(helper: Helper):
     assert helper.connect() == [[left, right]]
 
 
+def test_longest_layout_the_board_takes(helper: Helper):
+    rest = len(encode_json({"topic": "layout", "widgets": [{**CLOCK, "extra": ""}]})) - HEADER_LEN
+    longest = {**CLOCK, "extra": "x" * (MAX_JSON_LEN - rest)}
+    helper.save(longest)
+    assert helper.connect() == [[longest]]
+    helper.save({**longest, "extra": longest["extra"] + "x"})
+    assert helper.poll() == []
+
+
 def test_what_only_the_board_knows_is_passed_on(helper: Helper):
     widget = {**MUTE, "type": "macro", "id": "new", "icon": "new", "from": "a newer app"}
     helper.save({**CLOCK, "type": "weather"}, widget)
@@ -125,6 +135,12 @@ BROKEN = {
     "no type": (widgets({"x": 0, "y": 0, "w": 9, "h": 9}), "not a widget"),
     "no position": (widgets({"type": "clock", "w": 252, "h": 182}), "not a widget"),
     "half a pixel": (widgets({**CLOCK, "x": 24.5}), "not a widget"),
+    "true isn't a pixel": (widgets({**CLOCK, "x": True}), "not a widget"),
+    "id isn't text": (widgets({**CLOCK, "id": 1}), "not a widget"),
+    "a list in a widget": (widgets({**CLOCK, "extra": [[]]}), "clock has a field that isn't"),
+    "not a number": (widgets({**CLOCK, "extra": float("nan")}), "clock has a field that isn't"),
+    "nested too deeply": (b"[" * 100_000, "not valid JSON"),
+    "too long for the board": (widgets({**CLOCK, "extra": "x" * 4096}), "too long"),
     "off the left": (widgets({**CLOCK, "x": -1}), "clock isn't completely on the screen"),
     "off the top": (widgets({**CLOCK, "y": -1}), "clock isn't completely on the screen"),
     "off the right": (widgets({**CLOCK, "x": 469}), "clock isn't completely on the screen"),

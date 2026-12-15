@@ -20,16 +20,16 @@
 // (from "Layout" in design/style.css)
 static const struct {
     const char *type;
-    const char *id; // which one, for a type that has several. NULL: there's only one
+    const char *id; // which one, for a type that has several
     const ui_widget_t *widget;
     int32_t w, h;
 } widgets[] = {
     // clang-format off: it would put two on a line
-    { "rail", NULL, &volume_rail_widget, 112, 532 },
-    { "clock", NULL, &clock_widget, 252, 182 },
-    { "claude", NULL, &claude_widget, 252, 182 },
-    { "player", NULL, &player_widget, 532, 322 },
-    { "mute", NULL, &volume_mute_widget, 112, 112 },
+    { "rail", "", &volume_rail_widget, 112, 532 },
+    { "clock", "", &clock_widget, 252, 182 },
+    { "claude", "", &claude_widget, 252, 182 },
+    { "player", "", &player_widget, 532, 322 },
+    { "mute", "", &volume_mute_widget, 112, 112 },
     { "macro", "mic", &macro_mic_widget, 112, 112 },
     { "macro", "awake", &macro_awake_widget, 112, 112 },
     { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
@@ -52,8 +52,7 @@ static int find_widget(const cJSON *place)
     const char *type = ui_json_str(place, "type", "");
     const char *id = ui_json_str(place, "id", "");
     for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        if (strcmp(type, widgets[i].type) == 0 &&
-            (!widgets[i].id || strcmp(id, widgets[i].id) == 0)) {
+        if (strcmp(type, widgets[i].type) == 0 && strcmp(id, widgets[i].id) == 0) {
             return (int)i;
         }
     }

@@ -191,7 +191,7 @@ expect "few widgets: nothing where the others used to be" "" \
 expect "few widgets: no touches for the hidden ones" "" \
     $FEW --drag 80,400,80,267,200 --tap 80,640 --tap 220,640 --tap 360,640 --tap 500,640
 expect "unknown widgets are skipped" 'macro.run id="lock"' \
-    --layout sim/layouts/unknown.json --tap 150,115 --tap 360,80 --tap 640,80
+    --layout sim/layouts/unknown.json --tap 150,115 --tap 360,80 --tap 360,640 --tap 640,80
 expect "no layout yet: no controls" "" --scene no_layout --tap 556,438 --tap 220,640
 
 # The layout changes while a finger is down (it never lifts in between: UP_MS is 0)

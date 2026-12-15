@@ -3,6 +3,7 @@
     {"type": "weather", "x": 24, "y": 24, "w": 252, "h": 182},
     {"type": "macro", "id": "coffee", "x": 304, "y": 24, "w": 112, "h": 112},
     {"type": "clock", "x": 24, "y": 234, "w": 322, "h": 182},
+    {"type": "mute", "id": "other", "x": 304, "y": 584, "w": 112, "h": 112},
     {"type": "macro", "id": "lock", "x": 584, "y": 24, "w": 112, "h": 112, "icon": "lock"}
   ]
 }
