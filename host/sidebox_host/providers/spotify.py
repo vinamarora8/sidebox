@@ -4,6 +4,9 @@ Topics: spotify.state, spotify.art. Actions: spotify.play_pause / next / prev.
 
 State is polled once a second, and immediately whenever Spotify posts its
 "PlaybackStateChanged" notification, so play/pause and track changes show up right away.
+Every property read is a ~17ms round trip to Spotify, and polls block the helper's loop (and
+so the board's actions), so a poll reads only what changes during a track. The rest is reread
+when the track changes.
 macOS asks once for permission to control Spotify (Privacy & Security > Automation).
 """
 
@@ -28,21 +31,15 @@ log = logging.getLogger(__name__)
 ART_SIDE = 360  # px; must match ART_SIDE in ui/views/now_playing.c (shown unscaled)
 
 SEP = "\x1f"  # ASCII unit separator, won't show up in track names
-READ_SCRIPT = """
-if application "Spotify" is not running then return "none"
-tell application "Spotify"
-    try
-        set t to current track
-        set out to {player state as string, name of t, artist of t, album of t, ¬
-            (duration of t) as string, (round ((player position) * 1000)) as string, ¬
-            artwork url of t}
-    on error
-        return "none"
-    end try
-end tell
-set AppleScript's text item delimiters to (character id 31)
-return out as string
-"""
+
+# Read scripts: AppleScript lists of values to read inside `tell application "Spotify"`.
+# `as integer` rounds like `round`, which would cost another round trip: inside a tell block,
+# `round` is sent to Spotify while coercions run locally.
+POLL_VALUES = """{player state as string, ((player position) * 1000) as integer as string, ¬
+    id of current track}"""  # ~50ms
+TRACK_VALUES = """{id of current track, name of current track, artist of current track, ¬
+    album of current track, (duration of current track) as string, ¬
+    artwork url of current track}"""  # ~100ms
 
 # Actions, run inside `tell application "Spotify"`
 COMMANDS = {
@@ -64,6 +61,22 @@ def _compile(source: str) -> NSAppleScript:
     if not ok:
         raise RuntimeError(f"AppleScript failed to compile: {err}")
     return script
+
+
+def _compile_read(values: str) -> NSAppleScript:
+    """A script returning `values` joined by SEP, or "none" when nothing is loaded."""
+    return _compile(f"""
+if application "Spotify" is not running then return "none"
+tell application "Spotify"
+    try
+        set out to {values}
+    on error
+        return "none"
+    end try
+end tell
+set AppleScript's text item delimiters to (character id 31)
+return out as string
+""")
 
 
 # Set by Spotify's distributed notification. A module global, because the observer is an
@@ -93,7 +106,8 @@ class Spotify(Provider):
     name = "spotify"
 
     def __init__(self) -> None:
-        self.read_script = _compile(READ_SCRIPT)
+        self.poll_script = _compile_read(POLL_VALUES)
+        self.track_script = _compile_read(TRACK_VALUES)
         # `if ... is running` so a command never launches Spotify
         self.commands = {
             action: _compile(
@@ -108,6 +122,9 @@ class Spotify(Provider):
         )
         self.art_cache: OrderedDict[str, tuple[bytes, int]] = OrderedDict()
         self.sent_art_url: str | None = None
+        self.track_id: str | None = None
+        self.track: dict = {}  # the current track's fields in spotify.state
+        self.art_url: str | None = None
         self.next_poll = 0.0
         self.last_desc = ""
         self.warned_denied = False
@@ -158,7 +175,48 @@ class Spotify(Provider):
 
     def read(self) -> tuple[dict, str | None]:
         """Spotify's current state (as sent to the board) and artwork URL."""
-        result, err = self.read_script.executeAndReturnError_(None)
+        polled = self.run(self.poll_script)
+        if polled is None:
+            return {"active": False}, None
+        player_state, position, track_id = polled
+        # Also reread while there's no art URL: Spotify may not have filled it in yet
+        if track_id != self.track_id or self.art_url is None:
+            if not self.read_track():
+                return {"active": False}, None
+            if track_id != self.track_id:
+                # The track changed between the two reads: poll again, so the state and position
+                # belong to the track just read
+                polled = self.run(self.poll_script)
+                if polled is None:
+                    return {"active": False}, None
+                player_state, position, _ = polled
+        state = {
+            "active": player_state != "stopped",
+            "playing": player_state == "playing",
+            **self.track,
+            "position_ms": int(position or 0),
+        }
+        return state, self.art_url
+
+    def read_track(self) -> bool:
+        """Reread the current track's info. False if Spotify has nothing loaded."""
+        fields = self.run(self.track_script)
+        if fields is None:
+            return False
+        # Keyed by the id read here, not the polled one, in case the track just changed
+        self.track_id, title, artist, album, duration, art_url = fields
+        self.track = {
+            "title": board_text(title),
+            "artist": board_text(artist),
+            "album": board_text(album),
+            "duration_ms": int(duration or 0),
+        }
+        self.art_url = art_url or None
+        return True
+
+    def run(self, script: NSAppleScript) -> list[str] | None:
+        """Run a read script. None if Spotify isn't running or has nothing loaded."""
+        result, err = script.executeAndReturnError_(None)
         if result is None:
             # Keep running when denied: the other providers still work, and access may be
             # granted later without a restart
@@ -169,21 +227,9 @@ class Spotify(Provider):
                     "Privacy & Security > Automation"
                 )
                 self.warned_denied = True
-            return {"active": False}, None  # also when Spotify quit mid-call
+            return None  # also when Spotify quit mid-call
         out = result.stringValue()
-        if out == "none":
-            return {"active": False}, None
-        player_state, title, artist, album, duration, position, art_url = out.split(SEP)
-        state = {
-            "active": player_state != "stopped",
-            "playing": player_state == "playing",
-            "title": board_text(title),
-            "artist": board_text(artist),
-            "album": board_text(album),
-            "duration_ms": int(duration or 0),
-            "position_ms": int(position or 0),
-        }
-        return state, (art_url or None)
+        return None if out == "none" else out.split(SEP)
 
     def fetch_art(self, url: str) -> tuple[bytes, int] | None:
         if url in self.art_cache:
