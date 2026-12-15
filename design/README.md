@@ -10,6 +10,11 @@ open design/index.html
 
 There is no build step and no server. The page runs on sample data: three made-up tracks, made-up Claude usage and GitHub notifications, and the real time. Under the screen it lists the actions the board would send for each touch.
 
+The page opens with a song playing. Two other states are one address away:
+
+- **`index.html#idle`:** nothing is loaded in Spotify. Play opens it.
+- **`index.html#no-access`:** macOS doesn't let the helper control Spotify.
+
 ## Files
 
 - **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
@@ -35,7 +40,7 @@ There can be any number of the same widget, each with its own state. The comment
 2. **Copy the numbers.** Positions, sizes, colors, durations and curves are all written out in the stylesheets, and touch thresholds in the scripts. Take them from there; don't measure a screenshot or eyeball it. This README points to them instead of repeating them, so there is only one copy to keep right.
 3. **Never let the two drift.** If the board can't do what the design says (too slow, no such font, ...), change the design here with the user's OK. Don't quietly do something else in `ui/`.
 4. **Keep it plain.** No framework, no build step, sample data only. It must keep opening with a double click.
-5. **No options.** The page shows one design: no switches, variants or alternative modes. What the files show is the design.
+5. **No options.** The page shows one design: no switches, variants or alternative modes. What the files show is the design. A state the board can be in (nothing playing, ...) is not an option: it gets an address (see "Viewing"), not a switch.
 
 ## Reading the design
 
@@ -57,6 +62,7 @@ There can be any number of the same widget, each with its own state. The comment
 - Moving the level unmutes.
 - "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
 - Play/pause flips at once, without waiting for the Mac. So do the macros that have an on and an off.
+- With nothing loaded, play opens Spotify. The button stays on pause until the song is there, and goes back to play if it doesn't come within 10 seconds, or at a second tap.
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 

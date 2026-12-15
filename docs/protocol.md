@@ -86,12 +86,18 @@ Sent on every change and at least once a second.
  "duration_ms": 215000, "position_ms": 12345}
 ```
 
-- `active`: false when Spotify isn't running or has nothing loaded (then the other fields are absent).
+```json
+{"topic": "spotify.state", "active": false, "opening": false, "denied": false}
+```
+
+- `active`: false when Spotify isn't running or has nothing loaded. The player is then empty, and the other fields are these two:
+  - `opening`: true while the helper is opening Spotify to play (see `spotify.play_pause`). The board shows the pause icon meanwhile.
+  - `denied`: true when macOS doesn't let the helper control Spotify. The board says so, and its controls do nothing.
 - Text is ASCII only for now (the board's fonts don't cover more); the helper folds accents.
 
 ### `spotify.art` (BLOB)
 
-Sent when the album art changes.
+Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false.
 
 ```json
 {"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
@@ -101,7 +107,7 @@ Sent when the album art changes.
 
 ### `spotify.backdrop` (BLOB)
 
-Sent when the album art changes, right after `spotify.art`: the same cover, blurred and darkened to go behind everything.
+Sent right after `spotify.art`: the same cover, blurred and darkened to go behind everything.
 
 ```json
 {"topic": "spotify.backdrop", "w": 720, "h": 720, "format": "rgb565"}
@@ -162,7 +168,7 @@ What's in the GitHub inbox. Sent on every change. The helper asks GitHub once a 
 
 | Action | Params | Effect |
 |---|---|---|
-| `spotify.play_pause` | | Toggle playback in Spotify |
+| `spotify.play_pause` | | Toggle playback in Spotify. With nothing loaded: open Spotify and go on with the last song, or call that off if it's still opening |
 | `spotify.next` | | Next track |
 | `spotify.prev` | | Restart the track, or go to the previous one in its first 3s |
 | `volume.set` | `level`: 0..100 | Set the output volume, and unmute (like the menu bar slider) |

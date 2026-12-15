@@ -55,7 +55,7 @@ SIM=sim/build/sidebox-sim
 
 step "Simulator: scenes -> sim/build/screens/"
 mkdir -p sim/build/screens
-for scene in playing paused long idle waiting fonts muted no_volume macros_on inbox_full inbox_empty; do
+for scene in playing paused long idle no_access waiting fonts muted no_volume macros_on inbox_full inbox_empty; do
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done
@@ -75,6 +75,8 @@ $SIM --touch 656,438,80,64 --screenshot sim/build/screens/next.png >/dev/null
 echo "  next (the new track is coming in from the right)"
 $SIM --tap 656,438 --touch 456,438,80,64 --screenshot sim/build/screens/prev.png >/dev/null
 echo "  prev (the new track is coming in from the left)"
+$SIM --scene idle --tap 556,438 --screenshot sim/build/screens/opening.png >/dev/null
+echo "  opening (nothing playing, and play was tapped: the Mac is opening Spotify)"
 $SIM --scene ending --wait 364 --screenshot sim/build/screens/ending.png >/dev/null
 echo "  ending (the track ended on its own: like next, but no button moves)"
 $SIM --layout sim/layouts/flipped.json --screenshot sim/build/screens/flipped.png >/dev/null
@@ -119,7 +121,16 @@ expect "tap on the art's edge while the title slides in over it" \
     "spotify.next spotify.prev spotify.play_pause" \
     --tap 656,438 --touch 456,438,80,32 --touch 412,300,16,240
 expect "tap on title does nothing" "" --tap 500,250
-expect "nothing playing: no controls" "" --scene idle --tap 556,438
+expect "nothing playing: play button" "spotify.play_pause" --scene idle --tap 556,438
+expect "nothing playing: tap on the empty art" "spotify.play_pause" --scene idle --tap 290,360
+expect "nothing playing: a second tap calls it off" "spotify.play_pause spotify.play_pause" \
+    --scene idle --tap 556,438 --tap 556,438 --wait 2000
+expect "nothing playing: no skipping" "" \
+    --scene idle --tap 456,438 --tap 656,438 --swipe 400,360,180,360
+expect "nothing playing: skipping works once Spotify plays" "spotify.play_pause spotify.next" \
+    --scene idle --tap 556,438 --wait 1500 --tap 656,438
+expect "no access to Spotify: no controls" "" \
+    --scene no_access --tap 556,438 --tap 290,360 --tap 656,438 --swipe 400,360,180,360
 expect "helper not running: no controls" "" --scene waiting --tap 556,438 --tap 220,640
 
 # Volume: the rail is 532px tall, and the fake Mac starts at 62
@@ -224,6 +235,8 @@ expect_same() {
         fail "$1: see sim/build/screens/same-1.png and same-2.png"
     echo "  ok: $1"
 }
+expect_same "nothing playing: calling it off leaves the empty player" \
+    "--scene idle --tap 556,438 --tap 556,438 --wait 2000" "--scene idle"
 EMPTY="--layout sim/layouts/empty.json"
 expect_same "no layout yet: still waiting for the Mac" "--scene no_layout" "--scene waiting"
 expect_same "data that came before the layout" \

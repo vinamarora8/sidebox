@@ -18,7 +18,6 @@
 // Numbers from design/widgets/player.css ("Layout" and "Look") and player.js
 #define ART_SIDE    252 // px; the helper sends art at this size
 #define PLAYER_W    532 // px
-#define PLAYER_H    322 // px
 #define TRACK_X     280 // px; the column with the title and the artist
 #define TRACK_W     252 // px
 #define TRANSPORT_X 254 // px; centered between the art and the player's right edge
@@ -69,7 +68,8 @@ static void fade_art_in(void)
 #define TEXT_LEN 256
 
 static lv_subject_t *s_active;   // bool: Spotify has something loaded
-static lv_subject_t *s_playing;  // bool
+static lv_subject_t *s_denied;   // bool: macOS doesn't let the helper control Spotify
+static lv_subject_t *s_playing;  // bool. With nothing loaded: the Mac is opening Spotify to play
 static lv_subject_t *s_progress; // 0..1000
 static lv_subject_t *s_title, *s_artist, *s_pos_text, *s_dur_text;
 
@@ -93,6 +93,7 @@ static lv_subject_t *string_subject(void)
 static void model_init(void)
 {
     s_active = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    s_denied = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_playing = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_progress = lv_subject_create(LV_SUBJECT_TYPE_INT);
     mac_image_init(&art);
@@ -158,22 +159,35 @@ static bool set_text(lv_subject_t *subject, const char *text)
     return strcmp(lv_subject_get_string(subject), lv_subject_get_previous_string(subject)) != 0;
 }
 
+// Nothing of the last track stays: an empty player, with at most a reason for it
+static void show_no_track(bool denied)
+{
+    lv_subject_set_int(s_denied, denied);
+    mac_image_clear(&art);
+    lv_subject_set_int(s_progress, 0);
+    lv_subject_set_string(s_title, denied ? "No access to Spotify" : "");
+    lv_subject_set_string(s_artist, denied ? "Allow it on the Mac" : "");
+    lv_subject_set_string(s_pos_text, "");
+    lv_subject_set_string(s_dur_text, "");
+}
+
 static void on_state(const cJSON *msg)
 {
-    bool was_active = lv_subject_get_int(s_active);
     bool active = ui_json_bool(msg, "active", false);
     lv_subject_set_int(s_active, active);
+    if (!guessing()) {
+        lv_subject_set_int(s_playing, ui_json_bool(msg, active ? "playing" : "opening", false));
+    }
     if (!active) {
+        show_no_track(ui_json_bool(msg, "denied", false));
         return;
     }
 
+    lv_subject_set_int(s_denied, false);
     bool new_title = set_text(s_title, ui_json_str(msg, "title", ""));
     bool new_artist = set_text(s_artist, ui_json_str(msg, "artist", ""));
-    if (was_active && (new_title || new_artist)) {
+    if (new_title || new_artist) {
         slide_track_in(track_change_direction());
-    }
-    if (!guessing()) {
-        lv_subject_set_int(s_playing, ui_json_bool(msg, "playing", false));
     }
 
     pos_ms = ui_json_int(msg, "position_ms", 0);
@@ -203,10 +217,10 @@ static void on_blob(const char *topic, const cJSON *header, const uint8_t *data,
 
 static lv_style_t st_art, st_art_image, st_art_paused, st_title, st_artist;
 static lv_style_t st_seek, st_seek_fill;
-static lv_style_t st_skip_pressed, st_play;
+static lv_style_t st_skip_pressed, st_play, st_button_off, st_play_off;
 // A style holds one transition, and the icons pop and fade at different speeds
 static lv_style_t st_icon_pop, st_icon_fade, st_icon_shown, st_icon_hidden;
-static lv_style_t st_idle_icon;
+static lv_style_t st_note;
 
 // The play/pause button shows one icon at a time, and the other waits small and invisible
 static void play_icon_styles_init(void)
@@ -240,8 +254,8 @@ static void styles_init(void)
     lv_style_init(&st_art);
     lv_style_set_radius(&st_art, 22);
     lv_style_set_clip_corner(&st_art, true);
-    lv_style_set_bg_color(&st_art, lv_color_white()); // the empty box, until there is art
-    lv_style_set_bg_opa(&st_art, THEME_OPA(0.08f));
+    lv_style_set_bg_color(&st_art, lv_color_hex(THEME_GLASS)); // the empty box, when there's no art
+    lv_style_set_bg_opa(&st_art, THEME_OPA_GLASS(0.08f));
 
     static const lv_style_prop_t dimming[] = { LV_STYLE_IMAGE_RECOLOR_OPA, 0 };
     static lv_style_transition_dsc_t dim;
@@ -279,16 +293,25 @@ static void styles_init(void)
     lv_style_set_bg_opa(&st_play, LV_OPA_COVER);
     lv_style_set_text_color(&st_play, lv_color_hex(THEME_ON_WHITE));
 
-    lv_style_init(&st_idle_icon);
-    lv_style_set_text_font(&st_idle_icon, THEME_FONT_XL);
-    lv_style_set_text_color(&st_idle_icon, lv_color_hex(THEME_ICON_DIM));
+    lv_style_init(&st_button_off);
+    lv_style_set_text_color(&st_button_off, lv_color_hex(THEME_TEXT));
+    lv_style_set_text_opa(&st_button_off, THEME_OPA_TEXT_OFF);
+
+    lv_style_init(&st_play_off);
+    lv_style_set_bg_color(&st_play_off, lv_color_hex(THEME_GLASS));
+    lv_style_set_bg_opa(&st_play_off, THEME_OPA_SURFACE);
+
+    lv_style_init(&st_note);
+    lv_style_set_text_font(&st_note, THEME_FONT_ICONS_72);
+    lv_style_set_text_color(&st_note, lv_color_hex(THEME_TEXT));
+    lv_style_set_text_opa(&st_note, THEME_OPA_TEXT_OFF);
 }
 
 /* --- Objects ----------------------------------------------------------------------------- */
 
-static void set_shown(lv_obj_t *obj, bool shown)
+static void set_enabled(lv_obj_t *obj, bool enabled)
 {
-    lv_obj_set_hidden(obj, !shown);
+    lv_obj_set_disabled(obj, !enabled);
 }
 
 static void update_paused(lv_obj_t *obj, bool playing)
@@ -311,6 +334,9 @@ static void play_pause_clicked_cb(lv_event_t *e)
 // because the next spotify.state still has the same one.
 static void skip(int32_t direction)
 {
+    if (!lv_subject_get_int(s_active)) {
+        return; // a swipe on the empty art box
+    }
     skip_direction = direction;
     skip_tick = lv_tick_get();
     ui_send_action(direction > 0 ? "spotify.next" : "spotify.prev", NULL);
@@ -330,7 +356,9 @@ static void skip_button(lv_obj_t *parent, const char *icon, lv_event_cb_t clicke
 {
     lv_obj_t *btn = theme_button(parent, 76, icon);
     lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
+    lv_obj_add_style(btn, &st_button_off, LV_STATE_DISABLED);
     lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_bind_bool(btn, s_active, set_enabled);
 }
 
 static lv_obj_t *play_button_icon(lv_obj_t *btn, const char *symbol)
@@ -346,7 +374,10 @@ static void play_button(lv_obj_t *parent)
 {
     lv_obj_t *btn = theme_button(parent, 96, NULL);
     lv_obj_add_style(btn, &st_play, 0);
+    lv_obj_add_style(btn, &st_button_off, LV_STATE_DISABLED);
+    lv_obj_add_style(btn, &st_play_off, LV_STATE_DISABLED);
     lv_obj_add_event_cb(btn, play_pause_clicked_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_bind_bool(btn, s_denied, lv_obj_set_disabled);
 
     lv_obj_t *pause = play_button_icon(btn, LV_SYMBOL_PAUSE);
     lv_obj_add_style(pause, &st_icon_shown, 0);
@@ -393,6 +424,11 @@ static void build_art(lv_obj_t *parent)
     lv_obj_add_style(box, &st_art, 0);
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_bind_bool(box, s_denied, lv_obj_set_disabled);
+
+    lv_obj_t *note = theme_label(box, &st_note, LV_SYMBOL_AUDIO);
+    lv_obj_center(note);
+    lv_obj_bind_bool(note, s_active, lv_obj_set_hidden);
 
     art_image = lv_image_create(box);
     lv_obj_add_style(art_image, &st_art_image, 0);
@@ -500,32 +536,15 @@ static void build_transport(lv_obj_t *parent)
     skip_button(row, LV_SYMBOL_NEXT, next_clicked_cb);
 }
 
-static void build_idle(lv_obj_t *root)
-{
-    lv_obj_t *idle = theme_column(root, LV_FLEX_ALIGN_CENTER);
-    lv_obj_bind_bool(idle, s_active, lv_obj_set_hidden);
-    theme_label(idle, &st_idle_icon, LV_SYMBOL_AUDIO);
-    lv_obj_t *msg = theme_label(idle, &theme_text_24_dim, "Nothing playing in Spotify");
-    lv_obj_set_style_margin_top(msg, 24, 0);
-}
-
-static void build_player(lv_obj_t *root)
-{
-    lv_obj_t *player = theme_box(root, 0, 0, PLAYER_W, PLAYER_H);
-    lv_obj_bind_bool(player, s_active, set_shown);
-    build_art(player);
-    build_track(player);
-    build_seek(player);
-    build_transport(player);
-}
-
 static void create(lv_obj_t *root)
 {
     model_init();
     styles_init();
     play_icon_styles_init();
-    build_idle(root);
-    build_player(root);
+    build_art(root);
+    build_track(root);
+    build_seek(root);
+    build_transport(root);
     lv_timer_create(progress_tick_cb, TICK_MS, NULL);
 }
 

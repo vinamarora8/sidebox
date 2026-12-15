@@ -71,7 +71,7 @@ static void button_styles_init(void)
     static const lv_style_prop_t scale[] = { LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y,
                                              0 };
     static const lv_style_prop_t colors[] = { LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA,
-                                              LV_STYLE_TEXT_COLOR, 0 };
+                                              LV_STYLE_TEXT_COLOR, LV_STYLE_TEXT_OPA, 0 };
     static lv_style_transition_dsc_t grow, press_colors, release_colors;
     lv_style_transition_dsc_init(&grow, scale, theme_path_spring_soft, 260, 0, NULL);
     lv_style_transition_dsc_init(&press_colors, colors, theme_path_ease, 60, 0, NULL);
