@@ -1,4 +1,4 @@
-// Every feature view. Add new ones here and to `views` in ui.c.
+// Every feature view. Add new ones here and to `layout` in ui.c.
 #pragma once
 
 #include "view.h"

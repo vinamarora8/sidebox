@@ -12,7 +12,9 @@
 typedef struct {
     const char *name;
 
-    // Build the view inside `root`: a full-screen container owned by the shell.
+    // Build the view inside `root`: a container owned by the shell, placed and sized by `layout`
+    // in ui.c. It isn't clickable, so touches that miss the view's own widgets reach the views
+    // under it.
     void (*create)(lv_obj_t *root);
 
     // A message from the Mac. Every view sees every topic and ignores the ones it doesn't use.
