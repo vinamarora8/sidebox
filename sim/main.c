@@ -3,6 +3,7 @@
 // (docs/protocol.md) and reacts to its actions the way Spotify would.
 //
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
+//                         [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]
 //                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI)
@@ -10,6 +11,10 @@
 // action the UI sends is printed, so touch handling can be tested without a window. --touch is a
 // tap with its own timing, to catch an animation midway: 200,0 is still held down in the
 // screenshot, 200,60 was let go 60ms before it.
+// --time is the time the clock starts from (always the same one by default, so screenshots are
+// too). --wait lets time pass, in order with the touches. Both start after SETTLE_MS: to catch
+// the clock 250ms into a new minute, start it at :59 and wait 550.
+// With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 
 #include <math.h>
 #include <stdbool.h>
@@ -29,6 +34,10 @@
 #define SCREEN    720
 #define ART_SIDE  280 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
+#define SETTLE_MS 700 // for what moves when the UI first appears (the clock) to come to rest
+
+#define DEFAULT_TIME "2026-12-14T15:34:00"
+#define UTC_OFFSET   (-5 * 3600)
 
 // The fake Spotify's tracks are the design's sample data (TRACKS and `state` in design/app.js),
 // so a screenshot can be held against design/index.html
@@ -93,11 +102,26 @@ static const scene_t scenes[] = {
     { "fonts", false, .fonts = true },
 };
 
+static bool simulated_time;
+static uint32_t simulated_ms;
+
 static uint32_t now_ms(void)
 {
+    if (simulated_time) {
+        return simulated_ms;
+    }
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+}
+
+static void sleep_ms(uint32_t ms)
+{
+    if (simulated_time) {
+        simulated_ms += ms;
+    } else {
+        usleep(ms * 1000);
+    }
 }
 
 /* --- Files and images ------------------------------------------------------------------ */
@@ -249,6 +273,16 @@ static bool playing;
 static uint32_t pos_base, pos_start; // position = pos_base + time since pos_start (if playing)
 static bool state_changed;           // an action changed the fake Spotify state
 static const track_t *sent_art;      // the track whose art was sent last
+static time_t clock_base;            // unix time at clock_start
+static uint32_t clock_start;
+
+static bool set_clock(const char *local_time)
+{
+    struct tm tm = { 0 };
+    const char *end = strptime(local_time, "%Y-%m-%dT%H:%M:%S", &tm);
+    clock_base = timegm(&tm) - UTC_OFFSET;
+    return end && *end == '\0';
+}
 
 static uint32_t fake_position(void)
 {
@@ -269,8 +303,8 @@ static void send_clock(void)
 {
     cJSON *msg = cJSON_CreateObject();
     cJSON_AddStringToObject(msg, "topic", "clock");
-    cJSON_AddNumberToObject(msg, "unix", (double)time(NULL));
-    cJSON_AddNumberToObject(msg, "utc_offset", 0);
+    cJSON_AddNumberToObject(msg, "unix", (double)(clock_base + (now_ms() - clock_start) / 1000));
+    cJSON_AddNumberToObject(msg, "utc_offset", UTC_OFFSET);
     deliver(msg);
 }
 
@@ -399,6 +433,11 @@ static void script_touch(int x, int y, int down_ms, int up_ms)
     script_add(x, y, false, up_ms / SAMPLE_MS);
 }
 
+static void script_wait(int ms)
+{
+    script_add(0, 0, false, ms / SAMPLE_MS);
+}
+
 static void script_tap(int x, int y)
 {
     script_touch(x, y, 80, 240);
@@ -432,6 +471,7 @@ static void usage(void)
 {
     fprintf(stderr,
             "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
+            "                   [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]\n"
             "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS] ...\n"
             "scenes:");
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
@@ -445,14 +485,21 @@ int main(int argc, char **argv)
 {
     const scene_t *scene = NULL;
     const char *scene_name = "playing", *screenshot = NULL;
+    set_clock(DEFAULT_TIME);
+    script_wait(SETTLE_MS);
     for (int i = 1; i < argc; i++) {
-        int x1, y1, x2, y2, down_ms, up_ms;
+        int x1, y1, x2, y2, down_ms, up_ms, wait_ms;
         if (i + 1 < argc && strcmp(argv[i], "--scene") == 0) {
             scene_name = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--art") == 0) {
             art_path = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--screenshot") == 0) {
             screenshot = argv[++i];
+        } else if (i + 1 < argc && strcmp(argv[i], "--time") == 0 && set_clock(argv[++i])) {
+            // set_clock() did it
+        } else if (i + 1 < argc && strcmp(argv[i], "--wait") == 0 &&
+                   sscanf(argv[++i], "%d", &wait_ms) == 1) {
+            script_wait(wait_ms);
         } else if (i + 1 < argc && strcmp(argv[i], "--tap") == 0 &&
                    sscanf(argv[++i], "%d,%d", &x1, &y1) == 2) {
             script_tap(x1, y1);
@@ -478,17 +525,16 @@ int main(int argc, char **argv)
     lv_init();
     lv_display_t *disp;
     if (screenshot) {
+        simulated_time = true;
         disp = headless_display();
     } else {
         disp = lv_sdl_window_create(SCREEN, SCREEN);
         lv_sdl_window_set_title(disp, "sidebox");
         lv_sdl_mouse_create();
     }
-    if (script_len > 0) {
-        lv_indev_t *touch = lv_indev_create();
-        lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(touch, script_read_cb);
-    }
+    lv_indev_t *touch = lv_indev_create();
+    lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(touch, script_read_cb);
 
     static ui_platform_t platform = { .send = on_action };
     platform.logo = png_image(SIDEBOX_ROOT "/assets/logo_240.png");
@@ -501,7 +547,7 @@ int main(int argc, char **argv)
     track = scene->track;
     playing = scene->playing;
     pos_base = scene->position_ms;
-    pos_start = now_ms();
+    pos_start = clock_start = now_ms();
     if (scene->helper_running) {
         send_clock();
         send_claude_usage();
@@ -520,7 +566,7 @@ int main(int argc, char **argv)
             state_changed = false;
             send_spotify();
         }
-        usleep((idle < 2 ? idle : 2) * 1000);
+        sleep_ms(LV_CLAMP(1, idle, 2)); // never 0, or simulated time would stand still
     }
 
     lv_refr_now(disp);
