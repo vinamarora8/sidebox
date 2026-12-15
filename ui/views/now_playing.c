@@ -333,7 +333,7 @@ static void styles_init(void)
     lv_style_set_margin_top(&st_artist, 14);
 
     lv_style_init(&st_seek);
-    lv_style_set_bg_color(&st_seek, lv_color_white());
+    lv_style_set_bg_color(&st_seek, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_seek, THEME_OPA_TRACK);
     lv_style_set_radius(&st_seek, 3);
 

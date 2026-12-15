@@ -82,7 +82,7 @@ static void styles_init(void)
     lv_style_set_height(&st_bar_track, 8);
     lv_style_set_margin_top(&st_bar_track, 6);
     lv_style_set_radius(&st_bar_track, 4);
-    lv_style_set_bg_color(&st_bar_track, lv_color_white());
+    lv_style_set_bg_color(&st_bar_track, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_bar_track, THEME_OPA_TRACK);
 
     lv_style_init(&st_bar_fill);

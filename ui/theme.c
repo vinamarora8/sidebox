@@ -120,7 +120,7 @@ void theme_init(void)
 
     lv_style_init(&st_tile);
     lv_style_set_radius(&st_tile, 28);
-    lv_style_set_bg_color(&st_tile, lv_color_white());
+    lv_style_set_bg_color(&st_tile, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_tile, THEME_OPA_SURFACE);
 
     button_styles_init();
