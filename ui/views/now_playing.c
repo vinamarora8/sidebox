@@ -251,6 +251,8 @@ static void set_shown(lv_obj_t *obj, bool shown)
 static void set_play_icon(lv_obj_t *label, bool playing)
 {
     lv_label_set_text(label, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    // A triangle's weight is on its left, so it looks off when its box is centered
+    lv_obj_set_style_translate_x(label, playing ? 0 : 4, 0);
 }
 
 static void play_pause(void)
