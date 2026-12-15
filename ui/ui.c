@@ -114,7 +114,7 @@ void ui_init(const ui_platform_t *p)
 
     lv_obj_t *scr = lv_screen_active();
     lv_obj_set_scrollable(scr, false);
-    theme_set_background(scr, THEME_BG);
+    lv_obj_set_style_bg_color(scr, lv_color_hex(THEME_SCREEN), 0);
 
     for (size_t i = 0; i < VIEW_COUNT; i++) {
         lv_obj_t *root = theme_cont(scr);

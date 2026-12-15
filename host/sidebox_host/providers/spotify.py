@@ -28,7 +28,7 @@ POLL_S = 1.0
 NOT_AUTHORIZED = -1743  # AppleScript error: the user hasn't allowed controlling Spotify
 
 log = logging.getLogger(__name__)
-ART_SIDE = 360  # px; must match ART_SIDE in ui/views/now_playing.c (shown unscaled)
+ART_SIDE = 280  # px; must match ART_SIDE in ui/views/now_playing.c (shown unscaled)
 
 SEP = "\x1f"  # ASCII unit separator, won't show up in track names
 
@@ -38,8 +38,7 @@ SEP = "\x1f"  # ASCII unit separator, won't show up in track names
 POLL_VALUES = """{player state as string, ((player position) * 1000) as integer as string, ¬
     id of current track}"""  # ~50ms
 TRACK_VALUES = """{id of current track, name of current track, artist of current track, ¬
-    album of current track, (duration of current track) as string, ¬
-    artwork url of current track}"""  # ~100ms
+    (duration of current track) as string, artwork url of current track}"""  # ~85ms
 
 # Actions, run inside `tell application "Spotify"`
 COMMANDS = {
@@ -90,16 +89,13 @@ class _Observer(NSObject):
         _changed = True
 
 
-def _encode_art(image_bytes: bytes) -> tuple[bytes, int]:
-    """Resize to ART_SIDE and pack as RGB565. Also returns a dark background tint (0xRRGGBB)."""
+def _encode_art(image_bytes: bytes) -> bytes:
+    """Resize to ART_SIDE and pack as RGB565."""
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     img = img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
     px = np.asarray(img, dtype=np.uint16)
     rgb565 = ((px[..., 0] >> 3) << 11) | ((px[..., 1] >> 2) << 5) | (px[..., 2] >> 3)
-
-    # Average color, darkened so white text on top stays readable
-    r, g, b = (int(c * 0.35) for c in np.asarray(img.resize((1, 1), Image.BOX)).reshape(3))
-    return rgb565.astype("<u2").tobytes(), (r << 16) | (g << 8) | b
+    return rgb565.astype("<u2").tobytes()
 
 
 class Spotify(Provider):
@@ -120,7 +116,7 @@ class Spotify(Provider):
         NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_(
             self.observer, "playbackChanged:", "com.spotify.client.PlaybackStateChanged", None
         )
-        self.art_cache: OrderedDict[str, tuple[bytes, int]] = OrderedDict()
+        self.art_cache: OrderedDict[str, bytes] = OrderedDict()
         self.sent_art_url: str | None = None
         self.track_id: str | None = None
         self.track: dict = {}  # the current track's fields in spotify.state
@@ -167,10 +163,7 @@ class Spotify(Provider):
         if board.connected and state["active"] and art_url and art_url != self.sent_art_url:
             art = self.fetch_art(art_url)
             if art is not None:
-                pixels, tint = art
-                board.send_blob(
-                    "spotify.art", pixels, w=ART_SIDE, h=ART_SIDE, format="rgb565", tint=tint
-                )
+                board.send_blob("spotify.art", art, w=ART_SIDE, h=ART_SIDE, format="rgb565")
                 self.sent_art_url = art_url
 
     def read(self) -> tuple[dict, str | None]:
@@ -204,11 +197,10 @@ class Spotify(Provider):
         if fields is None:
             return False
         # Keyed by the id read here, not the polled one, in case the track just changed
-        self.track_id, title, artist, album, duration, art_url = fields
+        self.track_id, title, artist, duration, art_url = fields
         self.track = {
             "title": board_text(title),
             "artist": board_text(artist),
-            "album": board_text(album),
             "duration_ms": int(duration or 0),
         }
         self.art_url = art_url or None
@@ -231,7 +223,7 @@ class Spotify(Provider):
         out = result.stringValue()
         return None if out == "none" else out.split(SEP)
 
-    def fetch_art(self, url: str) -> tuple[bytes, int] | None:
+    def fetch_art(self, url: str) -> bytes | None:
         if url in self.art_cache:
             self.art_cache.move_to_end(url)
             return self.art_cache[url]

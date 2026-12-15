@@ -57,7 +57,7 @@ host/login-item.sh restart | stop | start | status | logs   # the background hel
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window
 open design/index.html                              # the design, in a browser
-sim/build/sidebox-sim --tap 360,624 --screenshot out.png   # scripted touch + screenshot
+sim/build/sidebox-sim --tap 412,648 --screenshot out.png   # scripted touch + screenshot
 ```
 
 ## Board quirks
