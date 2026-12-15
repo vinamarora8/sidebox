@@ -15,7 +15,7 @@
 #include "theme.h"
 #include "widgets.h"
 
-// Numbers from design/style.css ("Layout" and "Look") and design/app.js
+// Numbers from design/widgets/player.css ("Layout" and "Look") and player.js
 #define ART_SIDE    252 // px; the helper sends art at this size
 #define PLAYER_W    532 // px
 #define PLAYER_H    322 // px
@@ -35,8 +35,8 @@
 
 /* --- Motion ------------------------------------------------------------------------------ */
 
-// Numbers from "Motion" in design/style.css. What changes with play/pause is animated by the
-// styles further down instead.
+// Numbers from "Motion" in design/widgets/player.css. What changes with play/pause is animated by
+// the styles further down instead.
 #define SLIDE_PX 44
 #define NUDGE_PX 9
 

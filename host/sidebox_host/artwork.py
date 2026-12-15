@@ -10,7 +10,7 @@ from PIL import Image
 
 ART_SIDE = 252  # px; must match ART_SIDE in ui/widgets/player.c
 
-# The backdrop's look, from `.screen` and `.backdrop` in design/style.css
+# The backdrop's look, from `.screen` and `.backdrop` in design/theme.css
 BACKDROP_SIDE = 720  # px, the whole screen
 _OVERHANG = 96  # how far the cover sticks out of the screen on each side (`inset`)
 _BLUR = 90  # like CSS's blur(): the standard deviation

@@ -9,7 +9,7 @@
 #include "theme.h"
 #include "widgets.h"
 
-// Numbers from design/style.css: "Tiles" and "Clock" in "Layout", `roll` in "Motion"
+// Numbers from design/widgets/clock.css
 #define TIME_Y        26
 #define TIME_H        88 // ends right under the digits, which hides the ones rolling in
 #define TIME_INK_Y    1  // puts the digits' baseline where the browser has it, 87px down the box

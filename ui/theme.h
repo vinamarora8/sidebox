@@ -4,7 +4,7 @@
 
 #include "lvgl.h"
 
-// Design tokens, named after the ones in design/style.css.
+// Design tokens, named after the ones in design/theme.css.
 // Colors (0xRRGGBB)
 #define THEME_SCREEN   0x07080b // behind everything
 #define THEME_TEXT     0xffffff

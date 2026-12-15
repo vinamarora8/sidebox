@@ -1,0 +1,129 @@
+// Player (Spotify): album art, track info, progress and playback controls
+
+'use strict';
+
+// Made-up tracks, standing in for what the Mac sends. `cover` draws a stand-in for album art.
+const TRACKS = [
+  { title: 'Low Tide', artist: 'Marlowe Park', durationMs: 221000,
+    cover: { bg: '#27477a', sun: [152, 136, 74, '#f4a259'], band: [196, '#132a4d'], dot: [245, 49, 9, '#f6e7c8'] } },
+  { title: 'Paper Lanterns', artist: 'The Night Shift', durationMs: 187000,
+    cover: { bg: '#8c2433', sun: [104, 112, 68, '#f7c650'], band: [304, '#8c2433'], dot: [210, 202, 52, '#ef7f45'] } },
+  { title: 'Slow Motion Summer', artist: 'Ines Calder', durationMs: 254000,
+    cover: { bg: '#2f7a59', sun: [250, 54, 100, '#f6b9c6'], band: [228, '#1d4d38'], dot: [70, 172, 22, '#ffe27a'] } },
+];
+
+const RESTART_AFTER_MS = 3000; // "previous" restarts the track once it is this far in
+const SWIPE_PX = 30;         // a sideways drag on the art longer than this is a skip, not a tap
+
+// `direction` is which way the last track change went: +1 next, -1 previous
+const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1 });
+
+// Also for the backdrop
+function coverUrl({ bg, sun, band, dot }) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 304"><rect width="304" height="304" fill="${bg}"/>` +
+    `<circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}" fill="${sun[3]}"/>` +
+    `<rect y="${band[0]}" width="304" height="304" fill="${band[1]}"/>` +
+    `<circle cx="${dot[0]}" cy="${dot[1]}" r="${dot[2]}" fill="${dot[3]}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+// direction: +1 next, -1 previous. Also for a track that ends on its own.
+function changeTrack(state, direction) {
+  const restart = direction < 0 && state.positionMs > RESTART_AFTER_MS;
+  state.positionMs = 0;
+  if (restart) return;
+  state.track = (state.track + direction + TRACKS.length) % TRACKS.length;
+  state.direction = direction;
+}
+
+WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
+  element.innerHTML = `
+    <button class="art" aria-label="Play or pause. Swipe sideways to skip">
+      <span class="art-img"></span>
+    </button>
+    <div class="track">
+      <div class="track-title"></div>
+      <div class="track-artist"></div>
+    </div>
+    <div class="seek" aria-hidden="true"><div class="seek-fill"></div></div>
+    <div class="times"><span class="position"></span><span class="duration"></span></div>
+
+    <!-- Transport. Icons are Font Awesome 5 solid at 36px. -->
+    <div class="transport">
+      <button class="btn skip prev" aria-label="Previous track">
+        <svg width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M64 468V44c0-6.6 5.4-12 12-12h48c6.6 0 12 5.4 12 12v176.4l195.5-181C352.1 22.3 384 36.6 384 64v384c0 27.4-31.9 41.7-52.5 24.6L136 292.7V468c0 6.6-5.4 12-12 12H76c-6.6 0-12-5.4-12-12z"/></svg>
+      </button>
+      <button class="btn play" aria-label="Play or pause">
+        <svg class="icon-pause" width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M144 479H48c-26.5 0-48-21.5-48-48V79c0-26.5 21.5-48 48-48h96c26.5 0 48 21.5 48 48v352c0 26.5-21.5 48-48 48zm304-48V79c0-26.5-21.5-48-48-48h-96c-26.5 0-48 21.5-48 48v352c0 26.5 21.5 48 48 48h96c26.5 0 48-21.5 48-48z"/></svg>
+        <svg class="icon-play" width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M424.4 214.7L72.4 6.6C43.8-10.3 0 6.1 0 47.9V464c0 37.5 40.7 60.1 72.4 41.3l352-208c31.4-18.5 31.5-64.1 0-82.6z"/></svg>
+      </button>
+      <button class="btn skip next" aria-label="Next track">
+        <svg width="31.5" height="36" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M384 44v424c0 6.6-5.4 12-12 12h-48c-6.6 0-12-5.4-12-12V291.6l-195.5 181C95.9 489.7 64 475.4 64 448V64c0-27.4 31.9-41.7 52.5-24.6L312 219.3V44c0-6.6 5.4-12 12-12h48c6.6 0 12 5.4 12 12z"/></svg>
+      </button>
+    </div>`;
+  const find = (selector) => element.querySelector(selector);
+  const art = find('.art');
+
+  /* --- Touch --- */
+
+  function togglePlay() {
+    state.playing = !state.playing; // flips at once; the Mac's next spotify.state confirms it
+    send('spotify.play_pause');
+    changed();
+  }
+
+  function skip(direction) {
+    send(direction > 0 ? 'spotify.next' : 'spotify.prev');
+    if (direction > 0) replay(find('.next svg'), 'nudge-next');
+    else replay(find('.prev svg'), 'nudge-prev');
+    changeTrack(state, direction);
+    changed();
+  }
+
+  onTap(find('.play'), togglePlay);
+  onTap(find('.next'), () => skip(+1));
+  onTap(find('.prev'), () => skip(-1));
+
+  // The art is one big button: tap to play or pause, swipe sideways to skip. A swipe may end off
+  // the art, a tap may not.
+  let startX = null;
+  art.addEventListener('pointerdown', (event) => {
+    startX = event.clientX;
+    art.setPointerCapture(event.pointerId);
+  });
+  art.addEventListener('pointerup', (event) => {
+    if (startX === null) return;
+    const moved = event.clientX - startX;
+    startX = null;
+    if (moved < -SWIPE_PX) skip(+1);
+    else if (moved > SWIPE_PX) skip(-1);
+    else if (fingerOn(art.getBoundingClientRect(), event)) togglePlay();
+  });
+  art.addEventListener('pointercancel', () => { startX = null; });
+
+  /* --- Rendering --- */
+
+  const minutes = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+  let shown = null; // the track on screen
+
+  function showTrack(track) {
+    find('.track-title').textContent = track.title;
+    find('.track-artist').textContent = track.artist;
+    find('.duration').textContent = minutes(track.durationMs);
+    find('.art-img').style.backgroundImage = coverUrl(track.cover);
+    if (shown) {
+      if (state.direction > 0) replay(find('.track'), 'in-next', 'in-prev');
+      else replay(find('.track'), 'in-prev', 'in-next');
+      replay(find('.art-img'), 'fade-in');
+    }
+    shown = track;
+  }
+
+  return function render() {
+    const track = TRACKS[state.track];
+    if (track !== shown) showTrack(track);
+    element.classList.toggle('playing', state.playing);
+    find('.position').textContent = minutes(state.positionMs);
+    find('.seek-fill').style.width = `${(state.positionMs / track.durationMs) * 100}%`;
+  };
+};

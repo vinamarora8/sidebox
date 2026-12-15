@@ -1,0 +1,4 @@
+/* Macro: a button that does one thing on the Mac. All of its look is the glass button's, in
+ * theme.css. */
+
+.macro { width: 112px; height: 112px; }

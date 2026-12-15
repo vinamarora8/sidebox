@@ -210,7 +210,7 @@ static void mute_on_message(const char *topic, const cJSON *msg)
 
 /* --- Styles ------------------------------------------------------------------------------ */
 
-// From "Volume" in design/style.css: layout, look and motion
+// From design/widgets/volume.css: layout, look and motion
 
 #define STATE_SHOWN LV_STATE_USER_1 // a part of the speaker icon that's visible right now
 

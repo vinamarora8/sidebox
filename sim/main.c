@@ -43,7 +43,7 @@
 
 #define SCREEN    720
 #define ART_SIDE  252                // what the real helper sends (ART_SIDE in ui/widgets/player.c)
-#define VOLUME    62                 // where the fake Mac's volume starts, like in design/app.js
+#define VOLUME    62                 // the fake Mac's volume at first (design/widgets/volume.js)
 #define KEY_MS    100                // between two steps of the fake volume keys
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
 #define SETTLE_MS 700 // for what moves when the UI first appears (the clock) to come to rest
@@ -52,8 +52,8 @@
 #define UTC_OFFSET     (-5 * 3600)
 #define DEFAULT_LAYOUT SIDEBOX_ROOT "/host/sidebox_host/default_layout.json"
 
-// The fake Spotify's tracks are the design's sample data (TRACKS and `state` in design/app.js),
-// so a screenshot can be held against design/index.html
+// The fake Spotify's tracks are the design's sample data (TRACKS and samplePlayer() in
+// design/widgets/player.js), so a screenshot can be held against design/index.html
 typedef struct {
     int x, y, r;
     uint32_t color; // 0xRRGGBB
@@ -201,7 +201,7 @@ static lv_color_t over_circle(lv_color_t under, const circle_t *c, float x, floa
     return lv_color_mix(lv_color_hex(c->color), under, (uint8_t)(cover * 255));
 }
 
-// The stand-in for album art: coverUrl() in design/app.js
+// The stand-in for album art: coverUrl() in design/widgets/player.js
 static lv_color_t cover_pixel(const track_t *track, int px, int py)
 {
     float x = (px + 0.5f) * 304 / ART_SIDE, y = (py + 0.5f) * 304 / ART_SIDE;
@@ -361,10 +361,10 @@ static void send_claude_usage(void)
 {
     cJSON *msg = cJSON_CreateObject();
     cJSON_AddStringToObject(msg, "topic", "claude.usage");
-    cJSON_AddNumberToObject(msg, "session", 58); // USAGE_LEFT in design/app.js
+    cJSON_AddNumberToObject(msg, "session", 58); // USAGE_LEFT in design/widgets/claude.js
     cJSON_AddNumberToObject(msg, "weekly", 39);
     cJSON_AddNumberToObject(msg, "fable", 72);
-    cJSON *pace = cJSON_AddObjectToObject(msg, "pace"); // PACE in design/app.js
+    cJSON *pace = cJSON_AddObjectToObject(msg, "pace"); // PACE in design/widgets/claude.js
     cJSON_AddNumberToObject(pace, "session", 40);
     cJSON_AddNumberToObject(pace, "weekly", 52);
     cJSON_AddNumberToObject(pace, "fable", 52);
