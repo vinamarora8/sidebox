@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from sidebox_host import artwork
 
-DESIGN = Path(__file__).resolve().parent.parent / "design/app.js"
+DESIGN = Path(__file__).resolve().parent.parent / "design/widgets/player.js"
 COVER_SIDE = 304  # the box the design's covers are drawn in
 
 

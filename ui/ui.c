@@ -17,7 +17,7 @@
 #define STALE_MS 5000 // the helper sends `clock` every second; give up after this long
 
 // Every widget: what the Mac calls it in `layout`, and the size it's built for, in board pixels
-// (from "Layout" in design/style.css)
+// (from its stylesheet in design/widgets/)
 static const struct {
     const char *type;
     const char *id; // which one, for a type that has several

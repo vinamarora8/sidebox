@@ -1,0 +1,95 @@
+/* sidebox screen design: what the widgets share, and the screen behind them.
+ *
+ * Every length in here and in widgets/ is in board pixels. The panel is 720x720 and 4" across, so
+ * 10px is about 1mm: text under 20px is too small to read from a desk, and anything you touch
+ * needs to be about 76px or more.
+ *
+ * Sections: tokens, screen, widgets, motion. The stylesheet of each widget has the same order:
+ * layout, look, motion. Motion is always at the end, so it's easy to find every duration and curve.
+ */
+
+@font-face {
+  font-family: "Bebas Neue";
+  src: url("fonts/BebasNeue-Regular.ttf") format("truetype");
+}
+
+/* ---- Tokens --------------------------------------------------------------------------- */
+
+/* Grid. Three numbers place everything in LAYOUT (app.js) and in the widgets; don't add a fourth.
+ *   24px  screen margin: screen edge to the nearest element, on all four sides
+ *   28px  gutter: between neighbouring blocks, both ways
+ *   20px  tile padding: tile edge to the nearest ink inside it (see "Widgets")
+ *
+ * Between the margins there is room for five 112px columns with gutters between them. The volume
+ * rail takes one. The other four are split into two halves (252px each) or four buttons.
+ * The rows are 182, 322 and 112px tall.
+ */
+
+.widget {
+  /* Color */
+  --text: #fff;
+  --text-dim: rgba(255, 255, 255, 0.68);  /* labels, artist, date, times */
+  --surface: rgba(255, 255, 255, 0.1);    /* tiles */
+  --track: rgba(255, 255, 255, 0.16);     /* the unfilled part of a bar */
+  --rail: rgba(255, 255, 255, 0.13);      /* the unfilled part of the volume rail, glass buttons */
+  --muted-fill: rgba(255, 255, 255, 0.3); /* volume fill while muted */
+  --on-white: #0b0c10;                    /* icons on a white button */
+  --session: #e8956d;
+  --weekly: #7aa7f0;
+  --fable: #6cc9a4;
+
+  /* Type. On the board every size and weight is its own bitmap font, so this is the whole
+   * list: 20 regular, 24 regular, 40 semibold, and the clock digits at 120. */
+  --font-text: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-clock: "Bebas Neue", sans-serif; /* only the characters 0-9 and ":" */
+
+  /* Curves */
+  --spring-soft: cubic-bezier(0.3, 1.6, 0.5, 1); /* overshoots a little: presses, pops */
+  --out: cubic-bezier(0.2, 0.9, 0.3, 1);         /* fast start, soft landing: things arriving */
+}
+
+/* ---- Screen --------------------------------------------------------------------------- */
+
+.screen {
+  position: relative;
+  width: 720px;
+  height: 720px;
+  overflow: hidden;
+  background-color: #07080b; /* only shows if there is no art */
+}
+.screen, .widget { user-select: none; -webkit-user-select: none; }
+
+/* The art behind everything, blurred. Not a widget: it's always there. It is bigger than the
+ * screen so its soft edges stay out of view. On the board this is a finished image from the Mac
+ * (see README). */
+.backdrop { position: absolute; inset: -96px; background-size: cover; filter: blur(90px) brightness(0.4) saturate(1.2); }
+
+/* ---- Widgets -------------------------------------------------------------------------- */
+
+/* The box of a widget. Its size is in the widget's own stylesheet, and everything inside is placed
+ * from its top left corner. Where the box goes is up to the page. It sets all its text styles, so
+ * it looks the same wherever it's put. */
+.widget { position: relative; color: var(--text); font: 20px/1.5 var(--font-text); font-variant-numeric: tabular-nums; text-align: left; }
+.screen > .widget { position: absolute; }
+:where(.widget) button { border: 0; margin: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* A tile fills its widget. The padding is not 20px on every side because the 20px is measured to
+ * the ink: text sits a few px inside its line box, so those sides get a little less padding. */
+.tile { width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; border-radius: 28px; background-color: var(--surface); }
+
+/* A round button with an icon in the middle */
+.btn { display: flex; align-items: center; justify-content: center; border-radius: 50%; touch-action: none; }
+
+/* A button that fills its widget, on a see-through circle. White while it's on. */
+.glass { width: 100%; height: 100%; background-color: var(--rail); }
+.glass.on { background-color: #fff; color: var(--on-white); }
+
+/* ---- Motion --------------------------------------------------------------------------- */
+/* Rule of thumb: things move only when touched or when something really changed. Nothing
+ * loops. Big images never move or scale, because the board is too slow for that: they fade
+ * quickly or cut. */
+
+/* Buttons: grow while held, with the same motion as the volume rail, and spring back on release
+ * or when the finger drags off. At 1.1 the mute button gets as wide as the held rail (124px). */
+.btn { transition: transform 260ms var(--spring-soft), background-color 200ms, color 200ms; }
+.btn.pressed { transform: scale(1.1); transition-duration: 260ms, 60ms, 60ms; } /* colors are quicker on the way in */

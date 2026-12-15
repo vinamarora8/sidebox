@@ -1,0 +1,81 @@
+// Volume: the Mac's output volume, as two widgets: a rail to drag, and a mute button. Give them
+// the same state, so a touch on one shows on the other.
+
+'use strict';
+
+const sampleVolume = () => ({ level: 62, muted: false });
+
+/* --- Rail ----------------------------------------------------------------------------------- */
+
+// The drag is relative: the level moves by how far the finger moved, wherever on the rail it
+// landed. A stray touch therefore never jumps the volume, and a full sweep of the rail is 0-100.
+WIDGETS.rail = (element, { state = sampleVolume(), send, changed }) => {
+  element.innerHTML = `
+    <button class="rail-zone" aria-label="Volume: drag up or down">
+      <span class="rail-bar"><span class="rail-fill"></span></span>
+    </button>`;
+  const zone = element.querySelector('.rail-zone');
+  const bar = element.querySelector('.rail-bar');
+  const fill = element.querySelector('.rail-fill');
+  let lastY = null; // set while the finger is down
+
+  zone.addEventListener('pointerdown', (event) => {
+    lastY = event.clientY;
+    zone.setPointerCapture(event.pointerId);
+    render();
+  });
+  zone.addEventListener('pointermove', (event) => {
+    if (lastY === null || event.clientY === lastY) return;
+    const railHeight = bar.getBoundingClientRect().height; // on-page size, so scaling is fine
+    const before = Math.round(state.level);
+    const moved = ((lastY - event.clientY) / railHeight) * 100;
+    state.level = Math.max(0, Math.min(100, state.level + moved));
+    lastY = event.clientY;
+    if (Math.round(state.level) !== before) {
+      state.muted = false; // moving the level unmutes, like the Mac's volume keys
+      send('volume.set', { level: Math.round(state.level) });
+    }
+    changed();
+  });
+  const release = () => {
+    lastY = null;
+    render();
+  };
+  zone.addEventListener('pointerup', release);
+  zone.addEventListener('pointercancel', release);
+
+  function render() {
+    element.classList.toggle('muted', state.muted);
+    element.classList.toggle('dragging', lastY !== null);
+    fill.style.height = `${state.level}%`;
+  }
+  return render;
+};
+
+/* --- Mute ----------------------------------------------------------------------------------- */
+
+WIDGETS.mute = (element, { state = sampleVolume(), send, changed }) => {
+  element.innerHTML = `
+    <button class="btn glass" aria-label="Mute">
+      <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 9.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor"/>
+        <path class="wave wave-1" d="M14.5 9.5a3.5 3.5 0 0 1 0 5"/>
+        <path class="wave wave-2" d="M17 7a7 7 0 0 1 0 10"/>
+        <path class="wave wave-x" d="M15 9.5l5 5M20 9.5l-5 5"/>
+      </svg>
+    </button>`;
+  const button = element.querySelector('.btn');
+
+  onTap(button, () => {
+    state.muted = !state.muted;
+    send('volume.mute', { muted: state.muted });
+    changed();
+  });
+
+  return function render() {
+    const heard = state.muted ? 0 : state.level;
+    button.classList.toggle('on', state.muted);
+    element.classList.toggle('silent', heard === 0);
+    element.classList.toggle('loud', heard >= 50);
+  };
+};

@@ -1,0 +1,24 @@
+/* Clock: the time, and the date under it */
+
+/* ---- Layout --------------------------------------------------------------------------- */
+
+/* As big as fits between the side paddings. The digits and the date are centered as one block,
+ * 22px apart. The time's box is cut off right under the digits, which also hides digits rolling
+ * in. */
+.clock { width: 252px; height: 182px; }
+.clock .tile { align-items: center; }
+.clock-time { flex: none; height: 88px; margin-top: 26px; line-height: 0.84; white-space: nowrap; overflow: hidden; }
+.clock-time span { display: inline-block; position: relative; }
+.clock-time .colon { top: -0.07em; } /* the font's colon sits low next to digits */
+.clock-date { line-height: 24px; margin-bottom: 25px; }
+
+/* ---- Look ----------------------------------------------------------------------------- */
+
+.clock-time { font-family: var(--font-clock); font-size: 120px; font-variant-numeric: normal; }
+.clock-date { font-size: 24px; color: var(--text-dim); }
+
+/* ---- Motion --------------------------------------------------------------------------- */
+
+/* A digit that changed rolls up into place, 45ms after the one to its left */
+@keyframes roll { from { opacity: 0; transform: translateY(0.3em); } }
+.roll { animation: roll 460ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }

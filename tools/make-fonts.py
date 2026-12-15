@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.69.1"]
 # ///
-"""Convert the design's fonts (the type tokens in design/style.css) and icons into LVGL fonts in
+"""Convert the design's fonts (the type tokens in design/theme.css) and icons into LVGL fonts in
 ui/fonts/.
 
 No need to run this by hand: the simulator and firmware builds do it when a font is missing or
@@ -36,7 +36,7 @@ ASCII = (0x20, 0x7E)  # what the helper's board_text() lets through
 
 # Glyphs the browser swaps in for a character. LVGL can't, so the swap is made in the font.
 DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
-TABULAR = {str(i): f"{name}.tnum" for i, name in enumerate(DIGITS)}  # tabular-nums in style.css
+TABULAR = {str(i): f"{name}.tnum" for i, name in enumerate(DIGITS)}  # tabular-nums in theme.css
 RAISED_COLON = {":": "colon.uc"}  # between digits, as in "1:24"
 
 # The icons ui/ uses at each size, as codepoints from LVGL's lv_symbol_def.h, or else from

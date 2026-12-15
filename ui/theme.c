@@ -1,6 +1,6 @@
 #include "theme.h"
 
-#define SLOP_PX 20 // from design/app.js: a finger this far outside a button still counts as on it
+#define SLOP_PX 20 // from design/theme.js: a finger this far outside a button still counts as on it
 
 lv_style_t theme_text_20;
 lv_style_t theme_text_20_dim;
