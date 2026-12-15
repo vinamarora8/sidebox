@@ -179,8 +179,17 @@ class Spotify(Provider):
         if polled is None:
             return {"active": False}, None
         player_state, position, track_id = polled
-        if track_id != self.track_id and not self.read_track():
-            return {"active": False}, None
+        # Also reread while there's no art URL: Spotify may not have filled it in yet
+        if track_id != self.track_id or self.art_url is None:
+            if not self.read_track():
+                return {"active": False}, None
+            if track_id != self.track_id:
+                # The track changed between the two reads: poll again, so the state and position
+                # belong to the track just read
+                polled = self.run(self.poll_script)
+                if polled is None:
+                    return {"active": False}, None
+                player_state, position, _ = polled
         state = {
             "active": player_state != "stopped",
             "playing": player_state == "playing",
