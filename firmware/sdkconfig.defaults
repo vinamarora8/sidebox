@@ -6,7 +6,15 @@ CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
 
 # Flash / partitions
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
-CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Firmware updates over OTG (main/update.c): new firmware that doesn't confirm it works is
+# replaced by the previous one on the next reset.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# Writing to flash turns off the cache, which normally holds up the display's interrupt too. That
+# made the screen flash blue during an update.
+CONFIG_LCD_DSI_ISR_CACHE_SAFE=y
 
 # 32MB in-package PSRAM (LVGL frame buffers live here)
 CONFIG_SPIRAM=y

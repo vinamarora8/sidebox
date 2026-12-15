@@ -11,8 +11,8 @@ Right now it shows what's playing in Spotify (album art, title, artist and a pro
 You need a Mac with the Spotify desktop app, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`).
 
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
-2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
-3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for flashing and logs.
+2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Flashing over UART](#flashing-over-uart).
+3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for logs and [a few special cases](#flashing-over-uart).
 4. Install the Mac helper, which runs in the background and starts at login:
    ```bash
    host/login-item.sh install
@@ -33,8 +33,8 @@ Each feature has two halves:
 | Directory | What's in it |
 |---|---|
 | `ui/` | The UI: shell, shared theme, one view per feature |
-| `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing |
-| `host/` | The Mac helper (a uv project) |
+| `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
+| `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
 | `docs/` | Protocol spec |
 | `tools/check.sh` | Lint, format, simulator tests, firmware build |
@@ -52,7 +52,7 @@ Each feature has two halves:
 The board has two USB-C ports, and either one can power it:
 
 - **USB OTG** (native USB 2.0 HS): the link to the Mac helper, and all you need day to day. Shows up as `sidebox`: a serial port, plus a HID device reserved for the macropad.
-- **USB TO UART** (a CH343P bridge): flashing and logs, so it's also plugged in during development. Shows up as `USB Single Serial`.
+- **USB TO UART** (a CH343P bridge): logs, and flashing when an update over OTG can't do it. Shows up as `USB Single Serial`.
 
 Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [BSP](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b).
 
@@ -69,15 +69,35 @@ This takes ~10 minutes and ~2GB of disk. No serial driver is needed on macOS: th
 
 **Note:** A fresh clone only builds on a Mac. The UI's text font is the Mac's own (San Francisco), which we can't commit, so the first build converts it into `ui/fonts/` (takes a few seconds). That step runs [`tools/make-fonts.py`](tools/make-fonts.py) with `uv` and `node`, and downloads its two dependencies the first time.
 
-## Build and flash
+## Build and update
 
 ```bash
 . ~/esp/esp-idf/export.sh   # in every new shell
 idf.py -C firmware build
+uv run --project host sidebox-update
+```
+
+The first build takes a few minutes since it compiles all of ESP-IDF and LVGL. Full builds after that are faster, also in other worktrees, since both builds reuse compiled files through `ccache` (see [`tools/ccache.cmake`](tools/ccache.cmake)).
+
+The update goes over the **USB OTG** port and takes ~25 seconds: ~8 to send the firmware, a restart, and ~10 to check that it works. The command stops the background helper meanwhile, and starts it again at the end.
+
+**If the new firmware doesn't work**, the board goes back to the previous one, and the command says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the clock is sent during the check) aren't caught. The board can then usually still be updated.
+
+**Note:** `firmware/sdkconfig` is generated from `sdkconfig.defaults` by the first build, and isn't updated after that. When the defaults have changed, delete it and build again.
+
+### Flashing over UART
+
+This is needed:
+
+- once for a new board, or one whose firmware is from before updates over OTG
+- after a change to `firmware/partitions.csv` or the bootloader's config
+- to rescue a board that can't be updated anymore
+
+```bash
 idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash monitor   # Ctrl+] to quit the monitor
 ```
 
-Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board. The first build takes a few minutes since it compiles all of ESP-IDF and LVGL. Full builds after that are faster, also in other worktrees, since both builds reuse compiled files through `ccache` (see [`tools/ccache.cmake`](tools/ccache.cmake)).
+Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board.
 
 **Note:** Our board has ESP32-P4 chip revision v1.3, so `sdkconfig.defaults` sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (ESP-IDF 5.5 targets v3.x by default). For a v3.x board, remove that line, delete `firmware/sdkconfig`, and rebuild.
 

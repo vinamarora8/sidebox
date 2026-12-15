@@ -1,0 +1,9 @@
+# Two app slots: while one runs, an update is written into the other (main/update.c).
+# The slots are much bigger than the firmware (~1.2MB), because a change to this table can't be
+# sent as an update: it needs the UART cable. The last ~8MB of the flash are unused.
+#
+# Name,   Type, SubType, Offset,  Size
+nvs,      data, nvs,     0x9000,  0x6000
+otadata,  data, ota,     0xf000,  0x2000
+ota_0,    app,  ota_0,   0x20000, 4M
+ota_1,    app,  ota_1,   ,        4M
