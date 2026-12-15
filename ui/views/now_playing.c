@@ -267,7 +267,8 @@ static void play_button(lv_obj_t *parent)
 }
 
 // The art is one big button: tap to play or pause, swipe sideways to skip. LVGL's own gestures
-// go by speed, so this compares where the finger landed and where it let go instead.
+// go by speed, so this compares where the finger landed and where it let go instead. A swipe may
+// end off the art, a tap may not.
 static void art_touch_cb(lv_event_t *e)
 {
     static int32_t press_x;
@@ -282,7 +283,7 @@ static void art_touch_cb(lv_event_t *e)
         ui_send_action("spotify.next", NULL);
     } else if (moved > SWIPE_PX) {
         ui_send_action("spotify.prev", NULL);
-    } else {
+    } else if (theme_finger_on(e)) {
         play_pause();
     }
 }

@@ -20,6 +20,7 @@ const USAGE = { session: 42, weekly: 61, fable: 28 }; // percent of each Claude 
 const TICK_MS = 250;         // how often the clock and seek bar are refreshed
 const RESTART_AFTER_MS = 3000; // "previous" restarts the track once it is this far in
 const SWIPE_PX = 30;         // a sideways drag on the art longer than this is a skip, not a tap
+const SLOP_PX = 20;          // a finger this far outside a button still counts as on it
 
 const state = { playing: true, track: 0, positionMs: 84000, volume: 62, muted: false, dragging: false };
 
@@ -123,6 +124,37 @@ function render() {
   renderVolume();
 }
 
+/* --- Buttons -------------------------------------------------------------------------------- */
+
+// `box` is the button's getBoundingClientRect()
+function fingerOn(box, event) {
+  return event.clientX >= box.left - SLOP_PX && event.clientX <= box.right + SLOP_PX &&
+    event.clientY >= box.top - SLOP_PX && event.clientY <= box.bottom + SLOP_PX;
+}
+
+// Like on a phone: a button acts when the finger lifts, and only if it is still on the button.
+// Dragging off lets the button go, dragging back presses it again.
+function onTap(button, action) {
+  let box = null; // set while the finger is down. Measured before the button shrinks.
+  const hold = (event) => button.classList.toggle('pressed', box !== null && fingerOn(box, event));
+  button.addEventListener('pointerdown', (event) => {
+    box = button.getBoundingClientRect();
+    button.setPointerCapture(event.pointerId);
+    hold(event);
+  });
+  button.addEventListener('pointermove', hold);
+  button.addEventListener('pointerup', (event) => {
+    const tapped = box !== null && fingerOn(box, event);
+    box = null;
+    hold(event);
+    if (tapped) action();
+  });
+  button.addEventListener('pointercancel', (event) => {
+    box = null;
+    hold(event);
+  });
+}
+
 /* --- Player --------------------------------------------------------------------------------- */
 
 function togglePlay() {
@@ -147,7 +179,8 @@ function changeTrack(direction, auto = false) {
   render();
 }
 
-// The art is one big button: tap to play or pause, swipe sideways to skip
+// The art is one big button: tap to play or pause, swipe sideways to skip. A swipe may end off
+// the art, a tap may not.
 function watchArt() {
   const art = $('art');
   let startX = null;
@@ -161,7 +194,7 @@ function watchArt() {
     startX = null;
     if (moved < -SWIPE_PX) changeTrack(+1);
     else if (moved > SWIPE_PX) changeTrack(-1);
-    else togglePlay();
+    else if (fingerOn(art.getBoundingClientRect(), event)) togglePlay();
   });
   art.addEventListener('pointercancel', () => { startX = null; });
 }
@@ -224,10 +257,10 @@ function fit() {
   $('fit').style.width = $('fit').style.height = `${720 * scale}px`;
 }
 
-$('play').addEventListener('click', togglePlay);
-$('next').addEventListener('click', () => changeTrack(+1));
-$('prev').addEventListener('click', () => changeTrack(-1));
-$('mute').addEventListener('click', toggleMute);
+onTap($('play'), togglePlay);
+onTap($('next'), () => changeTrack(+1));
+onTap($('prev'), () => changeTrack(-1));
+onTap($('mute'), toggleMute);
 watchArt();
 watchRail();
 addEventListener('resize', fit);

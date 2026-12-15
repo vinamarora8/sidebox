@@ -90,6 +90,14 @@ expect "swipe art right" "spotify.prev" --swipe 148,360,388,360
 expect "small wobble on art is a tap" "spotify.play_pause" --swipe 268,360,297,364
 expect "short drag on art is a skip" "spotify.next" --swipe 268,360,237,364
 expect "swipe that ends off the art" "spotify.next" --swipe 148,360,20,360
+expect "drag off a button cancels" "" --swipe 412,648,412,540
+expect "drag off a button and back" "spotify.play_pause" \
+    --drag 412,648,412,540,200,0,0 --drag 412,540,412,648,200
+expect "small wobble off a button's edge is a tap" "spotify.play_pause" --swipe 455,648,470,648
+expect "drag from one button to the next" "" --swipe 412,648,548,648
+expect "drag from a button onto the art" "" --swipe 412,648,268,360
+expect "drag from mute onto the volume rail" "" --swipe 62,658,62,400
+expect "drag off the art, not sideways" "" --swipe 268,360,268,560
 expect "tap on title does nothing" "" --tap 500,440
 expect "nothing playing: no controls" "" --scene idle --tap 412,648
 expect "helper not running: no controls" "" --scene waiting --tap 412,648

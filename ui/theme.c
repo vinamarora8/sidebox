@@ -1,5 +1,7 @@
 #include "theme.h"
 
+#define SLOP_PX 20 // from design/app.js: a finger this far outside a button still counts as on it
+
 lv_style_t theme_text_20;
 lv_style_t theme_text_20_dim;
 lv_style_t theme_text_24_dim;
@@ -146,6 +148,32 @@ lv_obj_t *theme_tile(lv_obj_t *parent)
     return t;
 }
 
+bool theme_finger_on(lv_event_t *e)
+{
+    lv_point_t finger;
+    lv_indev_get_point(lv_event_get_indev(e), &finger);
+    lv_area_t box; // as laid out: a pressed button is drawn smaller
+    lv_obj_get_coords(lv_event_get_current_target_obj(e), &box);
+    lv_area_increase(&box, SLOP_PX, SLOP_PX);
+    return finger.x >= box.x1 && finger.x <= box.x2 && finger.y >= box.y1 && finger.y <= box.y2;
+}
+
+// LVGL keeps a button pressed wherever the finger goes, and clicks it on release. Turning that off
+// (lv_obj_set_press_lock) isn't enough: a button would lose a finger on its edge by shrinking, and
+// the object the finger was dragged onto would get the release.
+static void button_pressing_cb(lv_event_t *e)
+{
+    lv_obj_set_state(lv_event_get_current_target_obj(e), LV_STATE_PRESSED, theme_finger_on(e));
+}
+
+// Added before the view's own callbacks, so it runs first and can keep the click from them
+static void button_clicked_cb(lv_event_t *e)
+{
+    if (!theme_finger_on(e)) {
+        lv_event_stop_processing(e);
+    }
+}
+
 lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon)
 {
     lv_obj_t *btn = lv_button_create(parent);
@@ -155,6 +183,8 @@ lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon)
     lv_obj_add_style(btn, &st_btn_colors, 0);
     lv_obj_add_style(btn, &st_btn_pressed, LV_STATE_PRESSED);
     lv_obj_add_style(btn, &st_btn_pressed_colors, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(btn, button_pressing_cb, LV_EVENT_PRESSING, NULL);
+    lv_obj_add_event_cb(btn, button_clicked_cb, LV_EVENT_CLICKED, NULL);
 
     if (icon) {
         lv_obj_t *label = lv_label_create(btn);
