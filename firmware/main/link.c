@@ -37,7 +37,7 @@ static struct {
 } rx;
 
 static char json_buf[PROTO_JSON_MAX_LEN];
-static uint8_t *blob_buf; // PSRAM, PROTO_BLOB_MAX_LEN; views copy what they keep
+static uint8_t *blob_buf; // PSRAM, PROTO_BLOB_MAX_LEN; the UI copies what it keeps
 static uint8_t usb_buf[CONFIG_TINYUSB_CDC_RX_BUFSIZE];
 
 static uint32_t now_ms(void)

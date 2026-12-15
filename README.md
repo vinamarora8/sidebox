@@ -27,12 +27,12 @@ The board is a smart display for a helper app running on the Mac. The helper gat
 
 Each feature has two halves:
 
-- **A view on the board** (`ui/views/<feature>.c`), or a few, written with [LVGL](https://lvgl.io). The UI is plain LVGL with no board-specific code, so it also runs in a desktop simulator.
+- **A widget on the board** (`ui/widgets/<feature>.c`), or a few, written with [LVGL](https://lvgl.io). The UI is plain LVGL with no board-specific code, so it also runs in a desktop simulator.
 - **A provider in the helper** (`host/sidebox_host/providers/<feature>.py`) that publishes the feature's topics and handles its actions.
 
 | Directory | What's in it |
 |---|---|
-| `ui/` | The UI: shell, shared theme, one view per feature |
+| `ui/` | The UI: shell, backdrop, shared theme, and the widgets of each feature |
 | `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
 | `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |

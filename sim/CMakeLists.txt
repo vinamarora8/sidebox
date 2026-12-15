@@ -50,8 +50,8 @@ set(LV_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)    # use Homebrew's SDL2
 set(CONFIG_LV_USE_THORVG OFF CACHE BOOL "" FORCE)
 add_subdirectory(${lvgl_SOURCE_DIR} lvgl)
 
-# The board's UI, as-is. New views are picked up automatically.
-file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c ../ui/views/*.c)
+# The board's UI, as-is. New widgets are picked up automatically.
+file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c ../ui/widgets/*.c)
 
 add_executable(sidebox-sim main.c ${UI_SOURCES} ${cjson_SOURCE_DIR}/cJSON.c)
 include(../ui/fonts.cmake)

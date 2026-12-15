@@ -17,7 +17,7 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 
 - **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
 - **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
-- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its views on the board (`ui/views/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). The exception is `firmware.*`, which is about the board itself: see [Firmware updates](#firmware-updates).
+- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). The exception is `firmware.*`, which is about the board itself: see [Firmware updates](#firmware-updates).
 - When the helper (re)connects it resends every topic's current value, so the board never has to ask.
 
 Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
@@ -55,7 +55,7 @@ Sent when the album art changes.
 {"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
 ```
 
-- Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the view expects (`ART_SIDE` in `ui/views/now_playing.c`).
+- Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the player expects (`ART_SIDE` in `ui/widgets/player.c`).
 
 ### `spotify.backdrop` (BLOB)
 
@@ -66,7 +66,7 @@ Sent when the album art changes, right after `spotify.art`: the same cover, blur
 ```
 
 - Data: as in `spotify.art`, at the size of the whole screen (1,036,800 bytes, which just fits in the 1 MiB a BLOB may have).
-- The look comes from `.backdrop` in `design/style.css`. The helper renders it (`host/sidebox_host/artwork.py`), including the dithering that keeps the gradients smooth in 16-bit color. The board shows the pixels as they are.
+- The look comes from `.backdrop` in `design/style.css`. The helper renders it (`host/sidebox_host/artwork.py`), including the dithering that keeps the gradients smooth in 16-bit color. The board (`ui/backdrop.c`) shows the pixels as they are.
 
 ### `claude.usage`
 
@@ -120,7 +120,7 @@ While the volume rail is dragged, the board sends at most ~10 `volume.set` a sec
 
 ## Firmware updates
 
-`firmware.*` messages don't go to a view or a provider. On the board they are handled by `firmware/main/update.c`, and on the Mac by the `sidebox-otg-update` command (`host/sidebox_host/update.py`), which takes the helper's place on the link during an update.
+`firmware.*` messages don't go to a widget or a provider. On the board they are handled by `firmware/main/update.c`, and on the Mac by the `sidebox-otg-update` command (`host/sidebox_host/update.py`), which takes the helper's place on the link during an update.
 
 The flash has two app slots. An update is written into the one that isn't running, and then the board restarts into it.
 

@@ -1,5 +1,5 @@
-// Shared look: colors, fonts, text styles and layout helpers used across views.
-// Reuse these before adding new ones. Styles specific to one view live in that view.
+// Shared look: colors, fonts, text styles and layout helpers used across widgets.
+// Reuse these before adding new ones. Styles specific to one widget live in that widget.
 #pragma once
 
 #include "lvgl.h"
@@ -60,7 +60,7 @@ LV_FONT_DECLARE(font_icons_36)
 #define THEME_SYMBOL_CROP      "\xEF\x95\xA5" // U+F565
 #define THEME_SYMBOL_LOCK      "\xEF\x80\xA3" // U+F023
 
-// Text styles (font + color only, so views can add their own layout styles on top)
+// Text styles (font + color only, so widgets can add their own layout styles on top)
 extern lv_style_t theme_text_20;
 extern lv_style_t theme_text_20_dim;
 extern lv_style_t theme_text_24_dim;
@@ -84,14 +84,14 @@ lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place);
 
 lv_obj_t *theme_label(lv_obj_t *parent, const lv_style_t *style, const char *text);
 
-// Rounded, see-through box for a widget (clock, usage). The padding is up to the view.
+// Rounded, see-through box for a widget (clock, usage). The padding is up to the widget.
 lv_obj_t *theme_tile(lv_obj_t *parent);
 
 // Whether the finger is on the object that got this touch event, or close enough to count
 bool theme_finger_on(lv_event_t *e);
 
 // Round button showing `icon` (an LV_SYMBOL_*, the button's first child), or nothing yet if it's
-// NULL: for views that draw their own icon. Grows while pressed and springs back. Like on a
+// NULL: for widgets that draw their own icon. Grows while pressed and springs back. Like on a
 // phone, dragging off it cancels: LV_EVENT_CLICKED only arrives if the finger lifts on the button.
 // It's a white icon on nothing: add styles for a background or another icon color, also per state.
 // Changes to those colors are animated too. Pressed, it reaches up to 6% of `size` past each

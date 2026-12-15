@@ -1,11 +1,11 @@
-// Now Playing (Spotify): album art, track info, progress and playback controls.
+// Player (Spotify): album art, track info, progress and playback controls.
 //
 // Topics: spotify.state, spotify.art.
 // Actions: spotify.play_pause / next / prev.
 // See docs/protocol.md.
 //
 // Model: LVGL subjects (observable values) for everything on screen. Messages only update the
-// model; widgets are bound to it and follow along. The exception is a new track: the message that
+// model; objects are bound to it and follow along. The exception is a new track: the message that
 // brings it also starts its animations (see "Motion").
 
 #include <stdio.h>
@@ -13,7 +13,7 @@
 
 #include "mac_image.h"
 #include "theme.h"
-#include "views.h"
+#include "widgets.h"
 
 // Numbers from design/style.css ("Layout" and "Look") and design/app.js
 #define ART_SIDE    252 // px; the helper sends art at this size
@@ -308,7 +308,7 @@ static void styles_init(void)
     lv_style_set_text_color(&st_idle_icon, lv_color_hex(THEME_ICON_DIM));
 }
 
-/* --- Widgets ----------------------------------------------------------------------------- */
+/* --- Objects ----------------------------------------------------------------------------- */
 
 static void set_shown(lv_obj_t *obj, bool shown)
 {
@@ -556,8 +556,8 @@ static void create(lv_obj_t *root)
     lv_timer_create(progress_tick_cb, TICK_MS, NULL);
 }
 
-const ui_view_t now_playing_view = {
-    .name = "now_playing",
+const ui_widget_t player_widget = {
+    .name = "player",
     .create = create,
     .on_message = on_message,
     .on_blob = on_blob,

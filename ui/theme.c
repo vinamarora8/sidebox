@@ -129,7 +129,7 @@ void theme_init(void)
     button_styles_init();
 }
 
-/* --- Widgets ----------------------------------------------------------------------------- */
+/* --- Objects ----------------------------------------------------------------------------- */
 
 lv_obj_t *theme_cont(lv_obj_t *parent)
 {
@@ -192,7 +192,7 @@ static void button_pressing_cb(lv_event_t *e)
     lv_obj_set_state(lv_event_get_current_target_obj(e), LV_STATE_PRESSED, theme_finger_on(e));
 }
 
-// Added before the view's own callbacks, so it runs first and can keep the click from them
+// Added before the widget's own callbacks, so it runs first and can keep the click from them
 static void button_clicked_cb(lv_event_t *e)
 {
     if (!theme_finger_on(e)) {

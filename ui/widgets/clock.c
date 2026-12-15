@@ -7,7 +7,7 @@
 #include <time.h>
 
 #include "theme.h"
-#include "views.h"
+#include "widgets.h"
 
 // Numbers from design/style.css: "Tiles" and "Clock" in "Layout", `roll` in "Motion"
 #define TIME_Y        26
@@ -89,7 +89,7 @@ static void on_message(const char *topic, const cJSON *msg)
     }
 }
 
-/* --- Widgets ----------------------------------------------------------------------------- */
+/* --- Objects ----------------------------------------------------------------------------- */
 
 static void create(lv_obj_t *root)
 {
@@ -111,7 +111,7 @@ static void create(lv_obj_t *root)
     lv_obj_align(date_label, LV_ALIGN_BOTTOM_MID, 0, THEME_FONT_24->base_line - DATE_BASELINE);
 }
 
-const ui_view_t clock_view = {
+const ui_widget_t clock_widget = {
     .name = "clock",
     .create = create,
     .on_message = on_message,

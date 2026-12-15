@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "theme.h"
-#include "views.h"
+#include "widgets.h"
 
 #define PACE_OVERHANG 3 // how far the pace bar goes past the usage bar, above and below
 
@@ -56,7 +56,7 @@ static void on_message(const char *topic, const cJSON *msg)
     }
 }
 
-/* --- Widgets ----------------------------------------------------------------------------- */
+/* --- Objects ----------------------------------------------------------------------------- */
 
 static lv_style_t st_tile, st_row, st_head, st_bar_track, st_bar_fill, st_pace;
 
@@ -168,7 +168,7 @@ static void create(lv_obj_t *root)
     }
 }
 
-const ui_view_t claude_view = {
+const ui_widget_t claude_widget = {
     .name = "claude",
     .create = create,
     .on_message = on_message,

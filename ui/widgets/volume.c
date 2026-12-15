@@ -1,5 +1,5 @@
-// Volume: the Mac's output volume, as two views: a rail to drag, and a mute button. They share the
-// model, so a touch on one shows on the other right away.
+// Volume: the Mac's output volume, as two widgets: a rail to drag, and a mute button. They share
+// the model, so a touch on one shows on the other right away.
 //
 // Topics: volume.state. Actions: volume.set, volume.mute. See docs/protocol.md.
 //
@@ -14,7 +14,7 @@
 #include <string.h>
 
 #include "theme.h"
-#include "views.h"
+#include "widgets.h"
 
 #define RAIL_H    532 // px; dragging this far is 0 to 100
 #define ZONE_OUT  24  // px; the touch area starts this far above and left of the rail
@@ -33,7 +33,7 @@ static lv_subject_t *s_muted;     // bool
 static lv_subject_t *s_heard;     // 0..100: the level, or 0 while muted
 static int32_t level;             // 0..100, kept while muted
 
-// Whichever view is created first does it
+// Whichever widget is created first does it
 static void model_init(void)
 {
     if (s_available) {
@@ -164,7 +164,7 @@ static void mute_clicked_cb(lv_event_t *e)
 
 /* --- Messages ---------------------------------------------------------------------------- */
 
-// Both views pass it on, so it may run twice for one message: the second time changes nothing
+// Both widgets pass it on, so it may run twice for one message: the second time changes nothing
 static void on_state(const cJSON *msg)
 {
     if (held || waiting_for_mac()) {
@@ -272,7 +272,7 @@ static void icon_styles_init(void)
     lv_style_set_opa(&st_wave_shown, LV_OPA_COVER);
 }
 
-/* --- Widgets ----------------------------------------------------------------------------- */
+/* --- Objects ----------------------------------------------------------------------------- */
 
 static void set_enabled(lv_obj_t *obj, bool enabled)
 {
@@ -376,13 +376,13 @@ static void mute_create(lv_obj_t *root)
     build_mute_button(root);
 }
 
-const ui_view_t volume_rail_view = {
+const ui_widget_t volume_rail_widget = {
     .name = "volume_rail",
     .create = rail_create,
     .on_message = rail_on_message,
 };
 
-const ui_view_t volume_mute_view = {
+const ui_widget_t volume_mute_widget = {
     .name = "volume_mute",
     .create = mute_create,
     .on_message = mute_on_message,
