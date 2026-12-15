@@ -1,4 +1,5 @@
-// Claude plan usage: the percent used of each limit, one row per limit.
+// Claude plan usage: the percent left of each limit, one row per limit. The pace bar across each
+// usage bar marks what would be left if usage were spread evenly over the limit's window.
 //
 // Topic: claude.usage. See docs/protocol.md.
 
@@ -7,15 +8,18 @@
 #include "theme.h"
 #include "views.h"
 
-#define UNKNOWN (-1) // the Mac has no number for this limit: empty bar, no text
+#define PACE_OVERHANG 3 // how far the pace bar goes past the usage bar, above and below
+
+#define UNKNOWN (-1) // the Mac has no number: empty bar and no text, or no pace bar
 
 /* --- Model ------------------------------------------------------------------------------- */
 
 typedef struct {
-    const char *key; // field in claude.usage
+    const char *key; // field in claude.usage, and in its `pace`
     const char *label;
     uint32_t color;
     lv_subject_t *percent; // 0..100, or UNKNOWN
+    lv_subject_t *pace;    // the same
 } limit_t;
 
 static limit_t limits[] = {
@@ -25,11 +29,18 @@ static limit_t limits[] = {
 };
 #define LIMIT_COUNT (sizeof(limits) / sizeof(limits[0]))
 
+static lv_subject_t *unknown_percent(void)
+{
+    lv_subject_t *subject = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(subject, UNKNOWN);
+    return subject;
+}
+
 static void model_init(void)
 {
     for (size_t i = 0; i < LIMIT_COUNT; i++) {
-        limits[i].percent = lv_subject_create(LV_SUBJECT_TYPE_INT);
-        lv_subject_set_int(limits[i].percent, UNKNOWN);
+        limits[i].percent = unknown_percent();
+        limits[i].pace = unknown_percent();
     }
 }
 
@@ -38,14 +49,16 @@ static void on_message(const char *topic, const cJSON *msg)
     if (strcmp(topic, "claude.usage") != 0) {
         return;
     }
+    const cJSON *pace = cJSON_GetObjectItemCaseSensitive(msg, "pace");
     for (size_t i = 0; i < LIMIT_COUNT; i++) {
         lv_subject_set_int(limits[i].percent, ui_json_int(msg, limits[i].key, UNKNOWN));
+        lv_subject_set_int(limits[i].pace, ui_json_int(pace, limits[i].key, UNKNOWN));
     }
 }
 
 /* --- Widgets ----------------------------------------------------------------------------- */
 
-static lv_style_t st_tile, st_head, st_bar_track, st_bar_fill;
+static lv_style_t st_tile, st_row, st_head, st_bar_track, st_bar_fill, st_pace;
 
 static void styles_init(void)
 {
@@ -53,6 +66,11 @@ static void styles_init(void)
     lv_style_set_pad_hor(&st_tile, THEME_TILE_PAD);
     lv_style_set_pad_top(&st_tile, THEME_TILE_PAD - 3); // text sits a few px inside its line
     lv_style_set_pad_bottom(&st_tile, THEME_TILE_PAD);
+
+    lv_style_init(&st_row);
+    lv_style_set_width(&st_row, LV_PCT(100));
+    lv_style_set_height(&st_row, LV_SIZE_CONTENT);
+    lv_style_set_pad_bottom(&st_row, PACE_OVERHANG); // a row clips what's outside of it
 
     lv_style_init(&st_head);
     lv_style_set_width(&st_head, LV_PCT(100));
@@ -70,6 +88,15 @@ static void styles_init(void)
     lv_style_init(&st_bar_fill);
     lv_style_set_radius(&st_bar_fill, 4);
     lv_style_set_bg_opa(&st_bar_fill, LV_OPA_COVER);
+
+    lv_style_init(&st_pace);
+    lv_style_set_align(&st_pace, LV_ALIGN_BOTTOM_LEFT);
+    lv_style_set_y(&st_pace, PACE_OVERHANG);
+    lv_style_set_width(&st_pace, 3);
+    lv_style_set_height(&st_pace, 8 + 2 * PACE_OVERHANG);
+    lv_style_set_radius(&st_pace, LV_RADIUS_CIRCLE);
+    lv_style_set_bg_color(&st_pace, lv_color_hex(THEME_TEXT));
+    lv_style_set_bg_opa(&st_pace, LV_OPA_COVER);
 }
 
 static void show_percent(lv_observer_t *observer, lv_subject_t *subject)
@@ -83,11 +110,30 @@ static void show_percent(lv_observer_t *observer, lv_subject_t *subject)
     }
 }
 
+static void show_pace(lv_observer_t *observer, lv_subject_t *subject)
+{
+    lv_obj_t *bar = lv_observer_get_target_obj(observer);
+    int32_t pace = lv_subject_get_int(subject);
+    lv_obj_set_hidden(bar, pace == UNKNOWN);
+    if (pace != UNKNOWN) {
+        lv_obj_set_x(bar, LV_PCT(pace));
+        lv_obj_set_style_translate_x(bar, LV_PCT(-pace), 0); // stays on the usage bar at 0 and 100
+    }
+}
+
+static void build_pace_bar(lv_obj_t *row, const limit_t *limit)
+{
+    lv_obj_t *bar = theme_cont(row);
+    lv_obj_add_style(bar, &st_pace, 0);
+    lv_obj_set_floating(bar, true); // lies over the row's column
+    lv_subject_add_observer_obj(limit->pace, show_pace, bar, NULL);
+}
+
 // Label and value on one line, the bar under them
 static lv_obj_t *build_row(lv_obj_t *parent, const limit_t *limit)
 {
     lv_obj_t *row = theme_cont(parent);
-    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_add_style(row, &st_row, 0);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
 
     lv_obj_t *head = theme_cont(row);
@@ -103,6 +149,7 @@ static lv_obj_t *build_row(lv_obj_t *parent, const limit_t *limit)
     lv_obj_add_style(bar, &st_bar_fill, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(bar, lv_color_hex(limit->color), LV_PART_INDICATOR);
     lv_bar_bind_value(bar, limit->percent);
+    build_pace_bar(row, limit);
     return row;
 }
 

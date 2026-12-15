@@ -82,10 +82,13 @@
 .clock-time .colon { top: -0.07em; } /* the font's colon sits low next to digits */
 .clock-date { line-height: 24px; }
 
-/* Claude usage: label and value on one line, the bar under them */
+/* Claude usage: label and value on one line, the bar under them. The pace bar sits
+ * across the usage bar, 3px past it on both sides. The tile's 20px is measured to the usage bar. */
+.usage-row { position: relative; }
 .usage-head { display: flex; justify-content: space-between; align-items: baseline; line-height: 22px; }
 .usage-bar { height: 8px; margin-top: 6px; overflow: hidden; }
-.usage-fill { height: 8px; } /* width = percent used, set by app.js */
+.usage-fill { height: 8px; } /* width = percent left, set by app.js */
+.usage-pace { position: absolute; bottom: -3px; width: 3px; height: 14px; } /* left = pace, set by app.js */
 
 /* Player */
 .art { left: 128px; top: 220px; width: 280px; height: 280px; overflow: hidden; }
@@ -135,6 +138,7 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
 .usage-label { color: var(--text-dim); }
 .usage-bar { border-radius: 4px; background: var(--track); }
 .usage-fill { border-radius: 4px; }
+.usage-pace { border-radius: 1.5px; background: var(--text); }
 [data-limit="session"] .usage-fill { background: var(--session); }
 [data-limit="weekly"] .usage-fill { background: var(--weekly); }
 [data-limit="fable"] .usage-fill { background: var(--fable); }
