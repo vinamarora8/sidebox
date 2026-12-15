@@ -88,7 +88,7 @@ static void build_run_button(lv_obj_t *root, const char *icon, const char *id)
 /* --- Views --------------------------------------------------------------------------------- */
 
 static toggle_t mic = { .id = "mic" };
-static toggle_t focus = { .id = "focus" };
+static toggle_t awake = { .id = "awake" };
 
 static void mic_create(lv_obj_t *root)
 {
@@ -100,14 +100,14 @@ static void mic_on_message(const char *topic, const cJSON *msg)
     toggle_on_message(&mic, topic, msg);
 }
 
-static void focus_create(lv_obj_t *root)
+static void awake_create(lv_obj_t *root)
 {
-    build_toggle(root, THEME_SYMBOL_MOON, &focus);
+    build_toggle(root, THEME_SYMBOL_COFFEE, &awake);
 }
 
-static void focus_on_message(const char *topic, const cJSON *msg)
+static void awake_on_message(const char *topic, const cJSON *msg)
 {
-    toggle_on_message(&focus, topic, msg);
+    toggle_on_message(&awake, topic, msg);
 }
 
 static void screenshot_create(lv_obj_t *root)
@@ -126,10 +126,10 @@ const ui_view_t macro_mic_view = {
     .on_message = mic_on_message,
 };
 
-const ui_view_t macro_focus_view = {
-    .name = "macro_focus",
-    .create = focus_create,
-    .on_message = focus_on_message,
+const ui_view_t macro_awake_view = {
+    .name = "macro_awake",
+    .create = awake_create,
+    .on_message = awake_on_message,
 };
 
 const ui_view_t macro_screenshot_view = {

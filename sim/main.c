@@ -8,7 +8,7 @@
 //                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
-// no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_focus
+// no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
 // uv run --project host tools/make-backdrops.py cover.png backdrop.png
@@ -102,8 +102,8 @@ typedef struct {
     bool muted;
     bool no_volume;   // the Mac's output device has no volume control
     bool volume_keys; // the Mac's volume keeps changing, like when its volume keys are held
-    bool macros_on;   // the microphone is muted and do not disturb is on
-    bool no_focus;    // the Mac can't turn do not disturb on and off
+    bool macros_on;   // the microphone is muted and the Mac is kept awake
+    bool no_mic;      // the Mac has no microphone that can be muted
 } scene_t;
 
 static const scene_t scenes[] = {
@@ -118,7 +118,7 @@ static const scene_t scenes[] = {
     { "ending", true, &tracks[0], .playing = true, .position_ms = 221000 - SETTLE_MS - 300 },
     { "volume_keys", true, &tracks[0], .playing = true, .position_ms = 84000, .volume_keys = true },
     { "macros_on", true, &tracks[0], .playing = true, .position_ms = 84000, .macros_on = true },
-    { "no_focus", true, &tracks[0], .playing = true, .position_ms = 84000, .no_focus = true },
+    { "no_mic", true, &tracks[0], .playing = true, .position_ms = 84000, .no_mic = true },
 };
 
 static bool simulated_time;
@@ -308,9 +308,9 @@ static bool volume_available; // the Mac's output device has a volume control
 static bool muted;
 static bool volume_changed; // an action (or the fake volume keys) changed the fake Mac's volume
 
-static bool mic_muted, focused; // the macros that have an on and an off
-static bool no_focus;           // the Mac can't turn do not disturb on and off
-static bool macro_changed;      // an action changed one
+static bool mic_muted, awake; // the macros that have an on and an off
+static bool no_mic;           // the Mac has no microphone that can be muted
+static bool macro_changed;    // an action changed one
 
 static uint32_t fake_position(void)
 {
@@ -438,12 +438,12 @@ static void send_macro_state(void)
 {
     cJSON *msg = cJSON_CreateObject();
     cJSON_AddStringToObject(msg, "topic", "macro.state");
-    cJSON_AddBoolToObject(msg, "mic", mic_muted);
-    if (no_focus) {
-        cJSON_AddNullToObject(msg, "focus");
+    if (no_mic) {
+        cJSON_AddNullToObject(msg, "mic");
     } else {
-        cJSON_AddBoolToObject(msg, "focus", focused);
+        cJSON_AddBoolToObject(msg, "mic", mic_muted);
     }
+    cJSON_AddBoolToObject(msg, "awake", awake);
     deliver(msg);
 }
 
@@ -483,8 +483,8 @@ static void on_macro_action(const cJSON *msg)
     bool on = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(msg, "on"));
     if (strcmp(id, "mic") == 0) {
         mic_muted = on;
-    } else if (strcmp(id, "focus") == 0) {
-        focused = on;
+    } else if (strcmp(id, "awake") == 0) {
+        awake = on;
     }
     macro_changed = true;
 }
@@ -703,8 +703,8 @@ int main(int argc, char **argv)
     pos_start = clock_start = now_ms();
     muted = scene->muted;
     volume_available = !scene->no_volume;
-    mic_muted = focused = scene->macros_on;
-    no_focus = scene->no_focus;
+    mic_muted = awake = scene->macros_on;
+    no_mic = scene->no_mic;
     if (scene->helper_running) {
         send_clock();
         send_claude_usage();

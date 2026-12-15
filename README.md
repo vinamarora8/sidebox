@@ -4,7 +4,7 @@
 
 A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays (volume, Claude usage, time, ...).
 
-Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom four macro buttons: mute the microphone, do not disturb, screenshot and lock.
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom four macro buttons: mute the microphone, keep the Mac awake, screenshot and lock.
 
 ## Quick start
 
@@ -141,7 +141,7 @@ uv run --project host sidebox-host
 **Macros:** what each button does is in `host/sidebox_host/providers/macro.py`.
 
 - **Microphone:** mutes the Mac's default input device. The button follows changes made on the Mac.
-- **Do not disturb:** only the Shortcuts app can turn it on and off, so this needs a one-time setup. Make two shortcuts with a single "Set Focus" action each, named exactly `Do Not Disturb On` (turn Do Not Disturb on until turned off) and `Do Not Disturb Off` (turn it off), then run `host/login-item.sh restart`. Without them the button does nothing. macOS doesn't let the helper see whether it's on, so the button doesn't follow changes made on the Mac.
+- **Keep awake:** while it's on, the Mac doesn't go to sleep or turn off its screen by itself. Closing the lid still puts it to sleep. It turns off when the helper restarts.
 - **Screenshot:** opens the screenshot toolbar, like Cmd-Shift-5.
 - **Lock:** locks the screen.
 

@@ -97,12 +97,12 @@ The Mac's output volume. Sent on every change and at least once a second. The he
 The macros that have an on and an off. Sent on every change and at least once a second.
 
 ```json
-{"topic": "macro.state", "mic": false, "focus": null}
+{"topic": "macro.state", "mic": false, "awake": true}
 ```
 
 - `mic`: true while the Mac's microphone (the default input device) is muted. The helper polls it every 100ms, so a change made on the Mac shows up right away.
-- `focus`: true while do not disturb is on. It's what the board last asked for: macOS doesn't let the helper read it, so a change made on the Mac doesn't show up.
-- `null` when the Mac can't turn it on and off: no microphone or one without a mute, or the shortcuts for do not disturb don't exist (see the README). The button then does nothing.
+- `awake`: true while the helper keeps the Mac from sleeping and turning off its screen. It's false again when the helper restarts.
+- `null` when the Mac can't turn it on and off: `mic` without a microphone, or with one that can't be muted. The button then does nothing.
 
 ## Actions (board → Mac)
 
@@ -113,7 +113,7 @@ The macros that have an on and an off. Sent on every change and at least once a 
 | `spotify.prev` | | Restart the track, or go to the previous one in its first 3s |
 | `volume.set` | `level`: 0..100 | Set the output volume, and unmute (like the menu bar slider) |
 | `volume.mute` | `muted`: bool | Mute or unmute the output |
-| `macro.run` | `id`: `"mic"` or `"focus"`. `on`: bool | Mute or unmute the microphone, or turn do not disturb on or off |
+| `macro.run` | `id`: `"mic"` or `"awake"`. `on`: bool | Mute or unmute the microphone, or keep the Mac awake or let it sleep again |
 | `macro.run` | `id`: `"screenshot"` or `"lock"` | Open the screenshot toolbar (like Cmd-Shift-5), or lock the screen |
 
 While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release.

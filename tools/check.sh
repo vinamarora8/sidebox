@@ -152,13 +152,13 @@ expect "microphone: on and off again" \
     'macro.run id="mic" on=true macro.run id="mic" on=false' --tap 220,640 --tap 220,640
 expect "microphone again, right away" 'macro.run id="mic" on=true macro.run id="mic" on=false' \
     --touch 220,640,48,48 --touch 220,640,48,240
-expect "microphone and do not disturb, already on" \
-    'macro.run id="mic" on=false macro.run id="focus" on=false' \
+expect "microphone and keep awake, already on" \
+    'macro.run id="mic" on=false macro.run id="awake" on=false' \
     --scene macros_on --tap 220,640 --tap 360,640
 expect "screenshot and lock" 'macro.run id="screenshot" macro.run id="lock"' \
     --tap 500,640 --tap 640,640
-expect "no do not disturb on the Mac: its button does nothing" 'macro.run id="mic" on=true' \
-    --scene no_focus --tap 360,640 --tap 220,640
+expect "no microphone: its button does nothing" 'macro.run id="awake" on=true' \
+    --scene no_mic --tap 220,640 --tap 360,640
 expect "macros work with nothing playing" 'macro.run id="lock"' --scene idle --tap 640,640
 expect "drag from one macro to the next" "" --swipe 500,640,640,640
 

@@ -24,7 +24,7 @@ static const struct {
     { &now_playing_view, 164, 234, 532, 322 },
     { &volume_mute_view, 24, 584, 112, 112 },
     { &macro_mic_view, 164, 584, 112, 112 },
-    { &macro_focus_view, 304, 584, 112, 112 },
+    { &macro_awake_view, 304, 584, 112, 112 },
     { &macro_screenshot_view, 444, 584, 112, 112 },
     { &macro_lock_view, 584, 584, 112, 112 },
 };

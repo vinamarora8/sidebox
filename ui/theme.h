@@ -56,7 +56,7 @@ LV_FONT_DECLARE(font_icons_36)
 #define THEME_FONT_L        (&font_icons_36)
 // Icons that LVGL has no name for, as UTF-8
 #define THEME_SYMBOL_MIC_SLASH "\xEF\x84\xB1" // U+F131
-#define THEME_SYMBOL_MOON      "\xEF\x86\x86" // U+F186
+#define THEME_SYMBOL_COFFEE    "\xEF\x83\xB4" // U+F0F4
 #define THEME_SYMBOL_CROP      "\xEF\x95\xA5" // U+F565
 #define THEME_SYMBOL_LOCK      "\xEF\x80\xA3" // U+F023
 
