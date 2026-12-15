@@ -113,6 +113,8 @@ sim/build/sidebox-sim --art cover.png                      # any PNG as the albu
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
 sim/build/sidebox-sim --swipe 500,216,220,216 --tap 360,624 --screenshot out.png
 # ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
+sim/build/sidebox-sim --touch 360,624,200,60 --screenshot out.png
+# ^ hold for 200ms, let go, screenshot 60ms later: catches an animation midway
 ```
 
 The first configure downloads LVGL (~1 minute); rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.

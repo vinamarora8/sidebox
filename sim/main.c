@@ -3,11 +3,13 @@
 // (docs/protocol.md) and reacts to its actions the way Spotify would.
 //
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
-//                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] ...
+//                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting
-// --tap / --swipe play scripted touches (in order) before the screenshot, and every action the
-// UI sends is printed, so touch handling can be tested without a window.
+// --tap / --swipe / --touch play scripted touches (in order) before the screenshot, and every
+// action the UI sends is printed, so touch handling can be tested without a window. --touch is a
+// tap with its own timing, to catch an animation midway: 200,0 is still held down in the
+// screenshot, 200,60 was let go 60ms before it.
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -22,8 +24,9 @@
 #include "src/libs/lodepng/lodepng.h"
 #include "ui.h"
 
-#define SCREEN   720
-#define ART_SIDE 360 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
+#define SCREEN    720
+#define ART_SIDE  360 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
+#define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
 
 typedef struct {
     const char *name;
@@ -286,10 +289,15 @@ static void script_add(int x, int y, bool pressed, int count)
     }
 }
 
+static void script_touch(int x, int y, int down_ms, int up_ms)
+{
+    script_add(x, y, true, down_ms / SAMPLE_MS);
+    script_add(x, y, false, up_ms / SAMPLE_MS);
+}
+
 static void script_tap(int x, int y)
 {
-    script_add(x, y, true, 5);
-    script_add(x, y, false, 15);
+    script_touch(x, y, 80, 240);
 }
 
 static void script_swipe(int x1, int y1, int x2, int y2)
@@ -318,9 +326,10 @@ static void script_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
-                    "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] ...\n"
-                    "scenes:");
+    fprintf(stderr,
+            "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
+            "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS] ...\n"
+            "scenes:");
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         fprintf(stderr, " %s", scenes[i].name);
     }
@@ -332,7 +341,7 @@ int main(int argc, char **argv)
 {
     const char *scene_name = "playing", *art_path = NULL, *screenshot = NULL;
     for (int i = 1; i < argc; i++) {
-        int x1, y1, x2, y2;
+        int x1, y1, x2, y2, down_ms, up_ms;
         if (i + 1 < argc && strcmp(argv[i], "--scene") == 0) {
             scene_name = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--art") == 0) {
@@ -345,6 +354,9 @@ int main(int argc, char **argv)
         } else if (i + 1 < argc && strcmp(argv[i], "--swipe") == 0 &&
                    sscanf(argv[++i], "%d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4) {
             script_swipe(x1, y1, x2, y2);
+        } else if (i + 1 < argc && strcmp(argv[i], "--touch") == 0 &&
+                   sscanf(argv[++i], "%d,%d,%d,%d", &x1, &y1, &down_ms, &up_ms) == 4) {
+            script_touch(x1, y1, down_ms, up_ms);
         } else {
             usage();
         }
