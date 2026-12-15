@@ -4,7 +4,7 @@
 
 A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays (volume, Claude usage, time, ...).
 
-Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks.
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. Down the left edge are a volume rail and a mute button for the Mac's output.
 
 ## Quick start
 
@@ -39,6 +39,7 @@ Each feature has two halves:
 | `docs/` | Protocol spec |
 | `tools/check.sh` | Lint, format, simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts for LVGL (run by the builds) |
+| `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 
 ## Hardware
 
@@ -105,6 +106,8 @@ uv run --project host sidebox-host
 
 **Claude usage:** the helper asks Claude Code for its `/usage` report every 5 minutes, which takes ~2 seconds and doesn't use up any of the plan. It needs Claude Code 2.1.273 or newer, logged in with `/login`. The helper never sees your credentials.
 
+**Volume:** the helper checks the Mac's output volume 10 times a second, so the rail follows the volume keys and the menu bar. This needs no permission. Outputs without a volume control (e.g. some HDMI displays) leave the rail and mute doing nothing.
+
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
 ## Simulator
@@ -113,7 +116,7 @@ The simulator runs the board's UI in a 720x720 window, fed by a fake helper, so 
 
 ```bash
 cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
-sim/build/sidebox-sim --scene paused                       # playing, paused, long, idle, waiting, fonts
+sim/build/sidebox-sim --scene paused                       # see `sidebox-sim --help` for scenes
 sim/build/sidebox-sim --art cover.png                      # any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
 sim/build/sidebox-sim --swipe 388,360,148,360 --tap 412,648 --screenshot out.png
@@ -122,6 +125,8 @@ sim/build/sidebox-sim --touch 412,648,200,60 --screenshot out.png
 # ^ hold for 200ms, let go, screenshot 60ms later: catches an animation midway
 sim/build/sidebox-sim --time 2026-12-14T09:59:59 --wait 550 --screenshot out.png
 # ^ start the clock at this time, let 550ms pass: catches 9:59 turning into 10:00
+sim/build/sidebox-sim --drag 62,400,62,258,1000 --screenshot out.png
+# ^ drag the volume rail up over 1s (optional: hold still for that many ms, then UP_MS as in --touch)
 ```
 
 The first configure downloads LVGL (~1 minute); rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.

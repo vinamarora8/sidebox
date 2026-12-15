@@ -28,8 +28,7 @@ const screen = $('screen');
 
 /* --- Actions (board -> Mac) ----------------------------------------------------------------- */
 
-// On the board this is ui_send_action(). spotify.* exist today (docs/protocol.md);
-// volume.* are proposed names for actions that do not exist yet.
+// On the board this is ui_send_action(). The actions are the ones in docs/protocol.md.
 function send(action, params) {
   const text = params ? `${action} ${JSON.stringify(params)}` : action;
   const log = $('log');
@@ -185,9 +184,11 @@ function watchRail() {
     const railHeight = $('rail').getBoundingClientRect().height; // on-page size, so scaling is fine
     const before = Math.round(state.volume);
     state.volume = clamp(state.volume + ((lastY - event.clientY) / railHeight) * 100, 0, 100);
-    state.muted = false; // moving the level unmutes, like the Mac's volume keys
     lastY = event.clientY;
-    if (Math.round(state.volume) !== before) send('volume.set', { level: Math.round(state.volume) });
+    if (Math.round(state.volume) !== before) {
+      state.muted = false; // moving the level unmutes, like the Mac's volume keys
+      send('volume.set', { level: Math.round(state.volume) });
+    }
     renderVolume();
   });
   const release = () => {

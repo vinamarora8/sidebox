@@ -45,6 +45,8 @@ There is no build step and no server. The page runs on sample data: three made-u
 - "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
 - Play/pause flips at once, without waiting for the Mac.
 
+**Icons.** `tools/make-images.py` converts the speaker in `index.html` for LVGL, one image per path, into `ui/images/`. The builds run it on their own.
+
 ## Motion
 
 All durations and curves are in the "Motion" section at the end of `style.css`.
@@ -59,7 +61,6 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 
 | In the design | Needs |
 |---|---|
-| Volume rail and mute | A topic with the Mac's volume and mute state, and actions to set them. `app.js` uses `volume.set` and `volume.mute` as proposed names; define the real ones in `docs/protocol.md`. |
 | Blurred backdrop | The board can't blur. The Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. |
 | Rounded transport icons | Nothing: they are LVGL's built-in symbols, as in the firmware today. |
 
