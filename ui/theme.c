@@ -24,11 +24,6 @@ static int32_t cubic_bezier(const lv_anim_t *a, float x1, float y1, float x2, fl
     return lv_anim_path_custom_bezier3(&curve);
 }
 
-int32_t theme_path_spring(const lv_anim_t *a)
-{
-    return cubic_bezier(a, 0.3f, 1.7f, 0.5f, 1);
-}
-
 int32_t theme_path_spring_soft(const lv_anim_t *a)
 {
     return cubic_bezier(a, 0.3f, 1.6f, 0.5f, 1);
@@ -69,16 +64,15 @@ static void text_style(lv_style_t *st, const lv_font_t *font, lv_opa_t opa)
 }
 
 // LVGL animates a state change with the transitions of the state it goes *to*, so the pressed
-// styles time the press and the others the release.
+// colors time the press and the others the release. The scale moves the same both ways.
 static void button_styles_init(void)
 {
     static const lv_style_prop_t scale[] = { LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y,
                                              0 };
     static const lv_style_prop_t colors[] = { LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA,
                                               LV_STYLE_TEXT_COLOR, 0 };
-    static lv_style_transition_dsc_t press, release, press_colors, release_colors;
-    lv_style_transition_dsc_init(&press, scale, theme_path_spring, 60, 0, NULL);
-    lv_style_transition_dsc_init(&release, scale, theme_path_spring, 280, 0, NULL);
+    static lv_style_transition_dsc_t grow, press_colors, release_colors;
+    lv_style_transition_dsc_init(&grow, scale, theme_path_spring_soft, 260, 0, NULL);
     lv_style_transition_dsc_init(&press_colors, colors, theme_path_ease, 60, 0, NULL);
     lv_style_transition_dsc_init(&release_colors, colors, theme_path_ease, 200, 0, NULL);
 
@@ -90,14 +84,13 @@ static void button_styles_init(void)
     lv_style_set_text_color(&st_btn, lv_color_hex(THEME_TEXT));
     lv_style_set_transform_pivot_x(&st_btn, LV_PCT(50));
     lv_style_set_transform_pivot_y(&st_btn, LV_PCT(50));
-    lv_style_set_transition(&st_btn, &release);
+    lv_style_set_transition(&st_btn, &grow);
 
     lv_style_init(&st_btn_colors);
     lv_style_set_transition(&st_btn_colors, &release_colors);
 
     lv_style_init(&st_btn_pressed);
-    lv_style_set_transform_scale(&st_btn_pressed, LV_SCALE_NONE * 9 / 10);
-    lv_style_set_transition(&st_btn_pressed, &press);
+    lv_style_set_transform_scale(&st_btn_pressed, LV_SCALE_NONE * 11 / 10);
 
     lv_style_init(&st_btn_pressed_colors);
     lv_style_set_transition(&st_btn_pressed_colors, &press_colors);
@@ -165,15 +158,15 @@ bool theme_finger_on(lv_event_t *e)
 {
     lv_point_t finger;
     lv_indev_get_point(lv_event_get_indev(e), &finger);
-    lv_area_t box; // as laid out: a pressed button is drawn smaller
+    lv_area_t box; // as laid out: a pressed button is drawn bigger
     lv_obj_get_coords(lv_event_get_current_target_obj(e), &box);
     lv_area_increase(&box, SLOP_PX, SLOP_PX);
     return finger.x >= box.x1 && finger.x <= box.x2 && finger.y >= box.y1 && finger.y <= box.y2;
 }
 
 // LVGL keeps a button pressed wherever the finger goes, and clicks it on release. Turning that off
-// (lv_obj_set_press_lock) isn't enough: a button would lose a finger on its edge by shrinking, and
-// the object the finger was dragged onto would get the release.
+// (lv_obj_set_press_lock) isn't enough: there would be no slop around the button, and the object
+// the finger was dragged onto would get the release.
 static void button_pressing_cb(lv_event_t *e)
 {
     lv_obj_set_state(lv_event_get_current_target_obj(e), LV_STATE_PRESSED, theme_finger_on(e));

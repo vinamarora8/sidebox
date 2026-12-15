@@ -141,7 +141,7 @@ function fingerOn(box, event) {
 // Like on a phone: a button acts when the finger lifts, and only if it is still on the button.
 // Dragging off lets the button go, dragging back presses it again.
 function onTap(button, action) {
-  let box = null; // set while the finger is down. Measured before the button shrinks.
+  let box = null; // set while the finger is down. Measured before the button grows.
   const hold = (event) => button.classList.toggle('pressed', box !== null && fingerOn(box, event));
   button.addEventListener('pointerdown', (event) => {
     box = button.getBoundingClientRect();
