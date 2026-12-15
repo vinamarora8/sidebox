@@ -157,9 +157,9 @@ sim/build/sidebox-sim --scene paused                       # see `sidebox-sim --
 uv run --project host tools/make-backdrops.py cover.png backdrop.png
 sim/build/sidebox-sim --art cover.png --backdrop backdrop.png   # any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
-sim/build/sidebox-sim --swipe 400,360,180,360 --tap 570,438 --screenshot out.png
+sim/build/sidebox-sim --swipe 400,360,180,360 --tap 556,438 --screenshot out.png
 # ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
-sim/build/sidebox-sim --touch 570,438,200,60 --screenshot out.png
+sim/build/sidebox-sim --touch 556,438,200,60 --screenshot out.png
 # ^ hold for 200ms, let go, screenshot 60ms later: catches an animation midway
 sim/build/sidebox-sim --time 2026-12-14T09:59:59 --wait 550 --screenshot out.png
 # ^ start the clock at this time, let 550ms pass: catches 9:59 turning into 10:00

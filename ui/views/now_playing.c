@@ -19,8 +19,10 @@
 #define ART_SIDE    252 // px; the helper sends art at this size
 #define PLAYER_W    532 // px
 #define PLAYER_H    322 // px
-#define TRACK_X     280 // px; the column with the title, the artist and the transport
+#define TRACK_X     280 // px; the column with the title and the artist
 #define TRACK_W     252 // px
+#define TRANSPORT_X 254 // px; centered between the art and the player's right edge
+#define TRANSPORT_W 276 // px
 #define TITLE_LINES 2   // at most; a longer title ends in "..."
 #define TICK_MS     250 // how often the seek bar is refreshed
 #define SWIPE_PX    30  // a sideways drag on the art longer than this is a skip, not a tap
@@ -471,10 +473,10 @@ static void balance_title_cb(lv_observer_t *observer, lv_subject_t *subject)
     lv_obj_set_width(title, width);
 }
 
-// Title and artist, level with the art's top edge
+// Title and artist. The title starts at the same height with one line or two.
 static void build_track(lv_obj_t *parent)
 {
-    track_text = place(theme_cont(parent), TRACK_X, -8, TRACK_W, 127);
+    track_text = place(theme_cont(parent), TRACK_X, 4, TRACK_W, 127);
     lv_obj_set_clickable(track_text, false); // from the left it slides in over the art's edge
     lv_obj_set_flex_flow(track_text, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_top(track_text, 5, 0); // puts the baselines where the browser has them
@@ -515,7 +517,7 @@ static void build_seek(lv_obj_t *parent)
 // prev | play/pause | next, on the art's bottom edge
 static void build_transport(lv_obj_t *parent)
 {
-    lv_obj_t *row = theme_box(parent, TRACK_X, 156, TRACK_W, 96);
+    lv_obj_t *row = theme_box(parent, TRANSPORT_X, 156, TRANSPORT_W, 96);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

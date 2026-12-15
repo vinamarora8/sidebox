@@ -56,7 +56,7 @@ for scene in playing paused long idle waiting fonts muted no_volume macros_on; d
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done
-$SIM --touch 570,438,200,0 --screenshot sim/build/screens/pressed.png >/dev/null
+$SIM --touch 556,438,200,0 --screenshot sim/build/screens/pressed.png >/dev/null
 echo "  pressed (play/pause held down)"
 $SIM --time 2026-12-14T15:34:59 --wait 550 --screenshot sim/build/screens/minute.png >/dev/null
 echo "  minute (3:34 -> 3:35, only the last digit is rolling in)"
@@ -64,11 +64,11 @@ $SIM --time 2026-12-14T09:59:59 --wait 550 --screenshot sim/build/screens/hour.p
 echo "  hour (9:59 -> 10:00, every digit is rolling in)"
 $SIM --drag 80,400,80,267,200,400,0 --screenshot sim/build/screens/dragging.png >/dev/null
 echo "  dragging (volume rail held, up by a quarter)"
-$SIM --touch 570,438,80,80 --screenshot sim/build/screens/pausing.png >/dev/null
+$SIM --touch 556,438,80,80 --screenshot sim/build/screens/pausing.png >/dev/null
 echo "  pausing (the play icon is popping in, the art is dimming)"
-$SIM --touch 658,438,80,64 --screenshot sim/build/screens/next.png >/dev/null
+$SIM --touch 656,438,80,64 --screenshot sim/build/screens/next.png >/dev/null
 echo "  next (the new track is coming in from the right)"
-$SIM --tap 658,438 --touch 482,438,80,64 --screenshot sim/build/screens/prev.png >/dev/null
+$SIM --tap 656,438 --touch 456,438,80,64 --screenshot sim/build/screens/prev.png >/dev/null
 echo "  prev (the new track is coming in from the left)"
 $SIM --scene ending --wait 364 --screenshot sim/build/screens/ending.png >/dev/null
 echo "  ending (the track ended on its own: like next, but no icon moves)"
@@ -87,33 +87,33 @@ expect() {
     [[ "$got" == "$want" ]] || fail "$name: expected [$want], got [$got]"
     echo "  ok: $name"
 }
-expect "play/pause button" "spotify.play_pause" --tap 570,438
-expect "edge of a button" "spotify.play_pause" --touch 615,438,200,240
+expect "play/pause button" "spotify.play_pause" --tap 556,438
+expect "edge of a button" "spotify.play_pause" --touch 601,438,200,240
 expect "second tap while the button springs back" "spotify.play_pause spotify.play_pause" \
-    --touch 570,438,48,48 --touch 570,438,48,240
-expect "prev + next buttons" "spotify.prev spotify.next" --tap 482,438 --tap 658,438
+    --touch 556,438,48,48 --touch 556,438,48,240
+expect "prev + next buttons" "spotify.prev spotify.next" --tap 456,438 --tap 656,438
 expect "next again while its icon is still moving" "spotify.next spotify.next" \
-    --touch 658,438,48,48 --touch 658,438,48,240
+    --touch 656,438,48,48 --touch 656,438,48,240
 expect "tap on art" "spotify.play_pause" --tap 290,360
 expect "swipe art left" "spotify.next" --swipe 400,360,180,360
 expect "swipe art right" "spotify.prev" --swipe 180,360,400,360
 expect "small wobble on art is a tap" "spotify.play_pause" --swipe 290,360,319,364
 expect "short drag on art is a skip" "spotify.next" --swipe 290,360,259,364
 expect "swipe that ends off the art" "spotify.next" --swipe 180,360,20,360
-expect "drag off a button cancels" "" --swipe 570,438,570,330
+expect "drag off a button cancels" "" --swipe 556,438,556,330
 expect "drag off a button and back" "spotify.play_pause" \
-    --drag 570,438,570,330,200,0,0 --drag 570,330,570,438,200
-expect "small wobble off a button's edge is a tap" "spotify.play_pause" --swipe 570,483,570,498
-expect "drag from one button to the next" "" --swipe 570,438,658,438
-expect "drag from a button onto the art" "" --swipe 570,438,290,360
+    --drag 556,438,556,330,200,0,0 --drag 556,330,556,438,200
+expect "small wobble off a button's edge is a tap" "spotify.play_pause" --swipe 556,483,556,498
+expect "drag from one button to the next" "" --swipe 556,438,656,438
+expect "drag from a button onto the art" "" --swipe 556,438,290,360
 expect "drag from mute onto the volume rail" "" --swipe 80,640,80,400
 expect "drag off the art, not sideways" "" --swipe 290,360,290,560
 expect "tap on the art's edge while the title slides in over it" \
     "spotify.next spotify.prev spotify.play_pause" \
-    --tap 658,438 --touch 482,438,80,32 --touch 412,300,16,240
+    --tap 656,438 --touch 456,438,80,32 --touch 412,300,16,240
 expect "tap on title does nothing" "" --tap 500,250
-expect "nothing playing: no controls" "" --scene idle --tap 570,438
-expect "helper not running: no controls" "" --scene waiting --tap 570,438 --tap 220,640
+expect "nothing playing: no controls" "" --scene idle --tap 556,438
+expect "helper not running: no controls" "" --scene waiting --tap 556,438 --tap 220,640
 
 # Volume: the rail is 532px tall, and the fake Mac starts at 62
 expect "tap on the rail does nothing" "" --tap 80,300
