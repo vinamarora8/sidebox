@@ -19,6 +19,7 @@ static const struct {
 } layout[] = {
     // Full screen and at the bottom: it owns the backdrop, which is made from the album art
     { &now_playing_view, 0, 0, 720, 720 },
+    { &clock_view, 128, 24, 280, 168 },
     { &claude_view, 436, 24, 260, 168 },
 };
 #define VIEW_COUNT (sizeof(layout) / sizeof(layout[0]))

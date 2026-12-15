@@ -58,6 +58,10 @@ for scene in playing paused long idle waiting fonts; do
 done
 $SIM --touch 412,648,200,0 --screenshot sim/build/screens/pressed.png >/dev/null
 echo "  pressed (play/pause held down)"
+$SIM --time 2026-12-14T15:34:59 --wait 550 --screenshot sim/build/screens/minute.png >/dev/null
+echo "  minute (3:34 -> 3:35, only the last digit is rolling in)"
+$SIM --time 2026-12-14T09:59:59 --wait 550 --screenshot sim/build/screens/hour.png >/dev/null
+echo "  hour (9:59 -> 10:00, every digit is rolling in)"
 
 step "Simulator: touch tests"
 # expect "<name>" "<actions the UI should send, space separated>" <sim args...>

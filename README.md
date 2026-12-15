@@ -120,6 +120,8 @@ sim/build/sidebox-sim --swipe 388,360,148,360 --tap 412,648 --screenshot out.png
 # ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
 sim/build/sidebox-sim --touch 412,648,200,60 --screenshot out.png
 # ^ hold for 200ms, let go, screenshot 60ms later: catches an animation midway
+sim/build/sidebox-sim --time 2026-12-14T09:59:59 --wait 550 --screenshot out.png
+# ^ start the clock at this time, let 550ms pass: catches 9:59 turning into 10:00
 ```
 
 The first configure downloads LVGL (~1 minute); rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.
