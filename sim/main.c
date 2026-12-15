@@ -38,9 +38,9 @@
 #include "ui.h"
 
 #define SCREEN    720
-#define ART_SIDE  252 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
-#define VOLUME    62  // where the fake Mac's volume starts, like in design/app.js
-#define KEY_MS    100 // between two steps of the fake volume keys
+#define ART_SIDE  252                // what the real helper sends (ART_SIDE in ui/widgets/player.c)
+#define VOLUME    62                 // where the fake Mac's volume starts, like in design/app.js
+#define KEY_MS    100                // between two steps of the fake volume keys
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
 #define SETTLE_MS 700 // for what moves when the UI first appears (the clock) to come to rest
 

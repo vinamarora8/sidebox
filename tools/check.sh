@@ -29,7 +29,7 @@ build() {
 
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
 PY_FILES="host tools"
-C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/views/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c')
+C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c')
 
 step "Python: ruff"
 if ((FIX)); then

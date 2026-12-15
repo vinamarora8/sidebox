@@ -1,4 +1,4 @@
-// Macros: buttons that each do one thing on the Mac. Every button is a view of its own.
+// Macros: buttons that each do one thing on the Mac. Every button is a widget of its own.
 //
 // Topic: macro.state. Action: macro.run. See docs/protocol.md.
 //
@@ -8,7 +8,7 @@
 #include <string.h>
 
 #include "theme.h"
-#include "views.h"
+#include "widgets.h"
 
 #define SETTLE_MS 300 // after a tap, until the Mac has caught up with what we sent
 
@@ -54,7 +54,7 @@ static void set_enabled(lv_obj_t *obj, bool enabled)
     lv_obj_set_disabled(obj, !enabled);
 }
 
-/* --- Widgets ----------------------------------------------------------------------------- */
+/* --- Objects ----------------------------------------------------------------------------- */
 
 static lv_obj_t *build_button(lv_obj_t *root, const char *icon)
 {
@@ -85,7 +85,7 @@ static void build_run_button(lv_obj_t *root, const char *icon, const char *id)
     lv_obj_add_event_cb(build_button(root, icon), run_clicked_cb, LV_EVENT_CLICKED, (void *)id);
 }
 
-/* --- Views --------------------------------------------------------------------------------- */
+/* --- Widgets ------------------------------------------------------------------------------- */
 
 static toggle_t mic = { .id = "mic" };
 static toggle_t awake = { .id = "awake" };
@@ -120,24 +120,24 @@ static void lock_create(lv_obj_t *root)
     build_run_button(root, THEME_SYMBOL_LOCK, "lock");
 }
 
-const ui_view_t macro_mic_view = {
+const ui_widget_t macro_mic_widget = {
     .name = "macro_mic",
     .create = mic_create,
     .on_message = mic_on_message,
 };
 
-const ui_view_t macro_awake_view = {
+const ui_widget_t macro_awake_widget = {
     .name = "macro_awake",
     .create = awake_create,
     .on_message = awake_on_message,
 };
 
-const ui_view_t macro_screenshot_view = {
+const ui_widget_t macro_screenshot_widget = {
     .name = "macro_screenshot",
     .create = screenshot_create,
 };
 
-const ui_view_t macro_lock_view = {
+const ui_widget_t macro_lock_widget = {
     .name = "macro_lock",
     .create = lock_create,
 };

@@ -1,5 +1,5 @@
-// sidebox UI: the shell (ui.c) and every feature view (views/). Plain LVGL with no platform
-// code, so it builds for the board (firmware/) and the desktop simulator (sim/).
+// sidebox UI: the shell (ui.c), the backdrop and every widget (widgets/). Plain LVGL with no
+// platform code, so it builds for the board (firmware/) and the desktop simulator (sim/).
 //
 // The platform feeds in messages from the Mac helper and sends out the actions the UI produces;
 // see docs/protocol.md. Not thread-safe: call everything with the LVGL lock held.

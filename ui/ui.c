@@ -1,34 +1,37 @@
-// The shell: lays the feature views out as one dashboard, routes messages from the Mac to them,
-// and covers everything with a "waiting for the Mac" screen while the helper isn't connected.
+// The shell: lays the widgets out as one dashboard in front of the backdrop, routes messages from
+// the Mac to them, and covers everything with a "waiting for the Mac" screen while the helper isn't
+// connected.
 //
-// Every view is on screen at once, each in its own rectangle (see `layout`). Views don't know
+// Every widget is on screen at once, each in its own rectangle (see `layout`). Widgets don't know
 // where they are or what's next to them.
 
 #include "ui.h"
 
+#include "backdrop.h"
 #include "theme.h"
-#include "views/views.h"
+#include "widgets/widgets.h"
 
 #define STALE_MS 5000 // the helper sends `clock` every second; give up after this long
 
 // Where each widget goes, in board pixels. The numbers come from "Layout" in design/style.css.
 // Later entries draw on top of earlier ones, and get touches first.
 static const struct {
-    const ui_view_t *view;
+    const ui_widget_t *widget;
     int32_t x, y, w, h;
 } layout[] = {
-    { &backdrop_view, 0, 0, 720, 720 },
-    { &volume_rail_view, 24, 24, 112, 532 },
-    { &clock_view, 164, 24, 252, 182 },
-    { &claude_view, 444, 24, 252, 182 },
-    { &now_playing_view, 164, 234, 532, 322 },
-    { &volume_mute_view, 24, 584, 112, 112 },
-    { &macro_mic_view, 164, 584, 112, 112 },
-    { &macro_awake_view, 304, 584, 112, 112 },
-    { &macro_screenshot_view, 444, 584, 112, 112 },
-    { &macro_lock_view, 584, 584, 112, 112 },
+    // clang-format off: it would put two on a line
+    { &volume_rail_widget, 24, 24, 112, 532 },
+    { &clock_widget, 164, 24, 252, 182 },
+    { &claude_widget, 444, 24, 252, 182 },
+    { &player_widget, 164, 234, 532, 322 },
+    { &volume_mute_widget, 24, 584, 112, 112 },
+    { &macro_mic_widget, 164, 584, 112, 112 },
+    { &macro_awake_widget, 304, 584, 112, 112 },
+    { &macro_screenshot_widget, 444, 584, 112, 112 },
+    { &macro_lock_widget, 584, 584, 112, 112 },
+    // clang-format on
 };
-#define VIEW_COUNT (sizeof(layout) / sizeof(layout[0]))
+#define WIDGET_COUNT (sizeof(layout) / sizeof(layout[0]))
 
 static const ui_platform_t *platform;
 static lv_subject_t *s_connected; // bool: a message arrived in the last STALE_MS
@@ -46,9 +49,10 @@ void ui_on_message(const cJSON *msg)
 {
     mark_alive();
     const char *topic = ui_json_str(msg, "topic", "");
-    for (size_t i = 0; i < VIEW_COUNT; i++) {
-        if (layout[i].view->on_message) {
-            layout[i].view->on_message(topic, msg);
+    backdrop_on_message(topic, msg);
+    for (size_t i = 0; i < WIDGET_COUNT; i++) {
+        if (layout[i].widget->on_message) {
+            layout[i].widget->on_message(topic, msg);
         }
     }
 }
@@ -57,9 +61,10 @@ void ui_on_blob(const cJSON *header, const uint8_t *data, size_t len)
 {
     mark_alive();
     const char *topic = ui_json_str(header, "topic", "");
-    for (size_t i = 0; i < VIEW_COUNT; i++) {
-        if (layout[i].view->on_blob) {
-            layout[i].view->on_blob(topic, header, data, len);
+    backdrop_on_blob(topic, header, data, len);
+    for (size_t i = 0; i < WIDGET_COUNT; i++) {
+        if (layout[i].widget->on_blob) {
+            layout[i].widget->on_blob(topic, header, data, len);
         }
     }
 }
@@ -124,10 +129,12 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_scrollable(scr, false);
     lv_obj_set_style_bg_color(scr, lv_color_hex(THEME_SCREEN), 0);
 
-    for (size_t i = 0; i < VIEW_COUNT; i++) {
-        layout[i].view->create(theme_box(scr, layout[i].x, layout[i].y, layout[i].w, layout[i].h));
+    backdrop_create(theme_box(scr, 0, 0, 720, 720)); // first, so it's behind the widgets
+    for (size_t i = 0; i < WIDGET_COUNT; i++) {
+        layout[i].widget->create(
+            theme_box(scr, layout[i].x, layout[i].y, layout[i].w, layout[i].h));
     }
 
-    build_waiting_screen(scr); // last, so it covers the views
+    build_waiting_screen(scr); // last, so it covers the widgets
     lv_timer_create(staleness_cb, 250, NULL);
 }

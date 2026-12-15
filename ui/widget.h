@@ -1,8 +1,8 @@
-// Interface between the shell (ui.c) and feature views (views/*.c).
+// Interface between the shell (ui.c) and the widgets (widgets/*.c).
 //
-// A view is one self-contained feature: it builds its own widgets, keeps its own state (LVGL
-// subjects), handles the topics it cares about and sends actions. Views never reach into each
-// other; everything goes through messages.
+// A widget is one self-contained thing on the dashboard: it builds its own objects (LVGL's labels,
+// buttons, ...), keeps its own state (LVGL subjects), handles the topics it cares about and sends
+// actions. Widgets never reach into each other; everything goes through messages.
 #pragma once
 
 #include <stdbool.h>
@@ -12,17 +12,17 @@
 typedef struct {
     const char *name;
 
-    // Build the view inside `root`: a theme_box() owned by the shell, placed and sized by `layout`
-    // in ui.c. The view's top left corner is (0, 0), wherever on the screen that is.
+    // Build the widget inside `root`: a theme_box() owned by the shell, placed and sized by
+    // `layout` in ui.c. The widget's top left corner is (0, 0), wherever on the screen that is.
     void (*create)(lv_obj_t *root);
 
-    // A message from the Mac. Every view sees every topic and ignores the ones it doesn't use.
+    // A message from the Mac. Every widget sees every topic and ignores the ones it doesn't use.
     // Optional.
     void (*on_message)(const char *topic, const cJSON *msg);
 
     // A BLOB from the Mac. `data` is only valid during the call: copy what you keep. Optional.
     void (*on_blob)(const char *topic, const cJSON *header, const uint8_t *data, size_t len);
-} ui_view_t;
+} ui_widget_t;
 
 // Send {"action": action, ...params} to the Mac helper. `params` is an object or NULL; it is
 // consumed (its items move into the message).

@@ -1,6 +1,7 @@
 // sidebox firmware: board glue only. Brings up the display and USB, and connects the UI
 // (ui/, shared with the desktop simulator) to the Mac helper's protocol (link.c,
-// docs/protocol.md), and updates its own firmware (update.c). Features live in ui/views/, not here.
+// docs/protocol.md), and updates its own firmware (update.c). Features live in ui/widgets/,
+// not here.
 
 #include "bsp/esp-bsp.h"
 #include "esp_log.h"
