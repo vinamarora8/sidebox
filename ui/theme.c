@@ -38,7 +38,7 @@ int32_t theme_path_out(const lv_anim_t *a)
 }
 
 // CSS `ease`: what a CSS transition uses when it doesn't name a curve
-static int32_t path_ease(const lv_anim_t *a)
+int32_t theme_path_ease(const lv_anim_t *a)
 {
     return cubic_bezier(a, 0.25f, 0.1f, 0.25f, 1);
 }
@@ -64,8 +64,8 @@ static void button_styles_init(void)
     static lv_style_transition_dsc_t press, release, press_colors, release_colors;
     lv_style_transition_dsc_init(&press, scale, theme_path_spring, 60, 0, NULL);
     lv_style_transition_dsc_init(&release, scale, theme_path_spring, 280, 0, NULL);
-    lv_style_transition_dsc_init(&press_colors, colors, path_ease, 60, 0, NULL);
-    lv_style_transition_dsc_init(&release_colors, colors, path_ease, 200, 0, NULL);
+    lv_style_transition_dsc_init(&press_colors, colors, theme_path_ease, 60, 0, NULL);
+    lv_style_transition_dsc_init(&release_colors, colors, theme_path_ease, 200, 0, NULL);
 
     lv_style_init(&st_btn);
     lv_style_set_radius(&st_btn, LV_RADIUS_CIRCLE);
@@ -156,9 +156,11 @@ lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon)
     lv_obj_add_style(btn, &st_btn_pressed, LV_STATE_PRESSED);
     lv_obj_add_style(btn, &st_btn_pressed_colors, LV_STATE_PRESSED);
 
-    lv_obj_t *label = lv_label_create(btn);
-    lv_label_set_text(label, icon);
-    lv_obj_center(label);
+    if (icon) {
+        lv_obj_t *label = lv_label_create(btn);
+        lv_label_set_text(label, icon);
+        lv_obj_center(label);
+    }
     return btn;
 }
 

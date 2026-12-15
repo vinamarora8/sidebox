@@ -1,16 +1,19 @@
 // sidebox desktop simulator: runs the board's UI (ui/) in a 720x720 SDL window, or renders one
 // frame to a PNG. A fake Mac helper feeds it the same messages the real one sends
-// (docs/protocol.md) and reacts to its actions the way Spotify would.
+// (docs/protocol.md) and reacts to its actions the way Spotify and the Mac would.
 //
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
 //                         [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]
-//                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS] ...
+//                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]
+//                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...
 //
-// Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI)
-// --tap / --swipe / --touch play scripted touches (in order) before the screenshot, and every
-// action the UI sends is printed, so touch handling can be tested without a window. --touch is a
-// tap with its own timing, to catch an animation midway: 200,0 is still held down in the
-// screenshot, 200,60 was let go 60ms before it.
+// Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
+// no_volume, volume_keys
+// --tap / --swipe / --touch / --drag play scripted touches (in order) before the screenshot, and
+// every action the UI sends is printed (`action: volume.set level=40`), so touch handling can be
+// tested without a window. --touch is a tap with its own timing, to catch an animation midway:
+// 200,0 is still held down in the screenshot, 200,60 was let go 60ms before it. --drag slides over
+// MS and then holds still for HOLD_MS; its UP_MS is like the one of --touch.
 // --time is the time the clock starts from (always the same one by default, so screenshots are
 // too). --wait lets time pass, in order with the touches. Both start after SETTLE_MS: to catch
 // the clock 250ms into a new minute, start it at :59 and wait 550.
@@ -33,6 +36,8 @@
 
 #define SCREEN    720
 #define ART_SIDE  280 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
+#define VOLUME    62  // where the fake Mac's volume starts, like in design/app.js
+#define KEY_MS    100 // between two steps of the fake volume keys
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
 #define SETTLE_MS 700 // for what moves when the UI first appears (the clock) to come to rest
 
@@ -91,6 +96,9 @@ typedef struct {
     bool playing;
     uint32_t position_ms;
     bool fonts; // show the font specimen instead of the UI
+    bool muted;
+    bool no_volume;   // the Mac's output device has no volume control
+    bool volume_keys; // the Mac's volume keeps changing, like when its volume keys are held
 } scene_t;
 
 static const scene_t scenes[] = {
@@ -100,6 +108,9 @@ static const scene_t scenes[] = {
     { "idle", true },
     { "waiting", false },
     { "fonts", false, .fonts = true },
+    { "muted", true, &tracks[0], .playing = true, .position_ms = 84000, .muted = true },
+    { "no_volume", true, &tracks[0], .playing = true, .position_ms = 84000, .no_volume = true },
+    { "volume_keys", true, &tracks[0], .playing = true, .position_ms = 84000, .volume_keys = true },
 };
 
 static bool simulated_time;
@@ -284,6 +295,11 @@ static bool set_clock(const char *local_time)
     return end && *end == '\0';
 }
 
+static int volume = VOLUME;
+static bool volume_available; // the Mac's output device has a volume control
+static bool muted;
+static bool volume_changed; // an action (or the fake volume keys) changed the fake Mac's volume
+
 static uint32_t fake_position(void)
 {
     if (!track) {
@@ -355,14 +371,58 @@ static void change_track(int direction)
     track = &tracks[(i + direction + TRACK_COUNT) % TRACK_COUNT];
 }
 
-// ui_platform_t.send: an action from the UI. React like Spotify would; the new state goes out
-// from the main loop, like the real helper's reply.
+static void send_volume_state(void)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "volume.state");
+    cJSON_AddBoolToObject(msg, "available", volume_available);
+    if (volume_available) {
+        cJSON_AddNumberToObject(msg, "level", volume);
+        cJSON_AddBoolToObject(msg, "muted", muted);
+    }
+    deliver(msg);
+}
+
+// Prints `action: NAME key=value ...`
+static void print_action(const char *action, const cJSON *msg)
+{
+    printf("action: %s", action);
+    const cJSON *param;
+    cJSON_ArrayForEach(param, msg)
+    {
+        if (strcmp(param->string, "action") != 0) {
+            char *value = cJSON_PrintUnformatted(param);
+            printf(" %s=%s", param->string, value);
+            cJSON_free(value);
+        }
+    }
+    printf("\n");
+    fflush(stdout);
+}
+
+// Volume actions: react like the Mac would
+static void on_volume_action(const char *action, const cJSON *msg)
+{
+    if (strcmp(action, "volume.set") == 0) {
+        volume = (int)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(msg, "level"));
+        muted = false;
+    } else if (strcmp(action, "volume.mute") == 0) {
+        muted = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(msg, "muted"));
+    }
+    volume_changed = true;
+}
+
+// ui_platform_t.send: an action from the UI. React like Spotify or the Mac would; the new state
+// goes out from the main loop, like the real helper's reply.
 static void on_action(const cJSON *msg)
 {
     const char *action = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(msg, "action"));
     action = action ? action : "?";
-    printf("action: %s\n", action);
-    fflush(stdout);
+    print_action(action, msg);
+    if (strncmp(action, "volume.", 7) == 0) {
+        on_volume_action(action, msg);
+        return;
+    }
 
     pos_base = fake_position();
     pos_start = now_ms();
@@ -443,13 +503,18 @@ static void script_tap(int x, int y)
     script_touch(x, y, 80, 240);
 }
 
-static void script_swipe(int x1, int y1, int x2, int y2)
+static void script_drag(int x1, int y1, int x2, int y2, int ms, int hold_ms, int up_ms)
 {
-    const int steps = 12; // one sample per indev read (~16ms): ~200ms swipe
+    int steps = ms / SAMPLE_MS > 0 ? ms / SAMPLE_MS : 1;
     for (int i = 0; i <= steps; i++) {
         script_add(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, true, 1);
     }
-    script_add(x2, y2, false, 15);
+    script_touch(x2, y2, hold_ms, up_ms);
+}
+
+static void script_swipe(int x1, int y1, int x2, int y2)
+{
+    script_drag(x1, y1, x2, y2, 200, 0, 240);
 }
 
 static void script_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
@@ -472,7 +537,8 @@ static void usage(void)
     fprintf(stderr,
             "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
             "                   [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]\n"
-            "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS] ...\n"
+            "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]\n"
+            "                   [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...\n"
             "scenes:");
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         fprintf(stderr, " %s", scenes[i].name);
@@ -488,7 +554,7 @@ int main(int argc, char **argv)
     set_clock(DEFAULT_TIME);
     script_wait(SETTLE_MS);
     for (int i = 1; i < argc; i++) {
-        int x1, y1, x2, y2, down_ms, up_ms, wait_ms;
+        int x1, y1, x2, y2, ms, down_ms, up_ms = 240, hold_ms = 0, wait_ms;
         if (i + 1 < argc && strcmp(argv[i], "--scene") == 0) {
             scene_name = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--art") == 0) {
@@ -509,6 +575,10 @@ int main(int argc, char **argv)
         } else if (i + 1 < argc && strcmp(argv[i], "--touch") == 0 &&
                    sscanf(argv[++i], "%d,%d,%d,%d", &x1, &y1, &down_ms, &up_ms) == 4) {
             script_touch(x1, y1, down_ms, up_ms);
+        } else if (i + 1 < argc && strcmp(argv[i], "--drag") == 0 &&
+                   sscanf(argv[++i], "%d,%d,%d,%d,%d,%d,%d", &x1, &y1, &x2, &y2, &ms, &hold_ms,
+                          &up_ms) >= 5) {
+            script_drag(x1, y1, x2, y2, ms, hold_ms, up_ms);
         } else {
             usage();
         }
@@ -548,23 +618,37 @@ int main(int argc, char **argv)
     playing = scene->playing;
     pos_base = scene->position_ms;
     pos_start = clock_start = now_ms();
+    muted = scene->muted;
+    volume_available = !scene->no_volume;
     if (scene->helper_running) {
         send_clock();
         send_claude_usage();
         send_spotify();
+        send_volume_state();
     }
 
     uint32_t last_beat = now_ms();
+    uint32_t next_key = now_ms() + SETTLE_MS + KEY_MS; // not before the first touch
     while (!screenshot || script_pos < script_len) {
         uint32_t idle = lv_timer_handler();
         if (scene->helper_running && now_ms() - last_beat >= 1000) {
             last_beat = now_ms();
             send_clock();
             state_changed = true;
+            volume_changed = true;
+        }
+        if (scene->volume_keys && now_ms() >= next_key) {
+            next_key += KEY_MS;
+            volume = (volume + 6) % 100;
+            volume_changed = true;
         }
         if (state_changed) {
             state_changed = false;
             send_spotify();
+        }
+        if (volume_changed) {
+            volume_changed = false;
+            send_volume_state();
         }
         sleep_ms(LV_CLAMP(1, idle, 2)); // never 0, or simulated time would stand still
     }

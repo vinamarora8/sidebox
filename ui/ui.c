@@ -21,6 +21,8 @@ static const struct {
     { &now_playing_view, 0, 0, 720, 720 },
     { &clock_view, 128, 24, 280, 168 },
     { &claude_view, 436, 24, 260, 168 },
+    // The left edge, as wide as the rail's touch area
+    { &volume_view, 0, 0, 114, 720 },
 };
 #define VIEW_COUNT (sizeof(layout) / sizeof(layout[0]))
 

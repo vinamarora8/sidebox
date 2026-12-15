@@ -64,16 +64,18 @@ lv_obj_t *theme_label(lv_obj_t *parent, const lv_style_t *style, const char *tex
 // Rounded, see-through box for a widget (clock, usage). The padding is up to the view.
 lv_obj_t *theme_tile(lv_obj_t *parent);
 
-// Round button showing `icon` (an LV_SYMBOL_*, the button's first child). Shrinks while pressed
-// and springs back. It's a white icon on nothing: add styles for a background or another icon
-// color, also per state. Changes to those colors are animated too. On the way back it grows ~1px
-// past `size`: leave that much room in the parent, which clips it.
+// Round button showing `icon` (an LV_SYMBOL_*, the button's first child), or nothing yet if it's
+// NULL: for views that draw their own icon. Shrinks while pressed and springs back. It's a white
+// icon on nothing: add styles for a background or another icon color, also per state. Changes to
+// those colors are animated too. On the way back it grows ~1px past `size`: leave that much room in
+// the parent, which clips it.
 lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon);
 
 // Animation curves (lv_anim_path_cb_t)
 int32_t theme_path_spring(const lv_anim_t *a);      // overshoots a little: presses, pops
 int32_t theme_path_spring_soft(const lv_anim_t *a); // the same, a bit less
 int32_t theme_path_out(const lv_anim_t *a);         // fast start, soft landing: things arriving
+int32_t theme_path_ease(const lv_anim_t *a);        // CSS `ease`: where the design names no curve
 
 // The background from before design/, only left on the waiting screen: a vertical gradient from
 // `top` (0xRRGGBB) to THEME_BG_BOTTOM

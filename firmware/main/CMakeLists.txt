@@ -8,3 +8,5 @@ idf_component_register(
 
 include(../../ui/fonts.cmake)
 add_design_fonts(${COMPONENT_LIB})
+include(../../ui/images.cmake)
+add_design_images(${COMPONENT_LIB})

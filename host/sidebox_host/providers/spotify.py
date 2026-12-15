@@ -20,6 +20,7 @@ import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
 from PIL import Image
 
+from sidebox_host.applescript import compile_script
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 from sidebox_host.text import board_text
@@ -54,17 +55,9 @@ COMMANDS = {
 }
 
 
-def _compile(source: str) -> NSAppleScript:
-    script = NSAppleScript.alloc().initWithSource_(source)
-    ok, err = script.compileAndReturnError_(None)
-    if not ok:
-        raise RuntimeError(f"AppleScript failed to compile: {err}")
-    return script
-
-
 def _compile_read(values: str) -> NSAppleScript:
     """A script returning `values` joined by SEP, or "none" when nothing is loaded."""
-    return _compile(f"""
+    return compile_script(f"""
 if application "Spotify" is not running then return "none"
 tell application "Spotify"
     try
@@ -106,7 +99,7 @@ class Spotify(Provider):
         self.track_script = _compile_read(TRACK_VALUES)
         # `if ... is running` so a command never launches Spotify
         self.commands = {
-            action: _compile(
+            action: compile_script(
                 f'if application "Spotify" is running then\n'
                 f'tell application "Spotify"\n{body}\nend tell\nend if'
             )

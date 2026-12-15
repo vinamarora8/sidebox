@@ -52,7 +52,7 @@ SIM=sim/build/sidebox-sim
 
 step "Simulator: scenes -> sim/build/screens/"
 mkdir -p sim/build/screens
-for scene in playing paused long idle waiting fonts; do
+for scene in playing paused long idle waiting fonts muted no_volume; do
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done
@@ -62,14 +62,20 @@ $SIM --time 2026-12-14T15:34:59 --wait 550 --screenshot sim/build/screens/minute
 echo "  minute (3:34 -> 3:35, only the last digit is rolling in)"
 $SIM --time 2026-12-14T09:59:59 --wait 550 --screenshot sim/build/screens/hour.png >/dev/null
 echo "  hour (9:59 -> 10:00, every digit is rolling in)"
+$SIM --drag 62,400,62,258,200,400,0 --screenshot sim/build/screens/dragging.png >/dev/null
+echo "  dragging (volume rail held, up by a quarter)"
 
 step "Simulator: touch tests"
+# The actions the UI sends during a simulator run, space separated
+actions() {
+    $SIM "$@" --screenshot sim/build/screens/touch.png | sed -n 's/^action: //p' | xargs
+}
 # expect "<name>" "<actions the UI should send, space separated>" <sim args...>
 expect() {
     local name=$1 want=$2
     shift 2
     local got
-    got=$($SIM "$@" --screenshot sim/build/screens/touch.png | sed -n 's/^action: //p' | xargs)
+    got=$(actions "$@")
     [[ "$got" == "$want" ]] || fail "$name: expected [$want], got [$got]"
     echo "  ok: $name"
 }
@@ -87,6 +93,38 @@ expect "swipe that ends off the art" "spotify.next" --swipe 148,360,20,360
 expect "tap on title does nothing" "" --tap 500,440
 expect "nothing playing: no controls" "" --scene idle --tap 412,648
 expect "helper not running: no controls" "" --scene waiting --tap 412,648
+
+# Volume: the rail is 568px tall, and the fake Mac starts at 62
+expect "tap on the rail does nothing" "" --tap 62,300
+expect "drag up a quarter of the rail" "volume.set level=87" --drag 62,400,62,258,0
+expect "drag down a quarter, left of the rail" "volume.set level=37" --drag 8,258,8,400,0
+expect "drag past the top" "volume.set level=100" --drag 62,580,62,10,0
+expect "mute button" "volume.mute muted=true" --tap 62,658
+expect "mute button again, right away" "volume.mute muted=true volume.mute muted=false" \
+    --touch 62,658,48,48 --touch 62,658,48,240
+expect "muted: tap on the rail does nothing" "volume.mute muted=false" \
+    --scene muted --tap 62,300 --tap 62,658
+expect "muted: moving the level unmutes" "volume.set level=87 volume.mute muted=true" \
+    --scene muted --drag 62,400,62,258,0 --tap 62,658
+expect "no volume control: no volume controls" "" \
+    --scene no_volume --drag 62,400,62,258,200 --tap 62,658
+expect "helper not running: no volume controls" "" \
+    --scene waiting --drag 62,400,62,258,200 --tap 62,658
+# A slow drag (1s, ~60 touch samples) is throttled to ~10 volume.set, ending where it let go
+# expect_slow_drag "<name>" <level the drag ends at> <sim args...>
+expect_slow_drag() {
+    local name=$1 level=$2
+    shift 2
+    local got n
+    got=$(actions "$@")
+    n=$(grep -o volume.set <<<"$got" | wc -l | xargs)
+    [[ "$got" == *"volume.set level=$level" ]] && ((n >= 5 && n <= 14)) ||
+        fail "$name: expected ~10 volume.set ending with level=$level, got [$got]"
+    echo "  ok: $name ($n updates)"
+}
+expect_slow_drag "slow drag is throttled" 12 --drag 62,100,62,384,1000
+expect_slow_drag "volume changes on the Mac don't move a held rail" 87 \
+    --scene volume_keys --drag 62,400,62,258,1000
 
 step "Firmware: build"
 if ! command -v idf.py >/dev/null; then
