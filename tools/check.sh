@@ -74,7 +74,7 @@ echo "  next (the new track is coming in from the right)"
 $SIM --tap 656,438 --touch 456,438,80,64 --screenshot sim/build/screens/prev.png >/dev/null
 echo "  prev (the new track is coming in from the left)"
 $SIM --scene ending --wait 364 --screenshot sim/build/screens/ending.png >/dev/null
-echo "  ending (the track ended on its own: like next, but no icon moves)"
+echo "  ending (the track ended on its own: like next, but no button moves)"
 $SIM --layout sim/layouts/flipped.json --screenshot sim/build/screens/flipped.png >/dev/null
 echo "  flipped (every widget somewhere else: the default layout, turned by 180 degrees)"
 
@@ -97,7 +97,7 @@ expect "edge of a button" "spotify.play_pause" --touch 601,438,200,240
 expect "second tap while the button springs back" "spotify.play_pause spotify.play_pause" \
     --touch 556,438,48,48 --touch 556,438,48,240
 expect "prev + next buttons" "spotify.prev spotify.next" --tap 456,438 --tap 656,438
-expect "next again while its icon is still moving" "spotify.next spotify.next" \
+expect "next again, right away" "spotify.next spotify.next" \
     --touch 656,438,48,48 --touch 656,438,48,240
 expect "tap on art" "spotify.play_pause" --tap 290,360
 expect "swipe art left" "spotify.next" --swipe 400,360,180,360

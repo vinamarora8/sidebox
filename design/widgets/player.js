@@ -74,8 +74,6 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
 
   function skip(direction) {
     send(direction > 0 ? 'spotify.next' : 'spotify.prev');
-    if (direction > 0) replay(find('.next svg'), 'nudge-next');
-    else replay(find('.prev svg'), 'nudge-prev');
     changeTrack(state, direction);
     changed();
   }

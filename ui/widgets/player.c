@@ -38,11 +38,9 @@
 // Numbers from "Motion" in design/widgets/player.css. What changes with play/pause is animated by
 // the styles further down instead.
 #define SLIDE_PX 44
-#define NUDGE_PX 9
 
 static lv_obj_t *art_image;
 static lv_obj_t *track_text; // title and artist
-static lv_obj_t *prev_icon, *next_icon;
 
 static void slide_cb(void *obj, int32_t x)
 {
@@ -64,28 +62,6 @@ static void fade_cb(void *image, int32_t opa)
 static void fade_art_in(void)
 {
     theme_animate(art_image, fade_cb, LV_OPA_TRANSP, LV_OPA_COVER, 180, theme_path_ease);
-}
-
-static void nudge_cb(void *icon, int32_t x)
-{
-    lv_obj_set_style_translate_x(icon, x, 0);
-}
-
-// The icon jumps the way it points and comes back. In CSS a curve runs between two keyframes, so
-// this one runs twice: 0 to 40% of 300ms, then the rest.
-static void nudge(int32_t direction)
-{
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, direction > 0 ? next_icon : prev_icon);
-    lv_anim_set_exec_cb(&a, nudge_cb);
-    lv_anim_set_values(&a, 0, direction * NUDGE_PX);
-    lv_anim_set_duration(&a, 120);
-    lv_anim_set_reverse_duration(&a, 180);
-    lv_anim_set_bezier3_param(&a, LV_BEZIER_VAL_FLOAT(0.3f), LV_BEZIER_VAL_FLOAT(1.5f),
-                              LV_BEZIER_VAL_FLOAT(0.5f), LV_BEZIER_VAL_FLOAT(1));
-    lv_anim_set_path_cb(&a, lv_anim_path_custom_bezier3);
-    lv_anim_start(&a);
 }
 
 /* --- Model ------------------------------------------------------------------------------- */
@@ -337,7 +313,6 @@ static void skip(int32_t direction)
 {
     skip_direction = direction;
     skip_tick = lv_tick_get();
-    nudge(direction);
     ui_send_action(direction > 0 ? "spotify.next" : "spotify.prev", NULL);
 }
 
@@ -351,13 +326,11 @@ static void next_clicked_cb(lv_event_t *e)
     skip(+1);
 }
 
-// Returns the icon
-static lv_obj_t *skip_button(lv_obj_t *parent, const char *icon, lv_event_cb_t clicked_cb)
+static void skip_button(lv_obj_t *parent, const char *icon, lv_event_cb_t clicked_cb)
 {
     lv_obj_t *btn = theme_button(parent, 76, icon);
     lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
     lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, NULL);
-    return lv_obj_get_child(btn, 0);
 }
 
 static lv_obj_t *play_button_icon(lv_obj_t *btn, const char *symbol)
@@ -522,9 +495,9 @@ static void build_transport(lv_obj_t *parent)
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
-    prev_icon = skip_button(row, LV_SYMBOL_PREV, prev_clicked_cb);
+    skip_button(row, LV_SYMBOL_PREV, prev_clicked_cb);
     play_button(row);
-    next_icon = skip_button(row, LV_SYMBOL_NEXT, next_clicked_cb);
+    skip_button(row, LV_SYMBOL_NEXT, next_clicked_cb);
 }
 
 static void build_idle(lv_obj_t *root)

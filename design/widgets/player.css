@@ -54,12 +54,6 @@
 /* play/pause: the new icon pops in place. No rotation. */
 .play svg { transition: opacity 140ms, transform 280ms var(--spring-soft); }
 
-/* prev/next: the icon nudges the way it points */
-@keyframes nudge-next { 40% { transform: translateX(9px); } }
-@keyframes nudge-prev { 40% { transform: translateX(-9px); } }
-.nudge-next { animation: nudge-next 300ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-.nudge-prev { animation: nudge-prev 300ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-
 /* Seek bar: glides between position updates (app.js ticks every 250ms) */
 .seek-fill { transition: width 250ms linear; }
 
