@@ -106,7 +106,7 @@ While the volume rail is dragged, the board sends at most ~10 `volume.set` a sec
 
 ## Firmware updates
 
-`firmware.*` messages don't go to a view or a provider. On the board they are handled by `firmware/main/update.c`, and on the Mac by the `sidebox-update` command (`host/sidebox_host/update.py`), which takes the helper's place on the link during an update.
+`firmware.*` messages don't go to a view or a provider. On the board they are handled by `firmware/main/update.c`, and on the Mac by the `sidebox-otg-update` command (`host/sidebox_host/update.py`), which takes the helper's place on the link during an update.
 
 The flash has two app slots. An update is written into the one that isn't running, and then the board restarts into it.
 
@@ -126,6 +126,6 @@ The flash has two app slots. An update is written into the one that isn't runnin
 - The reply to the last chunk comes once the board has checked the whole image (it contains its own hash). The board then restarts into it ~300ms later.
 - After an error the board keeps running its current firmware, and the Mac starts over from offset 0.
 
-**Trial:** new firmware has to prove that it works, because broken firmware could also break updating. It does so when the UI has handled messages from the Mac for 10s in a row, with gaps of at most 3s. `firmware.*` messages don't count, so `sidebox-update` sends `clock` every second, like the helper does. If the board restarts before that, for whatever reason, the previous firmware is back. If there's no proof 60s after boot (it hangs, or never connects), the board restarts by itself.
+**Trial:** new firmware has to prove that it works, because broken firmware could also break updating. It does so when the UI has handled messages from the Mac for 10s in a row, with gaps of at most 3s. `firmware.*` messages don't count, so `sidebox-otg-update` sends `clock` every second, like the helper does. If the board restarts before that, for whatever reason, the previous firmware is back. If there's no proof 60s after boot (it hangs, or never connects), the board restarts by itself.
 
 Firmware on trial doesn't accept an update (`ESP_ERR_OTA_ROLLBACK_INVALID_STATE`), since that would overwrite the firmware to go back to.

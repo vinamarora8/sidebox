@@ -105,7 +105,7 @@ After that, you only need to flash over UART again:
 Once the board has been flashed, new builds go over the **USB OTG** port:
 
 ```bash
-uv run --project host sidebox-update
+uv run --project host sidebox-otg-update
 ```
 
 This sends the last build, so build first. It takes ~25 seconds: ~8 to send the firmware, a restart, and ~10 to check that it works. The command stops the background helper meanwhile, and starts it again at the end.

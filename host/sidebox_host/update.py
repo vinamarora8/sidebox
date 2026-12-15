@@ -1,6 +1,6 @@
 """Update the board's firmware over its OTG port (`firmware.*` in docs/protocol.md).
 
-Run with `uv run --project host sidebox-update`, after `idf.py -C firmware build`.
+Run with `uv run --project host sidebox-otg-update`, after `idf.py -C firmware build`.
 """
 
 import argparse

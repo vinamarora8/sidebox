@@ -12,7 +12,7 @@ dependencies = [
 
 [project.scripts]
 sidebox-host = "sidebox_host.app:main"
-sidebox-update = "sidebox_host.update:main"
+sidebox-otg-update = "sidebox_host.update:main"
 
 [dependency-groups]
 dev = ["ruff>=0.8"]

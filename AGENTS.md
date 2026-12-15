@@ -15,7 +15,7 @@ ui/               All UI. Plain LVGL, no platform code: builds for the board and
 firmware/main/    Board glue only: display + USB bring-up, protocol framing (link.c), firmware
                   updates (update.c)
 host/             Mac helper (uv project). Always running, as a login item (login-item.sh).
-                  Also `sidebox-update`, which updates the board's firmware (update.py)
+                  Also `sidebox-otg-update`, which updates the board's firmware (update.py)
   sidebox_host/providers/<feature>.py  One provider per feature: topics out, actions in
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches
 design/           The screen as a working web page. Source of truth for look, layout and motion
@@ -48,7 +48,7 @@ tools/check.sh    Lint, format, simulator tests, firmware build
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
 - Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI.
-- Put firmware on the board with `sidebox-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
+- Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG) against `design/index.html`. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
@@ -59,7 +59,7 @@ tools/check.sh    Lint, format, simulator tests, firmware build
 tools/check.sh                                      # before every commit
 . ~/esp/esp-idf/export.sh                           # once per shell, for idf.py
 idf.py -C firmware build
-uv run --project host sidebox-update                # put that build on the board, over OTG (~25s)
+uv run --project host sidebox-otg-update            # put that build on the board, over OTG (~25s)
 idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash   # over UART: partitions, bootloader, rescue
 host/login-item.sh restart | stop | start | status | logs   # the background helper
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
