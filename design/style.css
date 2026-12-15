@@ -29,7 +29,7 @@
   --track: rgba(255, 255, 255, 0.16);     /* the unfilled part of a bar */
   --rail: rgba(255, 255, 255, 0.13);      /* the unfilled part of the volume rail, mute button */
   --muted-fill: rgba(255, 255, 255, 0.3); /* volume fill while muted */
-  --on-white: #0b0c10;                    /* icons and text on a white button */
+  --on-white: #0b0c10;                    /* icons on a white button */
   --session: #e8956d;
   --weekly: #7aa7f0;
   --fable: #6cc9a4;
@@ -67,7 +67,6 @@
 .rail-zone { left: 0; top: 0; width: 114px; height: 606px; } /* the touch area: wider than the rail */
 .rail { position: absolute; left: 24px; top: 24px; width: 76px; height: 568px; }
 .rail-fill { position: absolute; left: 0; right: 0; bottom: 0; } /* height = level, set by app.js */
-.vol-readout { left: 114px; height: 64px; min-width: 96px; padding: 0 18px; } /* top follows the level */
 .mute { left: 24px; top: 620px; width: 76px; height: 76px; }
 
 /* Tiles. The padding is not 20px on every side because the 20px is measured to the ink:
@@ -121,8 +120,6 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
 .rail { display: block; border-radius: 38px; background: var(--rail); overflow: hidden; }
 .rail-fill { display: block; background-color: var(--text); }
 .screen.muted .rail-fill { background-color: var(--muted-fill); }
-.vol-readout { box-sizing: border-box; border-radius: 32px; background: #fff; color: var(--on-white); font-size: 40px; font-weight: 600; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 2; opacity: 0; transform: scale(0.6); transform-origin: left center; }
-.screen.dragging .vol-readout { opacity: 1; transform: scale(1); }
 .mute { border-radius: 50%; background-color: var(--rail); display: flex; align-items: center; justify-content: center; }
 .screen.muted .mute { background-color: #fff; color: var(--on-white); }
 /* The speaker shows the level: one wave above 0, two from 50 up, a cross when silent */
@@ -173,13 +170,12 @@ button { border: 0; margin: 0; padding: 0; background: none; color: inherit; fon
 .nudge-next { animation: nudge-next 300ms cubic-bezier(0.3, 1.5, 0.5, 1); }
 .nudge-prev { animation: nudge-prev 300ms cubic-bezier(0.3, 1.5, 0.5, 1); }
 
-/* Volume: the rail fattens while held, the fill follows the finger with no lag, and the
- * readout pops out beside it. Away from a drag (mute, a change from the Mac) the fill eases. */
+/* Volume: the rail fattens while held, and the fill follows the finger with no lag. Away
+ * from a drag (mute, a change from the Mac) the fill eases. */
 .rail { transition: left 260ms var(--spring-soft), width 260ms var(--spring-soft); }
 .screen.dragging .rail { left: 20px; width: 84px; }
 .rail-fill { transition: height 260ms var(--out), background-color 200ms; }
 .screen.dragging .rail-fill { transition: background-color 200ms; }
-.vol-readout { transition: opacity 140ms, transform 240ms var(--spring-soft); }
 .wave { transition: opacity 150ms; }
 
 /* Seek bar: glides between position updates (app.js ticks every 250ms) */
