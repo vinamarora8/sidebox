@@ -7,3 +7,4 @@ sim/build*/
 ui/fonts/
 ui/images/
 __pycache__/
+.pytest_cache/

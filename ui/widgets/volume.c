@@ -143,6 +143,7 @@ static void rail_event_cb(lv_event_t *e)
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
+    case LV_EVENT_INDEV_RESET: // the layout changed under the finger
         send_level();
         held = false;
         wait_for_mac();

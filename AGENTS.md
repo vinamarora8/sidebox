@@ -1,12 +1,13 @@
 # sidebox: notes for agents
 
-A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. Today it shows Spotify's now playing with touch controls. It's growing into a macropad plus small displays (volume slider, Claude plan usage, date/time, ...), all visible at once on one fixed dashboard. Features are designed as we go, so expect requests the current structure didn't anticipate.
+A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. Today it shows Spotify's now playing with touch controls. It's growing into a macropad plus small displays (volume slider, Claude plan usage, date/time, ...), all visible at once on one dashboard. Where each widget goes comes from a file on the Mac. Features are designed as we go, so expect requests the current structure didn't anticipate.
 
 ## Architecture
 
 ```
 ui/               All UI. Plain LVGL, no platform code: builds for the board and sim/.
-  ui.c              Shell: lays out widgets, routes messages, "waiting for the Mac" screen
+  ui.c              Shell: puts the widgets where the Mac says, routes messages, "waiting for the
+                    Mac" screen
   theme.c/.h        Shared colors, fonts, text styles, layout helpers
   backdrop.c/.h     The blurred album art behind the widgets. Not a widget: it's always there
   widget.h          The widget interface (create, on_message, on_blob, ui_send_action)
@@ -21,13 +22,16 @@ firmware/main/    Board glue only: display + USB bring-up, protocol framing (lin
 host/             Mac helper (uv project). Always running, as a login item (login-item.sh).
                   Also `sidebox-otg-update`, which updates the board's firmware (update.py)
   sidebox_host/providers/<feature>.py  One provider per feature: topics out, actions in
-sim/              Desktop simulator for ui/, with a fake helper and scripted touches
+  sidebox_host/default_layout.json     Where the widgets go, unless the user has a layout.json
+  tests/                               pytest
+sim/              Desktop simulator for ui/, with a fake helper and scripted touches. layouts/ has
+                  layouts for its tests
 design/           The screen as a working web page. Source of truth for look, layout and motion
 docs/protocol.md  Framing + every topic and action. The single source of truth.
-tools/check.sh    Lint, format, simulator tests, firmware build
+tools/check.sh    Lint, format, helper and simulator tests, firmware build
 ```
 
-**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its topics/actions in `docs/protocol.md`, registered in `widgets/widgets.h` + `layout` in `ui.c` and `providers/__init__.py`. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
+**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its topics/actions in `docs/protocol.md`, registered in `widgets/widgets.h` + `widgets` in `ui.c` and `providers/__init__.py`, with a place in `default_layout.json`. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
 
 ## Rules
 
@@ -39,7 +43,9 @@ tools/check.sh    Lint, format, simulator tests, firmware build
 - **`design/` is the source of truth for how the UI looks and moves.** A UI change starts there, in the same PR as the `ui/` change. Copy its numbers (board pixels, colors, durations) instead of eyeballing them. If the board can't do what it says, change the design with the user's OK; never let `ui/` and `design/` drift. See `design/README.md`.
 - `ui/` stays platform-free: no ESP-IDF, FreeRTOS or SDL includes. Anything platform-specific goes through `ui_platform_t`.
 - Widgets and providers don't know about each other; they only talk through topics and actions.
-- A widget doesn't know where it is either: only `layout` in `ui.c` has screen coordinates. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
+- A widget doesn't know where it is either: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
+- The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. All widgets exist from the start, and one that's not in the layout is only hidden.
+- The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.
@@ -52,7 +58,7 @@ tools/check.sh    Lint, format, simulator tests, firmware build
 ## Workflow
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
-- Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI.
+- Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI, also with the widget somewhere else (`--layout`).
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG) against `design/index.html`. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
@@ -71,6 +77,7 @@ uv run --project host sidebox-host                  # the helper in a terminal (
 sim/build/sidebox-sim --scene paused                # simulator window
 open design/index.html                              # the design, in a browser
 sim/build/sidebox-sim --tap 556,438 --screenshot out.png   # scripted touch + screenshot
+sim/build/sidebox-sim --layout sim/layouts/flipped.json    # with the widgets somewhere else
 ```
 
 ## Board quirks

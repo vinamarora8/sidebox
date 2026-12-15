@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run before every commit (and before opening a PR). Everything must pass.
 #
-#   tools/check.sh          lint + format, simulator scenes + touch tests, firmware build
+#   tools/check.sh          lint + format, helper tests, simulator scenes + touch tests, firmware build
 #   tools/check.sh --fix    apply ruff and clang-format fixes first
 #
 # Scene screenshots land in sim/build/screens/ for a visual check.
@@ -39,6 +39,9 @@ fi
 ruff check $PY_FILES
 ruff format --check $PY_FILES
 
+step "Python: tests"
+uv run --project host pytest --quiet host/tests
+
 step "C: clang-format"
 if ((FIX)); then
     clang-format -i $C_FILES
@@ -72,6 +75,8 @@ $SIM --tap 656,438 --touch 456,438,80,64 --screenshot sim/build/screens/prev.png
 echo "  prev (the new track is coming in from the left)"
 $SIM --scene ending --wait 364 --screenshot sim/build/screens/ending.png >/dev/null
 echo "  ending (the track ended on its own: like next, but no icon moves)"
+$SIM --layout sim/layouts/flipped.json --screenshot sim/build/screens/flipped.png >/dev/null
+echo "  flipped (every widget somewhere else: the default layout, turned by 180 degrees)"
 
 step "Simulator: touch tests"
 # The actions the UI sends during a simulator run, space separated
@@ -161,6 +166,72 @@ expect "no microphone: its button does nothing" 'macro.run id="awake" on=true' \
     --scene no_mic --tap 220,640 --tap 360,640
 expect "macros work with nothing playing" 'macro.run id="lock"' --scene idle --tap 640,640
 expect "drag from one macro to the next" "" --swipe 500,640,640,640
+
+# Layouts. What the widgets do may not depend on where they are
+DEFAULT="--layout host/sidebox_host/default_layout.json"
+FLIPPED="--layout sim/layouts/flipped.json"
+expect "flipped: playback buttons" "spotify.prev spotify.play_pause spotify.next" \
+    $FLIPPED --tap 316,368 --tap 416,368 --tap 516,368
+expect "flipped: tap and swipe on art" "spotify.play_pause spotify.next" \
+    $FLIPPED --tap 150,290 --swipe 260,290,40,290
+expect "flipped: volume" "volume.set level=87 volume.mute muted=true" \
+    $FLIPPED --drag 640,500,640,367,0 --tap 640,80
+expect "flipped: macros" \
+    'macro.run id="mic" on=true macro.run id="awake" on=true macro.run id="screenshot" macro.run id="lock"' \
+    $FLIPPED --tap 500,80 --tap 360,80 --tap 220,80 --tap 80,80
+expect "flipped and back" "spotify.play_pause" \
+    $FLIPPED --wait 100 $DEFAULT --tap 556,438
+
+# Only the player and the lock button, both somewhere else
+FEW="--layout sim/layouts/few.json"
+expect "few widgets: they work" 'spotify.play_pause macro.run id="lock"' \
+    $FEW --tap 486,228 --tap 360,570
+expect "few widgets: nothing where the others used to be" "" \
+    $FEW --tap 556,438 --tap 290,420 --tap 640,640
+expect "few widgets: no touches for the hidden ones" "" \
+    $FEW --drag 80,400,80,267,200 --tap 80,640 --tap 220,640 --tap 360,640 --tap 500,640
+expect "unknown widgets are skipped" 'macro.run id="lock"' \
+    --layout sim/layouts/unknown.json --tap 150,115 --tap 360,80 --tap 640,80
+expect "no layout yet: no controls" "" --scene no_layout --tap 556,438 --tap 220,640
+
+# The layout changes while a finger is down (it never lifts in between: UP_MS is 0)
+expect "held button moves away: no click" "spotify.play_pause" \
+    --touch 556,438,200,0 $FLIPPED --touch 556,438,200,240 --tap 416,368
+expect "held button becomes another widget: no touch for that one" "" \
+    --touch 640,640,200,0 $FLIPPED --drag 640,640,640,500,200
+expect "held button moves under the finger again: no click" "" \
+    --touch 556,438,200,0 $FLIPPED --drag 556,438,416,368,200
+expect "held art moves away: no tap and no skip" "" \
+    --touch 290,360,200,0 $FLIPPED --swipe 290,360,80,360
+expect "held rail moves away: the drag ends there" "volume.set level=87" \
+    --drag 80,400,80,267,0,200,0 $FLIPPED --drag 80,267,80,100,200
+expect "the same layout again changes nothing for the finger" "spotify.play_pause" \
+    --touch 556,438,200,0 $DEFAULT --touch 556,438,200,240
+
+# expect_same "<name>" "<sim args>" "<sim args>": two runs that end on the same screen
+expect_same() {
+    $SIM $2 --screenshot sim/build/screens/same-1.png >/dev/null
+    $SIM $3 --screenshot sim/build/screens/same-2.png >/dev/null
+    cmp -s sim/build/screens/same-1.png sim/build/screens/same-2.png ||
+        fail "$1: see sim/build/screens/same-1.png and same-2.png"
+    echo "  ok: $1"
+}
+EMPTY="--layout sim/layouts/empty.json"
+expect_same "no layout yet: still waiting for the Mac" "--scene no_layout" "--scene waiting"
+expect_same "data that came before the layout" \
+    "--scene no_layout $DEFAULT --wait 100" "--scene playing $DEFAULT --wait 100"
+# They come back 2.7s in: right before the Mac resends everything, so that can't be what helps
+expect_same "hidden widgets follow along: new track and minute" \
+    "--scene ending --time 2026-12-14T15:34:58 $EMPTY --wait 2000 $DEFAULT --wait 100" \
+    "--scene ending --time 2026-12-14T15:34:58 $DEFAULT --wait 2000 $DEFAULT --wait 100"
+expect_same "hidden widgets follow along: volume" \
+    "--scene volume_keys $EMPTY --wait 2000 $DEFAULT --wait 48" \
+    "--scene volume_keys $DEFAULT --wait 2000 $DEFAULT --wait 48"
+expect_same "held button moves away: not pressed anymore, with the finger still down" \
+    "--touch 556,438,200,0 $FLIPPED --touch 556,438,400,0" "--wait 200 $FLIPPED --wait 400"
+expect_same "a dropped drag doesn't leave the rail held" \
+    "--scene volume_keys --drag 80,400,80,267,0,200,0 $FLIPPED --wait 1000 $DEFAULT --wait 1000" \
+    "--scene volume_keys --drag 80,400,80,267,0,200,0 $DEFAULT --wait 1000 $DEFAULT --wait 1000"
 
 step "Firmware: build"
 if ! command -v idf.py >/dev/null; then

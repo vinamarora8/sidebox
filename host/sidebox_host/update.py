@@ -15,6 +15,7 @@ from pathlib import Path
 
 from sidebox_host.link import Link, LinkError
 from sidebox_host.providers.clock import Clock
+from sidebox_host.providers.layout import Layout
 
 REPO = Path(__file__).parents[2]
 LOGIN_ITEM = REPO / "host/login-item.sh"
@@ -70,15 +71,21 @@ def helper_stopped() -> Iterator[None]:
 
 
 class Board:
-    """The board during an update. Sends it the time every second, like the helper does: this
-    keeps the dashboard up, and shows new firmware that it can hear the Mac."""
+    """The board during an update. Sends it the layout, and the time every second, like the helper
+    does: this keeps the dashboard up, and shows new firmware that it can hear the Mac."""
 
     def __init__(self, port: str | None) -> None:
         self.link = Link(port)
+        self.layout = Layout()
         self.clock = Clock()
 
     def connect(self) -> bool:
-        return self.link.connected or self.link.connect()
+        if self.link.connected:
+            return True
+        if not self.link.connect():
+            return False
+        self.layout.on_connect(self.link)
+        return True
 
     def receive(self, seconds: float) -> Iterator[dict]:
         """Messages from the board, for up to this long."""
@@ -144,12 +151,13 @@ class Board:
 
 def update(image: bytes, port: str | None) -> None:
     board = Board(port)
-    if not board.connect():
-        raise UpdateError(
-            "Can't open the board's OTG port. Is it plugged in? Is a helper running in a terminal?"
-        )
     try:
         try:
+            if not board.connect():
+                raise UpdateError(
+                    "Can't open the board's OTG port. Is it plugged in? Is a helper running in a "
+                    "terminal?"
+                )
             before = board.status()
         except LinkError as e:
             raise UpdateError(

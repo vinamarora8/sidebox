@@ -5,10 +5,11 @@
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--backdrop backdrop.png]
 //                         [--screenshot out.png] [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]
 //                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]
-//                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...
+//                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] [--layout layout.json] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
-// no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic
+// no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic,
+// no_layout (the Mac sends everything but the layout)
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
 // uv run --project host tools/make-backdrops.py cover.png backdrop.png
@@ -20,6 +21,9 @@
 // --time is the time the clock starts from (always the same one by default, so screenshots are
 // too). --wait lets time pass, in order with the touches. Both start after SETTLE_MS: to catch
 // the clock 250ms into a new minute, start it at :59 and wait 550.
+// --layout rearranges the widgets like the real helper does when its layout file changes, also in
+// order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
+// first one, it's the helper's default layout. sim/layouts/ has a few.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 
 #include <math.h>
@@ -44,8 +48,9 @@
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
 #define SETTLE_MS 700 // for what moves when the UI first appears (the clock) to come to rest
 
-#define DEFAULT_TIME "2026-12-14T15:34:00"
-#define UTC_OFFSET   (-5 * 3600)
+#define DEFAULT_TIME   "2026-12-14T15:34:00"
+#define UTC_OFFSET     (-5 * 3600)
+#define DEFAULT_LAYOUT SIDEBOX_ROOT "/host/sidebox_host/default_layout.json"
 
 // The fake Spotify's tracks are the design's sample data (TRACKS and `state` in design/app.js),
 // so a screenshot can be held against design/index.html
@@ -104,6 +109,7 @@ typedef struct {
     bool volume_keys; // the Mac's volume keeps changing, like when its volume keys are held
     bool macros_on;   // the microphone is muted and the Mac is kept awake
     bool no_mic;      // the Mac has no microphone that can be muted
+    bool no_layout;
 } scene_t;
 
 static const scene_t scenes[] = {
@@ -119,6 +125,7 @@ static const scene_t scenes[] = {
     { "volume_keys", true, &tracks[0], .playing = true, .position_ms = 84000, .volume_keys = true },
     { "macros_on", true, &tracks[0], .playing = true, .position_ms = 84000, .macros_on = true },
     { "no_mic", true, &tracks[0], .playing = true, .position_ms = 84000, .no_mic = true },
+    { "no_layout", true, &tracks[0], .playing = true, .position_ms = 84000, .no_layout = true },
 };
 
 static bool simulated_time;
@@ -325,6 +332,20 @@ static void deliver(cJSON *msg)
 {
     ui_on_message(msg);
     cJSON_Delete(msg);
+}
+
+static void send_layout(const char *path)
+{
+    size_t len;
+    char *text = (char *)read_file(path, &len);
+    cJSON *msg = text ? cJSON_ParseWithLength(text, len) : NULL;
+    free(text);
+    if (!msg) {
+        fprintf(stderr, "can't read %s\n", path);
+        exit(1);
+    }
+    cJSON_AddStringToObject(msg, "topic", "layout");
+    deliver(msg);
 }
 
 static void send_clock(void)
@@ -556,6 +577,7 @@ static void build_specimen(void)
 typedef struct {
     int16_t x, y;
     bool pressed;
+    const char *layout; // rearrange the widgets at this point, NULL: don't
 } touch_sample_t;
 
 static touch_sample_t script[1024];
@@ -579,6 +601,14 @@ static void script_wait(int ms)
     script_add(0, 0, false, ms / SAMPLE_MS);
 }
 
+// The finger stays as it was
+static void script_layout(const char *path)
+{
+    const touch_sample_t last = script[script_len - 1]; // there is one: the script starts waiting
+    script_add(last.x, last.y, last.pressed, 1);
+    script[script_len - 1].layout = path;
+}
+
 static void script_tap(int x, int y)
 {
     script_touch(x, y, 80, 240);
@@ -598,11 +628,14 @@ static void script_swipe(int x1, int y1, int x2, int y2)
     script_drag(x1, y1, x2, y2, 200, 0, 240);
 }
 
+static const char *next_layout; // the script got to a `--layout`. The main loop sends it
+
 static void script_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     static touch_sample_t last;
     if (script_pos < script_len) {
         last = script[script_pos++];
+        next_layout = last.layout ? last.layout : next_layout;
     } else {
         last.pressed = false;
     }
@@ -619,7 +652,8 @@ static void usage(void)
             "usage: sidebox-sim [--scene NAME] [--art cover.png] [--backdrop backdrop.png]\n"
             "                   [--screenshot out.png] [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]\n"
             "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]\n"
-            "                   [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...\n"
+            "                   [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]]\n"
+            "                   [--layout layout.json] ...\n"
             "scenes:");
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         fprintf(stderr, " %s", scenes[i].name);
@@ -662,6 +696,8 @@ int main(int argc, char **argv)
                    sscanf(argv[++i], "%d,%d,%d,%d,%d,%d,%d", &x1, &y1, &x2, &y2, &ms, &hold_ms,
                           &up_ms) >= 5) {
             script_drag(x1, y1, x2, y2, ms, hold_ms, up_ms);
+        } else if (i + 1 < argc && strcmp(argv[i], "--layout") == 0) {
+            script_layout(argv[++i]);
         } else {
             usage();
         }
@@ -706,6 +742,9 @@ int main(int argc, char **argv)
     mic_muted = awake = scene->macros_on;
     no_mic = scene->no_mic;
     if (scene->helper_running) {
+        if (!scene->no_layout) {
+            send_layout(DEFAULT_LAYOUT);
+        }
         send_clock();
         send_claude_usage();
         send_spotify();
@@ -717,6 +756,10 @@ int main(int argc, char **argv)
     uint32_t next_key = now_ms() + SETTLE_MS + KEY_MS; // not before the first touch
     while (!screenshot || script_pos < script_len) {
         uint32_t idle = lv_timer_handler();
+        if (next_layout) {
+            send_layout(next_layout);
+            next_layout = NULL;
+        }
         if (scene->helper_running && now_ms() - last_beat >= 1000) {
             last_beat = now_ms();
             send_clock();

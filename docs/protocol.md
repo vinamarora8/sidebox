@@ -17,12 +17,53 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 
 - **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
 - **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
-- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). The exception is `firmware.*`, which is about the board itself: see [Firmware updates](#firmware-updates).
+- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
 - When the helper (re)connects it resends every topic's current value, so the board never has to ask.
 
 Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
 
 ## Topics (Mac → board)
+
+### `layout`
+
+Where the widgets go. It's the first thing the helper sends when it connects, and it's sent again whenever it changes. The board shows "Waiting for the Mac" until it has one, and forgets it when it restarts.
+
+```json
+{"topic": "layout", "widgets": [
+  {"type": "rail", "x": 24, "y": 24, "w": 112, "h": 532},
+  {"type": "clock", "x": 164, "y": 24, "w": 252, "h": 182},
+  {"type": "macro", "id": "mic", "x": 164, "y": 584, "w": 112, "h": 112}
+]}
+```
+
+- `type`: which widget (see below). Macro buttons also have an `id`, the same one as in `macro.run`.
+- `x`, `y`: its top left corner, in board pixels. The screen is 720x720.
+- `w`, `h`: its size, in board pixels.
+
+| `type` | `id` | `w` x `h` |
+|---|---|---|
+| `rail` (volume) | | 112x532 |
+| `mute` | | 112x112 |
+| `clock` | | 252x182 |
+| `claude` | | 252x182 |
+| `player` | | 532x322 |
+| `macro` | `mic`, `awake`, `screenshot` or `lock` | 112x112 |
+
+What the board does with it:
+
+- A widget that isn't in the list is hidden. It still follows its topics, so it's up to date when it comes back.
+- **Sizes:** every widget has only one size for now, the one in the table. If `w` and `h` say something else, the board logs a warning and shows the widget in its own size anyway, with its top left corner at (`x`, `y`). It may then cover a neighbor, or leave a gap.
+- A `type` or `id` that it doesn't know is skipped with a warning, since the Mac may be newer than the firmware. Unknown fields are ignored.
+- If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. A drag on the volume rail ends at the level it had. Getting the same layout again changes nothing.
+- It doesn't look for overlaps. That's up to the Mac.
+
+**Note:** LVGL's log is off in the firmware, so only the simulator prints these warnings.
+
+**The layout file:** the helper (`host/sidebox_host/providers/layout.py`) takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`. It checks the file 10 times a second, so the board follows right after a save.
+
+- Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
+- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, and the same one twice.
+- The helper doesn't know which widgets and sizes the board has, so it passes on everything else as it is.
 
 ### `clock`
 
@@ -140,6 +181,6 @@ The flash has two app slots. An update is written into the one that isn't runnin
 - The reply to the last chunk comes once the board has checked the whole image (it contains its own hash). The board then restarts into it ~300ms later.
 - After an error the board keeps running its current firmware, and the Mac starts over from offset 0.
 
-**Trial:** new firmware has to prove that it works, because broken firmware could also break updating. It does so when the UI has handled messages from the Mac for 10s in a row, with gaps of at most 3s. `firmware.*` messages don't count, so `sidebox-otg-update` sends `clock` every second, like the helper does. If the board restarts before that, for whatever reason, the previous firmware is back. If there's no proof 60s after boot (it hangs, or never connects), the board restarts by itself.
+**Trial:** new firmware has to prove that it works, because broken firmware could also break updating. It does so when the UI has handled messages from the Mac for 10s in a row, with gaps of at most 3s. `firmware.*` messages don't count, so `sidebox-otg-update` sends `layout`, and then `clock` every second, like the helper does. If the board restarts before that, for whatever reason, the previous firmware is back. If there's no proof 60s after boot (it hangs, or never connects), the board restarts by itself.
 
 Firmware on trial doesn't accept an update (`ESP_ERR_OTA_ROLLBACK_INVALID_STATE`), since that would overwrite the firmware to go back to.

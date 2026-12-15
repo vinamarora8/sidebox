@@ -79,6 +79,9 @@ lv_obj_t *theme_cont(lv_obj_t *parent);
 // what's under it.
 lv_obj_t *theme_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h);
 
+// Move a theme_box(), so that the area it was made for starts at (x, y)
+void theme_box_set_pos(lv_obj_t *box, int32_t x, int32_t y);
+
 // Full-size flex column; children are stacked along `main_place` and centered horizontally
 lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place);
 
