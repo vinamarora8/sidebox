@@ -100,9 +100,9 @@ static void build_waiting_screen(lv_obj_t *scr)
     if (platform->logo) {
         lv_image_set_src(lv_image_create(waiting), platform->logo);
     }
-    lv_obj_t *msg = theme_label(waiting, &theme_text_heading, "Waiting for the Mac...");
+    lv_obj_t *msg = theme_label(waiting, &theme_text_24_dim, "Waiting for the Mac...");
     lv_obj_set_style_margin_top(msg, 32, 0);
-    lv_obj_t *hint = theme_label(waiting, &theme_text_hint, "Start the sidebox helper");
+    lv_obj_t *hint = theme_label(waiting, &theme_text_20_dim, "Start the sidebox helper");
     lv_obj_set_style_margin_top(hint, 12, 0);
 }
 

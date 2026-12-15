@@ -6,12 +6,6 @@ lv_style_t theme_text_24_dim;
 lv_style_t theme_text_40;
 lv_style_t theme_text_clock;
 
-lv_style_t theme_text_title;
-lv_style_t theme_text_heading;
-lv_style_t theme_text_subtitle;
-lv_style_t theme_text_caption;
-lv_style_t theme_text_hint;
-
 static lv_style_t st_bare, st_tile;
 // A style holds one transition, and scale and colors move differently: two styles per state
 static lv_style_t st_btn, st_btn_colors, st_btn_pressed, st_btn_pressed_colors;
@@ -51,11 +45,12 @@ static int32_t path_ease(const lv_anim_t *a)
 
 /* --- Styles ------------------------------------------------------------------------------ */
 
-static void text_style(lv_style_t *st, const lv_font_t *font, uint32_t color)
+static void text_style(lv_style_t *st, const lv_font_t *font, lv_opa_t opa)
 {
     lv_style_init(st);
     lv_style_set_text_font(st, font);
-    lv_style_set_text_color(st, lv_color_hex(color));
+    lv_style_set_text_color(st, lv_color_hex(THEME_TEXT));
+    lv_style_set_text_opa(st, opa);
 }
 
 // LVGL animates a state change with the transitions of the state it goes *to*, so the pressed
@@ -95,20 +90,12 @@ static void button_styles_init(void)
 
 void theme_init(void)
 {
-    text_style(&theme_text_20, THEME_FONT_20, THEME_TEXT);
-    text_style(&theme_text_20_dim, THEME_FONT_20, THEME_TEXT);
-    lv_style_set_text_opa(&theme_text_20_dim, THEME_OPA_TEXT_DIM);
-    text_style(&theme_text_24_dim, THEME_FONT_24, THEME_TEXT);
-    lv_style_set_text_opa(&theme_text_24_dim, THEME_OPA_TEXT_DIM);
-    text_style(&theme_text_40, THEME_FONT_40, THEME_TEXT);
+    text_style(&theme_text_20, THEME_FONT_20, LV_OPA_COVER);
+    text_style(&theme_text_20_dim, THEME_FONT_20, THEME_OPA_TEXT_DIM);
+    text_style(&theme_text_24_dim, THEME_FONT_24, THEME_OPA_TEXT_DIM);
+    text_style(&theme_text_40, THEME_FONT_40, LV_OPA_COVER);
     lv_style_set_text_letter_space(&theme_text_40, -1); // -0.02em = -0.8px, but LVGL takes whole px
-    text_style(&theme_text_clock, THEME_FONT_CLOCK, THEME_TEXT);
-
-    text_style(&theme_text_title, THEME_FONT_L, THEME_TEXT);
-    text_style(&theme_text_heading, THEME_FONT_M, THEME_TEXT);
-    text_style(&theme_text_subtitle, THEME_FONT_M, THEME_TEXT_2);
-    text_style(&theme_text_caption, THEME_FONT_S, THEME_TEXT_3);
-    text_style(&theme_text_hint, THEME_FONT_S, THEME_TEXT_4);
+    text_style(&theme_text_clock, THEME_FONT_CLOCK, LV_OPA_COVER);
 
     lv_style_init(&st_bare);
     lv_style_set_bg_opa(&st_bare, LV_OPA_TRANSP);

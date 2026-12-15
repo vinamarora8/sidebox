@@ -201,9 +201,9 @@ static void track_line_style(lv_style_t *st, int32_t margin, bool one_line, cons
 
 static void styles_init(void)
 {
-    track_line_style(&st_title, 20, false, THEME_FONT_L);
-    track_line_style(&st_artist, 4, true, THEME_FONT_M);
-    track_line_style(&st_album, 2, true, THEME_FONT_S);
+    track_line_style(&st_title, 20, false, THEME_FONT_40);
+    track_line_style(&st_artist, 4, true, THEME_FONT_24);
+    track_line_style(&st_album, 2, true, THEME_FONT_20);
 
     lv_style_init(&st_time);
     lv_style_set_width(&st_time, 64); // fixed, so the bar doesn't change length as time ticks
@@ -330,17 +330,17 @@ static void build_art_card(lv_obj_t *parent)
 
 static void build_track_info(lv_obj_t *parent)
 {
-    lv_obj_t *title = theme_label(parent, &theme_text_title, "");
+    lv_obj_t *title = theme_label(parent, &theme_text_40, "");
     lv_obj_add_style(title, &st_title, 0);
     lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
     lv_label_bind_text(title, s_title, NULL);
 
-    lv_obj_t *artist = theme_label(parent, &theme_text_subtitle, "");
+    lv_obj_t *artist = theme_label(parent, &theme_text_24_dim, "");
     lv_obj_add_style(artist, &st_artist, 0);
     lv_label_set_long_mode(artist, LV_LABEL_LONG_MODE_DOTS);
     lv_label_bind_text(artist, s_artist, NULL);
 
-    lv_obj_t *album = theme_label(parent, &theme_text_caption, "");
+    lv_obj_t *album = theme_label(parent, &theme_text_20_dim, "");
     lv_obj_add_style(album, &st_album, 0);
     lv_label_set_long_mode(album, LV_LABEL_LONG_MODE_DOTS);
     lv_label_bind_text(album, s_album, NULL);
@@ -356,7 +356,7 @@ static void build_progress(lv_obj_t *parent)
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 14, 0);
 
-    lv_obj_t *pos = theme_label(row, &theme_text_caption, "");
+    lv_obj_t *pos = theme_label(row, &theme_text_20_dim, "");
     lv_obj_add_style(pos, &st_time, 0);
     lv_obj_set_style_text_align(pos, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_bind_text(pos, s_pos_text, NULL);
@@ -369,7 +369,7 @@ static void build_progress(lv_obj_t *parent)
     lv_bar_set_range(bar, 0, 1000);
     lv_bar_bind_value(bar, s_progress);
 
-    lv_obj_t *dur = theme_label(row, &theme_text_caption, "");
+    lv_obj_t *dur = theme_label(row, &theme_text_20_dim, "");
     lv_obj_add_style(dur, &st_time, 0);
     lv_label_bind_text(dur, s_dur_text, NULL);
 }
@@ -401,7 +401,7 @@ static void create(lv_obj_t *root)
     lv_obj_t *empty = theme_column(root, LV_FLEX_ALIGN_CENTER);
     lv_obj_bind_bool(empty, s_active, lv_obj_set_hidden);
     theme_label(empty, &st_placeholder, LV_SYMBOL_AUDIO);
-    lv_obj_t *msg = theme_label(empty, &theme_text_heading, "Nothing playing in Spotify");
+    lv_obj_t *msg = theme_label(empty, &theme_text_24_dim, "Nothing playing in Spotify");
     lv_obj_set_style_margin_top(msg, 24, 0);
 
     lv_obj_t *player = theme_column(root, LV_FLEX_ALIGN_START);
