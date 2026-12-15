@@ -38,7 +38,7 @@ Each feature has two halves:
 | `sim/` | Desktop simulator for `ui/` |
 | `docs/` | Protocol spec |
 | `tools/check.sh` | Lint, format, simulator tests, firmware build |
-| `tools/make-fonts.py` | Converts the design's fonts for LVGL (run by the builds) |
+| `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 
 ## Hardware
@@ -131,7 +131,7 @@ sim/build/sidebox-sim --drag 62,400,62,258,1000 --screenshot out.png
 
 The first configure downloads LVGL (~1 minute); rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.
 
-**Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (LVGL's built-in fonts, color format, refresh period). A new built-in font goes in both; the simulator fails to compile if you forget.
+**Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (LVGL's color format and refresh period), so a change to one of those goes in both.
 
 ## Development
 
