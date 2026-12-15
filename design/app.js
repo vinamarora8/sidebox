@@ -24,12 +24,6 @@ const TICK_MS = 250;         // how often the clock and seek bar are refreshed
 const RESTART_AFTER_MS = 3000; // "previous" restarts the track once it is this far in
 const SWIPE_PX = 30;         // a sideways drag on the art longer than this is a skip, not a tap
 const SLOP_PX = 20;          // a finger this far outside a button still counts as on it
-const VOLUME_TRAVEL_PX = 462; // a drag this long is 0-100: the height of the open slider (style.css)
-const VOLUME_DRAG_PX = 8;    // a finger that moved this far up or down on the volume button is dragging
-const VOLUME_HOLD_MS = 350;  // holding still this long opens the slider
-const VOLUME_DONE_MS = 700;  // press and drag in one go: the slider closes this long after release
-const VOLUME_IDLE_MS = 2500; // otherwise it closes once it's left alone for this long
-const ICON_COVERED = 12;     // from this level on, the slider's fill is behind the speaker icon
 
 const state = { playing: true, track: 0, positionMs: 84000, volume: 62, muted: false, dragging: false };
 
@@ -99,9 +93,7 @@ function renderVolume() {
   screen.classList.toggle('dragging', state.dragging);
   screen.classList.toggle('silent', heard === 0);
   screen.classList.toggle('loud', heard >= 50);
-  screen.classList.toggle('icon-covered', state.volume >= ICON_COVERED);
-  $('volume').style.setProperty('--level', state.volume);
-  $('volume-fill').style.height = `${state.volume}%`;
+  $('rail-fill').style.height = `${state.volume}%`;
 }
 
 function renderUsage() {
@@ -213,53 +205,24 @@ function watchArt() {
   art.addEventListener('pointercancel', () => { startX = null; });
 }
 
-/* --- Volume and mute ------------------------------------------------------------------------- */
+/* --- Volume --------------------------------------------------------------------------------- */
 
-// One button does both. A tap mutes. A drag up or down, or holding still, stretches the button into
-// a slider; tapping the open slider mutes too.
-//
-// The drag is relative: the level moves by how far the finger moved, wherever it landed. A stray
-// touch therefore never jumps the volume, and the length of the slider is 0-100.
-function watchVolume() {
-  const button = $('volume');
-  let box = null;    // set while the finger is down
-  let startY = null;
-  let lastY = null;  // set once it is a drag
-  let opensOnHold = null;
-  let closes = null;
-  let wasOpen = false; // when the finger landed
-
-  const isOpen = () => screen.classList.contains('volume-open');
-  const open = () => screen.classList.add('volume-open');
-  const close = () => {
-    clearTimeout(closes);
-    screen.classList.remove('volume-open');
-  };
-
-  button.addEventListener('pointerdown', (event) => {
-    clearTimeout(closes);
-    wasOpen = isOpen();
-    box = button.getBoundingClientRect();
-    startY = event.clientY;
-    button.setPointerCapture(event.pointerId);
-    button.classList.add('pressed');
-    opensOnHold = setTimeout(open, VOLUME_HOLD_MS);
+// The drag is relative: the level moves by how far the finger moved, wherever on the rail it
+// landed. A stray touch therefore never jumps the volume, and a full sweep of the rail is 0-100.
+function watchRail() {
+  const zone = $('rail-zone');
+  let lastY = null;
+  zone.addEventListener('pointerdown', (event) => {
+    lastY = event.clientY;
+    zone.setPointerCapture(event.pointerId);
+    state.dragging = true;
+    renderVolume();
   });
-
-  button.addEventListener('pointermove', (event) => {
-    if (box === null) return;
-    if (lastY === null) {
-      if (Math.abs(event.clientY - startY) < VOLUME_DRAG_PX) return;
-      clearTimeout(opensOnHold);
-      lastY = event.clientY; // the level moves from here on, so it doesn't start with a jump
-      state.dragging = true;
-      open();
-      renderVolume();
-      return;
-    }
-    const travel = VOLUME_TRAVEL_PX * screen.getBoundingClientRect().width / 720; // on-page size
+  zone.addEventListener('pointermove', (event) => {
+    if (lastY === null || event.clientY === lastY) return;
+    const railHeight = $('rail').getBoundingClientRect().height; // on-page size, so scaling is fine
     const before = Math.round(state.volume);
-    state.volume = clamp(state.volume + ((lastY - event.clientY) / travel) * 100, 0, 100);
+    state.volume = clamp(state.volume + ((lastY - event.clientY) / railHeight) * 100, 0, 100);
     lastY = event.clientY;
     if (Math.round(state.volume) !== before) {
       state.muted = false; // moving the level unmutes, like the Mac's volume keys
@@ -267,28 +230,13 @@ function watchVolume() {
     }
     renderVolume();
   });
-
-  const release = (event) => {
-    if (box === null) return;
-    const openedByHold = isOpen() && !wasOpen;
-    const tapped = event.type === 'pointerup' && !state.dragging && !openedByHold && fingerOn(box, event);
-    if (tapped) toggleMute();
-    if (isOpen()) closes = setTimeout(close, state.dragging && !wasOpen ? VOLUME_DONE_MS : VOLUME_IDLE_MS);
-    clearTimeout(opensOnHold);
-    button.classList.remove('pressed');
-    box = lastY = null;
+  const release = () => {
+    lastY = null;
     state.dragging = false;
     renderVolume();
   };
-  button.addEventListener('pointerup', release);
-  button.addEventListener('pointercancel', release);
-
-  // While the slider is open, a touch anywhere else closes it and does nothing more
-  screen.addEventListener('pointerdown', (event) => {
-    if (!isOpen() || button.contains(event.target)) return;
-    close();
-    event.stopPropagation();
-  }, true);
+  zone.addEventListener('pointerup', release);
+  zone.addEventListener('pointercancel', release);
 }
 
 function toggleMute() {
@@ -326,9 +274,10 @@ function fit() {
 onTap($('play'), togglePlay);
 onTap($('next'), () => changeTrack(+1));
 onTap($('prev'), () => changeTrack(-1));
+onTap($('mute'), toggleMute);
 for (const button of $('macros').children) onTap(button, () => runMacro(button));
 watchArt();
-watchVolume();
+watchRail();
 addEventListener('resize', fit);
 
 fit();
