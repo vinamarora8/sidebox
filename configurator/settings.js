@@ -8,10 +8,10 @@ const settings = document.getElementById('settings');
 // a switch keeps the focus after it was pressed.
 let madeFor = null;
 
-// Without a widget, it says how to get here
-function renderSettings(widget, canChange) {
+// Without a widget, it says how to get here. onChange(name, value) is for when the user changes one.
+function renderSettings(widget, canChange, onChange) {
   const key = widget ? keyOf(widget) : '';
-  if (key !== madeFor) settings.replaceChildren(...(widget ? makeSettings(widget) : [makeHint('Click a widget to see its settings.')]));
+  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange));
   madeFor = key;
   for (const input of settings.querySelectorAll('input')) {
     input.checked = isOn(widget, input.name);
@@ -19,7 +19,12 @@ function renderSettings(widget, canChange) {
   }
 }
 
-function makeSettings(widget) {
+function focusSettings() {
+  settings.querySelector('input')?.focus();
+}
+
+function makeSettings(widget, onChange) {
+  if (!widget) return [makeHint('Click a widget to see its settings.')];
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
   const offered = isKnown(widget) && KNOWN[widget.type].settings;
@@ -27,11 +32,11 @@ function makeSettings(widget) {
   const group = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.textContent = offered.title;
-  group.append(legend, ...offered.switches.map(makeSwitch));
+  group.append(legend, ...offered.switches.map((each) => makeSwitch(each, onChange)));
   return [title, group];
 }
 
-function makeSwitch({ name, label, color }) {
+function makeSwitch({ name, label, color }, onChange) {
   const row = document.createElement('label');
   const dot = document.createElement('span');
   dot.className = 'widget dot'; // the design's colors only exist in a widget
@@ -41,6 +46,7 @@ function makeSwitch({ name, label, color }) {
   input.setAttribute('role', 'switch');
   input.name = name;
   input.tabIndex = 0; // without it, WebKit skips it when tabbing
+  input.addEventListener('change', () => onChange(name, input.checked));
   row.append(dot, label, input);
   return row;
 }

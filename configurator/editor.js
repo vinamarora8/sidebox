@@ -97,7 +97,7 @@ function clickAway(event) {
 // To the settings and back, with the keyboard
 function enterSettings(key) {
   select(key);
-  settings.querySelector('input')?.focus();
+  focusSettings();
 }
 
 function leaveSettings() {
@@ -375,7 +375,8 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
-  renderSettings(store.layout?.widgets.find((widget) => keyOf(widget) === selected), store.canChange);
+  const clicked = store.layout?.widgets.find((widget) => keyOf(widget) === selected);
+  renderSettings(clicked, store.canChange, changeSetting);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -386,7 +387,6 @@ $('main').addEventListener('pointerup', drop);
 $('main').addEventListener('pointercancel', cancelled);
 $('main').addEventListener('lostpointercapture', cancelled);
 addEventListener('keydown', onKey);
-settings.addEventListener('change', ({ target }) => changeSetting(target.name, target.checked));
 
 $('rotate-left').addEventListener('click', () => rotate(-90));
 $('rotate-right').addEventListener('click', () => rotate(90));
