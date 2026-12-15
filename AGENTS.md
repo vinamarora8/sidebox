@@ -21,7 +21,9 @@ firmware/main/    Board glue only: display (display.c) and USB bring-up, protoco
                   firmware updates (update.c)
 host/             Mac helper (uv project). Always running, as a login item (login-item.sh).
                   Also `sidebox-otg-update`, which updates the board's firmware (update.py)
-  sidebox_host/providers/<feature>.py  One provider per feature: topics out, actions in
+  sidebox_host/app.py                  The main loop: the connection, the layout, and the providers
+  sidebox_host/layout.py               The layout. The only thing in the helper that reads its file
+  sidebox_host/providers/<feature>.py  One provider per feature: settings in, topics out, actions in
   sidebox_host/layout_file.py          Where the layout file is, and what may be in it. The Mac app runs
                                        this too, with macOS's Python 3.9: no packages, nothing newer
   sidebox_host/connected.py            A lock that tells the Mac app whether the board is connected
@@ -55,6 +57,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - `ui/` stays platform-free: no ESP-IDF, FreeRTOS or SDL includes. Anything platform-specific goes through `ui_platform_t`.
 - Widgets and providers don't know about each other; they only talk through topics and actions.
 - A widget doesn't know where it is either: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
+- **Settings are applied on the Mac.** They are in a widget's `settings` in the layout file. The helper gives them to the provider that asks for them (`widgets` and `on_settings()` in `providers/base.py`), and that sends the board what to show. The board never gets the settings, and a provider never reads the layout file.
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. All widgets exist from the start, and one that's not in the layout is only hidden.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.

@@ -17,7 +17,7 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 
 - **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
 - **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
-- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
+- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it on the board and the main loop (`app.py`) on the Mac, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
 - When the helper (re)connects it resends every topic's current value, so the board never has to ask.
 
 Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
@@ -65,12 +65,19 @@ What the board does with it:
 
 **Note:** LVGL's log is off in the firmware, so only the simulator prints these warnings.
 
-**The layout file:** the helper takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`. The Mac app in `configurator/` saves to it too. `host/sidebox_host/layout_file.py` has the rules for it. The helper checks the file 10 times a second, so the board follows right after a save.
+**The layout file:** the helper takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`, plus the widgets' settings. The Mac app in `configurator/` saves to it too. `host/sidebox_host/layout_file.py` has the rules for it. The helper checks the file 10 times a second, so the board follows right after a save.
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
 - A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), the same one twice (`type` and `id`), and more than fits in a message (4 KiB).
-- The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is. Other fields can only be text, whole numbers, booleans or `null`.
-- An entry can also have settings for its widget. The helper acts on them, and the board ignores them:
+- The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
+
+**Settings:** a widget can also have `settings`, an object with anything in it:
+
+```json
+{"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": false}}
+```
+
+They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `providers/base.py`), and the provider then sends the board what to show.
 
 | `type` | Setting | |
 |---|---|---|
@@ -172,7 +179,7 @@ What's in the GitHub inbox, for the badges. Sent on every change. The helper ask
 
 - `unread`: how many are unread.
 - `read`: how many are read, but not done.
-- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the layout file. The board shows no badge then, like for 0.
+- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the [settings](#layout). The board shows no badge then, like for 0.
 
 ## Actions (board → Mac)
 

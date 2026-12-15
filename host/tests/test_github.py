@@ -1,10 +1,6 @@
-import json
-from pathlib import Path
-
 import pytest
 from sidebox_host.providers import github
 from sidebox_host.providers.github import (
-    SETTINGS_POLL_S,
     GitHub,
     Notifications,
     fetch_notifications,
@@ -58,72 +54,34 @@ class Board:
         self.sent.append((unread, read))
 
 
-class Helper:
-    """Runs the provider like the helper's main loop does, with a layout file of its own."""
-
-    def __init__(self, file: Path) -> None:
-        self.file = file
-        self.github = GitHub(file)
-        self.github.notifications = Notifications(2, 6)
-        self.board = Board()
-        self.now = 0.0
-
-    def save(self, **settings) -> None:
-        place = {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112}
-        self.file.write_text(json.dumps({"widgets": [place | settings]}))
-
-    def connect(self) -> list[tuple]:
-        self.board.sent.clear()
-        self.github.on_connect(self.board)
-        return self.board.sent
-
-    def poll(self) -> list[tuple]:
-        """What is sent at the next poll."""
-        self.board.sent.clear()
-        self.now += SETTINGS_POLL_S
-        self.github.tick(self.board, self.now)
-        return self.board.sent
-
-
-@pytest.fixture
-def helper(tmp_path: Path) -> Helper:
-    return Helper(tmp_path / "layout.json")
-
-
-def test_both_badges_without_settings(helper: Helper):
-    assert helper.connect() == [(2, 6)]
-    helper.save()
-    assert helper.poll() == []
-
-
 @pytest.mark.parametrize(
-    ("settings", "expected"),
+    ("widgets", "expected"),
     [
-        ({"show_unread": True, "show_read": True}, (2, 6)),
-        ({"show_read": False}, (2, None)),
-        ({"show_unread": False}, (None, 6)),
-        ({"show_unread": False, "show_read": False}, (None, None)),
+        ([], (2, 6)),  # not in the layout
+        ([{}], (2, 6)),
+        ([{"settings": {"show_unread": True, "show_read": True}}], (2, 6)),
+        ([{"settings": {"show_read": False}}], (2, None)),
+        ([{"settings": {"show_unread": False}}], (None, 6)),
+        ([{"settings": {"show_unread": False, "show_read": False}}], (None, None)),
     ],
 )
-def test_badges_that_are_turned_off(helper: Helper, settings, expected):
-    helper.save(**settings)
-    assert helper.connect() == [expected]
-    assert helper.poll() == []
+def test_badges_that_are_turned_off(widgets, expected):
+    provider, board = GitHub(), Board()
+    provider.notifications = Notifications(2, 6)
+    provider.on_settings(widgets)
+    provider.on_connect(board)
+    provider.tick(board, 0)
+    assert board.sent == [expected]
 
 
-def test_turning_a_badge_off_and_on(helper: Helper):
-    helper.connect()
-    helper.save(show_read=False)
-    assert helper.poll() == [(2, None)]
-    helper.github.notifications = Notifications(2, 7)  # nobody can see that
-    assert helper.poll() == []
-    helper.save(show_read=True)
-    assert helper.poll() == [(2, 7)]
-
-
-def test_mistake_in_the_layout_file_keeps_the_settings(helper: Helper):
-    helper.save(show_read=False)
-    assert helper.connect() == [(2, None)]
-    helper.file.write_text("{")
-    assert helper.poll() == []
-    assert helper.connect() == [(2, None)]
+def test_turning_a_badge_off_and_on():
+    provider, board = GitHub(), Board()
+    provider.notifications = Notifications(2, 6)
+    provider.on_connect(board)
+    provider.on_settings([{"settings": {"show_read": False}}])
+    provider.tick(board, 0)
+    provider.notifications = Notifications(2, 7)  # nobody can see that
+    provider.tick(board, 1)
+    provider.on_settings([{"settings": {"show_read": True}}])
+    provider.tick(board, 2)
+    assert board.sent == [(2, 6), (2, None), (2, 7)]

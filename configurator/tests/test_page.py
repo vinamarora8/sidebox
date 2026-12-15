@@ -378,7 +378,10 @@ def test_buttons_from_the_keyboard(open_editor):
 def with_settings(**settings) -> dict:
     """The default layout, with settings for the GitHub button."""
     return DEFAULT_LAYOUT | {
-        "widgets": [w | settings if w["type"] == "github" else w for w in DEFAULT_LAYOUT["widgets"]]
+        "widgets": [
+            w | {"settings": settings} if w["type"] == "github" else w
+            for w in DEFAULT_LAYOUT["widgets"]
+        ]
     }
 
 
@@ -552,7 +555,7 @@ BY_HAND = {
         {"type": "weather", "x": 300, "y": 11, "w": 300, "h": 100, "city": "<b>Delft</b>"},
         {"type": "macro", "id": "coffee", "x": 31, "y": 333, "w": 112, "h": 112, "cups": None},
         {"type": "constructor", "x": 600, "y": 600, "w": 50, "h": 50},
-        {"type": "github", "x": 401, "y": 402, "w": 112, "h": 112, "icon": "key"},
+        {"type": "github", "x": 401, "y": 402, "w": 112, "h": 112, "settings": {"new": [1]}},
     ],
 }
 
@@ -591,9 +594,8 @@ def test_reset_keeps_fields_it_doesnt_know(open_editor):
     editor.page.locator("#reset").click()
     file = editor.file
     assert file["comment"] == "mine"
-    assert [w for w in file["widgets"] if w["type"] == "github"] == [
-        next(w for w in DEFAULT_LAYOUT["widgets"] if w["type"] == "github") | {"icon": "key"}
-    ]
+    github = next(w for w in with_settings(new=[1])["widgets"] if w["type"] == "github")
+    assert github in file["widgets"]
 
 
 # --- Saving that fails --------------------------------------------------------------------------

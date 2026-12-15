@@ -11,8 +11,8 @@ const SETTLE_MS = 70;    // the others move once the pointer slows down, so that
 const UPDATING_MS = 450; // how long "Updating…" stays at least, so that it can be read
 
 // The widgets that the design has: what to call them, and how round their corners are. A widget with
-// `settings` also has what it shows with those (`stateOf`). Each setting is a field in the layout
-// that is on unless it's false. They are listed in docs/protocol.md.
+// `settings` also has what it shows with those (`stateOf`). Each one is a field of the widget's
+// `settings` in the layout, and on unless it's false. They are listed in docs/protocol.md.
 const KNOWN = {
   rail: { name: 'Volume rail', corner: 56 },
   mute: { name: 'Mute', corner: 56 },
@@ -38,7 +38,7 @@ const KNOWN = {
   },
 };
 const UNKNOWN_CORNER = 28;
-const isOn = (widget, field) => widget[field] !== false;
+const isOn = (widget, field) => widget.settings?.[field] !== false;
 
 const $ = (id) => document.getElementById(id);
 const board = $('board');
@@ -181,8 +181,9 @@ function rotate(degrees) {
 }
 
 function changeSetting(field, value) {
-  const widgets = layout.widgets.map((widget) => (
-    keyOf(widget) === selected ? { ...widget, [field]: value } : widget));
+  const widgets = layout.widgets.map((widget) => (keyOf(widget) === selected
+    ? { ...widget, settings: { ...widget.settings, [field]: value } }
+    : widget));
   change({ ...layout, widgets });
 }
 
