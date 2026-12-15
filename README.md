@@ -1,10 +1,22 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
+
+<img src="assets/icon.svg" width="96" height="96" alt="">
 
 # sidebox
 
-A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays (volume, Claude usage, time, ...).
+A desk companion for the Mac.
 
-Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom four macro buttons: mute the microphone, keep the Mac awake, screenshot and lock.
+[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Design](design/README.md) · [Protocol](docs/protocol.md)
+
+<img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player and macro buttons">
+
+<sub>The current design, with sample data. Open [`design/index.html`](design/index.html) in a browser to try it.</sub>
+
+</div>
+
+Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
+
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom four macro buttons: mute the microphone, keep the Mac awake, screenshot and lock.
 
 ## Quick start
 
@@ -197,4 +209,4 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 
 ## Changing the logo
 
-The "waiting" screen shows `assets/logo_240.png`. Replace it with any PNG and rebuild: it is embedded in the firmware as-is and decoded into PSRAM at boot (see `firmware/main/png_image.c`).
+The logo is `assets/icon.svg`. The "waiting" screen shows `assets/logo_240.png`, which is the same logo rendered at 240px and dithered, since the screen's 16-bit color shows rings in the glow otherwise. Replace it with any PNG and rebuild: it is embedded in the firmware as-is and decoded into PSRAM at boot (see `firmware/main/png_image.c`).
