@@ -35,7 +35,7 @@ There is no build step and no server. The page runs on sample data: three made-u
 
 - Text is San Francisco, the Mac's system font. Apple licenses it for Apple platforms only, so a converted copy can't be committed: it is converted from the local Mac at build time and stays out of git.
 - What the browser does with San Francisco on its own is baked into the fonts: the optical size and tracking of each size, digits of equal width, and the raised colon in times (20px only).
-- The title's `letter-spacing` is not baked in: it is part of its text style in `ui/theme.c`, rounded to whole pixels.
+- The title's `letter-spacing` is not baked in: it is part of its text style in `ui/theme.c`. LVGL only takes whole pixels.
 - `sim/build/sidebox-sim --scene fonts` shows all four, to compare with a browser. Text in the browser looks a little heavier, because macOS thickens it when it draws it.
 
 **Touch.** `app.js` is the reference for behavior. A few things are easy to miss:
