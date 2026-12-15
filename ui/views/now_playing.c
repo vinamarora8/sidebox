@@ -4,7 +4,8 @@
 // See docs/protocol.md.
 //
 // Model: LVGL subjects (observable values) for everything on screen. Messages only update the
-// model; widgets are bound to it and follow along.
+// model; widgets are bound to it and follow along. The exception is a new track: the message that
+// brings it also starts its animations (see "Motion").
 
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +22,64 @@
 // After a play/pause tap, keep showing our guess for this long: a spotify.state already on its
 // way from before the tap would otherwise flip the icon back for a moment.
 #define GUESS_MS 1000
+// A track change this soon after a skip on the board is that skip, so it slides in from that side.
+// Spotify can take a moment to start the new track.
+#define SKIP_MS 2000
+
+/* --- Motion ------------------------------------------------------------------------------ */
+
+// Numbers from "Motion" in design/style.css. What changes with play/pause is animated by the
+// styles further down instead.
+#define SLIDE_PX 44
+#define NUDGE_PX 9
+
+static lv_obj_t *art_image;
+static lv_obj_t *track_text; // title and artist
+static lv_obj_t *prev_icon, *next_icon;
+
+static void slide_cb(void *obj, int32_t x)
+{
+    lv_obj_set_style_translate_x(obj, x, 0);
+    lv_obj_set_style_opa(obj, LV_OPA_COVER - LV_ABS(x) * LV_OPA_COVER / SLIDE_PX, 0);
+}
+
+// A new track comes in from the right (`direction` +1, next) or the left (-1, previous)
+static void slide_track_in(int32_t direction)
+{
+    theme_animate(track_text, slide_cb, direction * SLIDE_PX, 0, 300, theme_path_out);
+}
+
+static void fade_cb(void *image, int32_t opa)
+{
+    lv_obj_set_style_image_opa(image, (lv_opa_t)opa, 0);
+}
+
+static void fade_art_in(void)
+{
+    theme_animate(art_image, fade_cb, LV_OPA_TRANSP, LV_OPA_COVER, 180, theme_path_ease);
+}
+
+static void nudge_cb(void *icon, int32_t x)
+{
+    lv_obj_set_style_translate_x(icon, x, 0);
+}
+
+// The icon jumps the way it points and comes back. In CSS a curve runs between two keyframes, so
+// this one runs twice: 0 to 40% of 300ms, then the rest.
+static void nudge(int32_t direction)
+{
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, direction > 0 ? next_icon : prev_icon);
+    lv_anim_set_exec_cb(&a, nudge_cb);
+    lv_anim_set_values(&a, 0, direction * NUDGE_PX);
+    lv_anim_set_duration(&a, 120);
+    lv_anim_set_reverse_duration(&a, 180);
+    lv_anim_set_bezier3_param(&a, LV_BEZIER_VAL_FLOAT(0.3f), LV_BEZIER_VAL_FLOAT(1.5f),
+                              LV_BEZIER_VAL_FLOAT(0.5f), LV_BEZIER_VAL_FLOAT(1));
+    lv_anim_set_path_cb(&a, lv_anim_path_custom_bezier3);
+    lv_anim_start(&a);
+}
 
 /* --- Model ------------------------------------------------------------------------------- */
 
@@ -36,6 +95,9 @@ static lv_subject_t *s_title, *s_artist, *s_pos_text, *s_dur_text;
 static uint32_t pos_ms, dur_ms, pos_tick;
 static uint32_t guess_tick; // when play/pause was last tapped
 static bool guessed;        // play/pause was tapped at all (guess_tick is valid)
+
+static int32_t skip_direction = 1; // the last skip on the board: +1 next, -1 previous
+static uint32_t skip_tick;         // when that was
 
 // Album art is copied out of the message. Two descriptors alternate, so the subject always gets
 // a new pointer and the image widget reloads.
@@ -106,16 +168,33 @@ static bool guessing(void)
     return guessed && lv_tick_elaps(guess_tick) < GUESS_MS;
 }
 
+// Changes on the Mac and tracks ending on their own count as next
+static int32_t track_change_direction(void)
+{
+    return lv_tick_elaps(skip_tick) < SKIP_MS ? skip_direction : 1;
+}
+
+// Returns whether the text is a new one
+static bool set_text(lv_subject_t *subject, const char *text)
+{
+    lv_subject_set_string(subject, text);
+    return strcmp(lv_subject_get_string(subject), lv_subject_get_previous_string(subject)) != 0;
+}
+
 static void on_state(const cJSON *msg)
 {
+    bool was_active = lv_subject_get_int(s_active);
     bool active = ui_json_bool(msg, "active", false);
     lv_subject_set_int(s_active, active);
     if (!active) {
         return;
     }
 
-    lv_subject_set_string(s_title, ui_json_str(msg, "title", ""));
-    lv_subject_set_string(s_artist, ui_json_str(msg, "artist", ""));
+    bool new_title = set_text(s_title, ui_json_str(msg, "title", ""));
+    bool new_artist = set_text(s_artist, ui_json_str(msg, "artist", ""));
+    if (was_active && (new_title || new_artist)) {
+        slide_track_in(track_change_direction());
+    }
     if (!guessing()) {
         lv_subject_set_int(s_playing, ui_json_bool(msg, "playing", false));
     }
@@ -136,6 +215,9 @@ static void on_art(const cJSON *header, const uint8_t *data, size_t len)
         LV_LOG_WARN("ignoring bad spotify.art (%dx%d, %u bytes)", (int)w, (int)h, (unsigned)len);
         return;
     }
+    if (art_dsc[art_idx].data_size == len && memcmp(art_buf, data, len) == 0) {
+        return; // the helper resends it when it reconnects: nothing changed, so nothing fades
+    }
     if (art_buf_len < len) {
         lv_free(art_buf);
         art_buf = lv_malloc(len); // lands in PSRAM on the board
@@ -155,6 +237,7 @@ static void on_art(const cJSON *header, const uint8_t *data, size_t len)
     dsc->header.h = h;
     dsc->header.stride = w * 2;
     lv_subject_set_pointer(s_art, dsc);
+    fade_art_in();
 }
 
 static void on_message(const char *topic, const cJSON *msg)
@@ -173,10 +256,41 @@ static void on_blob(const char *topic, const cJSON *header, const uint8_t *data,
 
 /* --- Styles ------------------------------------------------------------------------------ */
 
-static lv_style_t st_art, st_art_paused, st_title, st_artist;
+#define STATE_PAUSED LV_STATE_USER_1 // on everything that looks different while paused
+
+static lv_style_t st_art, st_art_image, st_art_paused, st_title, st_artist;
 static lv_style_t st_seek, st_seek_fill;
 static lv_style_t st_skip_pressed, st_play;
+// A style holds one transition, and the icons pop and fade at different speeds
+static lv_style_t st_icon_pop, st_icon_fade, st_icon_shown, st_icon_hidden;
 static lv_style_t st_idle_icon;
+
+// The play/pause button shows one icon at a time, and the other waits small and invisible
+static void play_icon_styles_init(void)
+{
+    static const lv_style_prop_t scale[] = { LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y,
+                                             0 };
+    static const lv_style_prop_t opacity[] = { LV_STYLE_OPA, 0 };
+    static lv_style_transition_dsc_t pop, fade;
+    lv_style_transition_dsc_init(&pop, scale, theme_path_spring_soft, 280, 0, NULL);
+    lv_style_transition_dsc_init(&fade, opacity, theme_path_ease, 140, 0, NULL);
+
+    lv_style_init(&st_icon_pop);
+    lv_style_set_transform_pivot_x(&st_icon_pop, LV_PCT(50));
+    lv_style_set_transform_pivot_y(&st_icon_pop, LV_PCT(50));
+    lv_style_set_transition(&st_icon_pop, &pop);
+
+    lv_style_init(&st_icon_fade);
+    lv_style_set_transition(&st_icon_fade, &fade);
+
+    lv_style_init(&st_icon_shown);
+    lv_style_set_opa(&st_icon_shown, LV_OPA_COVER);
+    lv_style_set_transform_scale(&st_icon_shown, LV_SCALE_NONE);
+
+    lv_style_init(&st_icon_hidden);
+    lv_style_set_opa(&st_icon_hidden, LV_OPA_TRANSP);
+    lv_style_set_transform_scale(&st_icon_hidden, LV_SCALE_NONE * 6 / 10);
+}
 
 static void styles_init(void)
 {
@@ -186,8 +300,14 @@ static void styles_init(void)
     lv_style_set_bg_color(&st_art, lv_color_white()); // the empty box, until there is art
     lv_style_set_bg_opa(&st_art, THEME_OPA(0.08f));
 
+    static const lv_style_prop_t dimming[] = { LV_STYLE_IMAGE_RECOLOR_OPA, 0 };
+    static lv_style_transition_dsc_t dim;
+    lv_style_transition_dsc_init(&dim, dimming, theme_path_ease, 200, 0, NULL);
+    lv_style_init(&st_art_image);
+    lv_style_set_image_recolor(&st_art_image, lv_color_black());
+    lv_style_set_transition(&st_art_image, &dim);
+
     lv_style_init(&st_art_paused); // brightness(0.55)
-    lv_style_set_image_recolor(&st_art_paused, lv_color_black());
     lv_style_set_image_recolor_opa(&st_art_paused, THEME_OPA(1 - 0.55f));
 
     // A line of text is as tall as its font in LVGL (40 and 24px), and as its line-height in the
@@ -228,11 +348,9 @@ static void set_shown(lv_obj_t *obj, bool shown)
     lv_obj_set_hidden(obj, !shown);
 }
 
-static void set_play_icon(lv_obj_t *label, bool playing)
+static void update_paused(lv_obj_t *obj, bool playing)
 {
-    lv_label_set_text(label, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    // A triangle's weight is on its left, so it looks off when its box is centered
-    lv_obj_set_style_translate_x(label, playing ? 0 : 4, 0);
+    lv_obj_set_state(obj, STATE_PAUSED, !playing);
 }
 
 static void play_pause(void)
@@ -246,24 +364,58 @@ static void play_pause_clicked_cb(lv_event_t *e)
     play_pause();
 }
 
-static void skip_clicked_cb(lv_event_t *e)
+// `direction`: +1 next, -1 previous. "Previous" may only restart the track: then nothing slides,
+// because the next spotify.state still has the same one.
+static void skip(int32_t direction)
 {
-    ui_send_action(lv_event_get_user_data(e), NULL);
+    skip_direction = direction;
+    skip_tick = lv_tick_get();
+    nudge(direction);
+    ui_send_action(direction > 0 ? "spotify.next" : "spotify.prev", NULL);
 }
 
-static void skip_button(lv_obj_t *parent, const char *icon, const char *action)
+static void prev_clicked_cb(lv_event_t *e)
+{
+    skip(-1);
+}
+
+static void next_clicked_cb(lv_event_t *e)
+{
+    skip(+1);
+}
+
+// Returns the icon
+static lv_obj_t *skip_button(lv_obj_t *parent, const char *icon, lv_event_cb_t clicked_cb)
 {
     lv_obj_t *btn = theme_button(parent, 80, icon);
     lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(btn, skip_clicked_cb, LV_EVENT_CLICKED, (void *)action);
+    lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, NULL);
+    return lv_obj_get_child(btn, 0);
+}
+
+static lv_obj_t *play_button_icon(lv_obj_t *btn, const char *symbol)
+{
+    lv_obj_t *icon = theme_label(btn, &st_icon_pop, symbol);
+    lv_obj_add_style(icon, &st_icon_fade, 0);
+    lv_obj_center(icon);
+    lv_obj_bind_bool(icon, s_playing, update_paused);
+    return icon;
 }
 
 static void play_button(lv_obj_t *parent)
 {
-    lv_obj_t *btn = theme_button(parent, 96, LV_SYMBOL_PLAY);
+    lv_obj_t *btn = theme_button(parent, 96, NULL);
     lv_obj_add_style(btn, &st_play, 0);
     lv_obj_add_event_cb(btn, play_pause_clicked_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_bind_bool(lv_obj_get_child(btn, 0), s_playing, set_play_icon);
+
+    lv_obj_t *pause = play_button_icon(btn, LV_SYMBOL_PAUSE);
+    lv_obj_add_style(pause, &st_icon_shown, 0);
+    lv_obj_add_style(pause, &st_icon_hidden, STATE_PAUSED);
+
+    lv_obj_t *play = play_button_icon(btn, LV_SYMBOL_PLAY);
+    lv_obj_set_x(play, 4); // a triangle's weight is on its left, so centered it looks off
+    lv_obj_add_style(play, &st_icon_hidden, 0);
+    lv_obj_add_style(play, &st_icon_shown, STATE_PAUSED);
 }
 
 // The art is one big button: tap to play or pause, swipe sideways to skip. LVGL's own gestures
@@ -280,9 +432,9 @@ static void art_touch_cb(lv_event_t *e)
     }
     int32_t moved = finger.x - press_x;
     if (moved < -SWIPE_PX) {
-        ui_send_action("spotify.next", NULL);
+        skip(+1);
     } else if (moved > SWIPE_PX) {
-        ui_send_action("spotify.prev", NULL);
+        skip(-1);
     } else if (theme_finger_on(e)) {
         play_pause();
     }
@@ -302,9 +454,11 @@ static void build_art(lv_obj_t *parent)
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, NULL);
 
-    lv_obj_t *art = lv_image_create(box);
-    lv_image_bind_src(art, s_art);
-    lv_obj_bind_style(art, &st_art_paused, 0, s_playing, 0);
+    art_image = lv_image_create(box);
+    lv_obj_add_style(art_image, &st_art_image, 0);
+    lv_obj_add_style(art_image, &st_art_paused, STATE_PAUSED);
+    lv_image_bind_src(art_image, s_art);
+    lv_obj_bind_bool(art_image, s_playing, update_paused);
 }
 
 static lv_point_t title_size(lv_obj_t *title, const char *text, int32_t max_width)
@@ -355,19 +509,20 @@ static void balance_title_cb(lv_observer_t *observer, lv_subject_t *subject)
 // Title and artist, resting on the art's bottom edge
 static void build_track(lv_obj_t *parent)
 {
-    lv_obj_t *track = place(theme_cont(parent), 436, 220, TRACK_W, ART_SIDE);
-    lv_obj_set_flex_flow(track, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(track, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_bottom(track, 2, 0); // the rest of the artist's line-height
+    track_text = place(theme_cont(parent), 436, 220, TRACK_W, ART_SIDE);
+    lv_obj_set_clickable(track_text, false); // from the left it slides in over the art's edge
+    lv_obj_set_flex_flow(track_text, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(track_text, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_bottom(track_text, 2, 0); // the rest of the artist's line-height
 
-    lv_obj_t *title = theme_label(track, &theme_text_40, "");
+    lv_obj_t *title = theme_label(track_text, &theme_text_40, "");
     lv_obj_add_style(title, &st_title, 0);
     lv_label_set_max_lines(title, TITLE_LINES);
     lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_DOTS);
     lv_label_bind_text(title, s_title, NULL);
     lv_subject_add_observer_obj(s_title, balance_title_cb, title, NULL);
 
-    lv_obj_t *artist = theme_label(track, &theme_text_24_dim, "");
+    lv_obj_t *artist = theme_label(track_text, &theme_text_24_dim, "");
     lv_obj_add_style(artist, &st_artist, 0);
     lv_label_set_max_lines(artist, 1);
     lv_label_set_long_mode(artist, LV_LABEL_LONG_MODE_DOTS);
@@ -401,9 +556,9 @@ static void build_transport(lv_obj_t *parent)
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 48, 0);
 
-    skip_button(row, LV_SYMBOL_PREV, "spotify.prev");
+    prev_icon = skip_button(row, LV_SYMBOL_PREV, prev_clicked_cb);
     play_button(row);
-    skip_button(row, LV_SYMBOL_NEXT, "spotify.next");
+    next_icon = skip_button(row, LV_SYMBOL_NEXT, next_clicked_cb);
 }
 
 static void build_idle(lv_obj_t *root)
@@ -429,6 +584,7 @@ static void create(lv_obj_t *root)
 {
     model_init();
     styles_init();
+    play_icon_styles_init();
     build_idle(root);
     build_player(root);
     lv_timer_create(progress_tick_cb, TICK_MS, NULL);

@@ -64,6 +64,14 @@ $SIM --time 2026-12-14T09:59:59 --wait 550 --screenshot sim/build/screens/hour.p
 echo "  hour (9:59 -> 10:00, every digit is rolling in)"
 $SIM --drag 62,400,62,258,200,400,0 --screenshot sim/build/screens/dragging.png >/dev/null
 echo "  dragging (volume rail held, up by a quarter)"
+$SIM --touch 412,648,80,80 --screenshot sim/build/screens/pausing.png >/dev/null
+echo "  pausing (the play icon is popping in, the art is dimming)"
+$SIM --touch 548,648,80,64 --screenshot sim/build/screens/next.png >/dev/null
+echo "  next (the new track is coming in from the right)"
+$SIM --tap 548,648 --touch 276,648,80,64 --screenshot sim/build/screens/prev.png >/dev/null
+echo "  prev (the new track is coming in from the left)"
+$SIM --scene ending --wait 364 --screenshot sim/build/screens/ending.png >/dev/null
+echo "  ending (the track ended on its own: like next, but no icon moves)"
 
 step "Simulator: touch tests"
 # The actions the UI sends during a simulator run, space separated
@@ -84,6 +92,8 @@ expect "edge of a button, which shrinks away from the finger" "spotify.play_paus
 expect "second tap while the button springs back" "spotify.play_pause spotify.play_pause" \
     --touch 412,648,48,48 --touch 412,648,48,240
 expect "prev + next buttons" "spotify.prev spotify.next" --tap 276,648 --tap 548,648
+expect "next again while its icon is still moving" "spotify.next spotify.next" \
+    --touch 548,648,48,48 --touch 548,648,48,240
 expect "tap on art" "spotify.play_pause" --tap 268,360
 expect "swipe art left" "spotify.next" --swipe 388,360,148,360
 expect "swipe art right" "spotify.prev" --swipe 148,360,388,360
@@ -98,6 +108,9 @@ expect "drag from one button to the next" "" --swipe 412,648,548,648
 expect "drag from a button onto the art" "" --swipe 412,648,268,360
 expect "drag from mute onto the volume rail" "" --swipe 62,658,62,400
 expect "drag off the art, not sideways" "" --swipe 268,360,268,560
+expect "tap on the art's edge while the title slides in over it" \
+    "spotify.next spotify.prev spotify.play_pause" \
+    --tap 548,648 --touch 276,648,80,32 --touch 405,440,16,240
 expect "tap on title does nothing" "" --tap 500,440
 expect "nothing playing: no controls" "" --scene idle --tap 412,648
 expect "helper not running: no controls" "" --scene waiting --tap 412,648
