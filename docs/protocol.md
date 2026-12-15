@@ -57,6 +57,17 @@ Sent when the album art changes.
 
 - Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the view expects (`ART_SIDE` in `ui/views/now_playing.c`).
 
+### `claude.usage`
+
+Sent on every change.
+
+```json
+{"topic": "claude.usage", "session": 42, "weekly": 61, "fable": null}
+```
+
+- `session`, `weekly`, `fable`: percent used of each Claude plan limit, 0..100.
+- `null` when the Mac doesn't know: not fetched yet, no such limit on the plan, or an hour of failed fetches (logged out, offline, ...). The board shows an empty bar and no number.
+
 ## Actions (board → Mac)
 
 | Action | Params | Effect |
