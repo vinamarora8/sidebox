@@ -7,6 +7,14 @@ void mac_image_init(mac_image_t *image)
     image->subject = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
 }
 
+void mac_image_clear(mac_image_t *image)
+{
+    if (image->dsc[image->idx].data) {
+        image->dsc[image->idx].data = NULL;
+        lv_subject_set_pointer(image->subject, NULL);
+    }
+}
+
 bool mac_image_update(mac_image_t *image, int32_t side, const cJSON *header, const uint8_t *data,
                       size_t len)
 {

@@ -27,6 +27,12 @@ const LAYOUT = [
 
 const TICK_MS = 250; // how often the clock and seek bar are refreshed
 
+// What the address can end in, to see the screen when there is no song to show
+const STATES = {
+  '#idle': { playing: false, track: null }, // Spotify is closed
+  '#no-access': { playing: false, track: null, denied: true }, // macOS keeps the helper out of it
+};
+
 const $ = (id) => document.getElementById(id);
 const screen = $('screen');
 
@@ -52,7 +58,7 @@ function send(action, params) {
 /* --- Widgets -------------------------------------------------------------------------------- */
 
 const volume = sampleVolume(); // one for both volume widgets, so they stay in step
-const player = samplePlayer(); // the backdrop follows it too
+const player = { ...samplePlayer(), ...STATES[location.hash] }; // the backdrop follows it too
 const states = { rail: volume, mute: volume, player }; // the others have their own
 
 const widgets = LAYOUT.map(({ type, id, x, y }) => {
@@ -65,11 +71,11 @@ const widgets = LAYOUT.map(({ type, id, x, y }) => {
 
 function render() {
   for (const widget of widgets) widget.render();
-  $('backdrop').style.backgroundImage = coverUrl(TRACKS[player.track].cover);
+  $('backdrop').style.backgroundImage = player.track === null ? '' : coverUrl(TRACKS[player.track].cover);
 }
 
 function tick() {
-  if (player.playing) {
+  if (player.playing && player.track !== null) {
     player.positionMs += TICK_MS;
     if (player.positionMs >= TRACKS[player.track].durationMs) changeTrack(player, +1);
   }
@@ -86,6 +92,7 @@ function fit() {
 }
 
 addEventListener('resize', fit);
+addEventListener('hashchange', () => location.reload());
 fit();
 render();
 setInterval(tick, TICK_MS);

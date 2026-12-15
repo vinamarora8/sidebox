@@ -15,8 +15,12 @@ const TRACKS = [
 const RESTART_AFTER_MS = 3000; // "previous" restarts the track once it is this far in
 const SWIPE_PX = 30;         // a sideways drag on the art longer than this is a skip, not a tap
 
+const OPEN_MS = 1000;        // about how long Spotify takes to open and start playing
+
+// `track` is null when Spotify is closed or has nothing loaded. With `denied`, that's because macOS
+// doesn't let the helper control it.
 // `direction` is which way the last track change went: +1 next, -1 previous
-const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1 });
+const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1, denied: false });
 
 // Also for the backdrop
 function coverUrl({ bg, sun, band, dot }) {
@@ -40,6 +44,8 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   element.innerHTML = `
     <button class="art" aria-label="Play or pause. Swipe sideways to skip">
       <span class="art-img"></span>
+      <!-- Font Awesome 5 solid at 72px -->
+      <svg class="art-note" width="72" height="72" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M470.38 1.51L150.41 96A32 32 0 0 0 128 126.51v261.41A139 139 0 0 0 96 384c-53 0-96 28.66-96 64s43 64 96 64 96-28.66 96-64V214.32l256-75v184.61a138.4 138.4 0 0 0-32-3.93c-53 0-96 28.66-96 64s43 64 96 64 96-28.65 96-64V32a32 32 0 0 0-41.62-30.49z"/></svg>
     </button>
     <div class="track">
       <div class="track-title"></div>
@@ -66,13 +72,28 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
 
   /* --- Touch --- */
 
+  let opening = null; // a timer, standing in for Spotify opening
+
   function togglePlay() {
     state.playing = !state.playing; // flips at once; the Mac's next spotify.state confirms it
     send('spotify.play_pause');
+    if (state.track === null) openSpotify();
     changed();
   }
 
+  // With nothing loaded, play opens Spotify, which goes on with the last song. Until that plays, the
+  // button is all that changes, and a second tap calls it off.
+  function openSpotify() {
+    clearTimeout(opening);
+    if (!state.playing) return;
+    opening = setTimeout(() => {
+      state.track = 0;
+      changed();
+    }, OPEN_MS);
+  }
+
   function skip(direction) {
+    if (state.track === null) return;
     send(direction > 0 ? 'spotify.next' : 'spotify.prev');
     changeTrack(state, direction);
     changed();
@@ -102,26 +123,38 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   /* --- Rendering --- */
 
   const minutes = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
-  let shown = null; // the track on screen
+  let shown; // the track on screen, null for none
 
   function showTrack(track) {
     find('.track-title').textContent = track.title;
     find('.track-artist').textContent = track.artist;
     find('.duration').textContent = minutes(track.durationMs);
     find('.art-img').style.backgroundImage = coverUrl(track.cover);
-    if (shown) {
+    if (shown !== undefined) {
       if (state.direction > 0) replay(find('.track'), 'in-next', 'in-prev');
       else replay(find('.track'), 'in-prev', 'in-next');
       replay(find('.art-img'), 'fade-in');
     }
-    shown = track;
+  }
+
+  function showNoTrack() {
+    find('.track-title').textContent = state.denied ? 'No access to Spotify' : '';
+    find('.track-artist').textContent = state.denied ? 'Allow it on the Mac' : '';
+    find('.duration').textContent = '';
   }
 
   return function render() {
-    const track = TRACKS[state.track];
-    if (track !== shown) showTrack(track);
+    const track = state.track === null ? null : TRACKS[state.track];
+    if (track !== shown) {
+      if (track) showTrack(track);
+      else showNoTrack();
+      shown = track;
+    }
     element.classList.toggle('playing', state.playing);
-    find('.position').textContent = minutes(state.positionMs);
-    find('.seek-fill').style.width = `${(state.positionMs / track.durationMs) * 100}%`;
+    element.classList.toggle('idle', !track);
+    find('.prev').disabled = find('.next').disabled = !track;
+    find('.play').disabled = art.disabled = !track && state.denied;
+    find('.position').textContent = track ? minutes(state.positionMs) : '';
+    find('.seek-fill').style.width = track ? `${(state.positionMs / track.durationMs) * 100}%` : 0;
   };
 };

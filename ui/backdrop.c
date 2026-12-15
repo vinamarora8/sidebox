@@ -12,12 +12,11 @@
 #define BACKDROP_SIDE 720 // px; the whole screen. The helper sends it at this size
 
 static mac_image_t image;
-static lv_subject_t *s_active; // bool: Spotify has something loaded
 
 void backdrop_on_message(const char *topic, const cJSON *msg)
 {
-    if (strcmp(topic, "spotify.state") == 0) {
-        lv_subject_set_int(s_active, ui_json_bool(msg, "active", false));
+    if (strcmp(topic, "spotify.state") == 0 && !ui_json_bool(msg, "active", false)) {
+        mac_image_clear(&image);
     }
 }
 
@@ -28,18 +27,11 @@ void backdrop_on_blob(const char *topic, const cJSON *header, const uint8_t *dat
     }
 }
 
-static void set_shown(lv_obj_t *obj, bool shown)
-{
-    lv_obj_set_hidden(obj, !shown);
-}
-
 // It's a big image that every redraw starts from, so it never moves or fades: a new one just
 // cuts in.
 void backdrop_create(lv_obj_t *root)
 {
     mac_image_init(&image);
-    s_active = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_obj_t *backdrop = lv_image_create(root);
     lv_image_bind_src(backdrop, image.subject);
-    lv_obj_bind_bool(backdrop, s_active, set_shown);
 }

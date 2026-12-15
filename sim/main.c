@@ -9,7 +9,8 @@
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
 // no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic,
-// no_layout (the Mac sends everything but the layout), inbox_full, inbox_empty (GitHub's)
+// no_access (macOS keeps the helper out of Spotify), no_layout (the Mac sends everything but the
+// layout), inbox_full, inbox_empty (GitHub's)
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
 // uv run --project host tools/make-backdrops.py cover.png backdrop.png
@@ -46,6 +47,7 @@
 #define VOLUME    62                 // the fake Mac's volume at first (design/widgets/volume.js)
 #define KEY_MS    100                // between two steps of the fake volume keys
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
+#define OPEN_MS   1000               // about how long Spotify takes to open and start playing
 #define SETTLE_MS 700 // for what moves when the UI first appears (the clock) to come to rest
 
 #define DEFAULT_TIME   "2026-12-14T15:34:00"
@@ -109,6 +111,7 @@ typedef struct {
     bool volume_keys; // the Mac's volume keeps changing, like when its volume keys are held
     bool macros_on;   // the microphone is muted and the Mac is kept awake
     bool no_mic;      // the Mac has no microphone that can be muted
+    bool no_access;   // macOS doesn't let the helper control Spotify
     bool no_layout;
     bool inbox_full; // more GitHub notifications than a badge can show
     bool inbox_empty;
@@ -127,6 +130,7 @@ static const scene_t scenes[] = {
     { "volume_keys", true, &tracks[0], .playing = true, .position_ms = 84000, .volume_keys = true },
     { "macros_on", true, &tracks[0], .playing = true, .position_ms = 84000, .macros_on = true },
     { "no_mic", true, &tracks[0], .playing = true, .position_ms = 84000, .no_mic = true },
+    { "no_access", true, .no_access = true },
     { "no_layout", true, &tracks[0], .playing = true, .position_ms = 84000, .no_layout = true },
     { "inbox_full", true, &tracks[0], .playing = true, .position_ms = 84000, .inbox_full = true },
     { "inbox_empty", true, &tracks[0], .playing = true, .position_ms = 84000, .inbox_empty = true },
@@ -302,8 +306,11 @@ static const track_t *track;      // NULL: nothing loaded
 static bool playing;
 static uint32_t pos_base, pos_start; // position = pos_base + time since pos_start (if playing)
 static bool state_changed;           // an action changed the fake Spotify state
-static const track_t *sent_art;      // the track whose art was sent last
-static time_t clock_base;            // unix time at clock_start
+static bool no_access;               // macOS doesn't let the helper control Spotify
+static bool opening;                 // Spotify is being opened, and will play
+static uint32_t opening_start;
+static const track_t *sent_art; // the track whose art was sent last
+static time_t clock_base;       // unix time at clock_start
 static uint32_t clock_start;
 
 static bool set_clock(const char *local_time)
@@ -416,7 +423,10 @@ static void send_spotify(void)
     cJSON *msg = cJSON_CreateObject();
     cJSON_AddStringToObject(msg, "topic", "spotify.state");
     cJSON_AddBoolToObject(msg, "active", track != NULL);
-    if (track) {
+    if (!track) {
+        cJSON_AddBoolToObject(msg, "opening", opening);
+        cJSON_AddBoolToObject(msg, "denied", no_access);
+    } else {
         cJSON_AddBoolToObject(msg, "playing", playing);
         cJSON_AddStringToObject(msg, "title", track->title);
         cJSON_AddStringToObject(msg, "artist", track->artist);
@@ -428,6 +438,19 @@ static void send_spotify(void)
         sent_art = track;
         send_art();
         send_backdrop();
+    }
+}
+
+// Once Spotify is open, it goes on with the last song
+static void finish_opening(void)
+{
+    if (opening && now_ms() - opening_start >= OPEN_MS) {
+        opening = false;
+        track = &tracks[0];
+        playing = true;
+        pos_base = 84000; // as in samplePlayer()
+        pos_start = now_ms();
+        state_changed = true;
     }
 }
 
@@ -540,6 +563,13 @@ static void on_action(const cJSON *msg)
     }
     if (strcmp(action, "github.open") == 0) {
         return; // it only opens a web page
+    }
+
+    if (!track) { // all the UI can do then is play_pause, and a second one calls it off
+        opening = !opening;
+        opening_start = now_ms();
+        state_changed = true;
+        return;
     }
 
     pos_base = fake_position();
@@ -757,6 +787,7 @@ int main(int argc, char **argv)
     volume_available = !scene->no_volume;
     mic_muted = awake = scene->macros_on;
     no_mic = scene->no_mic;
+    no_access = scene->no_access;
     if (scene->helper_running) {
         if (!scene->no_layout) {
             send_layout(DEFAULT_LAYOUT);
@@ -796,6 +827,7 @@ int main(int argc, char **argv)
             volume_changed = true;
         }
         end_track();
+        finish_opening();
         if (state_changed) {
             state_changed = false;
             send_spotify();

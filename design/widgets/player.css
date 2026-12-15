@@ -12,6 +12,7 @@
 .player { width: 532px; height: 322px; }
 .art { position: absolute; left: 0; top: 0; width: 252px; height: 252px; overflow: hidden; }
 .art-img { position: absolute; inset: 0; }
+.art-note { position: absolute; left: 90px; top: 90px; }
 /* The title always starts at the same height, with one line or two: its capitals are 12px below the
  * art's top edge (they sit 8px inside the box). */
 .track { position: absolute; left: 280px; top: 4px; width: 252px; height: 127px; }
@@ -35,7 +36,7 @@
 
 .art { border-radius: 22px; background-color: rgba(255, 255, 255, 0.08); touch-action: none; }
 .art-img { background-size: cover; }
-.player:not(.playing) .art { filter: brightness(0.55); } /* paused: the art dims */
+.player:not(.playing, .idle) .art { filter: brightness(0.55); } /* paused: the art dims */
 .track-title { font-size: 40px; font-weight: 600; letter-spacing: -1px; } /* whole px: LVGL has no fractions */
 .track-artist { font-size: 24px; color: var(--text-dim); }
 .seek { border-radius: 3px; background: var(--track); }
@@ -46,6 +47,15 @@
 /* play/pause shows one icon at a time; the other waits small and invisible */
 .icon-play, .player:not(.playing) .icon-pause { opacity: 0; transform: scale(0.6); }
 .player:not(.playing) .icon-play { opacity: 1; transform: scale(1); }
+
+/* Nothing loaded in Spotify (.idle): a note where the art goes, no text, and an empty seek bar. Only
+ * play does something. It opens Spotify, unless macOS doesn't let the helper control it: then the
+ * title says so, and play is off too. */
+.art-note { color: var(--text-off); }
+.player:not(.idle) .art-note, .player.idle .art-img { display: none; }
+.player button:disabled { cursor: default; pointer-events: none; }
+.transport .btn:disabled { color: var(--text-off); }
+.play:disabled { background-color: var(--surface); }
 
 /* ---- Motion --------------------------------------------------------------------------- */
 

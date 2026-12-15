@@ -4,7 +4,7 @@
 #include "widget.h"
 
 typedef struct {
-    lv_subject_t *subject; // const lv_image_dsc_t *, NULL until the first one arrives
+    lv_subject_t *subject; // const lv_image_dsc_t *, NULL while there is none
     uint8_t *buf;
     // Two that alternate, so the subject always gets a new pointer and the image object reloads
     lv_image_dsc_t dsc[2];
@@ -12,6 +12,9 @@ typedef struct {
 } mac_image_t;
 
 void mac_image_init(mac_image_t *image);
+
+// Show nothing, until the next mac_image_update()
+void mac_image_clear(mac_image_t *image);
 
 // Take the image in a BLOB, which must be `side` pixels wide and tall. Returns whether it's a new
 // one.

@@ -43,7 +43,7 @@ RAISED_COLON = {":": "colon.uc"}  # between digits, as in "1:24"
 # ui/theme.h. LVGL draws an empty box for one that isn't listed.
 ICONS_36 = (0xF048, 0xF04B, 0xF04C, 0xF051)  # PREV, PLAY, PAUSE, NEXT
 ICONS_46 = (0xF131, 0xF0F4, 0xF565, 0xF023, 0xF09B)  # MIC_SLASH, COFFEE, CROP, LOCK, GITHUB
-ICONS_48 = (0xF001,)  # AUDIO
+ICONS_72 = (0xF001,)  # AUDIO
 
 
 def san_francisco(px: int, weight: int, swaps: dict[str, str]) -> TTFont:
@@ -131,7 +131,7 @@ def main() -> None:
         convert_text(BEBAS_NEUE, tmp / "font_clock.c", 120, *clock)
         convert_icons(tmp / "font_icons_36.c", 36, ICONS_36, line=(40, 7))
         convert_icons(tmp / "font_icons_46.c", 46, ICONS_46, line=(50, 8))
-        convert_icons(tmp / "font_icons_48.c", 48, ICONS_48, line=(52, 9))
+        convert_icons(tmp / "font_icons_72.c", 72, ICONS_72, line=(72, 9))
         for font in tmp.glob("*.c"):
             os.replace(font, OUT / font.name)
 

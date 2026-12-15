@@ -29,6 +29,7 @@
   /* Color */
   --text: #fff;
   --text-dim: rgba(255, 255, 255, 0.68);  /* labels, artist, date, times */
+  --text-off: rgba(255, 255, 255, 0.3);   /* icons with nothing to do: disabled buttons, no art */
   --surface: rgba(255, 255, 255, 0.1);    /* tiles */
   --track: rgba(255, 255, 255, 0.16);     /* the unfilled part of a bar */
   --rail: rgba(255, 255, 255, 0.13);      /* the unfilled part of the volume rail, glass buttons */
