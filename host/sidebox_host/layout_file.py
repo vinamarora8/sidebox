@@ -9,8 +9,8 @@ with the Mac's own Python, so this has to work with Python 3.9 and no packages:
 
 If it fails, the last line on stderr says why, for the user.
 
-Checked here: the positions, and that the board can take the message at all. Which widgets there are
-is up to the board: it skips the ones it doesn't know.
+Checked here: the positions, the rotation, and that the board can take the message at all. Which
+widgets there are is up to the board: it skips the ones it doesn't know.
 """
 
 import itertools
@@ -25,6 +25,7 @@ LAYOUT = Path.home() / "Library/Application Support/sidebox/layout.json"
 DEFAULT = Path(__file__).with_name("default_layout.json")
 
 SCREEN = 720  # px, both ways
+ROTATIONS = (0, 90, 180, 270)  # degrees, clockwise
 
 
 class LayoutError(Exception):
@@ -61,8 +62,13 @@ def parse(content: bytes) -> dict:
         raise LayoutError(f"not valid JSON ({e})") from e
     if not isinstance(layout, dict) or not isinstance(layout.get("widgets"), list):
         raise LayoutError('it has no list of "widgets"')
-    check(layout["widgets"])
+    check(layout)
     return layout
+
+
+def message(layout: dict) -> dict:
+    """What the board gets to know about a layout: the fields of the `layout` topic."""
+    return {"rotation": layout.get("rotation", 0), "widgets": layout["widgets"]}
 
 
 def to_text(layout: dict) -> str:
@@ -78,9 +84,12 @@ def to_text(layout: dict) -> str:
     return f"{{\n{lines}\n}}\n"
 
 
-def check(widgets: list) -> None:
-    """Raise LayoutError unless every widget has its own place on the screen, and the board can take
-    them all in one message."""
+def check(layout: dict) -> None:
+    """Raise LayoutError unless the board can be turned that way, every widget has its own place on
+    the screen, and it all fits in one message."""
+    rotation, widgets = message(layout).values()
+    if type(rotation) is not int or rotation not in ROTATIONS:
+        raise LayoutError(f"the rotation has to be 0, 90, 180 or 270, not {json.dumps(rotation)}")
     for widget in widgets:
         check_widget(widget)
     for a, b in itertools.combinations(widgets, 2):
@@ -88,7 +97,7 @@ def check(widgets: list) -> None:
             raise LayoutError(f"{label(a)} is in it twice")
         if overlap(a, b):
             raise LayoutError(f"{label(a)} and {label(b)} overlap")
-    length = len(encode_json({"topic": "layout", "widgets": widgets})) - HEADER_LEN
+    length = len(encode_json({"topic": "layout", **message(layout)})) - HEADER_LEN
     if length > MAX_JSON_LEN:
         raise LayoutError(f"too long for the board ({length} bytes, {MAX_JSON_LEN} at most)")
 

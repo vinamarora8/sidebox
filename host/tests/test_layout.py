@@ -20,10 +20,12 @@ class Board:
 
     def __init__(self) -> None:
         self.layouts: list[list[dict]] = []
+        self.rotations: list[int] = []
 
     def send(self, topic: str, **fields) -> None:
         assert topic == "layout"
         self.layouts.append(fields["widgets"])
+        self.rotations.append(fields["rotation"])
 
 
 class Helper:
@@ -35,8 +37,8 @@ class Helper:
         self.board = Board()
         self.now = 0.0
 
-    def save(self, *widgets: dict) -> None:
-        self.file.write_text(json.dumps({"widgets": widgets}))
+    def save(self, *widgets: dict, **fields) -> None:
+        self.file.write_text(json.dumps({"widgets": widgets, **fields}))
 
     def connect(self) -> list[list[dict]]:
         self.board.layouts.clear()
@@ -85,12 +87,23 @@ def test_widgets_may_touch_each_other_and_the_edges(helper: Helper):
 
 
 def test_longest_layout_the_board_takes(helper: Helper):
-    rest = len(encode_json({"topic": "layout", "widgets": [{**CLOCK, "extra": ""}]})) - HEADER_LEN
+    shortest = {"rotation": 0, "widgets": [{**CLOCK, "extra": ""}]}
+    rest = len(encode_json({"topic": "layout", **shortest})) - HEADER_LEN
     longest = {**CLOCK, "extra": "x" * (MAX_JSON_LEN - rest)}
     helper.save(longest)
     assert helper.connect() == [[longest]]
     helper.save({**longest, "extra": longest["extra"] + "x"})
     assert helper.poll() == []
+
+
+def test_rotation(helper: Helper):
+    helper.save(CLOCK)
+    helper.connect()
+    for rotation in (90, 180, 270, 0):
+        helper.save(CLOCK, rotation=rotation)
+        assert helper.poll() == [[CLOCK]]  # also when the widgets stay where they are
+        assert helper.poll() == []
+    assert helper.board.rotations == [0, 90, 180, 270, 0]  # 0 without one in the file
 
 
 def test_what_only_the_board_knows_is_passed_on(helper: Helper):
@@ -146,6 +159,9 @@ BROKEN = {
     "off the top": (widgets({**CLOCK, "y": -1}), "clock isn't completely on the screen"),
     "off the right": (widgets({**CLOCK, "x": 469}), "clock isn't completely on the screen"),
     "off the bottom": (widgets({**CLOCK, "y": 539}), "clock isn't completely on the screen"),
+    "turned by a bit": (b'{"widgets": [], "rotation": 45}', "the rotation has to be"),
+    "turned all the way": (b'{"widgets": [], "rotation": 360}', "the rotation has to be"),
+    "rotation isn't a number": (b'{"widgets": [], "rotation": false}', "not false"),
     "no size": (widgets({**CLOCK, "w": 0}), "clock isn't completely on the screen"),
     "overlap": (widgets(CLOCK, {**MUTE, "x": 275, "y": 205}), "clock and mute overlap"),
     "one inside another": (widgets(CLOCK, {**MUTE, "x": 60, "y": 60}), "clock and mute overlap"),

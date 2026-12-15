@@ -84,7 +84,10 @@ class Board:
             return True
         if not self.link.connect():
             return False
-        self.layout.on_connect(self.link)
+        # Without the rotation: if that's a new one, the board would restart, which ends the update,
+        # or the trial of the new firmware. The helper sends it later.
+        self.layout.reload()
+        self.link.send("layout", widgets=self.layout.message["widgets"])
         return True
 
     def receive(self, seconds: float) -> Iterator[dict]:

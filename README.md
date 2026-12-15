@@ -6,7 +6,7 @@
 
 A desk companion for the Mac.
 
-[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Design](design/README.md) · [Protocol](docs/protocol.md)
+[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
 
 <img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player, macro buttons and GitHub notifications">
 
@@ -49,7 +49,7 @@ Each feature has two halves:
 | `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
 | `configurator/` | The Mac app to move the widgets around, and the page that it shows |
-| `docs/` | Protocol spec |
+| `docs/` | Protocol spec, troubleshooting |
 | `tools/check.sh` | Lint, format, helper, editor, Mac app and simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
@@ -172,6 +172,8 @@ configurator/mac/build.sh   # puts it into ~/Applications
 
 It needs Apple's developer tools (`xcode-select --install`). See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
 
+**If the sidebox stands another way round,** use the two rotate buttons at the top of the app until the picture is upright. Each click turns it by 90 degrees, clockwise or counterclockwise. The sidebox restarts to do that, a second after the last click. If the screen ever freezes while it's turned, see [Troubleshooting](docs/troubleshooting.md#the-screen-freezes-while-its-turned).
+
 **By hand:** where the widgets go is in a file on the Mac, which the app saves to. You can also edit it yourself. If there is none yet, start from a copy of the default layout:
 
 ```bash
@@ -182,6 +184,7 @@ Then edit the copy. The board follows as soon as you save it.
 
 - `x` and `y` are a widget's top left corner, in board pixels. The screen is 720x720.
 - Leave a widget out to hide it.
+- `"rotation": 90`, next to `"widgets"`, turns the picture by 90 degrees. 180 and 270 work too.
 - Keep `w` and `h` as they are, since every widget has only one size for now.
 - If there's a mistake in the file (bad JSON, widgets that overlap or go off the screen), the board keeps the last good layout, and `host/login-item.sh logs` says what's wrong.
 - Delete the file to go back to the default.

@@ -26,16 +26,17 @@ Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py`
 
 ### `layout`
 
-Where the widgets go. It's the first thing the helper sends when it connects, and it's sent again whenever it changes. The board shows "Waiting for the Mac" until it has one, and forgets it when it restarts.
+Where the widgets go, and how the screen is turned. It's the first thing the helper sends when it connects, and it's sent again whenever it changes. The board shows "Waiting for the Mac" until it has one, and forgets it when it restarts (except for `rotation`, see below).
 
 ```json
-{"topic": "layout", "widgets": [
+{"topic": "layout", "rotation": 0, "widgets": [
   {"type": "rail", "x": 24, "y": 24, "w": 112, "h": 532},
   {"type": "clock", "x": 164, "y": 24, "w": 252, "h": 182},
   {"type": "macro", "id": "mic", "x": 164, "y": 584, "w": 112, "h": 112}
 ]}
 ```
 
+- `rotation`: how far the picture is turned, in degrees: 0, 90, 180 or 270. Clockwise, and 0 is how the panel is built in. Positions don't depend on it.
 - `type`: which widget (see below). Macro buttons also have an `id`, the same one as in `macro.run`. The others don't have one.
 - `x`, `y`: its top left corner, in board pixels. The screen is 720x720.
 - `w`, `h`: its size, in board pixels.
@@ -57,14 +58,18 @@ What the board does with it:
 - A `type` or `id` that it doesn't know is skipped with a warning, since the Mac may be newer than the firmware. Unknown fields are ignored.
 - If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. A drag on the volume rail ends at the level it had. Getting the same layout again changes nothing.
 - It doesn't look for overlaps. That's up to the Mac.
+- **Rotation:** the display's driver can only turn the picture from the start, so for a new `rotation` the board restarts. It waits until there was no other one for 1s, so a few in a row are one restart. Without the field, or with any other number, the rotation stays as it is. `sidebox-otg-update` leaves it out, since a restart would get in the way of the update.
+
+> [!IMPORTANT]
+> The rotation is an exception: it's the only thing that the board stores. It has to know it when it starts, which is before it hears from the Mac. Everything else comes from the Mac every time, and should stay that way.
 
 **Note:** LVGL's log is off in the firmware, so only the simulator prints these warnings.
 
 **The layout file:** the helper takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`. The Mac app in `configurator/` saves to it too. `host/sidebox_host/layout_file.py` has the rules for it. The helper checks the file 10 times a second, so the board follows right after a save.
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
-- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, the same one twice (`type` and `id`), and more than fits in a message (4 KiB).
-- The helper doesn't know which widgets and sizes the board has, so it passes on everything else as it is. Other fields can only be text, whole numbers, booleans or `null`.
+- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), the same one twice (`type` and `id`), and more than fits in a message (4 KiB).
+- The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is. Other fields can only be text, whole numbers, booleans or `null`.
 
 ### `clock`
 
@@ -201,6 +206,6 @@ The flash has two app slots. An update is written into the one that isn't runnin
 - The reply to the last chunk comes once the board has checked the whole image (it contains its own hash). The board then restarts into it ~300ms later.
 - After an error the board keeps running its current firmware, and the Mac starts over from offset 0.
 
-**Trial:** new firmware has to prove that it works, because broken firmware could also break updating. It does so when the UI has handled messages from the Mac for 10s in a row, with gaps of at most 3s. `firmware.*` messages don't count, so `sidebox-otg-update` sends `layout`, and then `clock` every second, like the helper does. If the board restarts before that, for whatever reason, the previous firmware is back. If there's no proof 60s after boot (it hangs, or never connects), the board restarts by itself.
+**Trial:** new firmware has to prove that it works, because broken firmware could also break updating. It does so when the UI has handled messages from the Mac for 10s in a row, with gaps of at most 3s. `firmware.*` messages don't count, so `sidebox-otg-update` sends `layout` (without its `rotation`), and then `clock` every second, like the helper does. If the board restarts before that, for whatever reason, the previous firmware is back. If there's no proof 60s after boot (it hangs, or never connects), the board restarts by itself.
 
 Firmware on trial doesn't accept an update (`ESP_ERR_OTA_ROLLBACK_INVALID_STATE`), since that would overwrite the firmware to go back to.

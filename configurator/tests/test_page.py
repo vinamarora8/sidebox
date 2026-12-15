@@ -131,7 +131,7 @@ def open_editor(page: Page):
     for editor in editors:
         assert editor.errors == []
         for save in editor.saves:
-            check(save["widgets"])  # the helper's rules: no overlaps, nothing off the screen, ...
+            check(save)  # the helper's rules: no overlaps, nothing off the screen, ...
 
 
 def moved(layout: dict, positions: dict[tuple, tuple]) -> dict:
@@ -334,7 +334,7 @@ def test_everything_can_be_reached_with_tab(open_editor):
     """And it's visible where the focus is. WebKit skips buttons by default."""
     editor = open_editor(SWAPPED)
     seen = []
-    for _ in range(2 + len(DEFAULT_LAYOUT["widgets"])):
+    for _ in range(4 + len(DEFAULT_LAYOUT["widgets"])):
         editor.page.keyboard.press("Tab")
         seen.append(
             editor.page.evaluate("""() => {
@@ -345,7 +345,8 @@ def test_everything_can_be_reached_with_tab(open_editor):
               return [element.id || element.ariaLabel.split(':')[0], visible];
             }""")
         )
-    assert seen == [[name, True] for name in ["undo", "reset", *editor.shown()]]
+    buttons = ["rotate-left", "rotate-right", "undo", "reset"]
+    assert seen == [[name, True] for name in [*buttons, *editor.shown()]]
 
 
 def test_buttons_from_the_keyboard(open_editor):
@@ -397,6 +398,38 @@ def test_hidden_widget_stays_hidden_until_reset(open_editor):
     assert editor.file == DEFAULT_LAYOUT
     assert editor.shown()["Clock"] == [164, 24]
     expect(editor.page.locator("#reset")).to_have_attribute("aria-disabled", "true")
+
+
+def test_rotate(open_editor):
+    editor = open_editor()
+    before = editor.shown()
+    left, right = (
+        editor.page.get_by_role("button", name=f"Rotate {way}", exact=True)
+        for way in ("counterclockwise", "clockwise")
+    )
+    for _ in range(4):
+        right.click()
+    assert editor.saves == [DEFAULT_LAYOUT | {"rotation": r} for r in (90, 180, 270, 0)]
+    expect(editor.message).to_have_text("Not turned anymore. The sidebox restarts to show it.")
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file["rotation"] == 270
+    left.click()
+    assert editor.file["rotation"] == 180
+    left.click()
+    expect(editor.message).to_have_text("Turned by 90°. The sidebox restarts to show it.")
+    left.click()
+    left.click()
+    assert editor.file["rotation"] == 270
+    assert editor.shown() == before  # here, everything stays upright
+
+
+def test_reset_and_moving_keep_the_rotation(open_editor):
+    editor = open_editor(DEFAULT_LAYOUT | {"rotation": 90})
+    expect(editor.page.locator("#reset")).to_have_attribute("aria-disabled", "true")
+    editor.drop(MIC_NAME, 590, 570)
+    assert editor.file == SWAPPED | {"rotation": 90}
+    editor.page.locator("#reset").click()
+    assert editor.file == DEFAULT_LAYOUT | {"rotation": 90}
 
 
 # --- What's in the file -------------------------------------------------------------------------
@@ -559,6 +592,9 @@ def test_mistake_in_the_file(open_editor):
     editor.drop(MIC_NAME, 590, 570)
     editor.place(MIC_NAME).focus()
     editor.page.keyboard.press("ArrowRight")
+    for button in ("#rotate-left", "#rotate-right"):
+        editor.page.locator(button).focus()
+        editor.page.keyboard.press("Enter")
     assert editor.shown() == before
     assert editor.saves == []
     editor.mac(f"delete mac.state.error; mac.state.layout = {json.dumps(SWAPPED)}")

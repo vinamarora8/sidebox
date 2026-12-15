@@ -88,8 +88,24 @@ static void drop_touches(void)
     }
 }
 
+// How the screen is turned is up to the platform: everything here stays upright
+static void set_rotation(const cJSON *msg)
+{
+    const cJSON *rotation = cJSON_GetObjectItemCaseSensitive(msg, "rotation");
+    if (!rotation) {
+        return; // it stays as it is
+    }
+    int32_t degrees = ui_json_int(msg, "rotation", -1);
+    if (degrees != 0 && degrees != 90 && degrees != 180 && degrees != 270) {
+        LV_LOG_WARN("ignoring a rotation that isn't 0, 90, 180 or 270");
+        return;
+    }
+    platform->set_rotation(degrees);
+}
+
 static void on_layout(const cJSON *msg)
 {
+    set_rotation(msg);
     const cJSON *places = cJSON_GetObjectItemCaseSensitive(msg, "widgets");
     if (!cJSON_IsArray(places)) {
         LV_LOG_WARN("ignoring a layout without widgets");
