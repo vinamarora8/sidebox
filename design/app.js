@@ -15,7 +15,10 @@ const TRACKS = [
   { title: 'Slow Motion Summer', artist: 'Ines Calder', durationMs: 254000,
     cover: { bg: '#2f7a59', sun: [250, 54, 100, '#f6b9c6'], band: [228, '#1d4d38'], dot: [70, 172, 22, '#ffe27a'] } },
 ];
-const USAGE = { session: 42, weekly: 61, fable: 28 }; // percent of each Claude limit used
+const USAGE_LEFT = { session: 58, weekly: 39, fable: 72 }; // percent of each Claude limit left
+// Percent of each limit's window left: what would be left if usage were spread evenly. A fill that
+// ends before the pace bar means that at this rate the limit runs out before it resets.
+const PACE = { session: 40, weekly: 52, fable: 52 };
 
 const TICK_MS = 250;         // how often the clock and seek bar are refreshed
 const RESTART_AFTER_MS = 3000; // "previous" restarts the track once it is this far in
@@ -95,9 +98,12 @@ function renderVolume() {
 
 function renderUsage() {
   for (const row of $('usage').querySelectorAll('.usage-row')) {
-    const percent = USAGE[row.dataset.limit];
+    const percent = USAGE_LEFT[row.dataset.limit];
+    const pace = PACE[row.dataset.limit];
     row.querySelector('.usage-value').textContent = `${percent}%`;
     row.querySelector('.usage-fill').style.width = `${percent}%`;
+    row.querySelector('.usage-pace').style.left = `${pace}%`;
+    row.querySelector('.usage-pace').style.transform = `translateX(-${pace}%)`; // stays on the bar at 0 and 100
   }
 }
 

@@ -62,11 +62,13 @@ Sent when the album art changes.
 Sent on every change.
 
 ```json
-{"topic": "claude.usage", "session": 42, "weekly": 61, "fable": null}
+{"topic": "claude.usage", "session": 58, "weekly": 39, "fable": null,
+ "pace": {"session": 40, "weekly": 52, "fable": null}}
 ```
 
-- `session`, `weekly`, `fable`: percent used of each Claude plan limit, 0..100.
+- `session`, `weekly`, `fable`: percent left of each Claude plan limit, 0..100.
 - `null` when the Mac doesn't know: not fetched yet, no such limit on the plan, or an hour of failed fetches (logged out, offline, ...). The board shows an empty bar and no number.
+- `pace`: percent of each limit's window (5 hours for `session`, 7 days for the others) left, 0..100. It's what would be left of the limit if usage were spread evenly. `null` when the Mac doesn't know when the limit resets; the board then shows no pace bar.
 
 ### `volume.state`
 

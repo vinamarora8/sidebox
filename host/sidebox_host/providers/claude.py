@@ -1,4 +1,4 @@
-"""Claude plan usage: the percent used of the session, weekly and Fable limits.
+"""Claude plan usage: the percent left of the session, weekly and Fable limits, and the pace.
 
 Topic: claude.usage.
 
@@ -14,6 +14,8 @@ import os
 import shutil
 import subprocess
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
@@ -30,8 +32,19 @@ CLAUDE_ARGS = ["-p", "/usage", "--output-format", "stream-json", "--verbose"]
 CLAUDE_ARGS += ["--safe-mode", "--strict-mcp-config", "--no-session-persistence"]
 TIMEOUT_S = 60.0  # it normally takes ~2s
 
-Usage = dict[str, int | None]  # percent used by limit, None if unknown
-UNKNOWN: Usage = {"session": None, "weekly": None, "fable": None}
+# The limits on the board, and how long each one's window is
+WINDOWS = {"session": timedelta(hours=5), "weekly": timedelta(days=7), "fable": timedelta(days=7)}
+
+
+@dataclass(frozen=True)
+class Usage:
+    """By limit. A limit that Claude Code doesn't report is missing."""
+
+    percent_left: dict[str, int]
+    resets_at: dict[str, datetime]
+
+
+UNKNOWN = Usage(percent_left={}, resets_at={})
 
 log = logging.getLogger(__name__)
 
@@ -69,12 +82,19 @@ def parse_usage(out: str) -> Usage:
         raise FetchError("no usage report; is Claude Code up to date and logged in?")
     if report["rate_limits"] is None or report["rate_limits"]["limits"] is None:
         raise FetchError("Claude Code couldn't get it (offline or rate limited?)")
-    usage = dict(UNKNOWN)
+    usage = Usage(percent_left={}, resets_at={})
     for limit in report["rate_limits"]["limits"]:
         name = limit_name(limit)
-        if name is not None:
-            usage[name] = min(max(round(limit["percent"]), 0), 100)
+        if name is None:
+            continue
+        usage.percent_left[name] = to_percent(100 - limit["percent"])  # it reports percent used
+        if limit["resets_at"] is not None:
+            usage.resets_at[name] = datetime.fromisoformat(limit["resets_at"])
     return usage
+
+
+def to_percent(value: float) -> int:
+    return min(max(round(value), 0), 100)
 
 
 def limit_name(limit: dict) -> str | None:
@@ -90,11 +110,26 @@ def limit_name(limit: dict) -> str | None:
     return None
 
 
+def pace(limit: str, resets_at: datetime, now: datetime) -> int:
+    """Percent of the limit's window left: what would be left if usage were spread evenly."""
+    return to_percent(100 * ((resets_at - now) / WINDOWS[limit]))
+
+
+def usage_message(usage: Usage, now: datetime) -> dict:
+    """The fields of claude.usage."""
+    paces = {limit: pace(limit, at, now) for limit, at in usage.resets_at.items()}
+    return {
+        **{limit: usage.percent_left.get(limit) for limit in WINDOWS},
+        "pace": {limit: paces.get(limit) for limit in WINDOWS},
+    }
+
+
 class Claude(Provider):
     name = "claude"
 
     def __init__(self) -> None:
         self.usage = UNKNOWN
+        self.sent: dict = {}  # the last message
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.fetch: Future[Usage] | None = None  # the one in progress
         self.next_poll = 0.0
@@ -111,7 +146,9 @@ class Claude(Provider):
         elif self.fetch.done():
             fetch, self.fetch = self.fetch, None
             self.next_poll = now + POLL_S
-            self.update(board, self.result(fetch, now))
+            self.update(self.result(fetch, now))
+        if usage_message(self.usage, datetime.now(UTC)) != self.sent:  # the pace moves on its own
+            self.send(board)
 
     def result(self, fetch: Future[Usage], now: float) -> Usage:
         """The fetched usage, or if that failed, the last one for up to KEEP_S."""
@@ -126,11 +163,11 @@ class Claude(Provider):
         self.expires = now + KEEP_S
         return usage
 
-    def update(self, board: Link, usage: Usage) -> None:
-        if usage != self.usage:
-            log.info("%s", usage)
-            self.usage = usage
-            self.send(board)
+    def update(self, usage: Usage) -> None:
+        if usage.percent_left != self.usage.percent_left:
+            log.info("percent left: %s", usage.percent_left)
+        self.usage = usage
 
     def send(self, board: Link) -> None:
-        board.send("claude.usage", **self.usage)
+        self.sent = usage_message(self.usage, datetime.now(UTC))
+        board.send("claude.usage", **self.sent)
