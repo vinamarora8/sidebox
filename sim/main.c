@@ -11,6 +11,7 @@
 // tap with its own timing, to catch an animation midway: 200,0 is still held down in the
 // screenshot, 200,60 was let go 60ms before it.
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,31 +27,68 @@
 #include "ui.h"
 
 #define SCREEN    720
-#define ART_SIDE  360 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
+#define ART_SIDE  280 // what the real helper sends (ART_SIDE in ui/views/now_playing.c)
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
+
+// The fake Spotify's tracks are the design's sample data (TRACKS and `state` in design/app.js),
+// so a screenshot can be held against design/index.html
+typedef struct {
+    int x, y, r;
+    uint32_t color; // 0xRRGGBB
+} circle_t;
+
+typedef struct {
+    const char *title, *artist;
+    uint32_t duration_ms;
+    struct { // in a 304x304 box, drawn in this order
+        uint32_t bg;
+        circle_t sun;
+        struct {
+            int y; // from here down
+            uint32_t color;
+        } band;
+        circle_t dot;
+    } cover;
+} track_t;
+
+static const track_t tracks[] = {
+    { "Low Tide",
+      "Marlowe Park",
+      221000,
+      { 0x27477a, { 152, 136, 74, 0xf4a259 }, { 196, 0x132a4d }, { 245, 49, 9, 0xf6e7c8 } } },
+    { "Paper Lanterns",
+      "The Night Shift",
+      187000,
+      { 0x8c2433, { 104, 112, 68, 0xf7c650 }, { 304, 0x8c2433 }, { 210, 202, 52, 0xef7f45 } } },
+    { "Slow Motion Summer",
+      "Ines Calder",
+      254000,
+      { 0x2f7a59, { 250, 54, 100, 0xf6b9c6 }, { 228, 0x1d4d38 }, { 70, 172, 22, 0xffe27a } } },
+};
+#define TRACK_COUNT (int)(sizeof(tracks) / sizeof(tracks[0]))
+
+// Not in the design: too long for every line, with the first track's cover
+static const track_t long_track = {
+    "This Song Title Is Far Too Long To Fit On A Four Inch Screen",
+    "An Artist With An Unreasonably Long Name, Featuring Several Friends",
+    3725000,
+    { 0x27477a, { 152, 136, 74, 0xf4a259 }, { 196, 0x132a4d }, { 245, 49, 9, 0xf6e7c8 } }
+};
 
 typedef struct {
     const char *name;
-    bool helper_running; // false: send nothing, like when the helper isn't running
-    bool active, playing;
-    const char *title, *artist, *album;
-    uint32_t duration_ms, position_ms;
+    bool helper_running;  // false: send nothing, like when the helper isn't running
+    const track_t *track; // what's loaded at the start, NULL: nothing
+    bool playing;
+    uint32_t position_ms;
     bool fonts; // show the font specimen instead of the UI
 } scene_t;
 
-#define TRACK                                                                                      \
-    .active = true, .title = "Neon Afternoon", .artist = "The Placeholders",                       \
-    .album = "Lorem Ipsum (Deluxe Edition)", .duration_ms = 214000, .position_ms = 83000
-
 static const scene_t scenes[] = {
-    { "playing", true, TRACK, .playing = true },
-    { "paused", true, TRACK, .playing = false },
-    { "long", true, .active = true, .playing = true,
-      .title = "This Song Title Is Far Too Long To Fit On A Four Inch Screen",
-      .artist = "An Artist With An Unreasonably Long Name, Featuring Several Friends",
-      .album = "The Album Name Is Also Rather Long (Remastered 2026 Anniversary Edition)",
-      .duration_ms = 3725000, .position_ms = 1999000 },
-    { "idle", true, .active = false },
+    { "playing", true, &tracks[0], .playing = true, .position_ms = 84000 },
+    { "paused", true, &tracks[0], .playing = false, .position_ms = 84000 },
+    { "long", true, &long_track, .playing = true, .position_ms = 1999000 },
+    { "idle", true },
     { "waiting", false },
     { "fonts", false, .fonts = true },
 };
@@ -105,12 +143,29 @@ static uint16_t rgb565(unsigned r, unsigned g, unsigned b)
     return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
 }
 
-// Album art as the helper sends it: ART_SIDE^2 RGB565 + a darkened average color.
-// Without --art, draw a gradient so there's something to look at.
-static uint16_t *make_art(const char *path, uint32_t *bg)
+// `color` over `under`, with a smooth edge: how much of the pixel at (x, y) the circle covers
+static lv_color_t over_circle(lv_color_t under, const circle_t *c, float x, float y)
+{
+    float cover = c->r - hypotf(x - c->x, y - c->y) + 0.5f;
+    cover = cover < 0 ? 0 : cover > 1 ? 1 : cover;
+    return lv_color_mix(lv_color_hex(c->color), under, (uint8_t)(cover * 255));
+}
+
+// The stand-in for album art: coverUrl() in design/app.js
+static lv_color_t cover_pixel(const track_t *track, int px, int py)
+{
+    float x = (px + 0.5f) * 304 / ART_SIDE, y = (py + 0.5f) * 304 / ART_SIDE;
+    lv_color_t c = over_circle(lv_color_hex(track->cover.bg), &track->cover.sun, x, y);
+    if (y > track->cover.band.y) {
+        c = lv_color_hex(track->cover.band.color);
+    }
+    return over_circle(c, &track->cover.dot, x, y);
+}
+
+// Album art as the helper sends it: ART_SIDE^2 RGB565. From --art if given, else the track's cover.
+static const uint16_t *make_art(const char *path, const track_t *track)
 {
     static uint16_t art[ART_SIDE * ART_SIDE];
-    uint64_t sum[3] = { 0 };
 
     // Decode through LVGL: gives ARGB8888 pixels (B, G, R, A in memory)
     lv_image_decoder_dsc_t dec;
@@ -119,32 +174,24 @@ static uint16_t *make_art(const char *path, uint32_t *bg)
     if (png && lv_image_decoder_open(&dec, png, NULL) == LV_RESULT_OK) {
         src = dec.decoded;
     } else if (path) {
-        fprintf(stderr, "can't decode %s, using a gradient\n", path);
+        fprintf(stderr, "can't decode %s, using the track's cover\n", path);
     }
 
     for (int y = 0; y < ART_SIDE; y++) {
         for (int x = 0; x < ART_SIDE; x++) {
-            unsigned r, g, b;
             if (src) { // nearest-neighbor resize
                 const uint8_t *p = src->data + (y * src->header.h / ART_SIDE) * src->header.stride +
                                    (x * src->header.w / ART_SIDE) * 4;
-                r = p[2], g = p[1], b = p[0];
+                art[y * ART_SIDE + x] = rgb565(p[2], p[1], p[0]);
             } else {
-                r = 40 + x * 180 / ART_SIDE;
-                g = 60 + (x + y) * 60 / (2 * ART_SIDE);
-                b = 200 - y * 120 / ART_SIDE;
+                lv_color_t c = cover_pixel(track, x, y);
+                art[y * ART_SIDE + x] = rgb565(c.red, c.green, c.blue);
             }
-            sum[0] += r, sum[1] += g, sum[2] += b;
-            art[y * ART_SIDE + x] = rgb565(r, g, b);
         }
     }
     if (src) {
         lv_image_decoder_close(&dec);
     }
-
-    const unsigned n = ART_SIDE * ART_SIDE;
-    *bg = ((uint32_t)(sum[0] / n * 35 / 100) << 16) | ((uint32_t)(sum[1] / n * 35 / 100) << 8) |
-          (uint32_t)(sum[2] / n * 35 / 100);
     return art;
 }
 
@@ -194,18 +241,22 @@ static int save_screenshot(const char *path)
 
 /* --- Fake Mac helper ------------------------------------------------------------------- */
 
-static const char *fake_titles[] = { "Neon Afternoon", "Second Track", "Third Track" };
-static const scene_t *scene;
-static int track_idx;
+#define RESTART_AFTER_MS 3000 // "previous" restarts the track once it is this far in
+
+static const char *art_path; // --art: shown for every track
+static const track_t *track; // NULL: nothing loaded
 static bool playing;
-static const char *title;
 static uint32_t pos_base, pos_start; // position = pos_base + time since pos_start (if playing)
 static bool state_changed;           // an action changed the fake Spotify state
+static const track_t *sent_art;      // the track whose art was sent last
 
 static uint32_t fake_position(void)
 {
+    if (!track) {
+        return 0;
+    }
     uint32_t pos = pos_base + (playing ? now_ms() - pos_start : 0);
-    return pos < scene->duration_ms ? pos : scene->duration_ms;
+    return pos < track->duration_ms ? pos : track->duration_ms;
 }
 
 static void deliver(cJSON *msg)
@@ -223,34 +274,41 @@ static void send_clock(void)
     deliver(msg);
 }
 
-static void send_spotify_state(void)
+static void send_art(void)
 {
-    cJSON *msg = cJSON_CreateObject();
-    cJSON_AddStringToObject(msg, "topic", "spotify.state");
-    cJSON_AddBoolToObject(msg, "active", scene->active);
-    if (scene->active) {
-        cJSON_AddBoolToObject(msg, "playing", playing);
-        cJSON_AddStringToObject(msg, "title", title);
-        cJSON_AddStringToObject(msg, "artist", scene->artist);
-        cJSON_AddStringToObject(msg, "album", scene->album);
-        cJSON_AddNumberToObject(msg, "duration_ms", scene->duration_ms);
-        cJSON_AddNumberToObject(msg, "position_ms", fake_position());
-    }
-    deliver(msg);
-}
-
-static void send_art(const char *art_path)
-{
-    uint32_t tint;
-    const uint16_t *px = make_art(art_path, &tint);
     cJSON *header = cJSON_CreateObject();
     cJSON_AddStringToObject(header, "topic", "spotify.art");
     cJSON_AddNumberToObject(header, "w", ART_SIDE);
     cJSON_AddNumberToObject(header, "h", ART_SIDE);
     cJSON_AddStringToObject(header, "format", "rgb565");
-    cJSON_AddNumberToObject(header, "tint", tint);
-    ui_on_blob(header, (const uint8_t *)px, ART_SIDE * ART_SIDE * 2);
+    ui_on_blob(header, (const uint8_t *)make_art(art_path, track), ART_SIDE * ART_SIDE * 2);
     cJSON_Delete(header);
+}
+
+// The track and playback state, then the art if the track changed
+static void send_spotify(void)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "spotify.state");
+    cJSON_AddBoolToObject(msg, "active", track != NULL);
+    if (track) {
+        cJSON_AddBoolToObject(msg, "playing", playing);
+        cJSON_AddStringToObject(msg, "title", track->title);
+        cJSON_AddStringToObject(msg, "artist", track->artist);
+        cJSON_AddNumberToObject(msg, "duration_ms", track->duration_ms);
+        cJSON_AddNumberToObject(msg, "position_ms", fake_position());
+    }
+    deliver(msg);
+    if (track != sent_art) {
+        sent_art = track;
+        send_art();
+    }
+}
+
+static void change_track(int direction)
+{
+    int i = track == &long_track ? 0 : (int)(track - tracks);
+    track = &tracks[(i + direction + TRACK_COUNT) % TRACK_COUNT];
 }
 
 // ui_platform_t.send: an action from the UI. React like Spotify would; the new state goes out
@@ -264,12 +322,15 @@ static void on_action(const cJSON *msg)
 
     pos_base = fake_position();
     pos_start = now_ms();
-    int n = sizeof(fake_titles) / sizeof(fake_titles[0]);
     if (strcmp(action, "spotify.play_pause") == 0) {
         playing = !playing;
-    } else if (strcmp(action, "spotify.next") == 0 || strcmp(action, "spotify.prev") == 0) {
-        track_idx = (track_idx + (strcmp(action, "spotify.next") == 0 ? 1 : n - 1)) % n;
-        title = fake_titles[track_idx];
+    } else if (strcmp(action, "spotify.next") == 0) {
+        change_track(+1);
+        pos_base = 0;
+    } else if (strcmp(action, "spotify.prev") == 0) {
+        if (pos_base <= RESTART_AFTER_MS) {
+            change_track(-1);
+        }
         pos_base = 0;
     }
     state_changed = true;
@@ -289,11 +350,11 @@ static void build_specimen(void)
         const char *text;
     } lines[] = {
         { 24, &theme_text_clock, "0123456789:" },
-        { 144, &theme_text_40, "Neon Afternoon 42%" },
+        { 144, &theme_text_40, "Slow Motion Summer 42%" },
         { 192, &theme_text_40, ASCII },
-        { 400, &theme_text_24_dim, "Monday, Dec 14 The Placeholders" },
+        { 400, &theme_text_24_dim, "Monday, Dec 14 The Night Shift" },
         { 432, &theme_text_24_dim, ASCII },
-        { 556, &theme_text_20, "Session 42% 1:24 3:34" },
+        { 556, &theme_text_20, "Session 42% 1:24 3:41" },
         { 584, &theme_text_20_dim, ASCII },
     };
     theme_init();
@@ -372,7 +433,8 @@ static void usage(void)
 
 int main(int argc, char **argv)
 {
-    const char *scene_name = "playing", *art_path = NULL, *screenshot = NULL;
+    const scene_t *scene = NULL;
+    const char *scene_name = "playing", *screenshot = NULL;
     for (int i = 1; i < argc; i++) {
         int x1, y1, x2, y2, down_ms, up_ms;
         if (i + 1 < argc && strcmp(argv[i], "--scene") == 0) {
@@ -426,16 +488,13 @@ int main(int argc, char **argv)
         ui_init(&platform);
     }
 
+    track = scene->track;
     playing = scene->playing;
-    title = scene->title;
     pos_base = scene->position_ms;
     pos_start = now_ms();
     if (scene->helper_running) {
         send_clock();
-        send_spotify_state();
-        if (scene->active) {
-            send_art(art_path);
-        }
+        send_spotify();
     }
 
     uint32_t last_beat = now_ms();
@@ -448,7 +507,7 @@ int main(int argc, char **argv)
         }
         if (state_changed) {
             state_changed = false;
-            send_spotify_state();
+            send_spotify();
         }
         usleep((idle < 2 ? idle : 2) * 1000);
     }

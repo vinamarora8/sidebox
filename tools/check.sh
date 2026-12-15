@@ -56,7 +56,7 @@ for scene in playing paused long idle waiting fonts; do
     $SIM --scene "$scene" --screenshot "sim/build/screens/$scene.png" >/dev/null
     echo "  $scene"
 done
-$SIM --touch 360,624,200,0 --screenshot sim/build/screens/pressed.png >/dev/null
+$SIM --touch 412,648,200,0 --screenshot sim/build/screens/pressed.png >/dev/null
 echo "  pressed (play/pause held down)"
 
 step "Simulator: touch tests"
@@ -69,18 +69,20 @@ expect() {
     [[ "$got" == "$want" ]] || fail "$name: expected [$want], got [$got]"
     echo "  ok: $name"
 }
-expect "play/pause button" "spotify.play_pause" --tap 360,624
-expect "edge of a button, which shrinks away from the finger" "spotify.play_pause" --touch 405,624,200,240
+expect "play/pause button" "spotify.play_pause" --tap 412,648
+expect "edge of a button, which shrinks away from the finger" "spotify.play_pause" --touch 457,648,200,240
 expect "second tap while the button springs back" "spotify.play_pause spotify.play_pause" \
-    --touch 360,624,48,48 --touch 360,624,48,240
-expect "prev + next buttons" "spotify.prev spotify.next" --tap 224,624 --tap 496,624
-expect "tap on art" "spotify.play_pause" --tap 360,216
-expect "swipe art left" "spotify.next" --swipe 500,216,220,216
-expect "swipe art right" "spotify.prev" --swipe 220,216,500,216
-expect "small wobble on art is a tap" "spotify.play_pause" --swipe 360,216,375,220
-expect "tap on title does nothing" "" --tap 360,436
-expect "nothing playing: no controls" "" --scene idle --tap 360,624
-expect "helper not running: no controls" "" --scene waiting --tap 360,624
+    --touch 412,648,48,48 --touch 412,648,48,240
+expect "prev + next buttons" "spotify.prev spotify.next" --tap 276,648 --tap 548,648
+expect "tap on art" "spotify.play_pause" --tap 268,360
+expect "swipe art left" "spotify.next" --swipe 388,360,148,360
+expect "swipe art right" "spotify.prev" --swipe 148,360,388,360
+expect "small wobble on art is a tap" "spotify.play_pause" --swipe 268,360,297,364
+expect "short drag on art is a skip" "spotify.next" --swipe 268,360,237,364
+expect "swipe that ends off the art" "spotify.next" --swipe 148,360,20,360
+expect "tap on title does nothing" "" --tap 500,440
+expect "nothing playing: no controls" "" --scene idle --tap 412,648
+expect "helper not running: no controls" "" --scene waiting --tap 412,648
 
 step "Firmware: build"
 if ! command -v idf.py >/dev/null; then

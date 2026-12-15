@@ -12,8 +12,12 @@
 #include "theme.h"
 #include "views.h"
 
-#define ART_SIDE 360 // px; the helper sends art at this size
-#define TICK_MS  200 // progress bar interpolation rate
+// Numbers from design/style.css ("Layout" and "Look") and design/app.js
+#define ART_SIDE    280 // px; the helper sends art at this size
+#define TRACK_W     260 // px; the title and artist column
+#define TITLE_LINES 3   // at most; a longer title ends in "..."
+#define TICK_MS     250 // how often the seek bar is refreshed
+#define SWIPE_PX    30  // a sideways drag on the art longer than this is a skip, not a tap
 // After a play/pause tap, keep showing our guess for this long: a spotify.state already on its
 // way from before the tap would otherwise flip the icon back for a moment.
 #define GUESS_MS 1000
@@ -25,15 +29,13 @@
 static lv_subject_t *s_active;   // bool: Spotify has something loaded
 static lv_subject_t *s_playing;  // bool
 static lv_subject_t *s_progress; // 0..1000
-static lv_subject_t *s_bg;       // background color, tinted by the album art
 static lv_subject_t *s_art;      // const lv_image_dsc_t *
-static lv_subject_t *s_title, *s_artist, *s_album, *s_pos_text, *s_dur_text;
+static lv_subject_t *s_title, *s_artist, *s_pos_text, *s_dur_text;
 
 // Playback position, interpolated between messages
 static uint32_t pos_ms, dur_ms, pos_tick;
 static uint32_t guess_tick; // when play/pause was last tapped
 static bool guessed;        // play/pause was tapped at all (guess_tick is valid)
-static uint32_t art_tint = THEME_BG;
 
 // Album art is copied out of the message. Two descriptors alternate, so the subject always gets
 // a new pointer and the image widget reloads.
@@ -54,14 +56,11 @@ static void model_init(void)
     s_active = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_playing = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_progress = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    s_bg = lv_subject_create(LV_SUBJECT_TYPE_COLOR);
     s_art = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
     s_title = string_subject();
     s_artist = string_subject();
-    s_album = string_subject();
     s_pos_text = string_subject();
     s_dur_text = string_subject();
-    lv_subject_set_color(s_bg, lv_color_hex(THEME_BG));
 }
 
 static void set_time_text(lv_subject_t *subject, uint32_t ms)
@@ -111,15 +110,12 @@ static void on_state(const cJSON *msg)
 {
     bool active = ui_json_bool(msg, "active", false);
     lv_subject_set_int(s_active, active);
-    lv_subject_set_color(s_bg, lv_color_hex(active ? art_tint : THEME_BG));
     if (!active) {
         return;
     }
 
-    // Subjects only notify on change, so resending the same title doesn't restart its marquee
     lv_subject_set_string(s_title, ui_json_str(msg, "title", ""));
     lv_subject_set_string(s_artist, ui_json_str(msg, "artist", ""));
-    lv_subject_set_string(s_album, ui_json_str(msg, "album", ""));
     if (!guessing()) {
         lv_subject_set_int(s_playing, ui_json_bool(msg, "playing", false));
     }
@@ -159,11 +155,6 @@ static void on_art(const cJSON *header, const uint8_t *data, size_t len)
     dsc->header.h = h;
     dsc->header.stride = w * 2;
     lv_subject_set_pointer(s_art, dsc);
-
-    art_tint = ui_json_int(header, "tint", THEME_BG);
-    if (lv_subject_get_int(s_active)) {
-        lv_subject_set_color(s_bg, lv_color_hex(art_tint));
-    }
 }
 
 static void on_message(const char *topic, const cJSON *msg)
@@ -182,56 +173,41 @@ static void on_blob(const char *topic, const cJSON *header, const uint8_t *data,
 
 /* --- Styles ------------------------------------------------------------------------------ */
 
-static lv_style_t st_title, st_artist, st_album, st_time;
-static lv_style_t st_art_card, st_placeholder, st_dimmed;
-static lv_style_t st_bar_track, st_bar_fill;
+static lv_style_t st_art, st_art_paused, st_title, st_artist;
+static lv_style_t st_seek, st_seek_fill;
 static lv_style_t st_skip_pressed, st_play;
-
-// A centered line of track info, `margin` below the previous one
-static void track_line_style(lv_style_t *st, int32_t margin, bool one_line, const lv_font_t *font)
-{
-    lv_style_init(st);
-    lv_style_set_width(st, 640);
-    lv_style_set_text_align(st, LV_TEXT_ALIGN_CENTER);
-    lv_style_set_margin_top(st, margin);
-    if (one_line) { // needed for "..." truncation
-        lv_style_set_height(st, lv_font_get_line_height(font));
-    }
-}
+static lv_style_t st_idle_icon;
 
 static void styles_init(void)
 {
-    track_line_style(&st_title, 20, false, THEME_FONT_40);
-    track_line_style(&st_artist, 4, true, THEME_FONT_24);
-    track_line_style(&st_album, 2, true, THEME_FONT_20);
+    lv_style_init(&st_art);
+    lv_style_set_radius(&st_art, 22);
+    lv_style_set_clip_corner(&st_art, true);
+    lv_style_set_bg_color(&st_art, lv_color_white()); // the empty box, until there is art
+    lv_style_set_bg_opa(&st_art, THEME_OPA(0.08f));
 
-    lv_style_init(&st_time);
-    lv_style_set_width(&st_time, 64); // fixed, so the bar doesn't change length as time ticks
+    lv_style_init(&st_art_paused); // brightness(0.55)
+    lv_style_set_image_recolor(&st_art_paused, lv_color_black());
+    lv_style_set_image_recolor_opa(&st_art_paused, THEME_OPA(1 - 0.55f));
 
-    lv_style_init(&st_art_card);
-    lv_style_set_size(&st_art_card, ART_SIDE, ART_SIDE);
-    lv_style_set_radius(&st_art_card, 16);
-    lv_style_set_clip_corner(&st_art_card, true);
-    lv_style_set_bg_color(&st_art_card, lv_color_hex(THEME_SURFACE));
-    lv_style_set_bg_opa(&st_art_card, LV_OPA_COVER);
+    // A line of text is as tall as its font in LVGL (40 and 24px), and as its line-height in the
+    // design (43.2 and 31.2px). The spacing here makes up for that: the baselines match.
+    lv_style_init(&st_title);
+    lv_style_set_text_line_space(&st_title, 3);
 
-    lv_style_init(&st_placeholder);
-    lv_style_set_text_font(&st_placeholder, THEME_FONT_XL);
-    lv_style_set_text_color(&st_placeholder, lv_color_hex(THEME_ICON_DIM));
+    lv_style_init(&st_artist);
+    lv_style_set_width(&st_artist, LV_PCT(100));
+    lv_style_set_margin_top(&st_artist, 14);
 
-    lv_style_init(&st_dimmed); // album art while paused: tint, not transparency
-    lv_style_set_image_recolor(&st_dimmed, lv_color_black());
-    lv_style_set_image_recolor_opa(&st_dimmed, LV_OPA_40);
+    lv_style_init(&st_seek);
+    lv_style_set_bg_color(&st_seek, lv_color_white());
+    lv_style_set_bg_opa(&st_seek, THEME_OPA_TRACK);
+    lv_style_set_radius(&st_seek, 3);
 
-    lv_style_init(&st_bar_track);
-    lv_style_set_bg_color(&st_bar_track, lv_color_white());
-    lv_style_set_bg_opa(&st_bar_track, LV_OPA_20);
-    lv_style_set_radius(&st_bar_track, 3);
-
-    lv_style_init(&st_bar_fill);
-    lv_style_set_bg_color(&st_bar_fill, lv_color_white());
-    lv_style_set_bg_opa(&st_bar_fill, LV_OPA_COVER);
-    lv_style_set_radius(&st_bar_fill, 3);
+    lv_style_init(&st_seek_fill);
+    lv_style_set_bg_color(&st_seek_fill, lv_color_hex(THEME_TEXT));
+    lv_style_set_bg_opa(&st_seek_fill, LV_OPA_COVER);
+    lv_style_set_radius(&st_seek_fill, 3);
 
     lv_style_init(&st_skip_pressed);
     lv_style_set_bg_opa(&st_skip_pressed, THEME_OPA(0.14f));
@@ -239,6 +215,10 @@ static void styles_init(void)
     lv_style_init(&st_play); // the big filled one
     lv_style_set_bg_opa(&st_play, LV_OPA_COVER);
     lv_style_set_text_color(&st_play, lv_color_hex(THEME_ON_WHITE));
+
+    lv_style_init(&st_idle_icon);
+    lv_style_set_text_font(&st_idle_icon, THEME_FONT_XL);
+    lv_style_set_text_color(&st_idle_icon, lv_color_hex(THEME_ICON_DIM));
 }
 
 /* --- Widgets ----------------------------------------------------------------------------- */
@@ -286,101 +266,136 @@ static void play_button(lv_obj_t *parent)
     lv_obj_bind_bool(lv_obj_get_child(btn, 0), s_playing, set_play_icon);
 }
 
-// Album art: tap toggles play/pause, swipe left/right skips. LVGL can still send CLICKED at
-// the end of a swipe, so remember whether this press turned into a gesture.
-static void art_event_cb(lv_event_t *e)
+// The art is one big button: tap to play or pause, swipe sideways to skip. LVGL's own gestures
+// go by speed, so this compares where the finger landed and where it let go instead.
+static void art_touch_cb(lv_event_t *e)
 {
-    static bool swiped;
-    switch (lv_event_get_code(e)) {
-    case LV_EVENT_PRESSED:
-        swiped = false;
-        break;
-    case LV_EVENT_GESTURE: {
-        lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
-        if (dir == LV_DIR_LEFT || dir == LV_DIR_RIGHT) {
-            swiped = true;
-            ui_send_action(dir == LV_DIR_LEFT ? "spotify.next" : "spotify.prev", NULL);
-        }
-        break;
+    static int32_t press_x;
+    lv_point_t finger;
+    lv_indev_get_point(lv_event_get_indev(e), &finger);
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        press_x = finger.x;
+        return;
     }
-    case LV_EVENT_CLICKED:
-        if (!swiped) {
-            play_pause();
-        }
-        break;
-    default:
-        break;
+    int32_t moved = finger.x - press_x;
+    if (moved < -SWIPE_PX) {
+        ui_send_action("spotify.next", NULL);
+    } else if (moved > SWIPE_PX) {
+        ui_send_action("spotify.prev", NULL);
+    } else {
+        play_pause();
     }
 }
 
-static void build_art_card(lv_obj_t *parent)
+static lv_obj_t *place(lv_obj_t *obj, int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    lv_obj_t *card = theme_cont(parent);
-    lv_obj_add_style(card, &st_art_card, 0);
-    lv_obj_set_gesture_bubble(card, false); // receive swipes here instead of the parents
-    lv_obj_add_event_cb(card, art_event_cb, LV_EVENT_ALL, NULL);
+    lv_obj_set_pos(obj, x, y);
+    lv_obj_set_size(obj, w, h);
+    return obj;
+}
 
-    lv_obj_center(theme_label(card, &st_placeholder, LV_SYMBOL_AUDIO));
+static void build_art(lv_obj_t *parent)
+{
+    lv_obj_t *box = place(theme_cont(parent), 128, 220, ART_SIDE, ART_SIDE);
+    lv_obj_add_style(box, &st_art, 0);
+    lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, NULL);
 
-    lv_obj_t *art = lv_image_create(card);
-    lv_obj_center(art);
+    lv_obj_t *art = lv_image_create(box);
     lv_image_bind_src(art, s_art);
-    lv_obj_bind_style(art, &st_dimmed, 0, s_playing, 0);
+    lv_obj_bind_style(art, &st_art_paused, 0, s_playing, 0);
 }
 
-static void build_track_info(lv_obj_t *parent)
+static lv_point_t title_size(lv_obj_t *title, const char *text, int32_t max_width)
 {
-    lv_obj_t *title = theme_label(parent, &theme_text_40, "");
-    lv_obj_add_style(title, &st_title, 0);
-    lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
-    lv_label_bind_text(title, s_title, NULL);
+    lv_point_t size;
+    lv_text_get_size(&size, text, lv_obj_get_style_text_font(title, 0),
+                     lv_obj_get_style_text_letter_space(title, 0),
+                     lv_obj_get_style_text_line_space(title, 0), max_width, LV_TEXT_FLAG_NONE);
+    return size;
+}
 
-    lv_obj_t *artist = theme_label(parent, &theme_text_24_dim, "");
+static int32_t widest_word(lv_obj_t *title, const char *text)
+{
+    char words[TEXT_LEN]; // one per line
+    lv_strlcpy(words, text, sizeof(words));
+    for (char *c = words; *c; c++) {
+        if (*c == ' ') {
+            *c = '\n';
+        }
+    }
+    return title_size(title, words, LV_COORD_MAX).x;
+}
+
+// `text-wrap: balance`: make the title as narrow as it can be without needing another line or
+// breaking a word, so its lines come out about equally long. Like in a browser, a title that gets
+// cut off isn't balanced.
+static void balance_title_cb(lv_observer_t *observer, lv_subject_t *subject)
+{
+    lv_obj_t *title = lv_observer_get_target_obj(observer);
+    const char *text = lv_subject_get_string(subject);
+    int32_t width = TRACK_W;
+    const int32_t height = title_size(title, text, width).y;
+    const int32_t line = lv_font_get_line_height(THEME_FONT_40);
+    if (height < line * (TITLE_LINES + 1)) {
+        int32_t low = widest_word(title, text);
+        while (low < width) { // binary search
+            int32_t mid = (low + width) / 2;
+            if (title_size(title, text, mid).y > height) {
+                low = mid + 1;
+            } else {
+                width = mid;
+            }
+        }
+    }
+    lv_obj_set_width(title, width);
+}
+
+// Title and artist, resting on the art's bottom edge
+static void build_track(lv_obj_t *parent)
+{
+    lv_obj_t *track = place(theme_cont(parent), 436, 220, TRACK_W, ART_SIDE);
+    lv_obj_set_flex_flow(track, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(track, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_bottom(track, 2, 0); // the rest of the artist's line-height
+
+    lv_obj_t *title = theme_label(track, &theme_text_40, "");
+    lv_obj_add_style(title, &st_title, 0);
+    lv_label_set_max_lines(title, TITLE_LINES);
+    lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_DOTS);
+    lv_label_bind_text(title, s_title, NULL);
+    lv_subject_add_observer_obj(s_title, balance_title_cb, title, NULL);
+
+    lv_obj_t *artist = theme_label(track, &theme_text_24_dim, "");
     lv_obj_add_style(artist, &st_artist, 0);
+    lv_label_set_max_lines(artist, 1);
     lv_label_set_long_mode(artist, LV_LABEL_LONG_MODE_DOTS);
     lv_label_bind_text(artist, s_artist, NULL);
-
-    lv_obj_t *album = theme_label(parent, &theme_text_20_dim, "");
-    lv_obj_add_style(album, &st_album, 0);
-    lv_label_set_long_mode(album, LV_LABEL_LONG_MODE_DOTS);
-    lv_label_bind_text(album, s_album, NULL);
 }
 
-// elapsed | bar | total
-static void build_progress(lv_obj_t *parent)
+// The bar, with the elapsed and total time under its ends
+static void build_seek(lv_obj_t *parent)
 {
-    lv_obj_t *row = theme_cont(parent);
-    lv_obj_set_size(row, 620, LV_SIZE_CONTENT);
-    lv_obj_set_style_margin_top(row, 22, 0);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 14, 0);
-
-    lv_obj_t *pos = theme_label(row, &theme_text_20_dim, "");
-    lv_obj_add_style(pos, &st_time, 0);
-    lv_obj_set_style_text_align(pos, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_label_bind_text(pos, s_pos_text, NULL);
-
-    lv_obj_t *bar = lv_bar_create(row);
-    lv_obj_add_style(bar, &st_bar_track, LV_PART_MAIN);
-    lv_obj_add_style(bar, &st_bar_fill, LV_PART_INDICATOR);
-    lv_obj_set_height(bar, 6);
-    lv_obj_set_flex_grow(bar, 1);
+    lv_obj_t *bar = place(lv_bar_create(parent), 128, 528, 568, 6);
+    lv_obj_add_style(bar, &st_seek, LV_PART_MAIN);
+    lv_obj_add_style(bar, &st_seek_fill, LV_PART_INDICATOR);
     lv_bar_set_range(bar, 0, 1000);
     lv_bar_bind_value(bar, s_progress);
 
-    lv_obj_t *dur = theme_label(row, &theme_text_20_dim, "");
-    lv_obj_add_style(dur, &st_time, 0);
+    const int32_t y = 550; // 544 in the design, where the line is taller than the font
+    lv_obj_t *pos = theme_label(parent, &theme_text_20_dim, "");
+    lv_obj_set_pos(pos, 128, y);
+    lv_label_bind_text(pos, s_pos_text, NULL);
+
+    lv_obj_t *dur = theme_label(parent, &theme_text_20_dim, "");
+    lv_obj_align(dur, LV_ALIGN_TOP_RIGHT, -THEME_MARGIN, y);
     lv_label_bind_text(dur, s_dur_text, NULL);
 }
 
 // prev | play/pause | next
-static void build_controls(lv_obj_t *parent)
+static void build_transport(lv_obj_t *parent)
 {
-    lv_obj_t *row = theme_cont(parent);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_margin_top(row, 14, 0);
-    lv_obj_set_style_pad_all(row, 4, 0); // room for the buttons to spring back past their size
+    lv_obj_t *row = place(theme_cont(parent), 128, 576, 568, 144);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 48, 0);
@@ -390,28 +405,31 @@ static void build_controls(lv_obj_t *parent)
     skip_button(row, LV_SYMBOL_NEXT, "spotify.next");
 }
 
+static void build_idle(lv_obj_t *root)
+{
+    lv_obj_t *idle = theme_column(root, LV_FLEX_ALIGN_CENTER);
+    lv_obj_bind_bool(idle, s_active, lv_obj_set_hidden);
+    theme_label(idle, &st_idle_icon, LV_SYMBOL_AUDIO);
+    lv_obj_t *msg = theme_label(idle, &theme_text_24_dim, "Nothing playing in Spotify");
+    lv_obj_set_style_margin_top(msg, 24, 0);
+}
+
+static void build_player(lv_obj_t *root)
+{
+    lv_obj_t *player = place(theme_cont(root), 0, 0, LV_PCT(100), LV_PCT(100));
+    lv_obj_bind_bool(player, s_active, set_shown);
+    build_art(player);
+    build_track(player);
+    build_seek(player);
+    build_transport(player);
+}
+
 static void create(lv_obj_t *root)
 {
     model_init();
     styles_init();
-
-    theme_set_background(root, THEME_BG);
-    lv_obj_bind_style_prop(root, LV_STYLE_BG_COLOR, 0, s_bg);
-
-    lv_obj_t *empty = theme_column(root, LV_FLEX_ALIGN_CENTER);
-    lv_obj_bind_bool(empty, s_active, lv_obj_set_hidden);
-    theme_label(empty, &st_placeholder, LV_SYMBOL_AUDIO);
-    lv_obj_t *msg = theme_label(empty, &theme_text_24_dim, "Nothing playing in Spotify");
-    lv_obj_set_style_margin_top(msg, 24, 0);
-
-    lv_obj_t *player = theme_column(root, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_top(player, 36, 0);
-    lv_obj_bind_bool(player, s_active, set_shown);
-    build_art_card(player);
-    build_track_info(player);
-    build_progress(player);
-    build_controls(player);
-
+    build_idle(root);
+    build_player(root);
     lv_timer_create(progress_tick_cb, TICK_MS, NULL);
 }
 

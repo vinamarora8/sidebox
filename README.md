@@ -4,7 +4,7 @@
 
 A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays (volume, Claude usage, time, ...).
 
-Right now it shows what's playing in Spotify (album art, title, artist, album and a progress bar), with touch controls for play/pause and skipping tracks.
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks.
 
 ## Quick start
 
@@ -114,9 +114,9 @@ cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
 sim/build/sidebox-sim --scene paused                       # playing, paused, long, idle, waiting, fonts
 sim/build/sidebox-sim --art cover.png                      # any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
-sim/build/sidebox-sim --swipe 500,216,220,216 --tap 360,624 --screenshot out.png
+sim/build/sidebox-sim --swipe 388,360,148,360 --tap 412,648 --screenshot out.png
 # ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
-sim/build/sidebox-sim --touch 360,624,200,60 --screenshot out.png
+sim/build/sidebox-sim --touch 412,648,200,60 --screenshot out.png
 # ^ hold for 200ms, let go, screenshot 60ms later: catches an animation midway
 ```
 

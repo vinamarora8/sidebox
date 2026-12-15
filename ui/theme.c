@@ -94,7 +94,7 @@ void theme_init(void)
     text_style(&theme_text_20_dim, THEME_FONT_20, THEME_OPA_TEXT_DIM);
     text_style(&theme_text_24_dim, THEME_FONT_24, THEME_OPA_TEXT_DIM);
     text_style(&theme_text_40, THEME_FONT_40, LV_OPA_COVER);
-    lv_style_set_text_letter_space(&theme_text_40, -1); // -0.02em = -0.8px, but LVGL takes whole px
+    lv_style_set_text_letter_space(&theme_text_40, -1);
     text_style(&theme_text_clock, THEME_FONT_CLOCK, LV_OPA_COVER);
 
     lv_style_init(&st_bare);

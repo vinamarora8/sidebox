@@ -41,7 +41,7 @@ Sent on every change and at least once a second.
 
 ```json
 {"topic": "spotify.state", "active": true, "playing": true, "title": "...", "artist": "...",
- "album": "...", "duration_ms": 215000, "position_ms": 12345}
+ "duration_ms": 215000, "position_ms": 12345}
 ```
 
 - `active`: false when Spotify isn't running or has nothing loaded (then the other fields are absent).
@@ -52,11 +52,10 @@ Sent on every change and at least once a second.
 Sent when the album art changes.
 
 ```json
-{"topic": "spotify.art", "w": 360, "h": 360, "format": "rgb565", "tint": 1715004}
+{"topic": "spotify.art", "w": 280, "h": 280, "format": "rgb565"}
 ```
 
 - Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the view expects (`ART_SIDE` in `ui/views/now_playing.c`).
-- `tint`: `0xRRGGBB` background color derived from the art.
 
 ## Actions (board → Mac)
 
