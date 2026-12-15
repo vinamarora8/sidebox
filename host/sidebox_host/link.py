@@ -39,7 +39,8 @@ class Link:
         if dev is None:
             return False
         try:
-            self.ser = serial.Serial(dev, timeout=0, write_timeout=5)
+            # exclusive: fails while another helper or an update is talking to the board
+            self.ser = serial.Serial(dev, timeout=0, write_timeout=5, exclusive=True)
         except serial.SerialException:
             return False
         self.decoder.reset()

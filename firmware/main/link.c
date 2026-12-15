@@ -1,6 +1,7 @@
 // The board's end of the protocol with the Mac helper (docs/protocol.md), over the CDC serial
-// interface on the OTG port (set up in usb.c). Received frames are parsed here and handed to
-// the UI with the display lock held. Receiving runs in the TinyUSB task.
+// interface on the OTG port (set up in usb.c). Received frames are parsed here. `firmware.*`
+// messages are for the board itself and go to update.c; everything else is handed to the UI with
+// the display lock held. Receiving runs in the TinyUSB task.
 
 #include "link.h"
 
@@ -17,6 +18,7 @@
 #include "tinyusb_cdc_acm.h"
 #include "tusb.h"
 #include "ui.h"
+#include "update.h"
 
 static const char *TAG = "link";
 
@@ -53,7 +55,7 @@ static void put_u32le(uint8_t *p, uint32_t v)
     p[0] = v, p[1] = v >> 8, p[2] = v >> 16, p[3] = v >> 24;
 }
 
-/* --- Handing frames to the UI ------------------------------------------------------------ */
+/* --- Handing out messages ---------------------------------------------------------------- */
 
 static void handle_json(const char *json, size_t len)
 {
@@ -63,9 +65,12 @@ static void handle_json(const char *json, size_t len)
         cJSON_Delete(msg);
         return;
     }
-    bsp_display_lock(-1);
-    ui_on_message(msg);
-    bsp_display_unlock();
+    if (!update_on_message(msg)) {
+        bsp_display_lock(-1);
+        ui_on_message(msg);
+        bsp_display_unlock();
+        update_ui_got_message();
+    }
     cJSON_Delete(msg);
 }
 
@@ -82,9 +87,14 @@ static void handle_blob(const uint8_t *payload, uint32_t len)
         cJSON_Delete(header);
         return;
     }
-    bsp_display_lock(-1);
-    ui_on_blob(header, payload + 4 + hdr_len, len - 4 - hdr_len);
-    bsp_display_unlock();
+    const uint8_t *data = payload + 4 + hdr_len;
+    size_t data_len = len - 4 - hdr_len;
+    if (!update_on_blob(header, data, data_len)) {
+        bsp_display_lock(-1);
+        ui_on_blob(header, data, data_len);
+        bsp_display_unlock();
+        update_ui_got_message();
+    }
     cJSON_Delete(header);
 }
 

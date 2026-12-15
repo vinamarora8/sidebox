@@ -12,7 +12,7 @@ You need a Mac with the Spotify desktop app, the board, a USB-C cable, and [uv](
 
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
 2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
-3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for flashing and logs.
+3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for logs and [a few special cases](#first-time-over-uart).
 4. Install the Mac helper, which runs in the background and starts at login:
    ```bash
    host/login-item.sh install
@@ -33,8 +33,8 @@ Each feature has two halves:
 | Directory | What's in it |
 |---|---|
 | `ui/` | The UI: shell, shared theme, one view per feature |
-| `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing |
-| `host/` | The Mac helper (a uv project) |
+| `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
+| `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
 | `docs/` | Protocol spec |
 | `tools/check.sh` | Lint, format, simulator tests, firmware build |
@@ -52,7 +52,7 @@ Each feature has two halves:
 The board has two USB-C ports, and either one can power it:
 
 - **USB OTG** (native USB 2.0 HS): the link to the Mac helper, and all you need day to day. Shows up as `sidebox`: a serial port, plus a HID device reserved for the macropad.
-- **USB TO UART** (a CH343P bridge): flashing and logs, so it's also plugged in during development. Shows up as `USB Single Serial`.
+- **USB TO UART** (a CH343P bridge): logs, and flashing when an update over OTG can't do it. Shows up as `USB Single Serial`.
 
 Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [BSP](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b).
 
@@ -74,14 +74,43 @@ This takes ~10 minutes and ~2GB of disk. No serial driver is needed on macOS: th
 ```bash
 . ~/esp/esp-idf/export.sh   # in every new shell
 idf.py -C firmware build
-idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash monitor   # Ctrl+] to quit the monitor
 ```
 
-Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board. The first build takes a few minutes since it compiles all of ESP-IDF and LVGL. Full builds after that are faster, also in other worktrees, since both builds reuse compiled files through `ccache` (see [`tools/ccache.cmake`](tools/ccache.cmake)).
+The first build takes a few minutes since it compiles all of ESP-IDF and LVGL. Full builds after that are faster, also in other worktrees, since both builds reuse compiled files through `ccache` (see [`tools/ccache.cmake`](tools/ccache.cmake)).
+
+**Note:** `firmware/sdkconfig` is generated from `sdkconfig.defaults` by the first build, and isn't updated after that. When the defaults have changed, delete it and build again.
 
 **Note:** Our board has ESP32-P4 chip revision v1.3, so `sdkconfig.defaults` sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (ESP-IDF 5.5 targets v3.x by default). For a v3.x board, remove that line, delete `firmware/sdkconfig`, and rebuild.
 
+### First time: over UART
+
+A new board needs this once. It puts everything on the board, including the firmware:
+
+```bash
+idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash monitor   # Ctrl+] to quit the monitor
+```
+
+Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board.
+
 If the board isn't detected in download mode, hold **BOOT**, tap **RESET**, release **BOOT**, then flash again.
+
+After that, you only need to flash over UART again:
+
+- if the board's firmware is from before updates over OTG
+- after a change to `firmware/partitions.csv` or the bootloader's config
+- to rescue a board that can't be updated anymore
+
+### After that: over OTG
+
+Once the board has been flashed, new builds go over the **USB OTG** port:
+
+```bash
+uv run --project host sidebox-otg-update
+```
+
+This sends the last build, so build first. It takes ~25 seconds: ~8 to send the firmware, a restart, and ~10 to check that it works. The command stops the background helper meanwhile, and starts it again at the end.
+
+**If the new firmware doesn't work**, the board goes back to the previous one, and the command says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the clock is sent during the check) aren't caught. The board can then usually still be updated.
 
 ## The Mac helper
 

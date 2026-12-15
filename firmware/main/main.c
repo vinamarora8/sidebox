@@ -1,6 +1,6 @@
 // sidebox firmware: board glue only. Brings up the display and USB, and connects the UI
 // (ui/, shared with the desktop simulator) to the Mac helper's protocol (link.c,
-// docs/protocol.md). Features live in ui/views/, not here.
+// docs/protocol.md), and updates its own firmware (update.c). Features live in ui/views/, not here.
 
 #include "bsp/esp-bsp.h"
 #include "esp_log.h"
@@ -8,6 +8,7 @@
 #include "perf.h"
 #include "png_image.h"
 #include "ui.h"
+#include "update.h"
 #include "usb.h"
 
 static const char *TAG = "sidebox";
@@ -22,6 +23,8 @@ static ui_platform_t platform = {
 
 void app_main(void)
 {
+    update_init(); // first, so that firmware that hangs further down is rolled back
+
     lv_display_t *disp = bsp_display_start();
     if (disp == NULL) {
         ESP_LOGE(TAG, "display init failed");
