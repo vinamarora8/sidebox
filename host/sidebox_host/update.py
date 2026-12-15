@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 from sidebox_host.link import Link, LinkError
@@ -25,12 +26,7 @@ RESTART_TIMEOUT_S = 90.0
 
 # ESP-IDF puts a description of the app (esp_app_desc_t) at a fixed place in its image
 APP_DESC_MAGIC = (32, b"\x32\x54\xcd\xab")
-VERSION, PROJECT, BUILD_TIME, BUILD_DATE = (
-    slice(48, 80),
-    slice(80, 112),
-    slice(112, 128),
-    slice(128, 144),
-)
+VERSION, PROJECT = slice(48, 80), slice(80, 112)
 
 
 class UpdateError(Exception):
@@ -51,7 +47,9 @@ def read_image(path: Path) -> bytes:
     offset, magic = APP_DESC_MAGIC
     if not image.startswith(magic, offset) or text(PROJECT) != "sidebox":
         raise UpdateError(f"{path} isn't the sidebox firmware.")
-    print(f"New firmware: {text(VERSION)}, built {text(BUILD_DATE)} {text(BUILD_TIME)}")
+    # Not the build time in the description: an incremental build doesn't update it
+    built = datetime.fromtimestamp(path.stat().st_mtime)
+    print(f"New firmware: {text(VERSION)}, built {built:%Y-%m-%d %H:%M:%S}")
     return image
 
 
