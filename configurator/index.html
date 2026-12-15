@@ -31,7 +31,12 @@
   <button class="tool" id="reset" tabindex="0">Reset</button>
 </header>
 
-<main class="main">
+<main class="main" id="main">
+  <!-- The widgets that aren't on the screen. library.js adds them, in groups. -->
+  <aside class="library" id="library" aria-labelledby="library-title">
+    <h2 id="library-title">Not on the screen</h2>
+  </aside>
+
   <div class="pane">
     <div class="device" id="device">
       <!-- 720x720 board pixels, scaled by editor.js to fit the window. It puts the widgets in it. -->
@@ -48,8 +53,8 @@
     </footer>
   </div>
 
-  <!-- The settings of the selected widget. editor.js fills it in. -->
-  <aside class="panel" id="panel" aria-label="Widget settings"></aside>
+  <!-- The settings of the widget that was clicked. settings.js fills it in. -->
+  <aside class="settings" id="settings" aria-label="Settings"></aside>
 </main>
 
 <script src="../design/theme.js"></script>
@@ -62,6 +67,10 @@
 <script src="../design/layout.js"></script>
 <script src="sample.js"></script>
 <script src="room.js"></script>
+<script src="widgets.js"></script>
+<script src="store.js"></script>
+<script src="library.js"></script>
+<script src="settings.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

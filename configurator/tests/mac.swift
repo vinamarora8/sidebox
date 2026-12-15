@@ -23,7 +23,7 @@ enum Test {
         defer { try? FileManager.default.removeItem(at: folder) }
         editor = Editor(
             root: app.resourceURL!, layout: layout, connectedLock: lock, forDevelopment: false)
-        editor.view.frame = NSRect(x: 0, y: 0, width: 1018, height: 872)
+        editor.view.frame = NSRect(x: 0, y: 0, width: 1250, height: 872)
 
         try await withoutAFile()
         try await savesWhatMoved()
@@ -44,7 +44,7 @@ enum Test {
         try write(#"{"theme": "é", "widgets": [\#(clock(x: 24))]}"#)
         await expect("one widget", "document.querySelectorAll('.place').length === 1")
         try await press("ArrowDown")
-        await expect("saved", "!unsaved && onFile === layout")
+        await expect("saved", "!store.updating && !store.saveError")
         // Whole numbers, the fields in their order, and nothing lost. One widget per line
         let saved = """
             {
@@ -78,17 +78,18 @@ enum Test {
             "The layout can’t be read: clock isn't completely on the screen."
                 + " Fix the file, or press Reset to start over.")
         try write(only(clock(x: 24)))
-        await expect("fixed", "document.querySelectorAll('.place').length === 1 && !fileError")
+        await expect(
+            "fixed", "document.querySelectorAll('.place').length === 1 && !store.fileError")
     }
 
     static func fileThatCantBeWritten() async throws {
         let parent = layout.deletingLastPathComponent().path
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: parent)
         try await press("ArrowDown")
-        await expect("not saved", "saveError", "can't write the file (Permission denied)")
+        await expect("not saved", "store.saveError", "can't write the file (Permission denied)")
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent)
         try await run("document.getElementById('retry').click()")
-        await expect("saved after all", "!unsaved && onFile === layout")
+        await expect("saved after all", "!store.updating && !store.saveError")
     }
 
     static func connection() async throws {

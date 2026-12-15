@@ -48,7 +48,7 @@ Each feature has two halves:
 | `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
 | `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
-| `configurator/` | The Mac app to move the widgets around, and the page that it shows |
+| `configurator/` | The Mac app to choose the widgets and move them around, and the page that it shows |
 | `docs/` | Protocol spec, troubleshooting |
 | `tools/check.sh` | Lint, format, helper, editor, Mac app and simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
@@ -162,9 +162,9 @@ uv run --project host sidebox-host
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
-### Moving the widgets around
+### Choosing the widgets and moving them around
 
-The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. Build it once, and then open it from Spotlight:
+The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left are the ones that aren't on the screen: drag them in, or drag others out. Click a widget to see its settings on the right, e.g. which badges the GitHub button shows. Build it once, and then open it from Spotlight:
 
 ```bash
 configurator/mac/build.sh   # puts it into ~/Applications
