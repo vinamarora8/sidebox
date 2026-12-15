@@ -4,6 +4,8 @@ Topic: github.notifications. Action: github.open, which opens them in the browse
 
 The numbers come from GitHub's API through its command line tool, `gh`. It uses its own login, so no
 credentials pass through here. Needs `gh auth login`.
+
+Each badge can be turned off in the settings of the `github` widget.
 """
 
 import json
@@ -34,7 +36,7 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Notifications:
-    """The fields of github.notifications. None: we don't know."""
+    """The fields of github.notifications. None: we don't know, or the badge is turned off."""
 
     unread: int | None = None
     read: int | None = None
@@ -90,29 +92,37 @@ def parse_count(response: str) -> int:
 
 class GitHub(Provider):
     name = "github"
+    widgets = ("github",)
 
     def __init__(self) -> None:
+        self.settings: dict = {}
         self.notifications = UNKNOWN
+        self.sent = UNKNOWN
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.fetch: Future[Notifications] | None = None  # the one in progress
         self.next_poll = 0.0
         self.expires = 0.0  # when to stop showing `notifications`, unless a fetch succeeds
         self.last_error = ""
 
+    def on_settings(self, widgets: list[dict]) -> None:
+        self.settings = widgets[0].get("settings", {}) if widgets else {}
+
     def on_connect(self, board: Link) -> None:
         self.send(board)
 
     def tick(self, board: Link, now: float) -> None:
+        self.poll_github(board, now)
+        if self.shown() != self.sent:
+            self.send(board)
+
+    def poll_github(self, board: Link, now: float) -> None:
         if self.fetch is None:
             if board.connected and now >= self.next_poll:
                 self.fetch = self.worker.submit(fetch_notifications)
         elif self.fetch.done():
             fetch, self.fetch = self.fetch, None
             self.next_poll = now + POLL_S
-            notifications = self.result(fetch, now)
-            if notifications != self.notifications:
-                self.notifications = notifications
-                self.send(board)
+            self.notifications = self.result(fetch, now)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         if action != "github.open":
@@ -134,5 +144,17 @@ class GitHub(Provider):
         self.expires = now + KEEP_S
         return notifications
 
+    def shown(self) -> Notifications:
+        """The numbers, without the ones whose badge is turned off."""
+
+        def on(setting: str) -> bool:
+            return self.settings.get(setting) is not False
+
+        return Notifications(
+            unread=self.notifications.unread if on("show_unread") else None,
+            read=self.notifications.read if on("show_read") else None,
+        )
+
     def send(self, board: Link) -> None:
-        board.send("github.notifications", **asdict(self.notifications))
+        self.sent = self.shown()
+        board.send("github.notifications", **asdict(self.sent))

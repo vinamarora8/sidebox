@@ -13,9 +13,10 @@ from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
+from sidebox_host.layout import Layout
+from sidebox_host.layout_file import message
 from sidebox_host.link import Link, LinkError
 from sidebox_host.providers.clock import Clock
-from sidebox_host.providers.layout import Layout
 
 REPO = Path(__file__).parents[2]
 LOGIN_ITEM = REPO / "host/login-item.sh"
@@ -87,7 +88,7 @@ class Board:
         # Without the rotation: if that's a new one, the board would restart, which ends the update,
         # or the trial of the new firmware. The helper sends it later.
         self.layout.reload()
-        self.link.send("layout", widgets=self.layout.message["widgets"])
+        self.link.send("layout", widgets=message(self.layout.current)["widgets"])
         return True
 
     def receive(self, seconds: float) -> Iterator[dict]:

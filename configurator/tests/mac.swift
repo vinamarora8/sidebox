@@ -23,7 +23,7 @@ enum Test {
         defer { try? FileManager.default.removeItem(at: folder) }
         editor = Editor(
             root: app.resourceURL!, layout: layout, connectedLock: lock, forDevelopment: false)
-        editor.view.frame = NSRect(x: 0, y: 0, width: 786, height: 872)
+        editor.view.frame = NSRect(x: 0, y: 0, width: 1250, height: 872)
 
         try await withoutAFile()
         try await savesWhatMoved()

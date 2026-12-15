@@ -1,4 +1,4 @@
-"""Main loop: keeps the board connected and drives the providers.
+"""Main loop: keeps the board connected, sends it the layout, and drives the providers.
 
 Run with `uv run --project host sidebox-host [--port /dev/cu.usbmodemXXXX]`.
 """
@@ -11,6 +11,7 @@ import time
 from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
 from sidebox_host.connected import ConnectedLock
+from sidebox_host.layout import Layout
 from sidebox_host.link import Link, LinkError
 from sidebox_host.providers import ALL, Provider
 
@@ -44,8 +45,16 @@ def dispatch(providers: list[Provider], board: Link, msg: dict) -> None:
     log.warning("no provider for action %s", action)
 
 
+def give_settings(layout: Layout, providers: list[Provider]) -> None:
+    for p in providers:
+        p.on_settings(layout.widgets(p.widgets))
+
+
 def run(port: str | None) -> None:
     providers = [cls() for cls in ALL]
+    layout = Layout()
+    layout.reload()
+    give_settings(layout, providers)
     board = Link(port)
     connected = ConnectedLock()
     next_connect = 0.0
@@ -55,9 +64,13 @@ def run(port: str | None) -> None:
         pump_run_loop(LOOP_S)
         now = time.monotonic()
         try:
+            if layout.poll(now):
+                give_settings(layout, providers)
+                layout.send(board)
             if not board.connected and now >= next_connect:
                 next_connect = now + 1.0
                 if board.connect():
+                    layout.send(board)  # first: the board shows nothing until it has one
                     for p in providers:
                         p.on_connect(board)
             for msg in board.receive():

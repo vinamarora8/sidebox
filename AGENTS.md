@@ -21,7 +21,9 @@ firmware/main/    Board glue only: display (display.c) and USB bring-up, protoco
                   firmware updates (update.c)
 host/             Mac helper (uv project). Always running, as a login item (login-item.sh).
                   Also `sidebox-otg-update`, which updates the board's firmware (update.py)
-  sidebox_host/providers/<feature>.py  One provider per feature: topics out, actions in
+  sidebox_host/app.py                  The main loop: the connection, the layout, and the providers
+  sidebox_host/layout.py               The layout. The only thing in the helper that reads its file
+  sidebox_host/providers/<feature>.py  One provider per feature: settings in, topics out, actions in
   sidebox_host/layout_file.py          Where the layout file is, and what may be in it. The Mac app runs
                                        this too, with macOS's Python 3.9: no packages, nothing newer
   sidebox_host/connected.py            A lock that tells the Mac app whether the board is connected
@@ -30,11 +32,12 @@ host/             Mac helper (uv project). Always running, as a login item (logi
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches. layouts/ has
                   layouts for its tests
 design/           The screen as a working web page. Source of truth for look, layout and motion
-configurator/     The editor: a page to choose the widgets and move them around, and the Mac
-                  app that shows it
+configurator/     The editor: a page to choose the widgets, move them around and change their settings,
+                  and the Mac app that shows it
   editor.js         The page: dragging, keyboard, showing the screen
   library.js        The sidebar with the widgets that aren't on the screen
-  widgets.js        Which widgets there are: names, groups, how to show one
+  settings.js       The sidebar with the settings of the widget that was clicked
+  widgets.js        Which widgets there are: names, groups, settings, how to show one
   store.js          The layout: changing it, undo, saving. No page code
   room.js           Where widgets land, and how the others make room. The only code that knows the grid
   sample.js         Stands in for the Mac, so that the page also works in a browser
@@ -58,10 +61,11 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - `ui/` stays platform-free: no ESP-IDF, FreeRTOS or SDL includes. Anything platform-specific goes through `ui_platform_t`.
 - Widgets and providers don't know about each other; they only talk through topics and actions.
 - A widget doesn't know where it is either: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
+- **Settings are applied on the Mac.** They are in a widget's `settings` in the layout file. The helper gives them to the provider that asks for them (`widgets` and `on_settings()` in `providers/base.py`), and that sends the board what to show. The board never gets the settings, and a provider never reads the layout file.
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. All widgets exist from the start, and one that's not in the layout is only hidden.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.
-- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a group of the library in `KNOWN` in `widgets.js`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
+- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a group of the library in `KNOWN` in `widgets.js`. If it has settings, they go there too, and into the table in `docs/protocol.md`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
 - The Mac app only reads and writes the layout file. It never talks to the board or the helper. A new file that the page or `layout_file.py` needs also has to be packed by `configurator/mac/build.sh`.
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.

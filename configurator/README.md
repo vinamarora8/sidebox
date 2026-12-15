@@ -1,6 +1,6 @@
 # Configurator
 
-A small Mac app to choose the widgets on the sidebox and move them around. It shows a page in a window and saves to the layout file, and the helper sends every change to the board.
+A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board.
 
 ```bash
 configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~5 seconds
@@ -21,16 +21,17 @@ The page has no build step and needs no server. The widgets are the ones from [`
 - The **library** on the left has every widget that isn't on the screen, grouped by what it's for. Point at one to see its name. Drag one onto the screen to add it, or drag one from the screen into the library to take it off. With the default layout, only the lock button is in there.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which then goes to the library.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, and Enter puts one from the library on it. Cmd-Z undoes.
+- Click a widget, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Only the GitHub button has settings for now: which of its two badges to show.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
-- **Reset** goes back to the default layout. Widgets that aren't in that one go to the library. The rotation stays.
+- **Reset** goes back to the default layout. Widgets that aren't in that one go to the library. The rotation and the settings of the others stay.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
 
 - Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
 - Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others.
 - A widget that it doesn't know can't go to the library, since there would be no way to put it back. Only Reset removes it, and Undo brings it back.
-- The library is everything that isn't in the layout, so it isn't saved anywhere. Fields that were added to a widget by hand are gone once it's off the screen, unless you undo.
+- The library is everything that isn't in the layout, so it isn't saved anywhere. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
 - If the file changes while the page is open, the page shows the new layout and undo starts over.
 - While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
 
@@ -57,7 +58,8 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`index.html`, `style.css`:** the page.
 - **`editor.js`:** what the user does (dragging, keyboard, buttons), and showing the screen.
 - **`library.js`:** the sidebar with the widgets that aren't on the screen.
-- **`widgets.js`:** which widgets there are: their names, and how to show one.
+- **`settings.js`:** the sidebar with the settings of the widget that was clicked.
+- **`widgets.js`:** which widgets there are: their names, their settings, and how to show one.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
 - **`sample.js`:** stands in for the Mac.

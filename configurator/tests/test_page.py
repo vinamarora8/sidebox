@@ -84,6 +84,13 @@ class Editor:
     def status(self):
         return self.page.locator("#status")
 
+    @property
+    def settings(self):
+        return self.page.locator("#settings")
+
+    def switch(self, label: str):
+        return self.settings.get_by_role("switch", name=label, exact=True)
+
     # What was saved
 
     @property
@@ -109,6 +116,10 @@ class Editor:
         self.page.mouse.move(*self.point(x + 30, y + 30))
         self.page.mouse.down()
         return x + 30, y + 30
+
+    def click(self, name: str) -> None:
+        self.press(name)
+        self.page.mouse.up()
 
     def drag(self, name: str, x: float, y: float, steps: int = 5) -> None:
         """Drag a widget to (x, y), and hold it there."""
@@ -319,7 +330,7 @@ def test_no_room(open_editor):
 def test_smaller_window(open_editor):
     editor = open_editor()
     before = editor.page.evaluate("board.style.transform")
-    editor.page.set_viewport_size({"width": 620, "height": 460})
+    editor.page.set_viewport_size({"width": 852, "height": 460})
     editor.page.wait_for_function("(before) => board.style.transform !== before", arg=before)
     editor.drop(MIC_NAME, 590, 570)
     assert editor.saves == [SWAPPED]
@@ -540,6 +551,132 @@ def test_unknown_widgets_stay_on_the_screen(open_editor):
     assert "weather" in editor.shown()
 
 
+# --- Settings -----------------------------------------------------------------------------------
+
+
+def with_settings(**settings) -> dict:
+    """The default layout, with settings for the GitHub button."""
+    return DEFAULT_LAYOUT | {
+        "widgets": [
+            w | {"settings": settings} if w["type"] == "github" else w
+            for w in DEFAULT_LAYOUT["widgets"]
+        ]
+    }
+
+
+def badges(editor: Editor) -> list[str]:
+    return editor.page.locator(".place .github .badge:visible").all_text_contents()
+
+
+def test_github_badges(open_editor):
+    editor = open_editor()
+    assert badges(editor) == ["2", "6"]
+    editor.click(GITHUB_NAME)
+    unread, read = editor.switch("Unread"), editor.switch("Read, but not done")
+    expect(unread).to_be_checked()
+    read.click()
+    expect(read).not_to_be_checked()
+    assert badges(editor) == ["2"]
+    assert editor.saves == [with_settings(show_read=False)]
+    unread.click()
+    assert badges(editor) == []
+    assert editor.file == with_settings(show_read=False, show_unread=False)
+    read.click()
+    assert badges(editor) == ["6"]
+    editor.page.locator("#undo").click()
+    expect(read).not_to_be_checked()  # still selected
+    assert badges(editor) == []
+    assert editor.file == with_settings(show_read=False, show_unread=False)
+
+
+def test_settings_from_the_file(open_editor):
+    editor = open_editor(with_settings(show_unread=False))
+    assert badges(editor) == ["6"]
+    editor.click(GITHUB_NAME)
+    expect(editor.switch("Unread")).not_to_be_checked()
+    editor.mac(f"mac.state.layout = {json.dumps(with_settings(show_read=False))}")
+    expect(editor.switch("Unread")).to_be_checked()
+    assert badges(editor) == ["2"]
+    assert editor.saves == []
+
+
+def test_moving_and_reset_keep_the_settings(open_editor):
+    editor = open_editor(with_settings(show_read=False))
+    editor.drop(GITHUB_NAME, 164, 570)
+    assert badges(editor) == ["2"]
+    editor.page.locator("#reset").click()
+    assert editor.file == with_settings(show_read=False)
+
+
+def test_which_widget_the_panel_is_for(open_editor):
+    editor = open_editor()
+    expect(editor.settings).to_have_text("Click a widget to see its settings.")
+    editor.click("Clock")
+    expect(editor.settings).to_contain_text("Clock")
+    expect(editor.settings).to_contain_text("no settings")
+    editor.click(GITHUB_NAME)
+    editor.drop(MIC_NAME, 304, 570)  # a drag doesn't select
+    expect(editor.settings).to_contain_text(GITHUB_NAME)
+    expect(editor.page.locator(".selected")).to_have_count(1)
+    editor.page.mouse.click(*editor.point(150, 400))  # between two widgets
+    expect(editor.settings).to_have_text("Click a widget to see its settings.")
+    expect(editor.page.locator(".selected")).to_have_count(0)
+
+
+def test_settings_from_the_keyboard(open_editor):
+    editor = open_editor()
+    editor.place(GITHUB_NAME).focus()
+    editor.page.keyboard.press("Enter")
+    expect(editor.switch("Unread")).to_be_focused()
+    editor.page.keyboard.press("Tab")
+    editor.page.keyboard.press("Space")
+    assert editor.file == with_settings(show_read=False)
+    expect(editor.switch("Read, but not done")).to_be_focused()
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == DEFAULT_LAYOUT
+    editor.page.keyboard.press("Escape")
+    expect(editor.place(GITHUB_NAME)).to_be_focused()
+
+
+def test_no_settings_while_the_file_has_a_mistake(open_editor):
+    editor = open_editor()
+    editor.click(GITHUB_NAME)
+    editor.mac("mac.state.error = 'not valid JSON'")
+    expect(editor.switch("Unread")).to_be_disabled()
+    editor.mac("delete mac.state.error")
+    expect(editor.switch("Unread")).to_be_enabled()
+
+
+def test_settings_are_gone_once_its_off_the_screen(open_editor):
+    editor = open_editor(with_settings(show_read=False))
+    editor.click(GITHUB_NAME)
+    editor.drag_to_library(GITHUB_NAME)
+    editor.page.mouse.up()
+    expect(editor.settings).to_have_text("Click a widget to see its settings.")
+    editor.page.locator("#undo").click()
+    assert editor.file == with_settings(show_read=False)
+    expect(editor.switch("Read, but not done")).not_to_be_checked()
+    editor.drag_to_library(GITHUB_NAME)
+    editor.page.mouse.up()
+    editor.drag_card(GITHUB_NAME, 640, 640)
+    editor.page.mouse.up()
+    assert badges(editor) == ["2", "6"]
+
+
+def test_clicking_the_library_selects_nothing(open_editor):
+    editor = open_editor()
+    editor.click(GITHUB_NAME)
+    editor.card(LOCK_NAME).click()
+    expect(editor.settings).to_have_text("Click a widget to see its settings.")
+
+
+def test_widget_that_goes_away_while_its_selected(open_editor):
+    editor = open_editor()
+    editor.click(GITHUB_NAME)
+    editor.mac("mac.state.layout = { widgets: [] }")
+    expect(editor.settings).to_have_text("Click a widget to see its settings.")
+
+
 # --- Undo and Reset -----------------------------------------------------------------------------
 
 
@@ -620,7 +757,7 @@ BY_HAND = {
         {"type": "weather", "x": 300, "y": 11, "w": 300, "h": 100, "city": "<b>Delft</b>"},
         {"type": "macro", "id": "coffee", "x": 31, "y": 333, "w": 112, "h": 112, "cups": None},
         {"type": "constructor", "x": 600, "y": 600, "w": 50, "h": 50},
-        {"type": "github", "x": 401, "y": 402, "w": 112, "h": 112, "icon": "key"},
+        {"type": "github", "x": 401, "y": 402, "w": 112, "h": 112, "settings": {"new": [1]}},
     ],
 }
 
@@ -659,9 +796,8 @@ def test_reset_keeps_fields_it_doesnt_know(open_editor):
     editor.page.locator("#reset").click()
     file = editor.file
     assert file["comment"] == "mine"
-    assert [w for w in file["widgets"] if w["type"] == "github"] == [
-        next(w for w in DEFAULT_LAYOUT["widgets"] if w["type"] == "github") | {"icon": "key"}
-    ]
+    github = next(w for w in with_settings(new=[1])["widgets"] if w["type"] == "github")
+    assert github in file["widgets"]
 
 
 # --- Saving that fails --------------------------------------------------------------------------

@@ -1,4 +1,5 @@
-// The editor: shows the layout, and lets you move the widgets around, and on and off the screen.
+// The editor: shows the layout, and lets you move the widgets around, on and off the screen, and
+// change their settings.
 //
 // The layout itself is in store.js, and where things land is up to room.js.
 
@@ -20,7 +21,8 @@ const store = new Store(sidebox, {
   onUpdate: () => render(),
 });
 
-let notice = ''; // about the last thing the user did
+let notice = '';     // about the last thing the user did
+let selected = null; // the widget whose settings are in the sidebar, by keyOf()
 
 // While a widget is held:
 //   widget, key             which one. From the library, its x and y are missing
@@ -64,6 +66,12 @@ function rotate(degrees) {
 const withWidgets = (widgets) => ({ ...store.layout, widgets });
 const without = (key) => withWidgets(store.layout.widgets.filter((widget) => keyOf(widget) !== key));
 
+function changeSetting(name, value) {
+  change(withWidgets(store.layout.widgets.map((widget) => (keyOf(widget) === selected
+    ? { ...widget, settings: { ...widget.settings, [name]: value } }
+    : widget))));
+}
+
 // A new widget in the place of one with the same size, if the pointer is on that. Null if not.
 function swapIn(widget, x, y) {
   const { widgets } = store.layout;
@@ -73,6 +81,28 @@ function swapIn(widget, x, y) {
 }
 
 const NOT_IN_LIBRARY = 'This one isn’t in the list, so it can only be removed in the layout file.';
+
+/* --- Selecting a widget, to see its settings ------------------------------------------------ */
+
+function select(key) {
+  selected = key;
+  render();
+}
+
+// Not for the buttons at the top: Undo is also for settings
+function clickAway(event) {
+  if (!event.target.closest('.place, .settings')) select(null);
+}
+
+// To the settings and back, with the keyboard
+function enterSettings(key) {
+  select(key);
+  focusSettings();
+}
+
+function leaveSettings() {
+  if (settings.contains(document.activeElement)) shown.get(selected).place.focus();
+}
 
 /* --- With the keyboard ---------------------------------------------------------------------- */
 
@@ -113,7 +143,7 @@ function step(index, dx, dy) {
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function onKey(event) {
-  if (event.key === 'Escape') return cancelDrag();
+  if (event.key === 'Escape') return drag ? cancelDrag() : leaveSettings();
   const command = event.metaKey || event.ctrlKey;
   if (command && !event.shiftKey && event.key.toLowerCase() === 'z') {
     event.preventDefault();
@@ -126,14 +156,16 @@ function onKey(event) {
 
 // Returns whether the key does something to the widget with the focus
 function pressKey(item, pressed) {
+  const isPress = pressed === 'Enter' || pressed === ' ';
   if (item.matches('.card')) {
-    if (pressed !== 'Enter' && pressed !== ' ') return false;
+    if (!isPress) return false;
     putOn(cards.get(item.dataset.key).widget);
     return true;
   }
   const { widgets } = store.layout;
   const index = widgets.findIndex((widget) => keyOf(widget) === item.dataset.key);
   if (pressed in ARROWS) step(index, ...ARROWS[pressed]);
+  else if (isPress) enterSettings(item.dataset.key);
   else if (pressed === 'Delete' || pressed === 'Backspace') takeOff(widgets[index]);
   else return false;
   return true;
@@ -214,7 +246,9 @@ function drop(event) {
   if (event.pointerId !== drag?.pointer) return;
   follow(event); // it may be somewhere else than at the last move
   if (!drag.mover) { // a click: the widget has the focus now, so the arrow keys move it
+    const { key, isNew } = drag;
     drag = null;
+    if (!isNew) select(key);
     return;
   }
   aim(event);
@@ -239,7 +273,7 @@ function endDrag() {
 
 /* --- The screen ----------------------------------------------------------------------------- */
 
-const shown = new Map(); // the widgets on the screen, by keyOf(): { place, refresh }
+const shown = new Map(); // the widgets on the screen, by keyOf(): { widget, place, refresh }
 
 function describe(widget) {
   const { x, y } = toCells(widget);
@@ -257,7 +291,7 @@ function makePlace(widget) {
   place.style.setProperty('--corner', `${cornerOf(widget)}px`);
   place.append(face);
   board.append(place);
-  return { place, refresh };
+  return { widget, place, refresh };
 }
 
 function moveTo(element, x, y) {
@@ -277,7 +311,10 @@ function renderScreen(widgets) {
   for (const widget of widgets) {
     const key = keyOf(widget);
     if (!shown.has(key)) shown.set(key, makePlace(widget));
-    const { place } = shown.get(key);
+    const { place, refresh } = shown.get(key);
+    shown.get(key).widget = widget;
+    refresh(widget);
+    place.classList.toggle('selected', key === selected);
     const held = Boolean(drag?.mover) && drag.key === key;
     place.classList.toggle('held', held);
     if (held) place.firstChild.style.transformOrigin = `${drag.grabX}px ${drag.grabY}px`;
@@ -285,7 +322,7 @@ function renderScreen(widgets) {
     place.style.height = `${widget.h}px`;
     place.setAttribute('aria-label', held && !landing
       ? nameOf(widget)
-      : `${describe(widget)}. Arrow keys move it${isKnown(widget) ? ', Delete takes it off the screen' : ''}.`);
+      : `${describe(widget)}. Arrow keys move it, Enter shows its settings${isKnown(widget) ? ', Delete takes it off the screen' : ''}.`);
     if (!held) moveTo(place, widget.x, widget.y);
   }
   renderSlot(landing);
@@ -338,10 +375,13 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
+  const clicked = store.layout?.widgets.find((widget) => keyOf(widget) === selected);
+  renderSettings(clicked, store.canChange, changeSetting);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
 $('main').addEventListener('pointerdown', grab);
+$('main').addEventListener('pointerdown', clickAway);
 $('main').addEventListener('pointermove', follow);
 $('main').addEventListener('pointerup', drop);
 $('main').addEventListener('pointercancel', cancelled);
@@ -356,7 +396,7 @@ $('retry').addEventListener('click', () => store.save());
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
 makeLibrary();
-setInterval(() => [...shown.values(), ...cards.values()].forEach(({ refresh }) => refresh()), 1000); // the clock
+setInterval(() => [...shown.values(), ...cards.values()].forEach(({ widget, refresh }) => refresh(widget)), 1000); // the clock
 // style.css makes the sidebox as big as fits. The board in it has a fixed size, so scale it along.
 new ResizeObserver(([{ contentRect }]) => {
   const scale = contentRect.width / SCREEN_PX;

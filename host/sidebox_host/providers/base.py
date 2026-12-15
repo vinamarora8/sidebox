@@ -11,6 +11,12 @@ class Provider:
     """
 
     name: str = ""
+    widgets: tuple[str, ...] = ()  # the widgets whose settings it wants, by `type` in the layout
+
+    def on_settings(self, widgets: list[dict]) -> None:
+        """Your widgets in the layout, each with its `settings` if it has any. Called at startup
+        and whenever the layout changes. Apply them here on the Mac: the board doesn't get them,
+        only what you send."""
 
     def on_connect(self, board: Link) -> None:
         """The board (re)connected: send your full current state."""

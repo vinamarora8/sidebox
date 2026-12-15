@@ -1,13 +1,14 @@
-"""The layout provider: what it sends to the board for each state of the layout file."""
+"""The layout: what the board and the providers get for each state of the layout file."""
 
 import json
 from pathlib import Path
 
 import pytest
+from sidebox_host import app
+from sidebox_host.layout import POLL_S, Layout
 from sidebox_host.layout_file import DEFAULT
 from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
-from sidebox_host.providers import ALL
-from sidebox_host.providers.layout import POLL_S, Layout
+from sidebox_host.providers import Provider
 
 DEFAULT_WIDGETS = json.loads(DEFAULT.read_text())["widgets"]
 
@@ -29,7 +30,7 @@ class Board:
 
 
 class Helper:
-    """Runs the provider like the helper's main loop does, with a layout file of its own."""
+    """Does with the layout what the helper's main loop does, with a file of its own."""
 
     def __init__(self, file: Path) -> None:
         self.file = file
@@ -42,24 +43,22 @@ class Helper:
 
     def connect(self) -> list[list[dict]]:
         self.board.layouts.clear()
-        self.layout.on_connect(self.board)
+        self.layout.reload()
+        self.layout.send(self.board)
         return self.board.layouts
 
     def poll(self) -> list[list[dict]]:
         """The layouts sent at the next poll."""
         self.board.layouts.clear()
         self.now += POLL_S
-        self.layout.tick(self.board, self.now)
+        if self.layout.poll(self.now):
+            self.layout.send(self.board)
         return self.board.layouts
 
 
 @pytest.fixture
 def helper(tmp_path: Path) -> Helper:
     return Helper(tmp_path / "layout.json")
-
-
-def test_board_gets_the_layout_before_any_data():
-    assert ALL[0] is Layout
 
 
 def test_no_file(helper: Helper):
@@ -112,6 +111,14 @@ def test_what_only_the_board_knows_is_passed_on(helper: Helper):
     assert helper.connect() == [[{**CLOCK, "type": "weather"}, widget]]
 
 
+def test_settings_stay_on_the_mac(helper: Helper):
+    """They can be anything, and don't count towards what fits in a message."""
+    clock = {**CLOCK, "settings": {"zones": ["UTC"], "command": "x" * MAX_JSON_LEN}}
+    helper.save(clock, MUTE)
+    assert helper.connect() == [[CLOCK, MUTE]]
+    assert helper.layout.widgets(("clock", "weather")) == [clock]
+
+
 def test_file_changes_while_running(helper: Helper):
     helper.connect()
     helper.save(CLOCK)
@@ -130,8 +137,7 @@ def test_file_is_checked_every_poll_s(helper: Helper):
     helper.connect()
     helper.poll()
     helper.save(CLOCK)
-    helper.layout.tick(helper.board, helper.now + POLL_S / 2)
-    assert helper.board.layouts == []
+    assert not helper.layout.poll(helper.now + POLL_S / 2)
     assert helper.poll() == [[CLOCK]]
 
 
@@ -153,6 +159,7 @@ BROKEN = {
     "id isn't text": (widgets({**CLOCK, "id": 1}), "not a widget"),
     "a list in a widget": (widgets({**CLOCK, "extra": [[]]}), "clock has a field that isn't"),
     "not a number": (widgets({**CLOCK, "extra": float("nan")}), "clock has a field that isn't"),
+    "settings aren't an object": (widgets({**CLOCK, "settings": 1}), "settings of clock"),
     "nested too deeply": (b"[" * 100_000, "not valid JSON"),
     "too long for the board": (widgets({**CLOCK, "extra": "x" * 4096}), "too long"),
     "off the left": (widgets({**CLOCK, "x": -1}), "clock isn't completely on the screen"),
@@ -195,3 +202,59 @@ def test_file_that_cant_be_read(helper: Helper, caplog: pytest.LogCaptureFixture
     helper.file.mkdir()
     assert helper.connect() == [DEFAULT_WIDGETS]
     assert "can't read it" in caplog.text
+
+
+def test_main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Who gets what, and in which order: when the helper starts, and when the file changes."""
+    file = tmp_path / "layout.json"
+    clock = {**CLOCK, "settings": {"hours": 24}}
+    events = []
+
+    class Clock(Provider):
+        widgets = ("clock",)
+
+        def on_settings(self, widgets):
+            events.append(("settings", widgets))
+
+        def on_connect(self, board):
+            events.append(("connect",))
+
+    class FakeLink:
+        connected = False
+
+        def __init__(self, port):
+            self.loops = 0
+
+        def connect(self):
+            self.connected = True
+            return True
+
+        def send(self, topic, **fields):
+            events.append((topic, fields["widgets"]))
+
+        def receive(self):
+            self.loops += 1
+            if self.loops == 1:
+                file.write_text(json.dumps({"widgets": [MUTE]}))
+            elif len(events) >= 5 or self.loops > 1000:
+                raise KeyboardInterrupt
+            return []
+
+    class FakeLock:
+        def update(self, connected):
+            pass
+
+    file.write_text(json.dumps({"widgets": [clock, MUTE]}))
+    monkeypatch.setattr(app, "Layout", lambda: Layout(file))
+    monkeypatch.setattr(app, "Link", FakeLink)
+    monkeypatch.setattr(app, "ConnectedLock", FakeLock)
+    monkeypatch.setattr(app, "ALL", [Clock])
+    with pytest.raises(KeyboardInterrupt):
+        app.run(None)
+    assert events == [
+        ("settings", [clock]),
+        ("layout", [CLOCK, MUTE]),
+        ("connect",),
+        ("settings", []),
+        ("layout", [MUTE]),
+    ]

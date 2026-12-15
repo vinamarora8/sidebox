@@ -13,7 +13,7 @@
 
 /* --- Model ------------------------------------------------------------------------------- */
 
-static lv_subject_t *s_unread, *s_read; // 0 also when the Mac doesn't know
+static lv_subject_t *s_unread, *s_read; // 0 also when the Mac doesn't say
 
 static void on_message(const char *topic, const cJSON *msg)
 {

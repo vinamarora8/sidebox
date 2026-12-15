@@ -67,8 +67,16 @@ def parse(content: bytes) -> dict:
 
 
 def message(layout: dict) -> dict:
-    """What the board gets to know about a layout: the fields of the `layout` topic."""
-    return {"rotation": layout.get("rotation", 0), "widgets": layout["widgets"]}
+    """What the board gets to know about a layout: the fields of the `layout` topic. Not the
+    settings: those are for the helper's providers, which send the board what to show."""
+    return {
+        "rotation": layout.get("rotation", 0),
+        "widgets": [without_settings(widget) for widget in layout["widgets"]],
+    }
+
+
+def without_settings(widget: dict) -> dict:
+    return {name: value for name, value in widget.items() if name != "settings"}
 
 
 def to_text(layout: dict) -> str:
@@ -87,7 +95,7 @@ def to_text(layout: dict) -> str:
 def check(layout: dict) -> None:
     """Raise LayoutError unless the board can be turned that way, every widget has its own place on
     the screen, and it all fits in one message."""
-    rotation, widgets = message(layout).values()
+    rotation, widgets = layout.get("rotation", 0), layout["widgets"]
     if type(rotation) is not int or rotation not in ROTATIONS:
         raise LayoutError(f"the rotation has to be 0, 90, 180 or 270, not {json.dumps(rotation)}")
     for widget in widgets:
@@ -112,8 +120,11 @@ def check_widget(widget: object) -> None:
     ):
         raise LayoutError(f"not a widget with a type, x, y, w and h (in px): {widget}")
     # The board has little memory for nested lists, and can't read Python's NaN and Infinity
-    if not all(isinstance(value, (str, int, type(None))) for value in widget.values()):
+    fields = without_settings(widget).values()
+    if not all(isinstance(value, (str, int, type(None))) for value in fields):
         raise LayoutError(f"{label(widget)} has a field that isn't text, a whole number or a bool")
+    if not isinstance(widget.get("settings", {}), dict):
+        raise LayoutError(f"the settings of {label(widget)} aren't an object")
     x, y, w, h = widget["x"], widget["y"], widget["w"], widget["h"]
     if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > SCREEN or y + h > SCREEN:
         raise LayoutError(f"{label(widget)} isn't completely on the screen")

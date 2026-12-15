@@ -47,14 +47,14 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1018, height: 872),
+            contentRect: NSRect(x: 0, y: 0, width: 1250, height: 872),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.title = name
         window.contentView = editor.view
         window.initialFirstResponder = editor.view
-        window.contentMinSize = NSSize(width: 620, height: 460)
+        window.contentMinSize = NSSize(width: 852, height: 460)
         window.center()
         window.setFrameAutosaveName("editor")
         return window
