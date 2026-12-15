@@ -53,8 +53,9 @@ function places(box, x, y, distance) {
     .sort((a, b) => a.far - b.far);
 }
 
-// Moving the widget at `index`. The others make room, starting from where they are in `widgets`.
-// Both functions return all widgets again, in the same order, with a new x and y and everything else
+// Moving the widget at `index`. The others make room, starting from where they are in `widgets`. Its
+// own x and y only matter for step(), so it can also be a new one that isn't anywhere yet.
+// All functions return all widgets again, in the same order, with a new x and y and everything else
 // as it was. Or null, if there's no room.
 function mover(widgets, index) {
   const boxes = widgets.map(toCells);
@@ -66,25 +67,33 @@ function mover(widgets, index) {
     if (!found.has(key)) found.set(key, arrange(boxes, index, x, y));
     return found.get(key);
   }
+  // The cheapest arrangement with the widget at most `reach` cells from (x, y), which is in cells too.
+  // Each cell between the two costs `costPerCell`.
+  function cheapest(x, y, reach, costPerCell) {
+    let best = null;
+    let bestCost = Infinity;
+    for (const place of places(moved, x, y, Math.hypot)) {
+      const off = place.far * costPerCell;
+      if (place.far > reach || off >= bestCost) break;
+      const arrangement = arrangementAt(place.x, place.y);
+      if (!arrangement || arrangement.cost + off >= bestCost) continue;
+      best = arrangement;
+      bestCost = arrangement.cost + off;
+    }
+    return best && result(best);
+  }
   const result = ({ spots }) => widgets.map((widget, i) => ({ ...widget, x: toPx(spots[i].x), y: toPx(spots[i].y) }));
 
   return {
     // Dropped with its top left corner at (x, y), in board pixels. It lands close to that, but a
     // tidier arrangement may win over a closer one.
     near(x, y) {
-      const cellX = (x - MARGIN_PX) / PITCH_PX;
-      const cellY = (y - MARGIN_PX) / PITCH_PX;
-      let best = null;
-      let bestCost = Infinity;
-      for (const place of places(moved, cellX, cellY, Math.hypot)) {
-        const off = place.far * COST_OFF_TARGET;
-        if (place.far > REACH || off >= bestCost) break;
-        const arrangement = arrangementAt(place.x, place.y);
-        if (!arrangement || arrangement.cost + off >= bestCost) continue;
-        best = arrangement;
-        bestCost = arrangement.cost + off;
-      }
-      return best && result(best);
+      return cheapest((x - MARGIN_PX) / PITCH_PX, (y - MARGIN_PX) / PITCH_PX, REACH, COST_OFF_TARGET);
+    },
+
+    // Wherever it's the least trouble for the others
+    anywhere() {
+      return cheapest(0, 0, Infinity, 0);
     },
 
     // One step in a direction, (±1, 0) or (0, ±1): the first place that way where it fits
@@ -113,6 +122,7 @@ function countBits(bits) {
 // places one box after the other, biggest first, and gives up on a branch as soon as it costs more
 // than the best one so far. Returns { spots: [{x, y}, ...], cost }, or null.
 function arrange(boxes, pinned, pinnedX, pinnedY) {
+  if (boxes.reduce((cells, { w, h }) => cells + w * h, 0) > CELLS * CELLS) return null;
   const taken = new Uint16Array(CELLS); // per row, one bit per column
   const spots = [];
   const bits = (box, x) => ((1 << box.w) - 1) << x;

@@ -31,20 +31,27 @@
   <button class="tool" id="reset" tabindex="0">Reset</button>
 </header>
 
-<main class="pane">
-  <div class="device" id="device">
-    <!-- 720x720 board pixels, scaled by editor.js to fit the window. It puts the widgets in it. -->
-    <div class="board" id="board">
-      <div class="screen"><div class="backdrop" id="backdrop"></div></div>
-      <div class="slot" id="slot" aria-hidden="true"></div>
-    </div>
-  </div>
+<main class="main" id="main">
+  <!-- The widgets that aren't on the screen. editor.js adds them, in groups. -->
+  <aside class="library" id="library" aria-labelledby="library-title">
+    <h2 id="library-title">Not on the screen</h2>
+  </aside>
 
-  <footer class="foot">
-    <span id="message" role="status"></span>
-    <button class="tool" id="retry" tabindex="0" hidden>Try again</button>
-    <span class="spoken" id="spoken" role="status"></span>
-  </footer>
+  <div class="pane">
+    <div class="device" id="device">
+      <!-- 720x720 board pixels, scaled by editor.js to fit the window. It puts the widgets in it. -->
+      <div class="board" id="board">
+        <div class="screen"><div class="backdrop" id="backdrop"></div></div>
+        <div class="slot" id="slot" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span id="message" role="status"></span>
+      <button class="tool" id="retry" tabindex="0" hidden>Try again</button>
+      <span class="spoken" id="spoken" role="status"></span>
+    </footer>
+  </div>
 </main>
 
 <script src="../design/theme.js"></script>

@@ -220,6 +220,20 @@ const TESTS = {
     assert(JSON.stringify(after) === JSON.stringify(want), 'not a swap', after);
   },
 
+  'a new widget goes wherever there is room'() {
+    for (const widget of DEFAULT) {
+      const others = DEFAULT.filter((each) => each !== widget);
+      const { x, y, ...added } = widget;
+      const after = mover([...others, added], others.length).anywhere();
+      assert(JSON.stringify(after) === JSON.stringify([...others, { ...added, x, y }]), 'not in the only gap', widget, after);
+    }
+    const button = { type: 'macro', id: 'new', w: 112, h: 112 };
+    const full = mover([...DEFAULT, button], DEFAULT.length);
+    assert(full.anywhere() === null && full.near(24, 24) === null, 'the screen is full');
+    const [first] = mover([button], 0).anywhere();
+    assert(first.x === 24 && first.y === 24, 'not at the top left of an empty screen', first);
+  },
+
   'a screen full of buttons'() {
     const [from, to] = [12, 24]; // only one: this takes ~1s
     const { x, y } = FULL_OF_BUTTONS[to];

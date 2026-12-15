@@ -68,6 +68,14 @@ class Editor:
             return [place.ariaLabel.split(':')[0], [Math.round(e), Math.round(f)]];
           }))""")
 
+    def card(self, name: str):
+        return self.page.locator(f'.card[aria-label^="{name}."]')
+
+    @property
+    def library(self) -> list[str]:
+        """What's in the library, from top to bottom."""
+        return self.page.locator(".card:visible").evaluate_all("(all) => all.map((c) => c.title)")
+
     @property
     def message(self):
         return self.page.locator("#message")
@@ -111,6 +119,18 @@ class Editor:
         self.drag(name, x, y, steps)
         self.page.mouse.up()
 
+    def drag_card(self, name: str, x: float, y: float) -> None:
+        """Drag a widget out of the library by its middle, so that this is at (x, y)."""
+        self.card(name).scroll_into_view_if_needed()
+        box = self.card(name).locator(".mini").bounding_box()
+        self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        self.page.mouse.down()
+        self.page.mouse.move(*self.point(x, y), steps=5)
+
+    def drag_to_library(self, name: str) -> None:
+        self.press(name)
+        self.page.mouse.move(100, 300, steps=5)
+
     # What happens on the Mac
 
     def mac(self, script: str) -> None:
@@ -144,9 +164,15 @@ def moved(layout: dict, positions: dict[tuple, tuple]) -> dict:
     return layout | {"widgets": widgets}
 
 
+def without(layout: dict, *keys: tuple) -> dict:
+    widgets = [w for w in layout["widgets"] if (w["type"], w.get("id")) not in keys]
+    return layout | {"widgets": widgets}
+
+
 MIC, GITHUB = ("macro", "mic"), ("github", None)
 SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), GITHUB: (164, 584)})
 MIC_NAME, GITHUB_NAME = "Mute the microphone", "GitHub notifications"
+LOCK_NAME = "Lock the Mac"  # the only one that isn't in the default layout
 
 
 # --- Opening it ---------------------------------------------------------------------------------
@@ -157,6 +183,7 @@ def test_opens_without_the_mac(page: Page):
     page.goto(PAGE)
     expect(page.locator(".place")).to_have_count(len(DEFAULT_LAYOUT["widgets"]))
     expect(page.locator(".unknown")).to_have_count(0)  # a new widget has to be added to the page
+    expect(page.locator(".card:visible")).to_have_attribute("title", LOCK_NAME)
     layout = page.evaluate("sidebox.get().then(({ layout }) => layout)")
     for widgets in (layout["widgets"], default := list(DEFAULT_LAYOUT["widgets"])):
         widgets.sort(key=lambda widget: (widget["x"], widget["y"]))  # each has its own order
@@ -173,7 +200,7 @@ def test_opening_it_saves_nothing(open_editor):
 def test_widgets_dont_react_to_touches(open_editor):
     editor = open_editor()
     editor.page.mouse.click(*editor.point(556, 438))  # play/pause
-    expect(editor.page.locator(".player")).to_have_class("widget player playing")
+    expect(editor.page.locator(".place .player")).to_have_class("widget player playing")
 
 
 # --- Dragging -----------------------------------------------------------------------------------
@@ -292,7 +319,7 @@ def test_no_room(open_editor):
 def test_smaller_window(open_editor):
     editor = open_editor()
     before = editor.page.evaluate("board.style.transform")
-    editor.page.set_viewport_size({"width": 400, "height": 420})
+    editor.page.set_viewport_size({"width": 620, "height": 460})
     editor.page.wait_for_function("(before) => board.style.transform !== before", arg=before)
     editor.drop(MIC_NAME, 590, 570)
     assert editor.saves == [SWAPPED]
@@ -334,19 +361,20 @@ def test_everything_can_be_reached_with_tab(open_editor):
     """And it's visible where the focus is. WebKit skips buttons by default."""
     editor = open_editor(SWAPPED)
     seen = []
-    for _ in range(4 + len(DEFAULT_LAYOUT["widgets"])):
+    for _ in range(5 + len(DEFAULT_LAYOUT["widgets"])):
         editor.page.keyboard.press("Tab")
         seen.append(
             editor.page.evaluate("""() => {
               const element = document.activeElement;
               const { outlineStyle } = getComputedStyle(element);
-              const ring = getComputedStyle(element, '::after').borderTopColor;
+              const framed = element.querySelector('.mini') ?? element;
+              const ring = getComputedStyle(framed, '::after').borderTopColor;
               const visible = outlineStyle !== 'none' || ring === 'rgb(61, 155, 255)';
-              return [element.id || element.ariaLabel.split(':')[0], visible];
+              return [element.id || element.ariaLabel.split(/[:.]/)[0], visible];
             }""")
         )
     buttons = ["rotate-left", "rotate-right", "undo", "reset"]
-    assert seen == [[name, True] for name in [*buttons, *editor.shown()]]
+    assert seen == [[name, True] for name in [*buttons, LOCK_NAME, *editor.shown()]]
 
 
 def test_buttons_from_the_keyboard(open_editor):
@@ -359,6 +387,146 @@ def test_buttons_from_the_keyboard(open_editor):
     assert editor.file == SWAPPED
     expect(editor.page.locator("#undo")).to_be_focused()  # even though there's nothing left to undo
     expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "true")
+
+
+# --- The library --------------------------------------------------------------------------------
+
+
+def test_library_has_every_widget(open_editor):
+    editor = open_editor({"widgets": []})
+    cards = editor.page.evaluate("[...cards.values()].map(({ widget }) => widget)")
+    assert set(editor.page.evaluate("Object.keys(KNOWN)")) == {card["type"] for card in cards}
+    assert len(editor.library) == len(cards)
+    for widget in DEFAULT_LAYOUT["widgets"]:  # in the right size
+        assert {name: value for name, value in widget.items() if name not in "xy"} in cards
+
+
+def test_take_off_and_put_back(open_editor):
+    editor = open_editor()
+    assert editor.library == [LOCK_NAME]
+    editor.drag_to_library("Clock")
+    expect(editor.page.locator("#library")).to_have_class("library target")
+    assert editor.library == ["Clock", LOCK_NAME]  # where it will go
+    assert editor.saves == []
+    editor.page.mouse.up()
+    assert editor.file == without(DEFAULT_LAYOUT, ("clock", None))
+    assert "Clock" not in editor.shown()
+    expect(editor.page.locator("#library")).to_have_class("library")
+
+    editor.drag_card("Clock", 290, 115)
+    expect(editor.page.locator("#slot")).to_have_class("slot on")
+    assert len(editor.saves) == 1
+    editor.page.mouse.up()
+    assert editor.library == [LOCK_NAME]
+    assert editor.shown()["Clock"] == [164, 24]
+    by_type = sorted(editor.file["widgets"], key=lambda widget: json.dumps(widget, sort_keys=True))
+    assert by_type == sorted(
+        DEFAULT_LAYOUT["widgets"], key=lambda widget: json.dumps(widget, sort_keys=True)
+    )
+
+    editor.page.keyboard.press("Meta+z")
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == DEFAULT_LAYOUT
+    assert editor.library == [LOCK_NAME]
+
+
+def test_quickly_dropped_on_the_library(open_editor):
+    editor = open_editor()
+    editor.press(MIC_NAME)
+    editor.page.mouse.move(100, 300)
+    editor.page.mouse.up()
+    assert editor.file == without(DEFAULT_LAYOUT, MIC)
+
+
+def test_new_widget_takes_the_place_of_one_with_the_same_size(open_editor):
+    """The default layout is full."""
+    editor = open_editor()
+    editor.drag_card(LOCK_NAME, 230, 650)
+    expect(editor.card(MIC_NAME)).to_be_visible()
+    editor.page.mouse.up()
+    lock = {"type": "macro", "id": "lock", "x": 164, "y": 584, "w": 112, "h": 112}
+    assert editor.file["widgets"] == [
+        lock if widget.get("id") == "mic" else widget for widget in DEFAULT_LAYOUT["widgets"]
+    ]
+    assert editor.library == [MIC_NAME]
+
+
+def test_new_widget_with_no_room(open_editor):
+    editor = open_editor()
+    editor.drag_card(LOCK_NAME, 430, 360)  # on the player
+    expect(editor.message).to_contain_text("no room for it here")
+    editor.page.mouse.up()
+    assert editor.saves == []
+    assert editor.library == [LOCK_NAME]
+    assert LOCK_NAME not in editor.shown()
+
+
+def test_the_others_make_room_for_a_new_widget(open_editor):
+    editor = open_editor(without(DEFAULT_LAYOUT, GITHUB))
+    editor.drag_card(LOCK_NAME, 220, 640)
+    editor.page.mouse.up()
+    assert editor.shown()[LOCK_NAME] == [164, 584]
+    assert MIC_NAME in editor.shown()  # not replaced, since there is a gap
+    assert editor.library == [GITHUB_NAME]
+
+
+def test_changed_my_mind_about_a_new_widget(open_editor):
+    editor = open_editor()
+    editor.drag_card(LOCK_NAME, 220, 640)
+    expect(editor.card(MIC_NAME)).to_be_visible()
+    editor.page.keyboard.press("Escape")
+    assert editor.library == [LOCK_NAME]
+    editor.page.mouse.up()
+
+    editor.drag_card(LOCK_NAME, 220, 640)
+    editor.page.mouse.move(100, 400, steps=5)  # back into the library
+    editor.page.mouse.up()
+    assert editor.library == [LOCK_NAME]
+    assert LOCK_NAME not in editor.shown()
+    assert editor.saves == []
+
+
+def test_library_from_the_keyboard(open_editor):
+    editor = open_editor()
+    editor.card(LOCK_NAME).focus()
+    editor.page.keyboard.press("Enter")
+    expect(editor.message).to_contain_text("no room for it")
+    editor.place(GITHUB_NAME).focus()
+    editor.page.keyboard.press("Delete")
+    assert editor.file == without(DEFAULT_LAYOUT, GITHUB)
+    expect(editor.card(GITHUB_NAME)).to_be_focused()
+    expect(editor.page.locator("#spoken")).to_have_text(f"{GITHUB_NAME}: not on the screen")
+    editor.page.keyboard.press("Shift+Tab")
+    expect(editor.card(LOCK_NAME)).to_be_focused()
+    editor.page.keyboard.press("Space")
+    expect(editor.place(LOCK_NAME)).to_be_focused()
+    assert editor.shown()[LOCK_NAME] == [584, 584]
+    assert editor.library == [GITHUB_NAME]
+
+
+def test_library_follows_the_file(open_editor):
+    editor = open_editor()
+    editor.mac(f"mac.state.layout = {json.dumps(without(DEFAULT_LAYOUT, MIC))}")
+    assert editor.library == [MIC_NAME, LOCK_NAME]
+    editor.mac("mac.state.error = 'not valid JSON'")
+    editor.drag_card(LOCK_NAME, 220, 640)
+    editor.page.mouse.up()
+    editor.card(LOCK_NAME).focus()
+    editor.page.keyboard.press("Enter")
+    assert editor.saves == []
+
+
+def test_unknown_widgets_stay_on_the_screen(open_editor):
+    """They aren't in the library, so there would be no way to put them back."""
+    editor = open_editor(BY_HAND)
+    editor.drag_to_library("weather")
+    editor.page.mouse.up()
+    expect(editor.message).to_contain_text("can only be removed in the layout file")
+    editor.place("weather").focus()
+    editor.page.keyboard.press("Backspace")
+    expect(editor.message).to_contain_text("can only be removed in the layout file")
+    assert editor.saves == []
+    assert "weather" in editor.shown()
 
 
 # --- Undo and Reset -----------------------------------------------------------------------------
@@ -389,7 +557,7 @@ def test_undo_waits_for_the_end_of_a_drag(open_editor):
 
 
 def test_hidden_widget_stays_hidden_until_reset(open_editor):
-    layout = {"widgets": [w for w in DEFAULT_LAYOUT["widgets"] if w["type"] != "clock"]}
+    layout = without(DEFAULT_LAYOUT, ("clock", None))
     editor = open_editor(layout)
     assert "Clock" not in editor.shown()
     editor.drop(MIC_NAME, 590, 570)
