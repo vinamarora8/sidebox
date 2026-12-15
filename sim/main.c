@@ -274,6 +274,16 @@ static void send_clock(void)
     deliver(msg);
 }
 
+static void send_claude_usage(void)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "claude.usage");
+    cJSON_AddNumberToObject(msg, "session", 42); // USAGE in design/app.js
+    cJSON_AddNumberToObject(msg, "weekly", 61);
+    cJSON_AddNumberToObject(msg, "fable", 28);
+    deliver(msg);
+}
+
 static void send_art(void)
 {
     cJSON *header = cJSON_CreateObject();
@@ -494,6 +504,7 @@ int main(int argc, char **argv)
     pos_start = now_ms();
     if (scene->helper_running) {
         send_clock();
+        send_claude_usage();
         send_spotify();
     }
 

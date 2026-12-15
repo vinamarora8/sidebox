@@ -60,7 +60,6 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 | In the design | Needs |
 |---|---|
 | Volume rail and mute | A topic with the Mac's volume and mute state, and actions to set them. `app.js` uses `volume.set` and `volume.mute` as proposed names; define the real ones in `docs/protocol.md`. |
-| Claude usage | A topic with the percent used of each limit (session, weekly, Fable). |
 | Blurred backdrop | The board can't blur. The Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. |
 | Rounded transport icons | Nothing: they are LVGL's built-in symbols, as in the firmware today. |
 
