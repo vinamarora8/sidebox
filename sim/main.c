@@ -144,7 +144,8 @@ static uint16_t *make_art(const char *path, uint32_t *bg)
 
 /* --- Headless rendering ---------------------------------------------------------------- */
 
-static uint16_t framebuf[SCREEN * SCREEN];
+// LVGL refuses a buffer that isn't LV_DRAW_BUF_ALIGN-aligned (a uint16_t array only promises 2)
+static _Alignas(LV_DRAW_BUF_ALIGN) uint16_t framebuf[SCREEN * SCREEN];
 
 static void headless_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
