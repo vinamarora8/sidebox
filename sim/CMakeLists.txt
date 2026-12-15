@@ -1,8 +1,9 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.19)
 project(sidebox_sim C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+include(../tools/ccache.cmake)
 
 # Use the same LVGL version as the firmware: read it from firmware/dependencies.lock, e.g.
 #   lvgl/lvgl:
@@ -22,27 +23,32 @@ endif()
 set(LVGL_VERSION ${CMAKE_MATCH_1})
 message(STATUS "LVGL ${LVGL_VERSION} (from firmware/dependencies.lock)")
 
-include(FetchContent)
-FetchContent_Declare(lvgl
-    GIT_REPOSITORY https://github.com/lvgl/lvgl.git
-    GIT_TAG v${LVGL_VERSION}
-    GIT_SHALLOW TRUE)
+# Clone `repo` at `tag`, once for all worktrees, and set <name>_SOURCE_DIR to it. Each version gets
+# its own folder, so branches can use different ones. Treat them as read-only.
+function(fetch_shared name repo tag)
+    set(cache $ENV{HOME}/Library/Caches/sidebox)
+    set(dir ${cache}/${name}-${tag})
+    file(LOCK ${cache} DIRECTORY GUARD FUNCTION)  # another worktree may be cloning it right now
+    if(NOT EXISTS ${dir})
+        message(STATUS "Downloading ${name} ${tag} to ${dir}")
+        file(REMOVE_RECURSE ${dir}.tmp)  # left over if an earlier clone was interrupted
+        execute_process(
+            COMMAND git -c advice.detachedHead=false clone --quiet --depth 1 --branch ${tag}
+                    ${repo} ${dir}.tmp
+            COMMAND_ERROR_IS_FATAL ANY)
+        file(RENAME ${dir}.tmp ${dir})
+    endif()
+    set(${name}_SOURCE_DIR ${dir} PARENT_SCOPE)
+endfunction()
 
-set(LV_BUILD_CONF_PATH ${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h CACHE PATH "" FORCE)
+fetch_shared(lvgl https://github.com/lvgl/lvgl.git v${LVGL_VERSION})
+# cJSON: same version ESP-IDF bundles. Only its source file is used, so skip its own CMake.
+fetch_shared(cjson https://github.com/DaveGamble/cJSON.git v1.7.19)
+
 set(LV_BUILD_SET_CONFIG_OPTS ON CACHE BOOL "" FORCE)  # lets LVGL's CMake see LV_USE_SDL
 set(LV_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)    # use Homebrew's SDL2
-set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "" FORCE)
-set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(CONFIG_LV_USE_THORVG OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(lvgl)
-
-# cJSON: same version ESP-IDF bundles. Only its source file is used, so skip its own CMake.
-FetchContent_Declare(cjson
-    GIT_REPOSITORY https://github.com/DaveGamble/cJSON.git
-    GIT_TAG v1.7.19
-    GIT_SHALLOW TRUE
-    SOURCE_SUBDIR do-not-build)
-FetchContent_MakeAvailable(cjson)
+add_subdirectory(${lvgl_SOURCE_DIR} lvgl)
 
 # The board's UI, as-is. New views are picked up automatically.
 file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c ../ui/views/*.c)
@@ -68,7 +74,8 @@ add_custom_command(
 target_sources(sidebox-sim PRIVATE ${BACKDROPS_DIR}/0.png)
 
 target_include_directories(sidebox-sim PRIVATE ../ui ${cjson_SOURCE_DIR})
-target_link_libraries(sidebox-sim PRIVATE lvgl::lvgl)
+find_package(SDL2 REQUIRED)  # for main.c: LVGL's private headers include SDL's
+target_link_libraries(sidebox-sim PRIVATE lvgl::lvgl SDL2::SDL2)
 target_compile_options(sidebox-sim PRIVATE -Wall)
 target_compile_definitions(sidebox-sim PRIVATE
     SIDEBOX_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/.."

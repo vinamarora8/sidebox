@@ -29,6 +29,10 @@ CONFIG_ESP_LVGL_ADAPTER_ENABLE_FPS_STATS=y
 # PSRAM (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL).
 CONFIG_LV_USE_CLIB_MALLOC=y
 
+# We don't use LVGL's examples and demos. They're ~330 files to compile.
+CONFIG_LV_BUILD_EXAMPLES=n
+CONFIG_LV_BUILD_DEMOS=n
+
 # USB OTG port: CDC serial link to the Mac helper (see main/proto.h) + HID media keys.
 # Descriptors (incl. the "sidebox" name the helper looks for) are in main/usb.c.
 CONFIG_TINYUSB_CDC_ENABLED=y

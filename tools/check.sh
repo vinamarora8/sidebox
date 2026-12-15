@@ -22,7 +22,7 @@ build() {
         grep -E 'error' "$LOG" | head -20
         fail "build failed: $*"
     fi
-    if grep -E 'warning: ' "$LOG" | grep -E '(^|/)(ui|sim|firmware/main)/' | grep -v '_deps/'; then
+    if grep -E 'warning: ' "$LOG" | grep -E '(^|/)(ui|sim|firmware/main)/'; then
         fail "warnings in our code"
     fi
 }
