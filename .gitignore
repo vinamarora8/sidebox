@@ -4,4 +4,5 @@ firmware/sdkconfig
 firmware/sdkconfig.old
 .DS_Store
 sim/build*/
+ui/fonts/
 __pycache__/

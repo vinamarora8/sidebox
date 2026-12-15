@@ -31,6 +31,13 @@ There is no build step and no server. The page runs on sample data: three made-u
 
 **Type.** On the board every size and weight is its own bitmap font, so the design uses only four. They are listed with the type tokens in `style.css`.
 
+**Fonts on the board.** `tools/make-fonts.py` converts the four fonts for LVGL, into `ui/fonts/`. The builds run it on their own.
+
+- Text is San Francisco, the Mac's system font. Apple licenses it for Apple platforms only, so a converted copy can't be committed: it is converted from the local Mac at build time and stays out of git.
+- What the browser does with San Francisco on its own is baked into the fonts: the optical size and tracking of each size, digits of equal width, and the raised colon in times (20px only).
+- The title's `letter-spacing` is not baked in: it is part of its text style in `ui/theme.c`, rounded to whole pixels.
+- `sim/build/sidebox-sim --scene fonts` shows all four, to compare with a browser. Text in the browser looks a little heavier, because macOS thickens it when it draws it.
+
 **Touch.** `app.js` is the reference for behavior. A few things are easy to miss:
 
 - The volume rail is a *relative* drag: the level moves by how far the finger moved, so a stray touch never jumps the volume.
@@ -55,8 +62,6 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 | Volume rail and mute | A topic with the Mac's volume and mute state, and actions to set them. `app.js` uses `volume.set` and `volume.mute` as proposed names; define the real ones in `docs/protocol.md`. |
 | Claude usage | A topic with the percent used of each limit (session, weekly, Fable). |
 | Blurred backdrop | The board can't blur. The Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. |
-| Text font | San Francisco, the Mac's system font, at the sizes in `style.css`. Apple licenses it for Apple platforms only, so a converted copy can't be committed here: convert it from the local Mac at build time and keep the output out of git. |
-| Clock digits | Bebas Neue converted to an LVGL font at the clock's size, digits and colon only. |
 | Rounded transport icons | Nothing: they are LVGL's built-in symbols, as in the firmware today. |
 
 ## History

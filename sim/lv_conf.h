@@ -16,10 +16,7 @@
 #define LV_LOG_LEVEL LV_LOG_LEVEL_WARN
 #define LV_LOG_PRINTF 1
 
-// Fonts used by ui/ui.c (enabled on the board via sdkconfig.defaults)
-#define LV_FONT_MONTSERRAT_14 1
-#define LV_FONT_MONTSERRAT_20 1
-#define LV_FONT_MONTSERRAT_28 1
+// LVGL's built-in fonts used by the UI, for icons (same as the board's sdkconfig.defaults)
 #define LV_FONT_MONTSERRAT_36 1
 #define LV_FONT_MONTSERRAT_48 1
 
