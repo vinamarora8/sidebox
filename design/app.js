@@ -245,6 +245,15 @@ function toggleMute() {
   renderVolume();
 }
 
+/* --- Macros --------------------------------------------------------------------------------- */
+
+// What each one does is up to the Mac. One with an on and an off flips at once, like play/pause.
+function runMacro(button) {
+  const params = { id: button.dataset.macro };
+  if ('toggle' in button.dataset) params.on = button.classList.toggle('on');
+  send('macro.run', params);
+}
+
 /* --- Wiring --------------------------------------------------------------------------------- */
 
 function tick() {
@@ -267,6 +276,7 @@ onTap($('play'), togglePlay);
 onTap($('next'), () => changeTrack(+1));
 onTap($('prev'), () => changeTrack(-1));
 onTap($('mute'), toggleMute);
+for (const button of $('macros').children) onTap(button, () => runMacro(button));
 watchArt();
 watchRail();
 addEventListener('resize', fit);

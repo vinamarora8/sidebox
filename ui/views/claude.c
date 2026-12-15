@@ -163,8 +163,8 @@ static void create(lv_obj_t *root)
     lv_obj_set_size(tile, LV_PCT(100), LV_PCT(100));
     for (size_t i = 0; i < LIMIT_COUNT; i++) {
         lv_obj_t *row = build_row(tile, &limits[i]);
-        // 47.5px apart, rounded up like a browser does. Flex would round every gap down.
-        lv_obj_set_y(row, (95 * (int32_t)i + 1) / 2);
+        // 54.5px apart, rounded up like a browser does. Flex would round every gap down.
+        lv_obj_set_y(row, (109 * (int32_t)i + 1) / 2);
     }
 }
 
