@@ -54,7 +54,11 @@ The layout file can also be edited by hand, so a few things are about not gettin
 
 ## Files
 
-- **`index.html`, `style.css`, `editor.js`:** the page.
+- **`index.html`, `style.css`:** the page.
+- **`editor.js`:** what the user does (dragging, keyboard, buttons), and showing the screen.
+- **`library.js`:** the sidebar with the widgets that aren't on the screen.
+- **`widgets.js`:** which widgets there are: their names, and how to show one.
+- **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
 - **`sample.js`:** stands in for the Mac.
 - **`mac/`:** the app, in Swift.

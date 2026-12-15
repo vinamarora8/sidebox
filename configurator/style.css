@@ -76,17 +76,16 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow
 .library p { margin: 0; color: var(--ink-dim); font-size: 12px; opacity: 0.75; }
 .cards { display: flex; flex-wrap: wrap; align-items: start; gap: 10px; } /* fits 4 buttons, or 2 tiles */
 
-.card { cursor: grab; touch-action: none; }
+.card { position: relative; width: calc(var(--w) * var(--mini) * 1px); height: calc(var(--h) * var(--mini) * 1px); cursor: grab; touch-action: none; }
 .card[hidden] { display: none; }
 .card:focus { outline: none; } /* it has a ring of its own, below */
-.mini { position: relative; width: calc(var(--w) * var(--mini) * 1px); height: calc(var(--h) * var(--mini) * 1px); }
-.mini > .widget { transform: scale(var(--mini)); transform-origin: 0 0; }
-.mini::after { content: ""; position: absolute; inset: -4px; border: 2px solid transparent; border-radius: calc(var(--corner) * var(--mini) + 4px); }
-.card:hover .mini::after { border-color: rgba(255, 255, 255, 0.34); }
-.card:focus:not(:active) .mini::after { border-color: #3d9bff; }
+.card > .widget { transform: scale(var(--mini)); transform-origin: 0 0; }
+.card::after { content: ""; position: absolute; inset: -4px; border: 2px solid transparent; border-radius: calc(var(--corner) * var(--mini) + 4px); }
+.card:hover::after { border-color: rgba(255, 255, 255, 0.34); }
+.card:focus:not(:active)::after { border-color: #3d9bff; }
 /* The widget is held: it came from here, or will go here */
 .card.away { cursor: grabbing; }
-.card.away .mini::after { inset: 0; border: 1.5px dashed rgba(255, 255, 255, 0.6); border-radius: calc(var(--corner) * var(--mini)); }
+.card.away::after { inset: 0; border: 1.5px dashed rgba(255, 255, 255, 0.6); border-radius: calc(var(--corner) * var(--mini)); }
 .card.away .widget { visibility: hidden; }
 .locked .card { cursor: default; opacity: 0.5; }
 
