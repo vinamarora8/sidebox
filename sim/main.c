@@ -2,13 +2,16 @@
 // frame to a PNG. A fake Mac helper feeds it the same messages the real one sends
 // (docs/protocol.md) and reacts to its actions the way Spotify and the Mac would.
 //
-//   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]
-//                         [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]
+//   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--backdrop backdrop.png]
+//                         [--screenshot out.png] [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]
 //                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]
 //                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
 // no_volume, volume_keys, ending (the next track starts on its own, 300ms in)
+// --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
+// backdrops are rendered by the real helper's code during the build. For another cover:
+// uv run --project host tools/make-backdrops.py cover.png backdrop.png
 // --tap / --swipe / --touch / --drag play scripted touches (in order) before the screenshot, and
 // every action the UI sends is printed (`action: volume.set level=40`), so touch handling can be
 // tested without a window. --touch is a tap with its own timing, to catch an animation midway:
@@ -198,37 +201,36 @@ static lv_color_t cover_pixel(const track_t *track, int px, int py)
     return over_circle(c, &track->cover.dot, x, y);
 }
 
-// Album art as the helper sends it: ART_SIDE^2 RGB565. From --art if given, else the track's cover.
-static const uint16_t *make_art(const char *path, const track_t *track)
+// A PNG as side^2 RGB565 pixels. False if it can't be read.
+static bool png_pixels(const char *path, int side, uint16_t *out)
 {
-    static uint16_t art[ART_SIDE * ART_SIDE];
-
     // Decode through LVGL: gives ARGB8888 pixels (B, G, R, A in memory)
     lv_image_decoder_dsc_t dec;
-    const lv_image_dsc_t *png = path ? png_image(path) : NULL;
-    const lv_draw_buf_t *src = NULL;
-    if (png && lv_image_decoder_open(&dec, png, NULL) == LV_RESULT_OK) {
-        src = dec.decoded;
-    } else if (path) {
-        fprintf(stderr, "can't decode %s, using the track's cover\n", path);
+    const lv_image_dsc_t *png = png_image(path);
+    if (!png || lv_image_decoder_open(&dec, png, NULL) != LV_RESULT_OK) {
+        fprintf(stderr, "can't decode %s\n", path);
+        return false;
     }
-
-    for (int y = 0; y < ART_SIDE; y++) {
-        for (int x = 0; x < ART_SIDE; x++) {
-            if (src) { // nearest-neighbor resize
-                const uint8_t *p = src->data + (y * src->header.h / ART_SIDE) * src->header.stride +
-                                   (x * src->header.w / ART_SIDE) * 4;
-                art[y * ART_SIDE + x] = rgb565(p[2], p[1], p[0]);
-            } else {
-                lv_color_t c = cover_pixel(track, x, y);
-                art[y * ART_SIDE + x] = rgb565(c.red, c.green, c.blue);
-            }
+    const lv_draw_buf_t *src = dec.decoded;
+    for (int y = 0; y < side; y++) {
+        for (int x = 0; x < side; x++) { // nearest-neighbor resize
+            const uint8_t *p = src->data + (y * src->header.h / side) * src->header.stride +
+                               (x * src->header.w / side) * 4;
+            out[y * side + x] = rgb565(p[2], p[1], p[0]);
         }
     }
-    if (src) {
-        lv_image_decoder_close(&dec);
+    lv_image_decoder_close(&dec);
+    return true;
+}
+
+static void draw_cover(const track_t *track, uint16_t *out)
+{
+    for (int y = 0; y < ART_SIDE; y++) {
+        for (int x = 0; x < ART_SIDE; x++) {
+            lv_color_t c = cover_pixel(track, x, y);
+            out[y * ART_SIDE + x] = rgb565(c.red, c.green, c.blue);
+        }
     }
-    return art;
 }
 
 /* --- Headless rendering ---------------------------------------------------------------- */
@@ -279,8 +281,9 @@ static int save_screenshot(const char *path)
 
 #define RESTART_AFTER_MS 3000 // "previous" restarts the track once it is this far in
 
-static const char *art_path; // --art: shown for every track
-static const track_t *track; // NULL: nothing loaded
+static const char *art_path;      // --art: shown for every track
+static const char *backdrop_path; // --backdrop: the same
+static const track_t *track;      // NULL: nothing loaded
 static bool playing;
 static uint32_t pos_base, pos_start; // position = pos_base + time since pos_start (if playing)
 static bool state_changed;           // an action changed the fake Spotify state
@@ -339,18 +342,42 @@ static void send_claude_usage(void)
     deliver(msg);
 }
 
-static void send_art(void)
+static void send_image(const char *topic, const uint16_t *pixels, int side)
 {
     cJSON *header = cJSON_CreateObject();
-    cJSON_AddStringToObject(header, "topic", "spotify.art");
-    cJSON_AddNumberToObject(header, "w", ART_SIDE);
-    cJSON_AddNumberToObject(header, "h", ART_SIDE);
+    cJSON_AddStringToObject(header, "topic", topic);
+    cJSON_AddNumberToObject(header, "w", side);
+    cJSON_AddNumberToObject(header, "h", side);
     cJSON_AddStringToObject(header, "format", "rgb565");
-    ui_on_blob(header, (const uint8_t *)make_art(art_path, track), ART_SIDE * ART_SIDE * 2);
+    ui_on_blob(header, (const uint8_t *)pixels, (size_t)side * side * 2);
     cJSON_Delete(header);
 }
 
-// The track and playback state, then the art if the track changed
+static int track_index(void)
+{
+    return track == &long_track ? 0 : (int)(track - tracks);
+}
+
+static void send_art(void)
+{
+    static uint16_t pixels[ART_SIDE * ART_SIDE];
+    if (!art_path || !png_pixels(art_path, ART_SIDE, pixels)) {
+        draw_cover(track, pixels);
+    }
+    send_image("spotify.art", pixels, ART_SIDE);
+}
+
+static void send_backdrop(void)
+{
+    static uint16_t pixels[SCREEN * SCREEN];
+    char of_track[512];
+    snprintf(of_track, sizeof(of_track), BACKDROPS_DIR "/%d.png", track_index());
+    if (png_pixels(backdrop_path ? backdrop_path : of_track, SCREEN, pixels)) {
+        send_image("spotify.backdrop", pixels, SCREEN);
+    }
+}
+
+// The track and playback state, then the images if the track changed
 static void send_spotify(void)
 {
     cJSON *msg = cJSON_CreateObject();
@@ -367,13 +394,13 @@ static void send_spotify(void)
     if (track != sent_art) {
         sent_art = track;
         send_art();
+        send_backdrop();
     }
 }
 
 static void change_track(int direction)
 {
-    int i = track == &long_track ? 0 : (int)(track - tracks);
-    track = &tracks[(i + direction + TRACK_COUNT) % TRACK_COUNT];
+    track = &tracks[(track_index() + direction + TRACK_COUNT) % TRACK_COUNT];
 }
 
 // A track that reaches its end is followed by the next one
@@ -551,8 +578,8 @@ static void script_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 static void usage(void)
 {
     fprintf(stderr,
-            "usage: sidebox-sim [--scene NAME] [--art cover.png] [--screenshot out.png]\n"
-            "                   [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]\n"
+            "usage: sidebox-sim [--scene NAME] [--art cover.png] [--backdrop backdrop.png]\n"
+            "                   [--screenshot out.png] [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]\n"
             "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]\n"
             "                   [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] ...\n"
             "scenes:");
@@ -575,6 +602,8 @@ int main(int argc, char **argv)
             scene_name = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--art") == 0) {
             art_path = argv[++i];
+        } else if (i + 1 < argc && strcmp(argv[i], "--backdrop") == 0) {
+            backdrop_path = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--screenshot") == 0) {
             screenshot = argv[++i];
         } else if (i + 1 < argc && strcmp(argv[i], "--time") == 0 && set_clock(argv[++i])) {

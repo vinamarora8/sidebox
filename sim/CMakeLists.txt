@@ -52,8 +52,24 @@ include(../ui/fonts.cmake)
 add_design_fonts(sidebox-sim)
 include(../ui/images.cmake)
 add_design_images(sidebox-sim)
+
+# The backdrops of the fake Spotify's tracks, rendered by the helper's own code. The simulator
+# only loads the PNGs.
+set(BACKDROPS_DIR ${CMAKE_CURRENT_BINARY_DIR}/backdrops)
+set(BACKDROPS_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/../tools/make-backdrops.py)
+set(HOST ${CMAKE_CURRENT_SOURCE_DIR}/../host)
+add_custom_command(
+    OUTPUT ${BACKDROPS_DIR}/0.png
+    COMMAND uv run --project ${HOST} ${BACKDROPS_SCRIPT} --design ${BACKDROPS_DIR}
+    DEPENDS ${BACKDROPS_SCRIPT} ${HOST}/sidebox_host/artwork.py
+            ${CMAKE_CURRENT_SOURCE_DIR}/../design/app.js
+    COMMENT "Rendering the backdrops of the design's tracks"
+    VERBATIM)
+target_sources(sidebox-sim PRIVATE ${BACKDROPS_DIR}/0.png)
+
 target_include_directories(sidebox-sim PRIVATE ../ui ${cjson_SOURCE_DIR})
 target_link_libraries(sidebox-sim PRIVATE lvgl::lvgl)
 target_compile_options(sidebox-sim PRIVATE -Wall)
 target_compile_definitions(sidebox-sim PRIVATE
-    SIDEBOX_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+    SIDEBOX_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/.."
+    BACKDROPS_DIR="${BACKDROPS_DIR}")

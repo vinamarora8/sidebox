@@ -1,6 +1,6 @@
 """Spotify: now playing + playback controls, through the desktop app's AppleScript interface.
 
-Topics: spotify.state, spotify.art. Actions: spotify.play_pause / next / prev.
+Topics: spotify.state, spotify.art, spotify.backdrop. Actions: spotify.play_pause / next / prev.
 
 State is polled once a second, and immediately whenever Spotify posts its
 "PlaybackStateChanged" notification, so play/pause and track changes show up right away.
@@ -10,16 +10,15 @@ when the track changes.
 macOS asks once for permission to control Spotify (Privacy & Security > Automation).
 """
 
-import io
 import logging
 import time
 import urllib.request
 from collections import OrderedDict
 
-import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
 from PIL import Image
 
+from sidebox_host import artwork
 from sidebox_host.applescript import compile_script
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
@@ -29,7 +28,6 @@ POLL_S = 1.0
 NOT_AUTHORIZED = -1743  # AppleScript error: the user hasn't allowed controlling Spotify
 
 log = logging.getLogger(__name__)
-ART_SIDE = 280  # px; must match ART_SIDE in ui/views/now_playing.c (shown unscaled)
 
 SEP = "\x1f"  # ASCII unit separator, won't show up in track names
 
@@ -82,13 +80,8 @@ class _Observer(NSObject):
         _changed = True
 
 
-def _encode_art(image_bytes: bytes) -> bytes:
-    """Resize to ART_SIDE and pack as RGB565."""
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    img = img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
-    px = np.asarray(img, dtype=np.uint16)
-    rgb565 = ((px[..., 0] >> 3) << 11) | ((px[..., 1] >> 2) << 5) | (px[..., 2] >> 3)
-    return rgb565.astype("<u2").tobytes()
+def _send_image(board: Link, topic: str, pixels: bytes, side: int) -> None:
+    board.send_blob(topic, pixels, w=side, h=side, format="rgb565")
 
 
 class Spotify(Provider):
@@ -109,7 +102,8 @@ class Spotify(Provider):
         NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_(
             self.observer, "playbackChanged:", "com.spotify.client.PlaybackStateChanged", None
         )
-        self.art_cache: OrderedDict[str, bytes] = OrderedDict()
+        # Covers, not the images made from them: a backdrop is 1MB, and takes only ~11ms to render
+        self.cover_cache: OrderedDict[str, Image.Image] = OrderedDict()
         self.sent_art_url: str | None = None
         self.track_id: str | None = None
         self.track: dict = {}  # the current track's fields in spotify.state
@@ -154,9 +148,13 @@ class Spotify(Provider):
 
         board.send("spotify.state", **state)
         if board.connected and state["active"] and art_url and art_url != self.sent_art_url:
-            art = self.fetch_art(art_url)
-            if art is not None:
-                board.send_blob("spotify.art", art, w=ART_SIDE, h=ART_SIDE, format="rgb565")
+            cover = self.fetch_cover(art_url)
+            if cover is not None:
+                # The art first: it's what you look at, and the backdrop takes longer to arrive
+                _send_image(board, "spotify.art", artwork.art(cover), artwork.ART_SIDE)
+                _send_image(
+                    board, "spotify.backdrop", artwork.backdrop(cover), artwork.BACKDROP_SIDE
+                )
                 self.sent_art_url = art_url
 
     def read(self) -> tuple[dict, str | None]:
@@ -216,17 +214,17 @@ class Spotify(Provider):
         out = result.stringValue()
         return None if out == "none" else out.split(SEP)
 
-    def fetch_art(self, url: str) -> bytes | None:
-        if url in self.art_cache:
-            self.art_cache.move_to_end(url)
-            return self.art_cache[url]
+    def fetch_cover(self, url: str) -> Image.Image | None:
+        if url in self.cover_cache:
+            self.cover_cache.move_to_end(url)
+            return self.cover_cache[url]
         try:
             with urllib.request.urlopen(url, timeout=5) as resp:
-                art = _encode_art(resp.read())
+                cover = artwork.read_cover(resp.read())
         except (OSError, ValueError) as e:  # network errors, bad image data
             log.warning("could not fetch album art: %s", e)
             return None
-        self.art_cache[url] = art
-        if len(self.art_cache) > 16:
-            self.art_cache.popitem(last=False)
-        return art
+        self.cover_cache[url] = cover
+        if len(self.cover_cache) > 16:
+            self.cover_cache.popitem(last=False)
+        return cover

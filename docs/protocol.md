@@ -57,6 +57,17 @@ Sent when the album art changes.
 
 - Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the view expects (`ART_SIDE` in `ui/views/now_playing.c`).
 
+### `spotify.backdrop` (BLOB)
+
+Sent when the album art changes, right after `spotify.art`: the same cover, blurred and darkened to go behind everything.
+
+```json
+{"topic": "spotify.backdrop", "w": 720, "h": 720, "format": "rgb565"}
+```
+
+- Data: as in `spotify.art`, at the size of the whole screen (1,036,800 bytes, which just fits in the 1 MiB a BLOB may have).
+- The look comes from `.backdrop` in `design/style.css`. The helper renders it (`host/sidebox_host/artwork.py`), including the dithering that keeps the gradients smooth in 16-bit color. The board shows the pixels as they are.
+
 ### `claude.usage`
 
 Sent on every change.

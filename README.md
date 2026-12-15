@@ -4,7 +4,7 @@
 
 A desk companion for the Mac, built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays (volume, Claude usage, time, ...).
 
-Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. Down the left edge are a volume rail and a mute button for the Mac's output.
+Right now it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Down the left edge are a volume rail and a mute button for the Mac's output.
 
 ## Quick start
 
@@ -40,6 +40,7 @@ Each feature has two halves:
 | `tools/check.sh` | Lint, format, simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
+| `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
 
 ## Hardware
 
@@ -117,7 +118,8 @@ The simulator runs the board's UI in a 720x720 window, fed by a fake helper, so 
 ```bash
 cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
 sim/build/sidebox-sim --scene paused                       # see `sidebox-sim --help` for scenes
-sim/build/sidebox-sim --art cover.png                      # any PNG as the album art
+uv run --project host tools/make-backdrops.py cover.png backdrop.png
+sim/build/sidebox-sim --art cover.png --backdrop backdrop.png   # any PNG as the album art
 sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
 sim/build/sidebox-sim --swipe 388,360,148,360 --tap 412,648 --screenshot out.png
 # ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
