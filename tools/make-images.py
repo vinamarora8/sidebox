@@ -31,7 +31,8 @@ SPEAKER = {
     None: "speaker_body",
     "wave wave-1": "speaker_wave_1",
     "wave wave-2": "speaker_wave_2",
-    "wave wave-x": "speaker_cross",
+    "wave wave-3": "speaker_wave_3",
+    "cross": "speaker_cross",
 }
 
 

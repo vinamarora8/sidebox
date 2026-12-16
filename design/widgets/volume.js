@@ -9,8 +9,9 @@ const bothWith = (state) => [{ type: 'rail', state }, { type: 'mute', state }];
 CATALOG.volume = {
   title: 'Volume',
   states: {
-    '50% and up': bothWith(sampleVolume()),
-    'under 50%': bothWith({ level: 30, muted: false }),
+    '34% to 66%': bothWith(sampleVolume()),
+    '67% and up': bothWith({ level: 80, muted: false }),
+    'under 34%': bothWith({ level: 20, muted: false }),
     '0%': bothWith({ level: 0, muted: false }),
     muted: bothWith({ ...sampleVolume(), muted: true }),
   },
@@ -65,17 +66,22 @@ WIDGETS.rail = (element, { state = sampleVolume(), send, changed }) => {
 
 /* --- Mute ----------------------------------------------------------------------------------- */
 
+// From which level each of the speaker's waves is lit, the same as in the Mac's menu bar
+const WAVES_FROM = [1, 34, 67];
+
 WIDGETS.mute = (element, { state = sampleVolume(), send, changed }) => {
   element.innerHTML = `
     <button class="btn glass" aria-label="Mute">
       <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3.5 9.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor"/>
-        <path class="wave wave-1" d="M14.5 9.5a3.5 3.5 0 0 1 0 5"/>
-        <path class="wave wave-2" d="M17 7a7 7 0 0 1 0 10"/>
-        <path class="wave wave-x" d="M15 9.5l5 5M20 9.5l-5 5"/>
+        <path d="M3 9.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor"/>
+        <path class="wave wave-1" d="M13.2 9.8a4 4 0 0 1 0 4.5"/>
+        <path class="wave wave-2" d="M16.2 7.8a7.6 7.6 0 0 1 0 8.5"/>
+        <path class="wave wave-3" d="M19.2 5.7a11.2 11.2 0 0 1 0 12.5"/>
+        <path class="cross" d="M15.5 9.25l5.5 5.5M21 9.25l-5.5 5.5"/>
       </svg>
     </button>`;
   const button = element.querySelector('.btn');
+  const waves = element.querySelectorAll('.wave');
 
   onTap(button, () => {
     state.muted = !state.muted;
@@ -87,6 +93,6 @@ WIDGETS.mute = (element, { state = sampleVolume(), send, changed }) => {
     const heard = state.muted ? 0 : state.level;
     button.classList.toggle('on', state.muted);
     element.classList.toggle('silent', heard === 0);
-    element.classList.toggle('loud', heard >= 50);
+    waves.forEach((wave, i) => wave.classList.toggle('lit', heard >= WAVES_FROM[i]));
   };
 };
