@@ -1,15 +1,25 @@
-// Claude plan usage: the percent left of each limit, one row per limit
+// Claude plan usage: the percent left of each limit, one row per limit. Or the percent used: the widget
+// shows the numbers that it gets, and only they are different.
 
 'use strict';
 
-const USAGE_LEFT = { session: 58, weekly: 39, fable: 72 }; // percent of each Claude limit left
-// Percent of each limit's window left: what would be left if usage were spread evenly. A fill that
-// ends before the pace bar means that at this rate the limit runs out before it resets.
-const PACE = { session: 40, weekly: 52, fable: 52 };
+// The percent of each Claude limit, and its pace: where the percent would be if usage were spread evenly
+// over the limit's window. At this rate, the limit runs out before it resets if the fill ends before the
+// pace bar (left), or goes past it (used).
+const USAGE = {
+  left: { percent: { session: 58, weekly: 39, fable: 72 }, pace: { session: 40, weekly: 52, fable: 52 } },
+  used: { percent: { session: 42, weekly: 61, fable: 28 }, pace: { session: 60, weekly: 48, fable: 48 } },
+};
 
-CATALOG.claude = { title: 'Claude', states: { usage: [{ type: 'claude' }] } };
+CATALOG.claude = {
+  title: 'Claude',
+  states: {
+    'percent left': [{ type: 'claude' }],
+    'percent used': [{ type: 'claude', state: USAGE.used }],
+  },
+};
 
-WIDGETS.claude = (element, { state = { left: USAGE_LEFT, pace: PACE } }) => {
+WIDGETS.claude = (element, { state = USAGE.left }) => {
   const row = (limit, label) => `
     <div class="usage-row" data-limit="${limit}">
       <div class="usage-head"><span class="usage-label">${label}</span><span class="usage-value"></span></div>
@@ -23,7 +33,7 @@ WIDGETS.claude = (element, { state = { left: USAGE_LEFT, pace: PACE } }) => {
 
   return function render() {
     for (const row of element.querySelectorAll('.usage-row')) {
-      const percent = state.left[row.dataset.limit];
+      const percent = state.percent[row.dataset.limit];
       const pace = state.pace[row.dataset.limit];
       row.querySelector('.usage-value').textContent = `${percent}%`;
       row.querySelector('.usage-fill').style.width = `${percent}%`;

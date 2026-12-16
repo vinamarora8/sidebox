@@ -68,11 +68,15 @@ function makeMenu({ title, menu }, onChange) {
   return row;
 }
 
-function makeSwitches(offered, onChange) {
+// The title is optional: a single switch can say it all itself
+function makeSwitches({ title, switches }, onChange) {
   const group = document.createElement('fieldset');
-  const legend = document.createElement('legend');
-  legend.textContent = offered.title;
-  group.append(legend, ...offered.switches.map((each) => makeSwitch(each, onChange)));
+  if (title) {
+    const legend = document.createElement('legend');
+    legend.textContent = title;
+    group.append(legend);
+  }
+  group.append(...switches.flatMap((each) => makeSwitch(each, onChange)));
   return group;
 }
 
@@ -88,19 +92,29 @@ function makeTakeOff(onClick) {
   return button;
 }
 
-function makeSwitch({ name, label, color }, onChange) {
+// The row with the switch, and its details if it has any
+function makeSwitch({ name, label, color, details }, onChange) {
   const row = document.createElement('label');
-  const dot = document.createElement('span');
-  dot.className = 'widget dot'; // the design's colors only exist in a widget
-  dot.style.backgroundColor = `var(${color})`;
   const input = document.createElement('input');
   input.type = 'checkbox';
   input.setAttribute('role', 'switch');
   input.name = name;
   input.tabIndex = 0; // without it, WebKit skips it when tabbing
   input.addEventListener('change', () => onChange(name, input.checked));
-  row.append(dot, label, input);
-  return row;
+  if (color) row.append(makeDot(color));
+  row.append(label, input);
+  if (!details) return [row];
+  const text = makeHint(details); // not in the row, or it would be part of the switch's name
+  text.id = `${name}-details`;
+  input.setAttribute('aria-describedby', text.id);
+  return [row, text];
+}
+
+function makeDot(color) {
+  const dot = document.createElement('span');
+  dot.className = 'widget dot'; // the design's colors only exist in a widget
+  dot.style.backgroundColor = `var(${color})`;
+  return dot;
 }
 
 function makeHint(text) {

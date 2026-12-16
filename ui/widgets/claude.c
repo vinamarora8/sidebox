@@ -1,5 +1,6 @@
 // Claude plan usage: the percent left of each limit, one row per limit. The pace bar across each
-// usage bar marks what would be left if usage were spread evenly over the limit's window.
+// usage bar marks what would be left if usage were spread evenly over the limit's window. The Mac
+// can also send the percent used, for both: nothing is different here then.
 //
 // Topic: claude.usage. See docs/protocol.md.
 

@@ -147,7 +147,7 @@ uv run --project host sidebox-host
 
 **Spotify:** the helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. Touch controls are run in Spotify directly (not as system media keys, which macOS may send to another app). Prev works like Spotify's own button: it restarts the track unless you're in its first 3 seconds.
 
-**Claude usage:** the helper asks Claude Code for its `/usage` report every 5 minutes, which takes ~2 seconds and doesn't use up any of the plan. It needs Claude Code 2.1.273 or newer, logged in with `/login`. The helper never sees your credentials.
+**Claude usage:** the helper asks Claude Code for its `/usage` report every 5 minutes, which takes ~2 seconds and doesn't use up any of the plan. It needs Claude Code 2.1.273 or newer, logged in with `/login`. The helper never sees your credentials. The widget shows how much is left of each limit. To see how much you've used instead, turn on "Show usage consumed" in its settings in the Mac app.
 
 **Volume:** the helper checks the Mac's output volume 10 times a second, so the rail follows the volume keys and the menu bar. This needs no permission. Outputs without a volume control (e.g. some HDMI displays) leave the rail and mute doing nothing.
 

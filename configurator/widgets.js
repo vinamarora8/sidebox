@@ -11,6 +11,9 @@
 // `settings` has either switches or a menu. Each is a field of the widget's `settings` in the layout, and
 // docs/protocol.md lists them. If they change how the widget looks, stateOf() is what it shows with them.
 //
+// A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
+// that's about something with that color in the widget. `details` go below it, for what the label can't say.
+//
 // A menu offers what the Mac says there is to choose from (`choices` in README.md). Before that comes
 // `unset`: what it's called to have no such field.
 const KNOWN = {
@@ -18,7 +21,16 @@ const KNOWN = {
   rail: { name: 'Volume rail', about: 'Drag to set volume', corner: 56 },
   mute: { name: 'Mute', about: 'Turns the sound off', corner: 56 },
   clock: { name: 'Clock', about: 'Time and date', corner: 28 },
-  claude: { name: 'Claude usage', about: 'What’s left to use', corner: 28 },
+  claude: {
+    name: 'Claude usage', about: 'What’s left to use', corner: 28,
+    settings: {
+      switches: [{
+        name: 'show_used', label: 'Show usage consumed', offByDefault: true,
+        details: 'Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.',
+      }],
+    },
+    stateOf: (widget) => ({ ...(isOn(widget, 'show_used') ? USAGE.used : USAGE.left) }),
+  },
   github: {
     name: 'GitHub', about: 'Your notifications', corner: 56,
     settings: {
@@ -81,8 +93,12 @@ const textsOf = ({ type, id }) => KNOWN[type].each?.[id] ?? KNOWN[type];
 const nameOf = (widget) => (isKnown(widget) ? textsOf(widget).name : `${widget.type} ${widget.id ?? ''}`.trim());
 const aboutOf = (widget) => textsOf(widget).about; // only for known ones
 
-// A switch is on unless it was turned off
-const isOn = (widget, name) => widget.settings?.[name] !== false;
+// Whether one of its switches is on. Anything else than true and false is the default, like in the helper.
+function isOn(widget, name) {
+  const { offByDefault } = KNOWN[widget.type].settings.switches.find((each) => each.name === name);
+  const value = widget.settings?.[name];
+  return offByDefault ? value === true : value !== false;
+}
 
 const cornerOf = (widget) => (isKnown(widget) ? KNOWN[widget.type].corner : UNKNOWN_CORNER);
 
