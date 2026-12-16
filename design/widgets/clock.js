@@ -2,6 +2,8 @@
 
 'use strict';
 
+CATALOG.clock = { title: 'Clock', states: { now: [{ type: 'clock' }] } };
+
 WIDGETS.clock = (element) => {
   element.innerHTML = `
     <section class="tile" aria-label="Clock">

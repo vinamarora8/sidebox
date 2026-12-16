@@ -7,6 +7,8 @@ const USAGE_LEFT = { session: 58, weekly: 39, fable: 72 }; // percent of each Cl
 // ends before the pace bar means that at this rate the limit runs out before it resets.
 const PACE = { session: 40, weekly: 52, fable: 52 };
 
+CATALOG.claude = { title: 'Claude', states: { usage: [{ type: 'claude' }] } };
+
 WIDGETS.claude = (element, { state = { left: USAGE_LEFT, pace: PACE } }) => {
   const row = (limit, label) => `
     <div class="usage-row" data-limit="${limit}">

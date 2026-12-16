@@ -5,6 +5,17 @@
 
 const sampleVolume = () => ({ level: 62, muted: false });
 
+const bothWith = (state) => [{ type: 'rail', state }, { type: 'mute', state }];
+CATALOG.volume = {
+  title: 'Volume',
+  states: {
+    '50% and up': bothWith(sampleVolume()),
+    'under 50%': bothWith({ level: 30, muted: false }),
+    '0%': bothWith({ level: 0, muted: false }),
+    muted: bothWith({ ...sampleVolume(), muted: true }),
+  },
+};
+
 /* --- Rail ----------------------------------------------------------------------------------- */
 
 // The drag is relative: the level moves by how far the finger moved, wherever on the rail it

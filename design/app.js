@@ -1,21 +1,15 @@
-// sidebox screen design: the page. It puts the widgets on the screen, and has what happens around
-// them: time passes, and it lists the actions the board would send to the Mac.
+// sidebox design: the catalog page. It shows every widget in all its states (CATALOG), and has what
+// happens around them: time passes, the art behind them follows the song, and it lists the actions
+// the board would send to the Mac.
 //
-// Where the widgets go is in layout.js. How they look and what a touch does is in theme.* and
-// widgets/.
+// Which states there are is up to the files in widgets/, and so is how they look and what a touch
+// does.
 
 'use strict';
 
 const TICK_MS = 250; // how often the clock and seek bar are refreshed
 
-// What the address can end in, to see the screen when there is no song to show
-const STATES = {
-  '#idle': { playing: false, track: null }, // Spotify is closed
-  '#no-access': { playing: false, track: null, denied: true }, // macOS keeps the helper out of it
-};
-
 const $ = (id) => document.getElementById(id);
-const screen = $('screen');
 
 /* --- Actions (board -> Mac) ----------------------------------------------------------------- */
 
@@ -28,7 +22,7 @@ function send(action, params) {
     last.textContent = text; // a drag sends many of these: show the latest, not a wall of them
     return;
   }
-  log.querySelector('.log-empty')?.remove();
+  log.querySelector('.empty')?.remove();
   const line = document.createElement('li');
   line.dataset.action = action;
   line.textContent = text;
@@ -38,42 +32,56 @@ function send(action, params) {
 
 /* --- Widgets -------------------------------------------------------------------------------- */
 
-const volume = sampleVolume(); // one for both volume widgets, so they stay in step
-const player = { ...samplePlayer(), ...STATES[location.hash] }; // the backdrop follows it too
-const states = { rail: volume, mute: volume, player }; // the others have their own
+const renders = []; // shows the state of now, one per widget
+const players = []; // the state of each player on the page
 
-const widgets = LAYOUT.map(({ type, id, x, y }) => {
-  const widget = createWidget(type, { id, state: states[type], send, changed: render });
-  widget.element.style.left = `${x}px`;
-  widget.element.style.top = `${y}px`;
-  screen.append(widget.element);
-  return widget;
-});
+// `name` is what the address can end in, to see only this one
+function addSection(name, { title, states }) {
+  const section = document.createElement('section');
+  section.id = name;
+  section.innerHTML = `
+    <h2><a href="#${name}">${title}</a><a class="all" href="#">Show all</a></h2>
+    <div class="states"></div>`;
+  for (const [caption, widgets] of Object.entries(states)) {
+    const figure = document.createElement('figure');
+    figure.append(...widgets.map(makePiece));
+    figure.insertAdjacentHTML('beforeend', `<figcaption>${caption}</figcaption>`);
+    section.lastElementChild.append(figure);
+  }
+  $('catalog').append(section);
+}
+
+// A widget with a piece of the screen behind it. The art there is the player's, if it is one.
+function makePiece({ type, id, state }) {
+  const widget = createWidget(type, { id, state, send, changed: render });
+  const song = type === 'player' ? state : samplePlayer();
+  if (type === 'player') players.push(state);
+
+  const piece = document.createElement('div');
+  piece.className = 'screen';
+  piece.innerHTML = '<div class="backdrop" aria-hidden="true"></div>';
+  const backdrop = piece.firstElementChild;
+  piece.append(widget.element);
+  renders.push(() => {
+    widget.render();
+    backdrop.style.backgroundImage = song.track === null ? '' : coverUrl(TRACKS[song.track].cover);
+  });
+  return piece;
+}
 
 function render() {
-  for (const widget of widgets) widget.render();
-  $('backdrop').style.backgroundImage = player.track === null ? '' : coverUrl(TRACKS[player.track].cover);
+  for (const show of renders) show();
 }
 
 function tick() {
-  if (player.playing && player.track !== null) {
+  for (const player of players) {
+    if (!player.playing || player.track === null) continue;
     player.positionMs += TICK_MS;
     if (player.positionMs >= TRACKS[player.track].durationMs) changeTrack(player, +1);
   }
   render();
 }
 
-/* --- Window --------------------------------------------------------------------------------- */
-
-// The screen is 720 board pixels; shrink it (never enlarge) to fit a small window
-function fit() {
-  const scale = Math.min(1, (innerWidth - 32) / 720, (innerHeight - 150) / 720);
-  screen.style.transform = `scale(${scale})`;
-  $('fit').style.width = $('fit').style.height = `${720 * scale}px`;
-}
-
-addEventListener('resize', fit);
-addEventListener('hashchange', () => location.reload());
-fit();
+for (const [name, entry] of Object.entries(CATALOG)) addSection(name, entry);
 render();
 setInterval(tick, TICK_MS);

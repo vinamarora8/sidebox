@@ -62,7 +62,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`widgets.js`:** which widgets there are: their names, their settings, and how to show one.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
-- **`sample.js`:** stands in for the Mac.
+- **`sample.js`:** stands in for the Mac, with the default layout in `sample-layout.js`.
 - **`mac/`:** the app, in Swift.
   - `App.swift` has the window and the menu.
   - `Editor.swift` shows the page and connects it to the Mac.

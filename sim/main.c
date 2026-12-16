@@ -56,7 +56,8 @@
 #define DEFAULT_LAYOUT SIDEBOX_ROOT "/host/sidebox_host/default_layout.json"
 
 // The fake Spotify's tracks are the design's sample data (TRACKS and samplePlayer() in
-// design/widgets/player.js), so a screenshot can be held against design/index.html
+// design/widgets/player.js), so a screenshot can be held against design/index.html,
+// or the whole screen against configurator/index.html
 typedef struct {
     int x, y, r;
     uint32_t color; // 0xRRGGBB

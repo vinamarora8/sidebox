@@ -1,7 +1,7 @@
 """Layout: where the widgets go on the board, how its screen is turned, and the widgets' settings.
 
 It comes from a file (LAYOUT), which is read again all the time, so everything follows as soon as
-it's saved. Without one it's DEFAULT, which has the positions from LAYOUT in design/layout.js.
+it's saved. Without one it's DEFAULT, which is only a place to start from.
 A file with a mistake changes nothing, and the log says what's wrong with it.
 
 This is the only place in the helper that reads the file. The main loop (app.py) has the one Layout:
