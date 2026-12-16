@@ -29,6 +29,7 @@ final class App: NSObject, NSApplicationDelegate {
             root: repo.map { URL(filePath: $0) } ?? Bundle.main.resourceURL!,
             layout: layout,
             connectedLock: Self.support.appending(path: "connected.lock"),
+            choices: Self.support.appending(path: "choices.json"),
             forDevelopment: repo != nil)
         NSApp.mainMenu = makeMenu()
         window = makeWindow()

@@ -12,6 +12,7 @@ enum Test {
     static let folder = URL.temporaryDirectory.appending(path: "sidebox-\(UUID().uuidString)")
     static let layout = folder.appending(path: "new folder/layout.json")
     static let lock = folder.appending(path: "connected.lock")
+    static let choices = folder.appending(path: "choices.json")
     static let app = Bundle(path: CommandLine.arguments[1])!
     static var editor: Editor!
 
@@ -22,7 +23,8 @@ enum Test {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         editor = Editor(
-            root: app.resourceURL!, layout: layout, connectedLock: lock, forDevelopment: false)
+            root: app.resourceURL!, layout: layout, connectedLock: lock, choices: choices,
+            forDevelopment: false)
         editor.view.frame = NSRect(x: 0, y: 0, width: 1250, height: 872)
 
         try await withoutAFile()
@@ -30,6 +32,7 @@ enum Test {
         try await changesFromOutside()
         try await mistakeInTheFile()
         try await fileThatCantBeWritten()
+        try await choicesFromTheHelper()
         try await connection()
         print("mac: all passed")
     }
@@ -90,6 +93,20 @@ enum Test {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent)
         try await run("document.getElementById('retry').click()")
         await expect("saved after all", "!store.updating && !store.saveError")
+    }
+
+    static func choicesFromTheHelper() async throws {
+        let labels = "store.choices.slack?.workspace.map(({ label }) => label)"
+        await expect("no choices yet", "JSON.stringify(store.choices)", "{}")
+        for names in [["Robot Club"], ["Night Bäckerei", "Robot Club"]] {
+            let workspaces = names.map { ["value": "T0123ABCD", "label": $0] }
+            try JSONSerialization.data(withJSONObject: ["slack": ["workspace": workspaces]])
+                .write(to: choices, options: .atomic)
+            await expect("choices: \(names.count)", labels, names.joined(separator: ","))
+        }
+        try Data("[".utf8).write(to: choices)
+        await expect("choices that can't be read", "JSON.stringify(store.choices)", "{}")
+        await expect("the layout is still there", "!store.fileError")
     }
 
     static func connection() async throws {

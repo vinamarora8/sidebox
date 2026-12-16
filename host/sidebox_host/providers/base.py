@@ -1,3 +1,4 @@
+from sidebox_host.choices import Choices
 from sidebox_host.link import Link
 
 
@@ -12,6 +13,12 @@ class Provider:
 
     name: str = ""
     widgets: tuple[str, ...] = ()  # the widgets it's for, by `type` in the layout
+
+    @property
+    def choices(self) -> Choices:
+        """What settings of your `widgets` can be set to, where only the Mac knows. The Mac app
+        offers these (see choices.py). They can change at any time."""
+        return {}
 
     def on_settings(self, widgets: list[dict]) -> None:
         """Your widgets in the layout, each with its `name`, and its `settings` if it has any.

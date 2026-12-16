@@ -44,15 +44,19 @@ def load(file: Path) -> dict:
 
 
 def save(layout: dict, file: Path) -> None:
-    """Write a layout file in one go, so that nobody ever reads half of it."""
-    file = file.resolve()  # if it's a link, keep it one
-    new = file.with_name(f"{file.name}.new")
     try:
-        file.parent.mkdir(parents=True, exist_ok=True)
-        new.write_text(to_text(layout), encoding="utf-8")
-        os.replace(new, file)
+        write_in_one_go(to_text(layout), file)
     except OSError as e:
         raise LayoutError(f"can't write the file ({e.strerror})") from e
+
+
+def write_in_one_go(text: str, file: Path) -> None:
+    """Write a file so that nobody ever reads half of it."""
+    file = file.resolve()  # if it's a link, keep it one
+    new = file.with_name(f"{file.name}.new")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    new.write_text(text, encoding="utf-8")
+    os.replace(new, file)
 
 
 def parse(content: bytes) -> dict:

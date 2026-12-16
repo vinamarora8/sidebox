@@ -8,22 +8,36 @@ const settings = document.getElementById('settings');
 // a switch keeps the focus after it was pressed.
 let madeFor = null;
 
-// Without a widget, it says how to get here. `actions` is what the user can do:
-//   onChange(name, value)   change a setting
+// Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
+// all widgets. `actions` is what the user can do:
+//   onChange(name, value)   change a setting. Without a value, it goes back to not being set
 //   onTakeOff(widget)       take the widget off the screen
-function renderSettings(widget, canChange, actions) {
+function renderSettings(widget, choices, canChange, actions) {
   const key = widget ? keyOf(widget) : '';
   if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, actions));
   madeFor = key;
-  for (const input of settings.querySelectorAll('input')) {
-    input.checked = isOn(widget, input.name);
-    input.disabled = !canChange;
+  for (const input of settings.querySelectorAll('input')) input.checked = isOn(widget, input.name);
+  for (const select of settings.querySelectorAll('select')) {
+    renderMenu(select, choices[widget.type]?.[select.name] ?? [], widget.settings?.[select.name]);
   }
-  for (const button of settings.querySelectorAll('button')) button.disabled = !canChange;
+  for (const control of settings.querySelectorAll('input, select, button')) control.disabled = !canChange;
+}
+
+// The first option is always the one for no value
+function renderMenu(select, offered, value) {
+  const current = String(value ?? '');
+  const options = [{ value: '', label: select.options[0].textContent }, ...offered];
+  // Also one that isn't offered, e.g. a workspace that was set by hand
+  if (!options.some((option) => option.value === current)) options.push({ value: current, label: current });
+  const shown = [...select.options].map((option) => ({ value: option.value, label: option.textContent }));
+  if (!same(options, shown)) { // or leave them alone, since the menu may be open
+    select.replaceChildren(...options.map(({ label, value }) => new Option(label, value)));
+  }
+  select.value = current;
 }
 
 function focusSettings() {
-  settings.querySelector('input')?.focus();
+  settings.querySelector('input, select')?.focus();
 }
 
 function makeSettings(widget, { onChange, onTakeOff }) {
@@ -34,9 +48,24 @@ function makeSettings(widget, { onChange, onTakeOff }) {
   const offered = KNOWN[widget.type].settings;
   return [
     title,
-    offered ? makeSwitches(offered, onChange) : makeHint('This one has no settings.'),
+    offered ? makeControls(offered, onChange) : makeHint('This one has no settings.'),
     makeTakeOff(() => onTakeOff(widget)),
   ];
+}
+
+const makeControls = (offered, onChange) => (offered.menu ? makeMenu : makeSwitches)(offered, onChange);
+
+// renderMenu() adds what there is to choose from
+function makeMenu({ title, menu }, onChange) {
+  const row = document.createElement('label');
+  row.className = 'menu';
+  const select = document.createElement('select');
+  select.name = menu.name;
+  select.tabIndex = 0; // like the switches
+  select.append(new Option(menu.unset, ''));
+  select.addEventListener('change', () => onChange(menu.name, select.value || undefined));
+  row.append(title, select);
+  return row;
 }
 
 function makeSwitches(offered, onChange) {
