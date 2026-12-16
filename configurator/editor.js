@@ -7,7 +7,7 @@
 
 const SCREEN_PX = 720;
 const DRAG_PX = 4;     // less than this is a click, not a drag
-const OUTSIDE_PX = 20; // the pointer may be this far off the screen (in board pixels) and still drop
+const OUTSIDE_PX = 20; // the pointer may be this far off the screen (in board pixels) and still be on it
 const SETTLE_MS = 70;  // the others move once the pointer slows down, so that they don't jump about
 
 const $ = (id) => document.getElementById(id);
@@ -26,8 +26,9 @@ let selected = null; // the widget whose settings are in the sidebar, by keyOf()
 
 // While a widget is held:
 //   widget, key             which one. From the library, its x and y are missing
-//   item                    what was pressed: its place on the screen, or its card in the library
-//   isNew                   it's from the library
+//   item                    what was pressed: its place on the screen, or its row in the library
+//   isNew                   it's not on the screen yet
+//   isFixed                 it's the row of one that is. That can be clicked, but not dragged
 //   pointer, startX, startY
 //   grabX, grabY            where in the widget the pointer is, in board pixels
 //   mover                   only once it's a drag, and not just a click
@@ -84,14 +85,22 @@ const NOT_IN_LIBRARY = 'This one isn’t in the list, so it can only be removed 
 
 /* --- Selecting a widget, to see its settings ------------------------------------------------ */
 
+const selectedWidget = () => store.layout?.widgets.find((widget) => keyOf(widget) === selected);
+
 function select(key) {
   selected = key;
   render();
 }
 
+// From the library to the widget on the screen, as if that was clicked
+function goTo(key) {
+  select(key);
+  shown.get(key).place.focus();
+}
+
 // Not for the buttons at the top: Undo is also for settings
 function clickAway(event) {
-  if (!event.target.closest('.place, .settings')) select(null);
+  if (!event.target.closest('.place, .row.on, .settings')) select(null);
 }
 
 // To the settings and back, with the keyboard
@@ -106,7 +115,7 @@ function leaveSettings() {
 
 /* --- With the keyboard ---------------------------------------------------------------------- */
 
-// The focus goes along with the widget
+// Also for the button in the settings. The focus goes along with the widget.
 function takeOff(widget) {
   if (!isKnown(widget)) {
     notice = NOT_IN_LIBRARY;
@@ -114,7 +123,7 @@ function takeOff(widget) {
   }
   const key = keyOf(widget);
   change(without(key));
-  cards.get(key).card.focus();
+  libraryRows.get(key).row.focus();
   $('spoken').textContent = `${nameOf(widget)}: not on the screen`;
 }
 
@@ -149,24 +158,29 @@ function onKey(event) {
     event.preventDefault();
     return undo();
   }
-  const item = document.activeElement.closest('.place, .card');
-  if (!item || command || event.altKey || drag || !store.canChange) return;
-  if (pressKey(item, event.key)) event.preventDefault();
+  const item = document.activeElement.closest('.place, .row');
+  if (command || event.altKey || drag || !store.canChange) return;
+  if (item) {
+    if (pressKey(item, event.key)) event.preventDefault();
+  } else if (isDelete(event.key) && selectedWidget()) { // e.g. after changing one of its settings
+    event.preventDefault(); // Backspace can also go back a page
+    takeOff(selectedWidget());
+  }
 }
+
+const isDelete = (pressed) => pressed === 'Delete' || pressed === 'Backspace';
 
 // Returns whether the key does something to the widget with the focus
 function pressKey(item, pressed) {
   const isPress = pressed === 'Enter' || pressed === ' ';
-  if (item.matches('.card')) {
-    if (!isPress) return false;
-    putOn(cards.get(item.dataset.key).widget);
-    return true;
-  }
   const { widgets } = store.layout;
   const index = widgets.findIndex((widget) => keyOf(widget) === item.dataset.key);
-  if (pressed in ARROWS) step(index, ...ARROWS[pressed]);
-  else if (isPress) enterSettings(item.dataset.key);
-  else if (pressed === 'Delete' || pressed === 'Backspace') takeOff(widgets[index]);
+  const isRow = item.matches('.row');
+  if (isRow && isPress && index < 0) putOn(libraryRows.get(item.dataset.key).widget);
+  else if (index < 0) return false;
+  else if (isDelete(pressed)) takeOff(widgets[index]);
+  else if (isPress) (isRow ? goTo : enterSettings)(item.dataset.key);
+  else if (!isRow && pressed in ARROWS) step(index, ...ARROWS[pressed]);
   else return false;
   return true;
 }
@@ -184,56 +198,67 @@ function grab(event) {
   // The same pointer again, so its release got lost. Moves with no `buttons` would show that earlier,
   // but a WKWebView also says that for the last moves of a quick drag.
   if (event.pointerId === drag?.pointer) cancelDrag();
-  const item = event.target.closest('.place, .card');
+  const item = event.target.closest('.place, .row');
   // Ctrl-click is a right click on a Mac. A second finger doesn't take over from the first.
   if (!item || drag || event.button !== 0 || event.ctrlKey || !store.canChange) return;
   const { key } = item.dataset;
-  const isNew = item.matches('.card');
-  const widget = isNew ? cards.get(key).widget : store.layout.widgets.find((each) => keyOf(each) === key);
+  const fromLibrary = item.matches('.row');
+  const onScreen = store.layout.widgets.find((each) => keyOf(each) === key);
+  const widget = onScreen ?? libraryRows.get(key).widget;
   const box = item.getBoundingClientRect();
   item.setPointerCapture(event.pointerId); // also when the pointer leaves the window
   drag = {
-    widget, key, item, isNew, pointer: event.pointerId,
+    widget, key, item, isNew: !onScreen, isFixed: fromLibrary && Boolean(onScreen), pointer: event.pointerId,
     startX: event.clientX, startY: event.clientY,
-    grabX: ((event.clientX - box.left) / box.width) * widget.w,
-    grabY: ((event.clientY - box.top) / box.height) * widget.h,
+    // A row can be pressed anywhere, so a new widget is always held in its middle
+    grabX: fromLibrary ? widget.w / 2 : ((event.clientX - box.left) / box.width) * widget.w,
+    grabY: fromLibrary ? widget.h / 2 : ((event.clientY - box.top) / box.height) * widget.h,
     mover: null, timer: null, target: null,
   };
 }
 
+const isOnScreen = ({ x, y }) => Math.min(x, y) > -OUTSIDE_PX && Math.max(x, y) < SCREEN_PX + OUTSIDE_PX;
+
 function follow(event) {
   if (event.pointerId !== drag?.pointer) return;
+  // Measured first: after render() that would show a new widget in its full size for a moment
+  const point = boardPoint(event);
   if (!drag.mover) {
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_PX) return;
+    if (drag.isFixed) return cancelDrag();
     const { widgets } = store.layout;
     const all = drag.isNew ? [...widgets, drag.widget] : widgets;
     drag.mover = mover(all, all.indexOf(drag.widget));
     notice = '';
     render();
   }
-  const { x, y } = boardPoint(event);
   const { place } = shown.get(drag.key);
-  moveTo(place, x - drag.grabX, y - drag.grabY);
-  place.classList.toggle('small', isOverLibrary(event));
+  moveTo(place, point.x - drag.grabX, point.y - drag.grabY);
+  place.classList.toggle('small', !isOnScreen(point));
   clearTimeout(drag.timer);
   drag.timer = setTimeout(() => aim(event), SETTLE_MS);
 }
 
 // Find out what letting go here would do, and show it
 function aim(event) {
-  const { x, y } = boardPoint(event);
-  const inside = Math.min(x, y) > -OUTSIDE_PX && Math.max(x, y) < SCREEN_PX + OUTSIDE_PX;
+  const point = boardPoint(event);
   drag.target = null;
   notice = '';
-  if (isOverLibrary(event)) aimAtLibrary();
-  else if (inside) aimAtScreen(x, y);
+  if (isOnScreen(point)) aimAtScreen(point.x, point.y);
+  else aimOutside();
   render();
 }
 
-function aimAtLibrary() {
+// Anywhere outside, not only on the library
+function aimOutside() {
   if (drag.isNew) return; // back to where it was
-  if (isKnown(drag.widget)) drag.target = without(drag.key);
-  else notice = NOT_IN_LIBRARY;
+  if (!isKnown(drag.widget)) {
+    notice = NOT_IN_LIBRARY;
+    return;
+  }
+  drag.target = without(drag.key);
+  notice = 'Let go to take it off the screen. Esc puts it back.';
+  libraryRows.get(drag.key).row.scrollIntoView({ block: 'nearest' });
 }
 
 function aimAtScreen(x, y) {
@@ -245,10 +270,10 @@ function aimAtScreen(x, y) {
 function drop(event) {
   if (event.pointerId !== drag?.pointer) return;
   follow(event); // it may be somewhere else than at the last move
-  if (!drag.mover) { // a click: the widget has the focus now, so the arrow keys move it
+  if (!drag.mover) { // a click: the widget gets the focus, so the arrow keys move it
     const { key, isNew } = drag;
     drag = null;
-    if (!isNew) select(key);
+    if (!isNew) goTo(key);
     return;
   }
   aim(event);
@@ -289,6 +314,7 @@ function makePlace(widget) {
   place.setAttribute('role', 'button');
   place.setAttribute('aria-roledescription', 'movable widget');
   place.style.setProperty('--corner', `${cornerOf(widget)}px`);
+  place.style.setProperty('--small', previewScale(widget));
   place.append(face);
   board.append(place);
   return { widget, place, refresh };
@@ -317,7 +343,10 @@ function renderScreen(widgets) {
     place.classList.toggle('selected', key === selected);
     const held = Boolean(drag?.mover) && drag.key === key;
     place.classList.toggle('held', held);
-    if (held) place.firstChild.style.transformOrigin = `${drag.grabX}px ${drag.grabY}px`;
+    if (held) {
+      place.style.setProperty('--grab-x', `${drag.grabX}px`);
+      place.style.setProperty('--grab-y', `${drag.grabY}px`);
+    }
     place.style.width = `${widget.w}px`;
     place.style.height = `${widget.h}px`;
     place.setAttribute('aria-label', held && !landing
@@ -352,7 +381,8 @@ function message() {
   if (store.fileError) return `The layout can’t be read: ${store.fileError}.${store.canReset ? ' Fix the file, or press Reset to start over.' : ''}`;
   if (notice) return notice;
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
-  return 'Drag widgets to rearrange them, or to the left to take them off the screen.';
+  if (selectedWidget() && isKnown(selectedWidget())) return 'Press Delete or drag it off the screen to remove it.';
+  return 'Drag widgets to rearrange them, or off the screen to remove them.';
 }
 
 // Only when it's different, since screen readers read it again every time
@@ -375,8 +405,7 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
-  const clicked = store.layout?.widgets.find((widget) => keyOf(widget) === selected);
-  renderSettings(clicked, store.canChange, changeSetting);
+  renderSettings(selectedWidget(), store.canChange, { onChange: changeSetting, onTakeOff: takeOff });
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -396,7 +425,7 @@ $('retry').addEventListener('click', () => store.save());
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
 makeLibrary();
-setInterval(() => [...shown.values(), ...cards.values()].forEach(({ widget, refresh }) => refresh(widget)), 1000); // the clock
+setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget)), 1000); // the clock
 // style.css makes the sidebox as big as fits. The board in it has a fixed size, so scale it along.
 new ResizeObserver(([{ contentRect }]) => {
   const scale = contentRect.width / SCREEN_PX;

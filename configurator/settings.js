@@ -8,32 +8,55 @@ const settings = document.getElementById('settings');
 // a switch keeps the focus after it was pressed.
 let madeFor = null;
 
-// Without a widget, it says how to get here. onChange(name, value) is for when the user changes one.
-function renderSettings(widget, canChange, onChange) {
+// Without a widget, it says how to get here. `actions` is what the user can do:
+//   onChange(name, value)   change a setting
+//   onTakeOff(widget)       take the widget off the screen
+function renderSettings(widget, canChange, actions) {
   const key = widget ? keyOf(widget) : '';
-  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange));
+  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, actions));
   madeFor = key;
   for (const input of settings.querySelectorAll('input')) {
     input.checked = isOn(widget, input.name);
     input.disabled = !canChange;
   }
+  for (const button of settings.querySelectorAll('button')) button.disabled = !canChange;
 }
 
 function focusSettings() {
   settings.querySelector('input')?.focus();
 }
 
-function makeSettings(widget, onChange) {
+function makeSettings(widget, { onChange, onTakeOff }) {
   if (!widget) return [makeHint('Click a widget to see its settings.')];
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
-  const offered = isKnown(widget) && KNOWN[widget.type].settings;
-  if (!offered) return [title, makeHint('This one has no settings.')];
+  if (!isKnown(widget)) return [title, makeHint('This one has no settings.')];
+  const offered = KNOWN[widget.type].settings;
+  return [
+    title,
+    offered ? makeSwitches(offered, onChange) : makeHint('This one has no settings.'),
+    makeTakeOff(() => onTakeOff(widget)),
+  ];
+}
+
+function makeSwitches(offered, onChange) {
   const group = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.textContent = offered.title;
   group.append(legend, ...offered.switches.map((each) => makeSwitch(each, onChange)));
-  return [title, group];
+  return group;
+}
+
+function makeTakeOff(onClick) {
+  const button = document.createElement('button');
+  button.className = 'tool';
+  button.tabIndex = 0; // like the switches
+  const key = document.createElement('span');
+  key.textContent = '⌫'; // it does the same
+  key.setAttribute('aria-hidden', 'true');
+  button.append('Take off the screen', key);
+  button.addEventListener('click', onClick);
+  return button;
 }
 
 function makeSwitch({ name, label, color }, onChange) {

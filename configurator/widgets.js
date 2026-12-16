@@ -3,20 +3,21 @@
 
 'use strict';
 
-// The widgets that the design has: what to call them, how round their corners are, and where to find
-// them in the library, where the groups have the same order as here.
+// The widgets that the design has: what to call them, what they do in a few words, and how round their
+// corners are. The library has the same order, so related ones are next to each other.
+//
+// The name and `about` have to fit on one line there. Macros have them per button, in `each`.
 //
 // One with `settings` also has stateOf(): what it shows with those. Each switch is a field of the
 // widget's `settings` in the layout, and docs/protocol.md lists them.
 const KNOWN = {
-  rail: { name: 'Volume rail', corner: 56, group: 'Music and sound' },
-  mute: { name: 'Mute', corner: 56, group: 'Music and sound' },
-  clock: { name: 'Clock', corner: 28, group: 'Information' },
-  claude: { name: 'Claude usage', corner: 28, group: 'Information' },
-  player: { name: 'Player', corner: 22, group: 'Music and sound' },
-  macro: { corner: 56, group: 'Buttons' }, // called after what it does
+  player: { name: 'Player', about: 'Controls Spotify', corner: 22 },
+  rail: { name: 'Volume rail', about: 'Drag to set volume', corner: 56 },
+  mute: { name: 'Mute', about: 'Turns the sound off', corner: 56 },
+  clock: { name: 'Clock', about: 'Time and date', corner: 28 },
+  claude: { name: 'Claude usage', about: 'What’s left to use', corner: 28 },
   github: {
-    name: 'GitHub notifications', corner: 56, group: 'Buttons',
+    name: 'GitHub', about: 'Your notifications', corner: 56,
     settings: {
       title: 'Show a badge for',
       switches: [
@@ -30,6 +31,15 @@ const KNOWN = {
       read: isOn(widget, 'show_read') ? NOTIFICATIONS.read : null,
     }),
   },
+  macro: {
+    corner: 56,
+    each: {
+      mic: { name: 'Mute mic', about: 'Turns the mic off' },
+      awake: { name: 'Keep awake', about: 'Prevents sleep' },
+      screenshot: { name: 'Screenshot', about: 'Like Cmd-Shift-5' },
+      lock: { name: 'Lock', about: 'Locks the Mac' },
+    },
+  },
 };
 const UNKNOWN_CORNER = 28;
 
@@ -37,12 +47,11 @@ const UNKNOWN_CORNER = 28;
 const keyOf = ({ type, id }) => JSON.stringify([type, id]);
 
 const isKnown = ({ type, id }) => Object.hasOwn(KNOWN, type) &&
-  (type === 'macro' ? Object.hasOwn(MACROS, id) : id === undefined);
+  (KNOWN[type].each ? Object.hasOwn(KNOWN[type].each, id) : id === undefined);
 
-function nameOf(widget) {
-  if (!isKnown(widget)) return `${widget.type} ${widget.id ?? ''}`.trim();
-  return widget.type === 'macro' ? MACROS[widget.id].label : KNOWN[widget.type].name;
-}
+const textsOf = ({ type, id }) => KNOWN[type].each?.[id] ?? KNOWN[type];
+const nameOf = (widget) => (isKnown(widget) ? textsOf(widget).name : `${widget.type} ${widget.id ?? ''}`.trim());
+const aboutOf = (widget) => textsOf(widget).about; // only for known ones
 
 // A switch is on unless it was turned off
 const isOn = (widget, name) => widget.settings?.[name] !== false;
