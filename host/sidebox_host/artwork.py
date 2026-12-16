@@ -5,7 +5,9 @@ All are RGB565, little-endian, at exactly the size the board shows them. After t
 comes how see-through each one is.
 """
 
+import base64
 import io
+from functools import lru_cache
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
@@ -57,6 +59,20 @@ def own_icon(image_bytes: bytes) -> bytes:
     """The user's own image in the place of an icon, as big as fits. See-through around it."""
     img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
     return _with_alpha(ImageOps.pad(img, (ICON_SIDE, ICON_SIDE), Image.LANCZOS, "#0000"))
+
+
+@lru_cache
+def icon_url(icon: bytes) -> str:
+    """An icon from here as a PNG in a data: URL, so that the Mac app can show the same one."""
+    count = ICON_SIDE * ICON_SIDE
+    pixels = np.frombuffer(icon, "<u2", count)
+    levels = np.stack([pixels >> 11, pixels >> 5 & 63, pixels & 31], axis=-1)
+    rgb = (levels * (255 / np.float32((31, 63, 31)))).round().astype(np.uint8)
+    alpha = np.frombuffer(icon, np.uint8, offset=2 * count)
+    file = io.BytesIO()
+    rgba = np.column_stack([rgb, alpha]).reshape(ICON_SIDE, ICON_SIDE, 4)
+    Image.fromarray(rgba, "RGBA").save(file, "PNG")
+    return f"data:image/png;base64,{base64.b64encode(file.getvalue()).decode()}"
 
 
 def _with_alpha(img: Image.Image) -> bytes:

@@ -1,3 +1,4 @@
+import base64
 import io
 import urllib.error
 import urllib.request
@@ -8,6 +9,7 @@ from urllib.response import addinfourl
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
+from sidebox_host.artwork import icon_url
 from sidebox_host.slack_icons import MAX_BYTES, RETRY_S, IconError, SlackIcons, fetch_icon
 
 LINK = "https://avatars.slack-edge.com/2026-12-16/robots_68.png"
@@ -138,6 +140,17 @@ def test_white_around_a_logo_can_stay(server):
     assert np.all(alphas(got) == 255)
     assert pixels(got)[0, 0] == WHITE
     assert pixels(got)[34, 15] == RED
+
+
+def test_app_shows_the_same_icon_as_the_board(server):
+    server.put(LINK, logo("red"))
+    icon = fetch_icon(LINK).without_white
+    png = base64.b64decode(icon_url(icon).removeprefix("data:image/png;base64,"))
+    rgba = np.asarray(Image.open(io.BytesIO(png)))
+    assert rgba.shape == (68, 68, 4)
+    assert np.array_equal(rgba[..., 3], alphas(icon))
+    assert tuple(rgba[34, 15]) == (255, 0, 0, 255)
+    assert tuple(rgba[34, 34]) == (255, 255, 255, 255)
 
 
 def test_see_through_icon_stays_like_that(server):

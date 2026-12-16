@@ -16,8 +16,18 @@ window.sidebox ??= (() => {
   }
   const defaultLayout = { widgets: LAYOUT.map(withSize) };
   let layout = defaultLayout;
+  const { robots, bakery, garden } = WORKSPACE_ICONS;
   const choices = {
-    slack: { workspace: [{ value: 'T0SAMPLE1', label: 'Robot Club' }, { value: 'T0SAMPLE2', label: 'Night Bakery' }, { value: 'T0SAMPLE3', label: 'Roof Garden' }] },
+    slack: {
+      workspace: [
+        { value: 'T0SAMPLE1', label: 'Robot Club', icon: workspaceIconUrl(robots) },
+        { value: 'T0SAMPLE2', label: 'Night Bakery', icon: workspaceIconUrl(bakery) },
+        {
+          value: 'T0SAMPLE3', label: 'Roof Garden', icon: workspaceIconUrl(garden),
+          icon_with_white: workspaceIconUrl({ ...garden, bg: '#fff' }),
+        },
+      ],
+    },
   };
   const images = new Map(); // by name
   return {

@@ -11,7 +11,7 @@
 // `settings` is a list of groups, from top to bottom. Each has switches, a menu or an image, and an
 // optional `title`. With `appliesTo`, it's only there for the widgets that it says yes to. Each switch, menu
 // or image is a field of the widget's `settings` in the layout, and docs/protocol.md lists them. If they
-// change how the widget looks, stateOf() is what it shows with them.
+// change how the widget looks, stateOf() is what it shows with them. It also gets the choices (see below).
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
 // that's about something with that color in the widget. `details` go below it, for what the label can't say.
@@ -60,14 +60,14 @@ const KNOWN = {
         appliesTo: ({ settings }) => Boolean(settings?.workspace && !settings.image),
         switches: [{
           name: 'remove_white', label: 'Remove white',
-          details: 'Cut out the white around the workspace’s icon. You’ll see it on the sidebox, not here.',
+          details: 'Cut out the white around the workspace’s icon.',
         }],
       },
     ],
     // Without a workspace, the badge counts all of them
-    stateOf: (widget) => ({
+    stateOf: (widget, choices) => ({
       count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all,
-      image: imageUrl(widget.settings?.image),
+      image: imageUrl(widget.settings?.image) ?? workspaceIcon(widget, choices),
     }),
   },
   macro: {
@@ -119,18 +119,26 @@ function isOn(widget, name) {
   return offByDefault ? value === true : value !== false;
 }
 
+// Null for a button without a workspace, and if the Mac doesn't have the icon
+function workspaceIcon(widget, choices) {
+  const workspace = choices.slack?.workspace.find(({ value }) => value === widget.settings?.workspace);
+  const withWhite = isOn(widget, 'remove_white') ? null : workspace?.icon_with_white;
+  return withWhite ?? workspace?.icon ?? null;
+}
+
 const cornerOf = (widget) => (isKnown(widget) ? KNOWN[widget.type].corner : UNKNOWN_CORNER);
 
 // The widget itself, only to look at. One that the design doesn't have is a box with its name.
-// refresh(widget) shows its settings of now, and what changes by itself: the time.
-function makeFace(widget) {
+// refresh(widget, choices) shows its settings of now, and what changes by itself: the time. `choices` is
+// what the Mac says there is to choose from, for all widgets.
+function makeFace(widget, choices) {
   if (isKnown(widget)) {
     const { stateOf } = KNOWN[widget.type];
-    const state = stateOf?.(widget); // without one, it shows its sample data
+    const state = stateOf?.(widget, choices); // without one, it shows its sample data
     const { element, render } = createWidget(widget.type, { id: widget.id, state });
     element.inert = true;
-    const refresh = (now) => {
-      if (stateOf) Object.assign(state, stateOf(now));
+    const refresh = (now, nowChoices) => {
+      if (stateOf) Object.assign(state, stateOf(now, nowChoices));
       render();
     };
     return { face: element, refresh };

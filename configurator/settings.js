@@ -29,7 +29,7 @@ function renderSettings(widget, choices, canChange, actions) {
 // The first option is always the one for no value
 function renderMenu(select, offered, value) {
   const current = String(value ?? '');
-  const options = [{ value: '', label: select.options[0].textContent }, ...offered];
+  const options = [{ value: '', label: select.options[0].textContent }, ...offered.map(({ value, label }) => ({ value, label }))];
   // Also one that isn't offered, e.g. a workspace that was set by hand
   if (!options.some((option) => option.value === current)) options.push({ value: current, label: current });
   const shown = [...select.options].map((option) => ({ value: option.value, label: option.textContent }));

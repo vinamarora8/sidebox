@@ -22,7 +22,7 @@ function makeLibrary() {
 }
 
 function makeRow(type) {
-  const { face, refresh } = makeFace(type);
+  const { face, refresh } = makeFace(type, {}); // it has no settings, so nothing was chosen
   const row = document.createElement('div');
   row.className = 'row';
   row.dataset.kind = kindOf(type);

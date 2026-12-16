@@ -22,12 +22,12 @@ from pathlib import Path
 
 from AppKit import NSRunningApplication
 
-from sidebox_host.artwork import ICON_SIDE, own_icon
+from sidebox_host.artwork import ICON_SIDE, icon_url, own_icon
 from sidebox_host.choices import Choices
 from sidebox_host.images import IMAGES, Images
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
-from sidebox_host.slack_icons import SlackIcons
+from sidebox_host.slack_icons import Icon, SlackIcons
 
 BUNDLE_ID = "com.tinyspeck.slackmacgap"
 APP = ["-b", BUNDLE_ID]  # for `open`
@@ -145,7 +145,11 @@ class Slack(Provider):
 
     @property
     def choices(self) -> Choices:
-        return {"slack": {"workspace": self.workspaces}}
+        workspaces = [
+            each | icon_urls(self.icons.get(self.icon_links.get(each["value"])))
+            for each in self.workspaces
+        ]
+        return {"slack": {"workspace": workspaces}}
 
     def on_settings(self, widgets: list[dict]) -> None:
         self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
@@ -165,12 +169,9 @@ class Slack(Provider):
             self.next_poll = now + POLL_S
             self.running = is_running()
             self.poll_file()
-        links = {
-            self.icon_link(settings)
-            for settings in self.settings.values()
-            if self.images.get(settings.get("image")) is None
-        }
-        self.icons.update(links - {None}, now)
+        # All of them, so that the Mac app has the icon of whichever workspace is chosen
+        links = set(self.icon_links.values()) if self.settings else set()
+        self.icons.update(links, now)
         self.send_changes(board)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
@@ -264,6 +265,16 @@ class Slack(Provider):
             if name not in self.sent_icons or icon != self.sent_icons[name]:
                 self.sent_icons[name] = icon
                 send_icon(board, name, icon)
+
+
+def icon_urls(icon: Icon | None) -> dict[str, str]:
+    """What the Mac app gets to know about a workspace's icon, as part of its `choices`."""
+    if icon is None:
+        return {}
+    urls = {"icon": icon_url(icon.without_white)}
+    if icon.as_it_is != icon.without_white:
+        urls["icon_with_white"] = icon_url(icon.as_it_is)
+    return urls
 
 
 def send_icon(board: Link, widget: str, icon: bytes | None) -> None:

@@ -34,6 +34,7 @@ def online(monkeypatch) -> dict[str, Icon]:
         return icons[link]
 
     monkeypatch.setattr(slack_icons, "fetch_icon", fetch)
+    monkeypatch.setattr(slack, "icon_url", lambda icon: f"url of {icon.decode()}")
     return icons
 
 
@@ -169,6 +170,11 @@ class SlackFile:
         """What the menu offers after the next look at the file."""
         self.now += POLL_S
         self.provider.tick(self, self.now)
+        return [{key: each[key] for key in ("value", "label")} for each in self.offered]
+
+    @property
+    def offered(self) -> list[dict]:
+        """The same, with what else the Mac app gets about each."""
         return self.provider.choices["slack"]["workspace"]
 
     def badges(self) -> list[tuple[str, int | None]]:
@@ -427,11 +433,22 @@ def test_each_button_gets_the_icon_of_its_workspace(icons, caplog):
     assert caplog.records == []
 
 
-def test_only_the_icons_that_are_needed(icons):
-    icons.provider.on_settings([ALL, CLUB])
+def test_no_downloads_without_a_button(icons):
     icons.icons()
-    assert icons.provider.icons.get(icon_link("T2")).without_white == b"robot"
+    assert icons.offered == CHOICES
     assert icons.provider.icons.get(icon_link("T1")) is None
+
+
+def test_app_gets_the_icons_of_all_workspaces(icons, online):
+    """Also of one that no button has yet, since it can be chosen next."""
+    online[icon_link("T1")] = Icon(b"bread", b"bread")  # there's no white around this one
+    icons.provider.on_settings([CLUB])
+    icons.icons()
+    club, bakery = CHOICES
+    assert icons.offered == [
+        club | {"icon": "url of robot", "icon_with_white": "url of robot on white"},
+        bakery | {"icon": "url of bread"},
+    ]
 
 
 def test_download_does_not_hold_up_the_helper(icons, monkeypatch):
@@ -504,13 +521,11 @@ def test_white_around_an_icon_can_stay(icons):
 
 
 def test_own_image_takes_the_place_of_the_icon(icons, online):
-    """And the icon isn't downloaded then, since nothing shows it."""
     icons.save_image("cat.png", b"cat")
     icons.provider.on_settings([button("club", workspace="T2", image="cat.png")])
     assert icons.icons() == [("club", b"cat")]
-    assert icons.provider.icons.get(icon_link("T2")) is None
     icons.provider.on_settings([CLUB])
-    assert icons.icons() == [("club", None), ("club", b"robot")]
+    assert icons.icons() == [("club", b"robot")]
 
 
 def test_own_image_without_a_workspace(icons):
