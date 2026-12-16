@@ -5,7 +5,8 @@ Topics: slack.unread and slack.icon, which each `slack` widget gets for its own 
 Action: slack.open.
 
 The workspace is in the settings of a `slack` widget: its id, e.g. "T0123ABCD". Without one, Slack
-just comes to the front, all workspaces count, and there's no icon.
+just comes to the front, all workspaces count, and there's no icon. With "remove_white": false, the
+icon keeps the white around it.
 
 The ones to choose from, the numbers and the links to the icons come from a file that the Slack app
 keeps for itself (STATE), so there's no login. It isn't documented, so after an update of Slack
@@ -228,6 +229,14 @@ class Slack(Provider):
             return sum(self.unread.values())
         return self.unread.get(workspace) if isinstance(workspace, str) else None
 
+    def icon(self, settings: dict) -> bytes | None:
+        """The pixels for a button with these settings. None: it has no icon, or not yet."""
+        icon = self.icons.get(self.icon_link(settings))
+        if icon is None:
+            return None
+        # Anything else than false is the default, like in the editor
+        return icon.as_it_is if settings.get("remove_white") is False else icon.without_white
+
     def icon_link(self, settings: dict) -> str | None:
         """Where the icon for a button with these settings is, if it has one."""
         workspace = settings.get("workspace")
@@ -241,7 +250,7 @@ class Slack(Provider):
             if name not in self.sent or count != self.sent[name]:
                 self.sent[name] = count
                 board.send("slack.unread", widget=name, count=count)
-            icon = self.icons.get(self.icon_link(settings))
+            icon = self.icon(settings)
             if name not in self.sent_icons or icon != self.sent_icons[name]:
                 self.sent_icons[name] = icon
                 send_icon(board, name, icon)
@@ -252,4 +261,4 @@ def send_icon(board: Link, widget: str, icon: bytes | None) -> None:
         board.send("slack.icon", widget=widget)
     else:
         side = {"w": ICON_SIDE, "h": ICON_SIDE}
-        board.send_blob("slack.icon", icon, widget=widget, **side, format="rgb565")
+        board.send_blob("slack.icon", icon, widget=widget, **side, format="rgb565a8")

@@ -903,6 +903,23 @@ def test_each_slack_button_has_its_own_workspace(open_editor):
     assert editor.file == only(first | {"settings": {"by_hand": 1}}, changed)
 
 
+def test_white_around_a_workspaces_icon(open_editor):
+    """Only for a button with a workspace: the others have Slack's logo."""
+    editor = open_editor(only(slack()), choices=choices(CLUB))
+    editor.click(SLACK_NAME)
+    white = editor.switch("Remove white")
+    expect(white).to_be_hidden()
+    editor.menu.select_option("Robot Club")
+    expect(white).to_be_checked()
+    white.click()
+    assert editor.file == only(slack(settings={"workspace": "T2", "remove_white": False}))
+    expect(white).not_to_be_checked()
+    editor.menu.select_option(ANY)
+    expect(white).to_be_hidden()
+    editor.page.locator("#undo").click()
+    expect(white).not_to_be_checked()
+
+
 def test_slack_badge(open_editor):
     """With a workspace it's only the one from there, so it's another number."""
     layout = only(slack(), slack(name="slack-2", x=24, settings={"workspace": "T1"}))
@@ -925,7 +942,10 @@ def test_workspace_from_the_keyboard(open_editor):
     assert editor.file == only(slack(settings={"workspace": "T2"}))
     expect(editor.menu).to_be_focused()
     editor.page.keyboard.press("Tab")
+    expect(editor.switch("Remove white")).to_be_focused()
+    editor.page.keyboard.press("Tab")
     expect(editor.settings.get_by_role("button")).to_be_focused()
+    editor.page.keyboard.press("Shift+Tab")
     editor.page.keyboard.press("Shift+Tab")
     expect(editor.menu).to_be_focused()
     editor.page.keyboard.press("Escape")

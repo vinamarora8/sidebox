@@ -84,7 +84,7 @@ There can be any number of the same widget, each with its own state. The comment
 - Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The ones without a name in LVGL have theirs in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
 - The speaker is drawn for this design. `tools/make-images.py` converts it from `widgets/volume.js`, one image per path, into `ui/images/`.
 
-A workspace's icon on a Slack button is neither: it's a 68px image that the Mac sends. The board only rounds its corners.
+A workspace's icon on a Slack button is neither: it's a 68px image that the Mac sends. The Mac cuts out the white around it, and the board rounds its corners.
 
 **Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `theme.css`, so a change there has to be copied over. In the catalog, every widget has a piece of it, at its real size. With nothing loaded in Spotify there is no art, only the color of `.screen`. The simulator shows the same image for these three tracks.
 

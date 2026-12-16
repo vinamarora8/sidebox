@@ -2,6 +2,7 @@
   "widgets": [
     {"type": "slack", "name": "slack", "x": 164, "y": 304, "w": 112, "h": 112, "settings": {"workspace": "T0SAMPLE2"}},
     {"type": "slack", "name": "slack-2", "x": 304, "y": 304, "w": 112, "h": 112},
-    {"type": "slack", "name": "slack-3", "x": 444, "y": 304, "w": 112, "h": 112, "settings": {"workspace": "T0SAMPLE1"}}
+    {"type": "slack", "name": "slack-3", "x": 444, "y": 304, "w": 112, "h": 112, "settings": {"workspace": "T0SAMPLE3"}},
+    {"type": "slack", "name": "slack-4", "x": 584, "y": 304, "w": 112, "h": 112, "settings": {"workspace": "T0SAMPLE1"}}
   ]
 }

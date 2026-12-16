@@ -8,8 +8,10 @@
 //
 // The name and `about` have to fit on one line there. Macros have them per button, in `each`.
 //
-// `settings` has either switches or a menu. Each is a field of the widget's `settings` in the layout, and
-// docs/protocol.md lists them. If they change how the widget looks, stateOf() is what it shows with them.
+// `settings` is a list of groups, from top to bottom. Each has either switches or a menu, and an optional
+// `title`. With `appliesTo`, it's only there for the widgets that it says yes to. Each switch or menu is a
+// field of the widget's `settings` in the layout, and docs/protocol.md lists them. If they change how the
+// widget looks, stateOf() is what it shows with them.
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
 // that's about something with that color in the widget. `details` go below it, for what the label can't say.
@@ -23,23 +25,23 @@ const KNOWN = {
   clock: { name: 'Clock', about: 'Time and date', corner: 28 },
   claude: {
     name: 'Claude usage', about: 'What’s left to use', corner: 28,
-    settings: {
+    settings: [{
       switches: [{
         name: 'show_used', label: 'Show usage consumed', offByDefault: true,
         details: 'Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.',
       }],
-    },
+    }],
     stateOf: (widget) => ({ ...(isOn(widget, 'show_used') ? USAGE.used : USAGE.left) }),
   },
   github: {
     name: 'GitHub', about: 'Your notifications', corner: 56,
-    settings: {
+    settings: [{
       title: 'Show a badge for',
       switches: [
         { name: 'show_unread', label: 'Unread', color: '--unread' },
         { name: 'show_read', label: 'Read, but not done', color: '--read' },
       ],
-    },
+    }],
     // No number for a badge that's off, like the helper does it
     stateOf: (widget) => ({
       unread: isOn(widget, 'show_unread') ? NOTIFICATIONS.unread : null,
@@ -48,7 +50,16 @@ const KNOWN = {
   },
   slack: {
     name: 'Slack', about: 'Opens a workspace', corner: 56,
-    settings: { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
+    settings: [
+      { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
+      {
+        appliesTo: (widget) => Boolean(widget.settings?.workspace), // or it has Slack's logo
+        switches: [{
+          name: 'remove_white', label: 'Remove white',
+          details: 'Cut out the white around the workspace’s icon. You’ll see it on the sidebox, not here.',
+        }],
+      },
+    ],
     // Without a workspace, the badge counts all of them
     stateOf: (widget) => ({ count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all }),
   },
@@ -95,7 +106,8 @@ const aboutOf = (widget) => textsOf(widget).about; // only for known ones
 
 // Whether one of its switches is on. Anything else than true and false is the default, like in the helper.
 function isOn(widget, name) {
-  const { offByDefault } = KNOWN[widget.type].settings.switches.find((each) => each.name === name);
+  const switches = KNOWN[widget.type].settings.flatMap((group) => group.switches ?? []);
+  const { offByDefault } = switches.find((each) => each.name === name);
   const value = widget.settings?.[name];
   return offByDefault ? value === true : value !== false;
 }

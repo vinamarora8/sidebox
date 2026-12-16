@@ -26,7 +26,7 @@
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
 // first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation`
 // in it is only printed (`rotation: 90`): the picture stays upright. The `settings` of its GitHub
-// and Slack buttons are applied, and two sample workspaces have an icon. Unlike the real helper,
+// and Slack buttons are applied, and three sample workspaces have an icon. Unlike the real helper,
 // names that are missing stay that way.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
@@ -102,13 +102,15 @@ static const track_t tracks[] = {
 // the ids from configurator/sample.js
 typedef struct {
     const char *workspace;
-    uint32_t bg;
+    uint32_t bg; // NO_BG: it's see-through around the circles
     circle_t circles[2];
 } icon_t;
+#define NO_BG UINT32_MAX
 
 static const icon_t icons[] = {
     { "T0SAMPLE1", 0xf2c14e, { { 22, 34, 9, 0x27303f }, { 46, 34, 9, 0x27303f } } },
     { "T0SAMPLE2", 0x2b2f6b, { { 34, 34, 20, 0xf6e7c8 }, { 43, 28, 17, 0x2b2f6b } } },
+    { "T0SAMPLE3", NO_BG, { { 26, 34, 24, 0x6cc9a4 }, { 46, 42, 18, 0xf2c14e } } },
 };
 #define ICON_COUNT (sizeof(icons) / sizeof(icons[0]))
 
@@ -222,12 +224,17 @@ static uint16_t rgb565(unsigned r, unsigned g, unsigned b)
     return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
 }
 
-// `color` over `under`, with a smooth edge: how much of the pixel at (x, y) the circle covers
-static lv_color_t over_circle(lv_color_t under, const circle_t *c, float x, float y)
+// How much of the pixel at (x, y) the circle covers, 0 to 1
+static float circle_cover(const circle_t *c, float x, float y)
 {
     float cover = c->r - hypotf(x - c->x, y - c->y) + 0.5f;
-    cover = cover < 0 ? 0 : cover > 1 ? 1 : cover;
-    return lv_color_mix(lv_color_hex(c->color), under, (uint8_t)(cover * 255));
+    return cover < 0 ? 0 : cover > 1 ? 1 : cover;
+}
+
+// The circle's color over `under`, with a smooth edge
+static lv_color_t over_circle(lv_color_t under, const circle_t *c, float x, float y)
+{
+    return lv_color_mix(lv_color_hex(c->color), under, (uint8_t)(circle_cover(c, x, y) * 255));
 }
 
 // The stand-in for album art: coverUrl() in design/widgets/player.js
@@ -273,14 +280,29 @@ static void draw_cover(const track_t *track, uint16_t *out)
     }
 }
 
-static void draw_icon(const icon_t *icon, uint16_t *out)
+// The pixel at (x, y) of an icon, and how see-through it is
+static lv_color_t icon_pixel(const icon_t *icon, float x, float y, uint8_t *alpha)
 {
+    const circle_t *back = &icon->circles[0], *front = &icon->circles[1];
+    uint32_t under = icon->bg;
+    *alpha = LV_OPA_COVER;
+    if (icon->bg == NO_BG) { // the color of the edges is the circle's own, and not mixed with any
+        float cover = circle_cover(back, x, y);
+        under = cover > 0 ? back->color : front->color;
+        *alpha = (uint8_t)((1 - (1 - cover) * (1 - circle_cover(front, x, y))) * 255);
+    }
+    return over_circle(over_circle(lv_color_hex(under), back, x, y), front, x, y);
+}
+
+static void draw_icon(const icon_t *icon, uint8_t *out)
+{
+    uint16_t *pixels = (uint16_t *)out;
+    uint8_t *alphas = out + ICON_SIDE * ICON_SIDE * 2;
     for (int y = 0; y < ICON_SIDE; y++) {
         for (int x = 0; x < ICON_SIDE; x++) {
-            lv_color_t c =
-                over_circle(lv_color_hex(icon->bg), &icon->circles[0], x + 0.5f, y + 0.5f);
-            c = over_circle(c, &icon->circles[1], x + 0.5f, y + 0.5f);
-            out[y * ICON_SIDE + x] = rgb565(c.red, c.green, c.blue);
+            int i = y * ICON_SIDE + x;
+            lv_color_t c = icon_pixel(icon, x + 0.5f, y + 0.5f, &alphas[i]);
+            pixels[i] = rgb565(c.red, c.green, c.blue);
         }
     }
 }
@@ -422,19 +444,20 @@ static void send_claude_usage(void)
     deliver(msg);
 }
 
-// `widget`: the name of the only one it's for, NULL: all of them
-static void send_image(const char *topic, const char *widget, const uint16_t *pixels, int side)
+static void send_pixels(cJSON *header, const char *topic, int side, const char *format,
+                        const void *pixels, size_t len)
 {
-    cJSON *header = cJSON_CreateObject();
     cJSON_AddStringToObject(header, "topic", topic);
-    if (widget) {
-        cJSON_AddStringToObject(header, "widget", widget);
-    }
     cJSON_AddNumberToObject(header, "w", side);
     cJSON_AddNumberToObject(header, "h", side);
-    cJSON_AddStringToObject(header, "format", "rgb565");
-    ui_on_blob(header, (const uint8_t *)pixels, (size_t)side * side * 2);
+    cJSON_AddStringToObject(header, "format", format);
+    ui_on_blob(header, pixels, len);
     cJSON_Delete(header);
+}
+
+static void send_image(const char *topic, const uint16_t *pixels, int side)
+{
+    send_pixels(cJSON_CreateObject(), topic, side, "rgb565", pixels, (size_t)side * side * 2);
 }
 
 static int track_index(void)
@@ -448,7 +471,7 @@ static void send_art(void)
     if (!art_path || !png_pixels(art_path, ART_SIDE, pixels)) {
         draw_cover(track, pixels);
     }
-    send_image("spotify.art", NULL, pixels, ART_SIDE);
+    send_image("spotify.art", pixels, ART_SIDE);
 }
 
 static void send_backdrop(void)
@@ -457,7 +480,7 @@ static void send_backdrop(void)
     char of_track[512];
     snprintf(of_track, sizeof(of_track), BACKDROPS_DIR "/%d.png", track_index());
     if (png_pixels(backdrop_path ? backdrop_path : of_track, SCREEN, pixels)) {
-        send_image("spotify.backdrop", NULL, pixels, SCREEN);
+        send_image("spotify.backdrop", pixels, SCREEN);
     }
 }
 
@@ -612,9 +635,12 @@ static const icon_t *find_icon(const cJSON *settings)
 static void send_slack_icon(const char *widget, const icon_t *icon)
 {
     if (icon) {
-        static uint16_t pixels[ICON_SIDE * ICON_SIDE];
+        static _Alignas(uint16_t)
+            uint8_t pixels[ICON_SIDE * ICON_SIDE * 3]; // the last third: alpha
         draw_icon(icon, pixels);
-        send_image("slack.icon", widget, pixels, ICON_SIDE);
+        cJSON *header = cJSON_CreateObject();
+        cJSON_AddStringToObject(header, "widget", widget);
+        send_pixels(header, "slack.icon", ICON_SIDE, "rgb565a8", pixels, sizeof(pixels));
         return;
     }
     cJSON *msg = cJSON_CreateObject(); // without an image: there's none

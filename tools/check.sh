@@ -121,7 +121,7 @@ for scene in playing inbox_full inbox_empty; do
     echo "  slack_$scene (two Slack buttons: all workspaces on the left, one on the right)"
 done
 $SIM --layout sim/layouts/icons.json --screenshot sim/build/screens/icons.png >/dev/null
-echo "  icons (three Slack buttons: two with the icon of their workspace, one without a workspace)"
+echo "  icons (four Slack buttons: three with the icon of their workspace, the last one see-through, and one without a workspace)"
 $SIM --layout sim/layouts/icons.json --touch 220,360,200,0 --screenshot sim/build/screens/icon_pressed.png >/dev/null
 echo "  icon_pressed (the icon grows along with the button)"
 
@@ -359,7 +359,8 @@ ICONS_CHANGED="--layout sim/layouts/icons-changed.json" # each button has anothe
 # Without badges, so that only the icons can look different
 expect_different "two Slack buttons: each has its own icon" \
     "--scene inbox_empty $ICONS --wait 400" "--scene inbox_empty $ICONS_CHANGED --wait 400"
-# One gets another icon, one its first, and one goes back to Slack's logo
+# Two get another icon (one of them a see-through one), one its first, and one goes back to
+# Slack's logo
 expect_same "a Slack button follows its workspace" \
     "$ICONS_CHANGED --wait 400 $ICONS --wait 400" "$ICONS --wait 400 $ICONS --wait 400"
 # Both the same again, while a new track is sliding in and its art fades in

@@ -7,6 +7,7 @@ const settings = document.getElementById('settings');
 // The widget that the sidebar was made for, by keyOf(). It's only made again for another one, so that
 // a switch keeps the focus after it was pressed.
 let madeFor = null;
+let groups = []; // what's in it for that widget, as { element, appliesTo }
 
 // Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
 // all widgets. `actions` is what the user can do:
@@ -16,6 +17,7 @@ function renderSettings(widget, choices, canChange, actions) {
   const key = widget ? keyOf(widget) : '';
   if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, actions));
   madeFor = key;
+  for (const { element, appliesTo } of groups) element.hidden = !(appliesTo?.(widget) ?? true);
   for (const input of settings.querySelectorAll('input')) input.checked = isOn(widget, input.name);
   for (const select of settings.querySelectorAll('select')) {
     renderMenu(select, choices[widget.type]?.[select.name] ?? [], widget.settings?.[select.name]);
@@ -36,24 +38,27 @@ function renderMenu(select, offered, value) {
   select.value = current;
 }
 
+// Never one that's hidden: the first group always applies
 function focusSettings() {
   settings.querySelector('input, select')?.focus();
 }
 
 function makeSettings(widget, { onChange, onTakeOff }) {
+  groups = [];
   if (!widget) return [makeHint('Click a widget to see its settings.')];
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
   if (!isKnown(widget)) return [title, makeHint('This one has no settings.')];
-  const offered = KNOWN[widget.type].settings;
+  groups = (KNOWN[widget.type].settings ?? [])
+    .map((group) => ({ element: makeControls(group, onChange), appliesTo: group.appliesTo }));
   return [
     title,
-    offered ? makeControls(offered, onChange) : makeHint('This one has no settings.'),
+    ...(groups.length ? groups.map(({ element }) => element) : [makeHint('This one has no settings.')]),
     makeTakeOff(() => onTakeOff(widget)),
   ];
 }
 
-const makeControls = (offered, onChange) => (offered.menu ? makeMenu : makeSwitches)(offered, onChange);
+const makeControls = (group, onChange) => (group.menu ? makeMenu : makeSwitches)(group, onChange);
 
 // renderMenu() adds what there is to choose from
 function makeMenu({ title, menu }, onChange) {

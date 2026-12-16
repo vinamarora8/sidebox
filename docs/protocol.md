@@ -101,6 +101,7 @@ They stay on the Mac. The helper gives them to the provider that the widget belo
 | `claude` | `show_used` | `true` shows how much of each limit is used, instead of how much is left (see [`claude.usage`](#claudeusage)) |
 | `github` | `show_unread`, `show_read` | `false` turns the badge off (see [`github.notifications`](#githubnotifications)) |
 | `slack` | `workspace` | The id of the Slack workspace that the button opens: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, the button just brings Slack to the front. Its badge counts this workspace, or all of them without it (see [`slack.unread`](#slackunread)), and it has the workspace's icon (see [`slack.icon`](#slackicon-blob)) |
+| | `remove_white` | `false` keeps the white around the workspace's icon (see [`slack.icon`](#slackicon-blob)) |
 
 ### `clock`
 
@@ -222,11 +223,12 @@ The numbers are from a file that the Slack app keeps for itself, which isn't doc
 The icon of a Slack button's workspace, which the button shows instead of Slack's logo. Each Slack button gets its own, whenever it should show another one.
 
 ```json
-{"topic": "slack.icon", "widget": "slack-2", "w": 68, "h": 68, "format": "rgb565"}
+{"topic": "slack.icon", "widget": "slack-2", "w": 68, "h": 68, "format": "rgb565a8"}
 ```
 
 - `widget`: the name of the button.
-- Data: as in `spotify.art`, at the size that Slack has its icons in. They are square: the board rounds the corners.
+- Data: `w*h` RGB565 pixels as in `spotify.art`, then `w*h` bytes with the alpha of each (0 is see-through), at the size that Slack has its icons in. They are square: the board rounds the corners.
+- An icon with white around it gets there without that white, which would be a bright box on the dark button. The `remove_white` setting turns that off. White inside of it stays. If what's left would be too dark to see, like a black logo, the white stays too. The helper does this (`host/sidebox_host/artwork.py`).
 
 As a JSON message, without an image, it says that there's none. The button then shows Slack's logo:
 

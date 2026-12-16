@@ -99,6 +99,8 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow
 .settings h2 { margin: 0 0 14px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .settings p { margin: 0; color: var(--ink-dim); }
 .settings fieldset { margin: 0; padding: 0; border: 0; }
+.settings h2 ~ :is(fieldset, .menu) ~ fieldset { margin-top: 14px; }
+.settings [hidden] { display: none; }
 .settings legend { margin-bottom: 4px; padding: 0; color: var(--ink-dim); font-size: 12px; }
 .settings label { height: 34px; display: flex; align-items: center; gap: 8px; }
 .settings fieldset p { font-size: 12px; line-height: 1.3; }
