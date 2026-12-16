@@ -6,14 +6,15 @@ from pathlib import Path
 import pytest
 from sidebox_host import app
 from sidebox_host.layout import POLL_S, Layout
-from sidebox_host.layout_file import DEFAULT
+from sidebox_host.layout_file import DEFAULT, load, with_names
 from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
 from sidebox_host.providers import ALL, Provider
 
-DEFAULT_WIDGETS = json.loads(DEFAULT.read_text())["widgets"]
+DEFAULT_WIDGETS = with_names(load(DEFAULT))["widgets"]
 
-CLOCK = {"type": "clock", "x": 24, "y": 24, "w": 252, "h": 182}
-MUTE = {"type": "mute", "x": 584, "y": 584, "w": 112, "h": 112}
+# With the names that they get anyway, so that what's in the file is also what the board gets
+CLOCK = {"type": "clock", "name": "clock", "x": 24, "y": 24, "w": 252, "h": 182}
+MUTE = {"type": "mute", "name": "mute", "x": 584, "y": 584, "w": 112, "h": 112}
 
 
 class Board:
@@ -79,8 +80,8 @@ def test_no_widgets(helper: Helper):
 
 
 def test_widgets_may_touch_each_other_and_the_edges(helper: Helper):
-    left = {"type": "clock", "x": 0, "y": 0, "w": 360, "h": 720}
-    right = {"type": "claude", "x": 360, "y": 0, "w": 360, "h": 720}
+    left = {**CLOCK, "x": 0, "y": 0, "w": 360, "h": 720}
+    right = {**MUTE, "x": 360, "y": 0, "w": 360, "h": 720}
     helper.save(left, right)
     assert helper.connect() == [[left, right]]
 
@@ -109,6 +110,56 @@ def test_what_only_the_board_knows_is_passed_on(helper: Helper):
     widget = {**MUTE, "type": "macro", "id": "new", "icon": "new", "from": "a newer app"}
     helper.save({**CLOCK, "type": "weather"}, widget)
     assert helper.connect() == [[{**CLOCK, "type": "weather"}, widget]]
+
+
+def unnamed(widget: dict) -> dict:
+    return {field: value for field, value in widget.items() if field != "name"}
+
+
+def test_missing_names_are_filled_in(helper: Helper):
+    """For the board and for the providers, but not in the file."""
+    lock = {**MUTE, "type": "macro", "id": "lock"}
+    helper.save(unnamed(CLOCK), {**unnamed(lock), "settings": {"a": 1}}, {**RAIL, "name": ""})
+    content = helper.file.read_text()
+    named_lock = {**lock, "name": "macro-lock"}
+    assert helper.connect() == [[CLOCK, named_lock, RAIL]]
+    assert helper.layout.widgets(("clock",)) == [CLOCK]
+    assert helper.layout.widgets(("macro",)) == [{**named_lock, "settings": {"a": 1}}]
+    assert helper.file.read_text() == content
+
+
+def test_default_layout_has_names_too(helper: Helper):
+    """Also before the first file is read."""
+    assert helper.layout.current["widgets"] == DEFAULT_WIDGETS
+    names = [widget["name"] for widget in DEFAULT_WIDGETS]
+    assert names == [
+        *("rail", "clock", "claude", "player", "mute"),
+        *("macro-mic", "macro-awake", "macro-screenshot", "github"),
+    ]
+
+
+def test_writing_down_the_name_that_it_has_changes_nothing(helper: Helper):
+    helper.save(unnamed(CLOCK))
+    helper.poll()
+    helper.save(CLOCK)
+    assert helper.poll() == []
+
+
+def test_several_of_a_kind(helper: Helper):
+    """The second one needs a name. Each keeps its own settings."""
+    first = {**CLOCK, "settings": {"hours": 24}}
+    second = {**CLOCK, "name": "Amsterdam é", "y": 234, "settings": {"hours": 12}}
+    helper.save(unnamed(first), second)
+    assert helper.connect() == [[CLOCK, {**CLOCK, "name": "Amsterdam é", "y": 234}]]
+    assert helper.layout.widgets(("clock",)) == [first, second]
+
+
+def test_filled_in_names_count_towards_what_fits(helper: Helper):
+    """Without the name, this one would fit."""
+    clock = {**unnamed(CLOCK), "extra": ""}
+    rest = len(encode_json({"topic": "layout", "rotation": 0, "widgets": [clock]})) - HEADER_LEN
+    helper.save({**clock, "extra": "x" * (MAX_JSON_LEN - rest)})
+    assert helper.poll() == []
 
 
 def test_settings_stay_on_the_mac(helper: Helper):
@@ -172,9 +223,26 @@ BROKEN = {
     "no size": (widgets({**CLOCK, "w": 0}), "clock isn't completely on the screen"),
     "overlap": (widgets(CLOCK, {**MUTE, "x": 275, "y": 205}), "clock and mute overlap"),
     "one inside another": (widgets(CLOCK, {**MUTE, "x": 60, "y": 60}), "clock and mute overlap"),
-    "twice": (
-        widgets({**MUTE, "type": "macro", "id": "mic"}, {**CLOCK, "type": "macro", "id": "mic"}),
-        "macro mic is in it twice",
+    "name isn't text": (widgets({**CLOCK, "name": 1}), "name of a widget has to be text, not 1"),
+    "name is null": (widgets({**CLOCK, "name": None}), "name of a widget has to be text, not null"),
+    "same name": (
+        widgets({**CLOCK, "name": "é"}, {**MUTE, "name": "é"}),
+        'two widgets are named "é": give one of them another "name"',
+    ),
+    "two without a name": (
+        widgets(
+            {"type": "macro", "id": "mic", "x": 24, "y": 24, "w": 112, "h": 112},
+            {"type": "macro", "id": "mic", "x": 164, "y": 24, "w": 112, "h": 112},
+        ),
+        'two widgets are named "macro-mic"',
+    ),
+    "named like one without a name": (
+        widgets({"type": "clock", "x": 24, "y": 24, "w": 252, "h": 182}, {**MUTE, "name": "clock"}),
+        'two widgets are named "clock"',
+    ),
+    "named ones overlap": (
+        widgets({**CLOCK, "name": "left"}, {**CLOCK, "name": "right"}),
+        "left and right overlap",
     ),
 }
 
@@ -290,8 +358,8 @@ def test_main_loop(main_loop):
     ]
 
 
-RAIL = {"type": "rail", "x": 584, "y": 24, "w": 112, "h": 532}
-MIC = {"type": "macro", "id": "mic", "x": 24, "y": 584, "w": 112, "h": 112}
+RAIL = {"type": "rail", "name": "rail", "x": 584, "y": 24, "w": 112, "h": 532}
+CLOCK_2 = {**CLOCK, "name": "clock-2", "y": 234}
 
 
 @pytest.mark.parametrize(
@@ -304,6 +372,10 @@ MIC = {"type": "macro", "id": "mic", "x": 24, "y": 584, "w": 112, "h": 112}
         ([CLOCK, MUTE], [CLOCK, MUTE, RAIL], ["volume"]),  # the second one of the same provider
         ([CLOCK], [CLOCK, MUTE, RAIL], ["volume"]),  # two at once: resent once
         ([CLOCK], [MUTE], ["volume"]),  # swapped
+        ([CLOCK], [CLOCK, CLOCK_2], ["clock"]),  # another one of the same kind
+        ([CLOCK, CLOCK_2], [CLOCK_2], []),
+        ([CLOCK], [{**CLOCK, "name": "clock-2"}], ["clock"]),  # a new one for the board
+        ([CLOCK], [{**MUTE, "name": "clock"}], ["volume"]),  # another kind with the same name
         ([], [CLOCK, MUTE], ["clock", "volume"]),
     ],
 )
@@ -313,9 +385,10 @@ def test_what_is_resent_when_the_layout_changes(main_loop, before, after, resent
 
 
 def test_widgets_are_told_apart_by_id(helper: Helper):
-    helper.save(MIC)
+    mic = {**MUTE, "type": "macro", "id": "mic", "name": "button"}
+    helper.save(mic)
     helper.poll()
-    helper.save(MIC, {**MUTE, "type": "macro", "id": "lock"})
+    helper.save({**mic, "id": "lock"})
     helper.poll()
     assert helper.layout.has_added(("macro",))
     assert not helper.layout.has_added(("clock", "mute"))

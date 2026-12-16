@@ -30,16 +30,16 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 
 ```json
 {"topic": "layout", "rotation": 0, "widgets": [
-  {"type": "rail", "x": 24, "y": 24, "w": 112, "h": 532},
-  {"type": "clock", "x": 164, "y": 24, "w": 252, "h": 182},
-  {"type": "macro", "id": "mic", "x": 164, "y": 584, "w": 112, "h": 112},
+  {"type": "rail", "name": "rail", "x": 24, "y": 24, "w": 112, "h": 532},
+  {"type": "clock", "name": "clock", "x": 164, "y": 24, "w": 252, "h": 182},
+  {"type": "macro", "id": "mic", "name": "macro-mic", "x": 164, "y": 584, "w": 112, "h": 112},
   {"type": "macro", "id": "mic", "name": "mic-2", "x": 304, "y": 584, "w": 112, "h": 112}
 ]}
 ```
 
 - `rotation`: how far the picture is turned, in degrees: 0, 90, 180 or 270. Clockwise, and 0 is how the panel is built in. Positions don't depend on it.
 - `type`: which widget (see below). Macro buttons also have an `id`, the same one as in `macro.run`. The others don't have one.
-- `name`: tells several of the same `type` and `id` apart. Any text. Optional: the board takes a missing one as `""`.
+- `name`: tells several of the same `type` and `id` apart. Any text, and no two widgets have the same one. The helper always sends it. The board takes a missing one as `""`, which is another name than the one that the helper would send.
 - `x`, `y`: its top left corner, in board pixels. The screen is 720x720.
 - `w`, `h`: its size, in board pixels.
 
@@ -71,9 +71,18 @@ What the board does with it:
 **The layout file:** the helper takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`, plus the widgets' settings. The Mac app in `configurator/` saves to it too. `host/sidebox_host/layout_file.py` has the rules for it. The helper checks the file 10 times a second, so the board follows right after a save.
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
-- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), the same one twice (`type` and `id`, also with another `name` for now), and more than fits in a message (4 KiB).
-- When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one.
+- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), two with the same `name`, and more than fits in a message (4 KiB, with all the names in it).
+- When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one. One with another `name` is, like for the board.
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
+
+**Names:** a widget only needs a `name` in the file if there are several of its kind. Without one (or with `""`), it's named after its kind: its `type`, plus `-` and its `id` if it has one (`clock`, `macro-mic`). These count too, so nothing else can be named `clock` while there's a clock without a name. The helper fills them in for the board and the providers, but never writes them into the file. Neither does the Mac app. So this is a file with two GitHub buttons:
+
+```json
+{"widgets": [
+  {"type": "github", "x": 444, "y": 584, "w": 112, "h": 112},
+  {"type": "github", "name": "github-2", "x": 584, "y": 584, "w": 112, "h": 112}
+]}
+```
 
 **Settings:** a widget can also have `settings`, an object with anything in it:
 
@@ -81,7 +90,7 @@ What the board does with it:
 {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": false}}
 ```
 
-They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `providers/base.py`), and the provider then sends the board what to show.
+They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `providers/base.py`), and the provider then sends the board what to show. A topic goes to every widget of its feature, so for now all GitHub buttons on the board show what the first one in the file is set to.
 
 | `type` | Setting | |
 |---|---|---|

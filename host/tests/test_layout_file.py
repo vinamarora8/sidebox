@@ -38,9 +38,17 @@ def test_read(file: Path):
 
     file.write_text(json.dumps({"widgets": [CLOCK, CLOCK]}))
     assert json.loads(run("read", file).stdout) == {
-        "error": "clock is in it twice",
+        "error": 'two widgets are named "clock": give one of them another "name"',
         "defaultLayout": DEFAULT_LAYOUT,
     }
+
+
+def test_read_shows_names_as_they_are_in_the_file(file: Path):
+    """The app saves what it reads, so one that's filled in here would end up in the file."""
+    file.parent.mkdir()
+    layout = {"widgets": [CLOCK, {**CLOCK, "name": "clock-2", "y": 234}]}
+    file.write_text(json.dumps(layout))
+    assert json.loads(run("read", file).stdout)["layout"] == layout
 
 
 def test_save(file: Path):

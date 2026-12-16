@@ -43,8 +43,13 @@ const KNOWN = {
 };
 const UNKNOWN_CORNER = 28;
 
-// Tells the widgets apart. A layout has each of them only once.
-const keyOf = ({ type, id }) => JSON.stringify([type, id]);
+// Which kind of widget it is. The library has a row for each, and a layout can have several of one.
+const kindOf = ({ type, id }) => JSON.stringify([type, id]);
+
+// Tells the widgets apart. Their names are unique in a layout, and one without a name has its kind's:
+// the same as name_of() in the helper (host/sidebox_host/layout_file.py). The type and id are in it for
+// when another layout gives the name to another kind.
+const keyOf = ({ type, id, name }) => JSON.stringify([type, id, name || (id ? `${type}-${id}` : type)]);
 
 const isKnown = ({ type, id }) => Object.hasOwn(KNOWN, type) &&
   (KNOWN[type].each ? Object.hasOwn(KNOWN[type].each, id) : id === undefined);

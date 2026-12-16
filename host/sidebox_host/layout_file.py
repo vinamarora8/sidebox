@@ -9,8 +9,8 @@ with the Mac's own Python, so this has to work with Python 3.9 and no packages:
 
 If it fails, the last line on stderr says why, for the user.
 
-Checked here: the positions, the rotation, and that the board can take the message at all. Which
-widgets there are is up to the board: it skips the ones it doesn't know.
+Checked here: the positions, the names, the rotation, and that the board can take the message at
+all. Which widgets there are is up to the board: it skips the ones it doesn't know.
 """
 
 import itertools
@@ -66,9 +66,24 @@ def parse(content: bytes) -> dict:
     return layout
 
 
+def name_of(widget: dict) -> str:
+    """What tells a widget apart from the others in its layout. Without a `name` it's named after
+    its kind: `clock`, or `macro-mic` if its type has several."""
+    kind = f"{widget['type']}-{widget['id']}" if widget.get("id") else widget["type"]
+    return widget.get("name") or kind
+
+
+def with_names(layout: dict) -> dict:
+    """The layout with a name for every widget, which is what the board and the providers get. The
+    file only has the ones that the user gave."""
+    widgets = [{**widget, "name": name_of(widget)} for widget in layout["widgets"]]
+    return {**layout, "widgets": widgets}
+
+
 def message(layout: dict) -> dict:
-    """What the board gets to know about a layout: the fields of the `layout` topic. Not the
-    settings: those are for the helper's providers, which send the board what to show."""
+    """What the board gets to know about a layout (one from with_names()): the fields of the
+    `layout` topic. Not the settings: those are for the helper's providers, which send the board
+    what to show."""
     return {
         "rotation": layout.get("rotation", 0),
         "widgets": [without_settings(widget) for widget in layout["widgets"]],
@@ -93,19 +108,20 @@ def to_text(layout: dict) -> str:
 
 
 def check(layout: dict) -> None:
-    """Raise LayoutError unless the board can be turned that way, every widget has its own place on
-    the screen, and it all fits in one message."""
+    """Raise LayoutError unless the board can be turned that way, every widget has its own name and
+    its own place on the screen, and it all fits in one message."""
     rotation, widgets = layout.get("rotation", 0), layout["widgets"]
     if type(rotation) is not int or rotation not in ROTATIONS:
         raise LayoutError(f"the rotation has to be 0, 90, 180 or 270, not {json.dumps(rotation)}")
     for widget in widgets:
         check_widget(widget)
     for a, b in itertools.combinations(widgets, 2):
-        if identity(a) == identity(b):
-            raise LayoutError(f"{label(a)} is in it twice")
+        if name_of(a) == name_of(b):
+            name = json.dumps(name_of(a), ensure_ascii=False)
+            raise LayoutError(f'two widgets are named {name}: give one of them another "name"')
         if overlap(a, b):
-            raise LayoutError(f"{label(a)} and {label(b)} overlap")
-    length = len(encode_json({"topic": "layout", **message(layout)})) - HEADER_LEN
+            raise LayoutError(f"{name_of(a)} and {name_of(b)} overlap")
+    length = len(encode_json({"topic": "layout", **message(with_names(layout))})) - HEADER_LEN
     if length > MAX_JSON_LEN:
         raise LayoutError(f"too long for the board ({length} bytes, {MAX_JSON_LEN} at most)")
 
@@ -119,25 +135,25 @@ def check_widget(widget: object) -> None:
         or any(type(widget.get(key)) is not int for key in ("x", "y", "w", "h"))
     ):
         raise LayoutError(f"not a widget with a type, x, y, w and h (in px): {widget}")
+    if not isinstance(widget.get("name", ""), str):
+        raise LayoutError(f"the name of a widget has to be text, not {json.dumps(widget['name'])}")
     # The board has little memory for nested lists, and can't read Python's NaN and Infinity
     fields = without_settings(widget).values()
     if not all(isinstance(value, (str, int, type(None))) for value in fields):
-        raise LayoutError(f"{label(widget)} has a field that isn't text, a whole number or a bool")
+        name = name_of(widget)
+        raise LayoutError(f"{name} has a field that isn't text, a whole number or a bool")
     if not isinstance(widget.get("settings", {}), dict):
-        raise LayoutError(f"the settings of {label(widget)} aren't an object")
+        raise LayoutError(f"the settings of {name_of(widget)} aren't an object")
     x, y, w, h = widget["x"], widget["y"], widget["w"], widget["h"]
     if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > SCREEN or y + h > SCREEN:
-        raise LayoutError(f"{label(widget)} isn't completely on the screen")
+        raise LayoutError(f"{name_of(widget)} isn't completely on the screen")
 
 
 def identity(widget: dict) -> tuple:
-    """Two widgets with the same one are the same widget, wherever they are."""
-    return widget["type"], widget.get("id")
-
-
-def label(widget: dict) -> str:
-    """What to call a widget in a message: `clock`, or `macro mic` if its type has several."""
-    return f"{widget['type']} {widget.get('id', '')}".strip()
+    """Widgets in two layouts with the same one are the same widget, wherever they are. The board
+    goes by the same three. The name alone isn't enough: the next layout can give it to another
+    kind."""
+    return widget["type"], widget.get("id", ""), name_of(widget)
 
 
 def overlap(a: dict, b: dict) -> bool:

@@ -24,11 +24,12 @@ The page has no build step and needs no server. The widgets are the ones from [`
 - Click a widget, on the screen or in the library, and the **settings** on the right are for that one, as long as it's on the screen. With the keyboard, Enter goes there and Esc goes back. Only the GitHub button has settings for now: which of its two badges to show.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
-- **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen. The rotation and the settings of the others stay.
+- **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The rotation and the settings of the others stay.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
 
 - Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
+- There can be several widgets of a kind, if all but one have a [`name`](../docs/protocol.md#layout) in the file. Each has its own place and settings. The library still has one row for all of them, which says "On the screen" while there's at least one. The row selects or removes the one that's selected, or else the first one in the file. The page can't add a second one yet, and never writes a name that wasn't there.
 - Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others.
 - A widget that it doesn't know isn't in the library and can't be dragged there, since there would be no way to put it back. Only Reset removes it, and Undo brings it back.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.

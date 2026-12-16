@@ -608,7 +608,7 @@ def test_library_from_the_keyboard(open_editor):
     editor.page.keyboard.press("Delete")
     assert editor.file == without(DEFAULT_LAYOUT, GITHUB)
     expect(editor.row(GITHUB_NAME)).to_be_focused()
-    expect(editor.page.locator("#spoken")).to_have_text(f"{GITHUB_NAME}: not on the screen")
+    expect(editor.page.locator("#spoken")).to_have_text(f"{GITHUB_NAME}: taken off the screen")
     editor.row(LOCK_NAME).focus()
     editor.page.keyboard.press("Space")
     expect(editor.place(LOCK_NAME)).to_be_focused()
@@ -830,6 +830,160 @@ def test_widget_that_goes_away_while_its_selected(open_editor):
     editor.click(GITHUB_NAME)
     editor.mac("mac.state.layout = { widgets: [] }")
     expect(editor.settings).to_have_text("Click a widget to see its settings.")
+
+
+# --- Several of a kind --------------------------------------------------------------------------
+
+# The second one took the place of the mic button. Each shows another badge, to tell them apart.
+FIRST = {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": False}}
+SECOND = FIRST | {"name": "github-2", "x": 164, "settings": {"show_unread": False}}
+NO_GITHUB = without(DEFAULT_LAYOUT, MIC, GITHUB)
+
+
+def with_githubs(*githubs: dict) -> dict:
+    return NO_GITHUB | {"widgets": [*NO_GITHUB["widgets"], *githubs]}
+
+
+TWO = with_githubs(FIRST, SECOND)
+
+
+def click_at(editor: Editor, widget: dict) -> None:
+    editor.page.mouse.click(*editor.point(widget["x"] + 30, widget["y"] + 30))
+
+
+def drag_from(editor: Editor, widget: dict, x: float, y: float) -> None:
+    """Drag whatever is where the widget is, until the pointer is at (x, y)."""
+    editor.page.mouse.move(*editor.point(widget["x"] + 30, widget["y"] + 30))
+    editor.page.mouse.down()
+    editor.page.mouse.move(*editor.point(x, y), steps=5)
+
+
+def selected_badges(editor: Editor) -> list[str]:
+    return editor.page.locator(".place.selected .github .badge:visible").all_text_contents()
+
+
+def test_two_of_a_kind(open_editor):
+    """Opening them writes no names into the file."""
+    editor = open_editor(TWO)
+    expect(editor.place(GITHUB_NAME)).to_have_count(2)
+    assert badges(editor) == ["2", "6"]  # one each
+    expect(editor.row(GITHUB_NAME)).to_have_count(1)
+    expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("On the screen")
+    assert editor.off_screen == [MIC_NAME, LOCK_NAME]
+    assert editor.saves == []
+
+
+def test_each_copy_has_its_own_settings(open_editor):
+    editor = open_editor(TWO)
+    unread = editor.switch("Unread")
+    click_at(editor, SECOND)
+    assert selected_badges(editor) == ["6"]
+    expect(unread).not_to_be_checked()
+    unread.click()
+    assert selected_badges(editor) == ["2", "6"]
+    changed = SECOND | {"settings": {"show_unread": True}}
+    assert editor.file == with_githubs(FIRST, changed)
+
+    click_at(editor, FIRST)  # the panel is for this one now
+    assert selected_badges(editor) == ["2"]
+    editor.switch("Read, but not done").click()
+    assert editor.file == with_githubs(FIRST | {"settings": {"show_read": True}}, changed)
+    editor.page.keyboard.press("Meta+z")
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == TWO
+
+
+def test_each_copy_moves_on_its_own(open_editor):
+    editor = open_editor(TWO)
+    drag_from(editor, SECOND, 330, 600)
+    expect(editor.page.locator(".held")).to_have_count(1)
+    editor.page.mouse.up()
+    first, second = (w for w in editor.file["widgets"] if w["type"] == "github")
+    assert first == FIRST  # still without a name
+    assert second == SECOND | {"x": 304}
+    click_at(editor, FIRST)
+    editor.page.keyboard.press("ArrowLeft")
+    first, second = (w for w in editor.file["widgets"] if w["type"] == "github")
+    assert first["x"] < FIRST["x"]
+    assert "name" not in first
+    editor.page.keyboard.press("Meta+z")
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == TWO
+
+
+@pytest.mark.parametrize(("gone", "stays"), [(FIRST, SECOND), (SECOND, FIRST)])
+def test_each_copy_can_be_taken_off(open_editor, gone, stays):
+    """In every way, and the other one stays."""
+
+    def drag_it_off(editor: Editor) -> None:
+        drag_from(editor, gone, 300, -60)
+        expect(editor.row(GITHUB_NAME)).to_have_class("row on target")
+        editor.page.mouse.up()
+
+    def press_delete(editor: Editor) -> None:
+        click_at(editor, gone)
+        editor.page.keyboard.press("Delete")
+
+    def press_the_button(editor: Editor) -> None:
+        click_at(editor, gone)
+        editor.settings.get_by_role("button", name="Take off the screen").click()
+
+    editor = open_editor(TWO)
+    for take_off in (drag_it_off, press_delete, press_the_button):
+        take_off(editor)
+        assert editor.file == with_githubs(stays)
+        expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("On the screen")
+        editor.page.keyboard.press("Meta+z")
+        assert editor.file == TWO
+
+
+def test_row_of_several_on_the_screen(open_editor):
+    """It's for the selected one, or else for the first."""
+    editor = open_editor(TWO)
+    row = editor.row(GITHUB_NAME)
+    row.click()
+    assert selected_badges(editor) == ["2"]
+    click_at(editor, SECOND)
+    row.click()
+    assert selected_badges(editor) == ["6"]
+    row.focus()
+    editor.page.keyboard.press("Delete")
+    assert editor.file == with_githubs(FIRST)
+    expect(row).to_be_focused()
+    editor.page.keyboard.press("Delete")
+    assert editor.file == NO_GITHUB
+    editor.page.keyboard.press("Enter")  # there's none left, so this is a new one
+    assert [w["type"] for w in editor.file["widgets"]].count("github") == 1
+
+
+def test_reset_with_several_of_a_kind(open_editor):
+    """The one with the name from the default layout stays, with its settings."""
+    editor = open_editor(TWO)
+    editor.page.locator("#reset").click()
+    assert editor.file == with_settings(show_read=False)
+    editor.page.locator("#undo").click()
+    assert editor.file == TWO
+
+
+def test_name_that_moves_to_another_kind(open_editor):
+    """In a file that's edited by hand. The old widget isn't in the way of the new one."""
+    clock = {"type": "clock", "name": "mine", "x": 24, "y": 24, "w": 252, "h": 182}
+    editor = open_editor({"widgets": [clock]})
+    editor.mac(f"mac.state.layout = {json.dumps({'widgets': [FIRST | {'name': 'mine'}]})}")
+    assert editor.shown() == {GITHUB_NAME: [584, 584]}
+    assert badges(editor) == ["2"]
+
+
+def test_named_after_its_kind_in_the_file(open_editor):
+    """That's the name it has anyway, so it's the same one as in the default layout."""
+    widgets = [w | {"name": "macro-mic"} if w.get("id") == "mic" else w for w in SWAPPED["widgets"]]
+    editor = open_editor({"widgets": widgets})
+    editor.click(MIC_NAME)
+    editor.page.locator("#reset").click()
+    assert editor.shown()[MIC_NAME] == [164, 584]
+    expect(editor.page.locator(".place.selected")).to_have_count(1)
+    mic = next(w for w in editor.file["widgets"] if w.get("id") == "mic")
+    assert mic["name"] == "macro-mic"
 
 
 # --- Undo and Reset -----------------------------------------------------------------------------

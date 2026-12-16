@@ -87,6 +87,15 @@ const NOT_IN_LIBRARY = 'This one isn’t in the list, so it can only be removed 
 
 const selectedWidget = () => store.layout?.widgets.find((widget) => keyOf(widget) === selected);
 
+// The widget on the screen that a place or a row in the library is for, if there is one. A row is for a
+// whole kind: with several on the screen it's the selected one, or else the first.
+function widgetOf(item) {
+  const { key, kind } = item.dataset;
+  const { widgets } = store.layout;
+  if (key) return widgets.find((widget) => keyOf(widget) === key);
+  return [selectedWidget(), ...widgets].find((widget) => widget && kindOf(widget) === kind);
+}
+
 function select(key) {
   selected = key;
   render();
@@ -121,10 +130,9 @@ function takeOff(widget) {
     notice = NOT_IN_LIBRARY;
     return render();
   }
-  const key = keyOf(widget);
-  change(without(key));
-  libraryRows.get(key).row.focus();
-  $('spoken').textContent = `${nameOf(widget)}: not on the screen`;
+  change(without(keyOf(widget)));
+  libraryRows.get(kindOf(widget)).row.focus();
+  $('spoken').textContent = `${nameOf(widget)}: taken off the screen`; // there may be another one
 }
 
 function putOn(widget) {
@@ -173,14 +181,13 @@ const isDelete = (pressed) => pressed === 'Delete' || pressed === 'Backspace';
 // Returns whether the key does something to the widget with the focus
 function pressKey(item, pressed) {
   const isPress = pressed === 'Enter' || pressed === ' ';
-  const { widgets } = store.layout;
-  const index = widgets.findIndex((widget) => keyOf(widget) === item.dataset.key);
+  const widget = widgetOf(item);
   const isRow = item.matches('.row');
-  if (isRow && isPress && index < 0) putOn(libraryRows.get(item.dataset.key).widget);
-  else if (index < 0) return false;
-  else if (isDelete(pressed)) takeOff(widgets[index]);
-  else if (isPress) (isRow ? goTo : enterSettings)(item.dataset.key);
-  else if (!isRow && pressed in ARROWS) step(index, ...ARROWS[pressed]);
+  if (isRow && isPress && !widget) putOn(libraryRows.get(item.dataset.kind).widget);
+  else if (!widget) return false;
+  else if (isDelete(pressed)) takeOff(widget);
+  else if (isPress) (isRow ? goTo : enterSettings)(keyOf(widget));
+  else if (!isRow && pressed in ARROWS) step(store.layout.widgets.indexOf(widget), ...ARROWS[pressed]);
   else return false;
   return true;
 }
@@ -201,14 +208,14 @@ function grab(event) {
   const item = event.target.closest('.place, .row');
   // Ctrl-click is a right click on a Mac. A second finger doesn't take over from the first.
   if (!item || drag || event.button !== 0 || event.ctrlKey || !store.canChange) return;
-  const { key } = item.dataset;
   const fromLibrary = item.matches('.row');
-  const onScreen = store.layout.widgets.find((each) => keyOf(each) === key);
-  const widget = onScreen ?? libraryRows.get(key).widget;
+  const onScreen = widgetOf(item);
+  const widget = onScreen ?? libraryRows.get(item.dataset.kind).widget;
   const box = item.getBoundingClientRect();
   item.setPointerCapture(event.pointerId); // also when the pointer leaves the window
   drag = {
-    widget, key, item, isNew: !onScreen, isFixed: fromLibrary && Boolean(onScreen), pointer: event.pointerId,
+    widget, key: keyOf(widget), item,
+    isNew: !onScreen, isFixed: fromLibrary && Boolean(onScreen), pointer: event.pointerId,
     startX: event.clientX, startY: event.clientY,
     // A row can be pressed anywhere, so a new widget is always held in its middle
     grabX: fromLibrary ? widget.w / 2 : ((event.clientX - box.left) / box.width) * widget.w,
@@ -258,7 +265,7 @@ function aimOutside() {
   }
   drag.target = without(drag.key);
   notice = 'Let go to take it off the screen. Esc puts it back.';
-  libraryRows.get(drag.key).row.scrollIntoView({ block: 'nearest' });
+  libraryRows.get(kindOf(drag.widget)).row.scrollIntoView({ block: 'nearest' });
 }
 
 function aimAtScreen(x, y) {
