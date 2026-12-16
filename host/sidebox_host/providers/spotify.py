@@ -104,6 +104,7 @@ def _send_image(board: Link, topic: str, pixels: bytes, side: int) -> None:
 
 class Spotify(Provider):
     name = "spotify"
+    widgets = ("player",)
 
     def __init__(self) -> None:
         self.poll_script = _compile_read(POLL_VALUES)

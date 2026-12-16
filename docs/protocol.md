@@ -18,7 +18,7 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 - **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
 - **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
 - Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it on the board and the main loop (`app.py`) on the Mac, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
-- When the helper (re)connects it resends every topic's current value, so the board never has to ask.
+- When the helper (re)connects it resends every topic's current value, so the board never has to ask. It does the same for one feature when a widget of it is added to the [layout](#layout).
 
 Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
 
@@ -69,6 +69,7 @@ What the board does with it:
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
 - A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), the same one twice (`type` and `id`), and more than fits in a message (4 KiB).
+- When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one.
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
 
 **Settings:** a widget can also have `settings`, an object with anything in it:

@@ -12,6 +12,7 @@ class Clock(Provider):
     """
 
     name = "clock"
+    widgets = ("clock",)
 
     def __init__(self) -> None:
         self.next_send = 0.0

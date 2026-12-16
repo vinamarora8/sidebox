@@ -8,7 +8,7 @@ from sidebox_host import app
 from sidebox_host.layout import POLL_S, Layout
 from sidebox_host.layout_file import DEFAULT
 from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
-from sidebox_host.providers import Provider
+from sidebox_host.providers import ALL, Provider
 
 DEFAULT_WIDGETS = json.loads(DEFAULT.read_text())["widgets"]
 
@@ -204,57 +204,124 @@ def test_file_that_cant_be_read(helper: Helper, caplog: pytest.LogCaptureFixture
     assert "can't read it" in caplog.text
 
 
-def test_main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Who gets what, and in which order: when the helper starts, and when the file changes."""
-    file = tmp_path / "layout.json"
+@pytest.fixture
+def main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Runs the helper's main loop with layouts that are saved one after the other, each once the
+    board has the one before. Returns who got what, in order."""
+
+    def run(*layouts: list[dict]) -> list[tuple]:
+        file = tmp_path / "layout.json"
+        to_save = list(layouts)
+        events = []
+
+        def save_next() -> None:
+            file.write_text(json.dumps({"widgets": to_save.pop(0)}))
+
+        class Recorder(Provider):
+            def on_settings(self, widgets):
+                events.append((self.name, "settings", widgets))
+
+            def on_connect(self, board):
+                events.append((self.name, "connect"))
+
+        class Clock(Recorder):
+            name = "clock"
+            widgets = ("clock",)
+
+        class Volume(Recorder):
+            name = "volume"
+            widgets = ("rail", "mute")
+
+        class FakeLink:
+            connected = False
+
+            def __init__(self, port):
+                self.loops = 0
+
+            def connect(self):
+                self.connected = True
+                return True
+
+            def send(self, topic, **fields):
+                events.append((topic, fields["widgets"]))
+
+            def receive(self):
+                self.loops += 1
+                sent = [event for event in events if event[0] == "layout"]
+                if len(sent) == len(layouts) - len(to_save):
+                    if not to_save:
+                        raise KeyboardInterrupt
+                    save_next()
+                assert self.loops < 1000, "the board didn't get the last layout"
+                return []
+
+        class FakeLock:
+            def update(self, connected):
+                pass
+
+        save_next()
+        monkeypatch.setattr(app, "Layout", lambda: Layout(file))
+        monkeypatch.setattr(app, "Link", FakeLink)
+        monkeypatch.setattr(app, "ConnectedLock", FakeLock)
+        monkeypatch.setattr(app, "ALL", [Clock, Volume])
+        with pytest.raises(KeyboardInterrupt):
+            app.run(None)
+        return events
+
+    return run
+
+
+def test_main_loop(main_loop):
+    """When the helper starts, when a widget is removed, and when it's added again."""
     clock = {**CLOCK, "settings": {"hours": 24}}
-    events = []
-
-    class Clock(Provider):
-        widgets = ("clock",)
-
-        def on_settings(self, widgets):
-            events.append(("settings", widgets))
-
-        def on_connect(self, board):
-            events.append(("connect",))
-
-    class FakeLink:
-        connected = False
-
-        def __init__(self, port):
-            self.loops = 0
-
-        def connect(self):
-            self.connected = True
-            return True
-
-        def send(self, topic, **fields):
-            events.append((topic, fields["widgets"]))
-
-        def receive(self):
-            self.loops += 1
-            if self.loops == 1:
-                file.write_text(json.dumps({"widgets": [MUTE]}))
-            elif len(events) >= 5 or self.loops > 1000:
-                raise KeyboardInterrupt
-            return []
-
-    class FakeLock:
-        def update(self, connected):
-            pass
-
-    file.write_text(json.dumps({"widgets": [clock, MUTE]}))
-    monkeypatch.setattr(app, "Layout", lambda: Layout(file))
-    monkeypatch.setattr(app, "Link", FakeLink)
-    monkeypatch.setattr(app, "ConnectedLock", FakeLock)
-    monkeypatch.setattr(app, "ALL", [Clock])
-    with pytest.raises(KeyboardInterrupt):
-        app.run(None)
-    assert events == [
-        ("settings", [clock]),
+    assert main_loop([clock, MUTE], [MUTE], [clock, MUTE]) == [
+        ("clock", "settings", [clock]),
+        ("volume", "settings", [MUTE]),
         ("layout", [CLOCK, MUTE]),
-        ("connect",),
-        ("settings", []),
+        ("clock", "connect"),
+        ("volume", "connect"),
+        ("clock", "settings", []),
+        ("volume", "settings", [MUTE]),
         ("layout", [MUTE]),
+        ("clock", "settings", [clock]),
+        ("volume", "settings", [MUTE]),
+        ("layout", [CLOCK, MUTE]),
+        ("clock", "connect"),  # only the one that the new widget belongs to
     ]
+
+
+RAIL = {"type": "rail", "x": 584, "y": 24, "w": 112, "h": 532}
+MIC = {"type": "macro", "id": "mic", "x": 24, "y": 584, "w": 112, "h": 112}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "resent"),
+    [
+        ([CLOCK], [{**CLOCK, "x": 164}], []),  # moved
+        ([CLOCK], [{**CLOCK, "settings": {"hours": 24}}], []),
+        ([CLOCK, MUTE], [MUTE, CLOCK], []),
+        ([CLOCK], [CLOCK, {**MUTE, "type": "weather"}], []),  # nobody's
+        ([CLOCK, MUTE], [CLOCK, MUTE, RAIL], ["volume"]),  # the second one of the same provider
+        ([CLOCK], [CLOCK, MUTE, RAIL], ["volume"]),  # two at once: resent once
+        ([CLOCK], [MUTE], ["volume"]),  # swapped
+        ([], [CLOCK, MUTE], ["clock", "volume"]),
+    ],
+)
+def test_what_is_resent_when_the_layout_changes(main_loop, before, after, resent):
+    connects = [event[0] for event in main_loop(before, after) if event[1] == "connect"]
+    assert connects == ["clock", "volume", *resent]  # both when the board connects
+
+
+def test_widgets_are_told_apart_by_id(helper: Helper):
+    helper.save(MIC)
+    helper.poll()
+    helper.save(MIC, {**MUTE, "type": "macro", "id": "lock"})
+    helper.poll()
+    assert helper.layout.has_added(("macro",))
+    assert not helper.layout.has_added(("clock", "mute"))
+
+
+def test_every_widget_belongs_to_one_provider():
+    """Or it would stay empty after it's added."""
+    owned = [widget for provider in ALL for widget in provider.widgets]
+    assert sorted(owned) == sorted({widget["type"] for widget in DEFAULT_WIDGETS})

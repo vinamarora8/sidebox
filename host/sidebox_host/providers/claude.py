@@ -126,6 +126,7 @@ def usage_message(usage: Usage, now: datetime) -> dict:
 
 class Claude(Provider):
     name = "claude"
+    widgets = ("claude",)
 
     def __init__(self) -> None:
         self.usage = UNKNOWN
