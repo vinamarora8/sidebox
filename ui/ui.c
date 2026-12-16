@@ -23,23 +23,20 @@ typedef struct {
     const char *id; // which one, for a type that has several
     const ui_widget_t *widget;
     int32_t w, h;
-    // SHIM: its state is still in `static`s, so there can be only one. It's built at startup, and
-    // hidden while it's not in the layout. Goes away once every widget keeps its state per copy.
-    bool single;
 } kind_t;
 
 static const kind_t kinds[] = {
     // clang-format off: it would put two on a line
-    { "rail", "", &volume_rail_widget, 112, 532, true },
-    { "clock", "", &clock_widget, 252, 182, false },
-    { "claude", "", &claude_widget, 252, 182, false },
-    { "player", "", &player_widget, 532, 322, false },
-    { "mute", "", &volume_mute_widget, 112, 112, true },
-    { "macro", "mic", &macro_mic_widget, 112, 112, false },
-    { "macro", "awake", &macro_awake_widget, 112, 112, false },
-    { "macro", "screenshot", &macro_screenshot_widget, 112, 112, false },
-    { "macro", "lock", &macro_lock_widget, 112, 112, false },
-    { "github", "", &github_widget, 112, 112, false },
+    { "rail", "", &volume_rail_widget, 112, 532 },
+    { "clock", "", &clock_widget, 252, 182 },
+    { "claude", "", &claude_widget, 252, 182 },
+    { "player", "", &player_widget, 532, 322 },
+    { "mute", "", &volume_mute_widget, 112, 112 },
+    { "macro", "mic", &macro_mic_widget, 112, 112 },
+    { "macro", "awake", &macro_awake_widget, 112, 112 },
+    { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
+    { "macro", "lock", &macro_lock_widget, 112, 112 },
+    { "github", "", &github_widget, 112, 112 },
     // clang-format on
 };
 #define KIND_COUNT (sizeof(kinds) / sizeof(kinds[0]))
@@ -111,11 +108,8 @@ static const kind_t *find_kind(const cJSON *place)
 
 static bool is_for(const cJSON *place, const copy_t *copy)
 {
-    if (find_kind(place) != copy->kind) {
-        return false;
-    }
-    return copy->kind->single // SHIM: it's the only one, whatever its name is
-           || strcmp(ui_json_str(place, "name", ""), copy->name) == 0;
+    return find_kind(place) == copy->kind &&
+           strcmp(ui_json_str(place, "name", ""), copy->name) == 0;
 }
 
 static copy_t *find_copy(const cJSON *place)
@@ -144,9 +138,7 @@ static void remove_unused(void)
 {
     for (uint32_t i = copy_count(); i-- > 0;) { // from the end, since it gets shorter
         copy_t *copy = copy_at(i);
-        if (copy->kind->single) {
-            lv_obj_set_hidden(copy->root, true); // SHIM: until show_widget()
-        } else if (!in_layout(copy)) {
+        if (!in_layout(copy)) {
             delete_copy(copy);
         }
     }
@@ -166,14 +158,6 @@ static void show_widget(const cJSON *place)
     copy_t *copy = find_copy(place);
     if (!copy) {
         copy = build_copy(kind, ui_json_str(place, "name", ""));
-    }
-    if (kind->single) { // SHIM
-        if (!lv_obj_is_hidden(copy->root)) {
-            LV_LOG_WARN("skipping %s %s: there can only be one for now", kind->type,
-                        ui_json_str(place, "name", ""));
-            return;
-        }
-        lv_obj_set_hidden(copy->root, false);
     }
     theme_box_set_pos(copy->root, ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
 }
@@ -327,12 +311,6 @@ void ui_init(const ui_platform_t *p)
 
     backdrop_create(theme_box(scr, 0, 0, 720, 720)); // first, so it's behind the widgets
     dashboard = theme_box(scr, 0, 0, 720, 720);
-    for (size_t i = 0; i < KIND_COUNT; i++) { // SHIM
-        if (kinds[i].single) {
-            lv_obj_set_hidden(build_copy(&kinds[i], "")->root, true);
-        }
-    }
-
     build_waiting_screen(scr); // last, so it covers the widgets
     lv_timer_create(staleness_cb, 250, NULL);
 }

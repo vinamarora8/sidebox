@@ -1,5 +1,6 @@
-// Volume: the Mac's output volume, as two widgets: a rail to drag, and a mute button. They share
-// the model, so a touch on one shows on the other right away.
+// Volume: the Mac's output volume, as two widgets: a rail to drag, and a mute button. The Mac has
+// only one volume, so all copies of both share the model: a touch on one shows on the others right
+// away. Any of them keeps it up to date, so each also works without the others.
 //
 // Topics: volume.state. Actions: volume.set, volume.mute. See docs/protocol.md.
 //
@@ -29,55 +30,66 @@ LV_IMAGE_DECLARE(speaker_cross);
 /* --- Model ------------------------------------------------------------------------------- */
 
 static lv_subject_t *s_available; // bool: the Mac's output device has a volume control
+static lv_subject_t *s_level;     // 0..100, kept while muted. UNKNOWN until the Mac says
 static lv_subject_t *s_muted;     // bool
 static lv_subject_t *s_heard;     // 0..100: the level, or 0 while muted
-static int32_t level;             // 0..100, kept while muted
 
-// Whichever widget is created first does it
+#define UNKNOWN (-1)
+
+// Whichever copy is created first does it. The model then stays, also without any copies. Nothing
+// follows the Mac in the meantime, so the next copy starts from what was last known, and eases into
+// what the Mac sends right after.
 static void model_init(void)
 {
     if (s_available) {
         return;
     }
     s_available = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    s_level = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_muted = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_heard = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(s_level, UNKNOWN);
 }
 
-static void set_volume(int32_t new_level, bool muted)
+static void set_volume(int32_t level, bool muted)
 {
-    level = new_level;
+    lv_subject_set_int(s_level, level);
     lv_subject_set_int(s_muted, muted);
     lv_subject_set_int(s_heard, muted ? 0 : level);
 }
 
 /* --- Fill -------------------------------------------------------------------------------- */
 
-static lv_obj_t *fill;
-static int32_t level_px;         // its height; in between two levels during a drag
-static int32_t shown_level = -1; // the level that stands for, -1 until there is one
+typedef struct { // the state of one rail
+    lv_obj_t *fill;
+    int32_t level_px;    // its height; in between two levels during a drag
+    int32_t shown_level; // the level that stands for, UNKNOWN until there is one
+    int32_t finger_y;    // where the finger was last
+} rail_t;
 
 static void fill_height_cb(void *obj, int32_t height)
 {
     lv_obj_set_height(obj, height);
 }
 
-static void fill_jump(void)
+static void fill_jump(rail_t *rail)
 {
-    lv_anim_delete(fill, fill_height_cb);
-    lv_obj_set_height(fill, level_px);
+    lv_anim_delete(rail->fill, fill_height_cb);
+    lv_obj_set_height(rail->fill, rail->level_px);
 }
 
-static void fill_ease(void)
+static void fill_ease(rail_t *rail)
 {
-    theme_animate(fill, fill_height_cb, lv_obj_get_style_height(fill, 0), level_px, 260,
-                  theme_path_out);
+    theme_animate(rail->fill, fill_height_cb, lv_obj_get_style_height(rail->fill, 0),
+                  rail->level_px, 260, theme_path_out);
 }
 
 /* --- Touch ------------------------------------------------------------------------------- */
 
-static bool held;           // a finger is on the rail
-static int32_t finger_y;    // where it was last
+// Shared as well: whichever copy a message comes through has to know about a touch on another one.
+// That's safe since LVGL only gets one finger (the touch driver is in its single-touch mode), and
+// that presses one object at a time. With more fingers, each rail would need its own `held`.
+static bool held;           // a finger is on a rail
 static bool unsent;         // the level moved since the last volume.set
 static uint32_t sent_tick;  // the last volume.set
 static uint32_t touch_tick; // the last release, or tap on mute
@@ -89,7 +101,7 @@ static void send_level(void)
         return;
     }
     cJSON *params = cJSON_CreateObject();
-    cJSON_AddNumberToObject(params, "level", level);
+    cJSON_AddNumberToObject(params, "level", lv_subject_get_int(s_level));
     ui_send_action("volume.set", params);
     unsent = false;
     sent_tick = lv_tick_get();
@@ -114,36 +126,37 @@ static int32_t pointer_y(void)
     return point.y;
 }
 
-static void drag_to(int32_t y)
+static void drag_to(rail_t *rail, int32_t y)
 {
-    level_px = LV_CLAMP(0, level_px + finger_y - y, RAIL_H);
-    finger_y = y;
-    fill_jump();
-    int32_t new_level = (level_px * 100 + RAIL_H / 2) / RAIL_H;
-    if (new_level != level) {
+    rail->level_px = LV_CLAMP(0, rail->level_px + rail->finger_y - y, RAIL_H);
+    rail->finger_y = y;
+    fill_jump(rail);
+    int32_t new_level = (rail->level_px * 100 + RAIL_H / 2) / RAIL_H;
+    if (new_level != lv_subject_get_int(s_level)) {
+        rail->shown_level = new_level;
         set_volume(new_level, false); // moving the level unmutes
-        shown_level = new_level;
         unsent = true;
     }
 }
 
 static void rail_event_cb(lv_event_t *e)
 {
+    rail_t *rail = lv_event_get_user_data(e);
     switch (lv_event_get_code(e)) {
     case LV_EVENT_PRESSED:
         held = true;
-        finger_y = pointer_y();
-        fill_jump(); // in case it was easing
+        rail->finger_y = pointer_y();
+        fill_jump(rail); // in case it was easing
         break;
     case LV_EVENT_PRESSING: // also sent while the finger rests
-        drag_to(pointer_y());
+        drag_to(rail, pointer_y());
         if (lv_tick_elaps(sent_tick) >= SEND_MS) {
             send_level();
         }
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
-    case LV_EVENT_INDEV_RESET: // the layout changed under the finger
+    case LV_EVENT_INDEV_RESET: // the layout changed under the finger. This rail may be deleted next
         send_level();
         held = false;
         wait_for_mac();
@@ -156,7 +169,7 @@ static void rail_event_cb(lv_event_t *e)
 static void mute_clicked_cb(lv_event_t *e)
 {
     bool muted = !lv_subject_get_int(s_muted);
-    set_volume(level, muted); // at once, without waiting for the Mac
+    set_volume(lv_subject_get_int(s_level), muted); // at once, without waiting for the Mac
     cJSON *params = cJSON_CreateObject();
     cJSON_AddBoolToObject(params, "muted", muted);
     ui_send_action("volume.mute", params);
@@ -165,7 +178,8 @@ static void mute_clicked_cb(lv_event_t *e)
 
 /* --- Messages ---------------------------------------------------------------------------- */
 
-// Both widgets pass it on, so it may run twice for one message: the second time changes nothing
+// Every copy passes it on, so it may run a few times for one message: only the first changes
+// anything
 static void on_state(const cJSON *msg)
 {
     if (held || waiting_for_mac()) {
@@ -179,35 +193,31 @@ static void on_state(const cJSON *msg)
     set_volume(LV_CLAMP(0, ui_json_int(msg, "level", 0), 100), ui_json_bool(msg, "muted", false));
 }
 
-static void show_level(void)
+static void on_message(void *state, const char *topic, const cJSON *msg)
 {
-    if (!lv_subject_get_int(s_available) || level == shown_level) {
+    (void)state;
+    if (strcmp(topic, "volume.state") == 0) {
+        on_state(msg);
+    }
+}
+
+// The level changed: on the Mac, or by a drag on this rail or another one
+static void show_level(lv_observer_t *observer, lv_subject_t *subject)
+{
+    rail_t *rail = lv_observer_get_user_data(observer);
+    int32_t level = lv_subject_get_int(subject);
+    if (level == rail->shown_level) {
         return; // also leaves the fill where a drag left it, up to half a level off
     }
-    level_px = (level * RAIL_H + 50) / 100;
-    if (shown_level < 0) {
-        fill_jump(); // the first level: there's nothing to ease from
+    rail->level_px = (level * RAIL_H + 50) / 100;
+    if (rail->shown_level == UNKNOWN || held) {
+        // There's nothing to ease from, or a finger is on another rail. In a fast drag the level
+        // changes in every frame, so easing would start over every time and never get anywhere.
+        fill_jump(rail);
     } else {
-        fill_ease();
+        fill_ease(rail);
     }
-    shown_level = level;
-}
-
-static void rail_on_message(void *state, const char *topic, const cJSON *msg)
-{
-    (void)state;
-    if (strcmp(topic, "volume.state") == 0) {
-        on_state(msg);
-        show_level();
-    }
-}
-
-static void mute_on_message(void *state, const char *topic, const cJSON *msg)
-{
-    (void)state;
-    if (strcmp(topic, "volume.state") == 0) {
-        on_state(msg);
-    }
+    rail->shown_level = level;
 }
 
 /* --- Styles ------------------------------------------------------------------------------ */
@@ -221,6 +231,12 @@ static lv_style_t st_icon, st_icon_muted, st_wave, st_wave_shown;
 
 static void rail_styles_init(void)
 {
+    static bool done;
+    if (done) { // by another copy
+        return;
+    }
+    done = true;
+
     static const lv_style_prop_t size[] = { LV_STYLE_X, LV_STYLE_WIDTH, 0 };
     static const lv_style_prop_t color[] = { LV_STYLE_BG_OPA, 0 };
     static lv_style_transition_dsc_t fatten, dim;
@@ -253,6 +269,12 @@ static void rail_styles_init(void)
 
 static void icon_styles_init(void)
 {
+    static bool done;
+    if (done) { // by another copy
+        return;
+    }
+    done = true;
+
     static const lv_style_prop_t color[] = { LV_STYLE_IMAGE_RECOLOR, 0 };
     static const lv_style_prop_t opacity[] = { LV_STYLE_OPA, 0 };
     static lv_style_transition_dsc_t recolor, fade;
@@ -290,23 +312,23 @@ static lv_obj_t *untouchable(lv_obj_t *parent)
     return obj;
 }
 
-static void build_rail(lv_obj_t *root)
+static void build_rail(lv_obj_t *root, rail_t *rail)
 {
     lv_obj_t *zone = theme_cont(root); // the touch area, wider than the rail
     lv_obj_set_pos(zone, -ZONE_OUT, -ZONE_OUT);
     lv_obj_set_size(zone, 150, 570);
     lv_obj_set_state_trickle(zone, true); // the rail shows that the zone is pressed
     lv_obj_bind_bool(zone, s_available, set_enabled);
-    lv_obj_add_event_cb(zone, rail_event_cb, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(zone, rail_event_cb, LV_EVENT_ALL, rail);
 
-    lv_obj_t *rail = untouchable(zone);
-    lv_obj_add_style(rail, &st_rail, 0);
-    lv_obj_add_style(rail, &st_rail_held, LV_STATE_PRESSED);
+    lv_obj_t *bar = untouchable(zone);
+    lv_obj_add_style(bar, &st_rail, 0);
+    lv_obj_add_style(bar, &st_rail_held, LV_STATE_PRESSED);
 
     // The fill is a full-height copy of the rail's shape, seen through a window as tall as the
     // level. Clipping it to the rail's round ends instead (`clip_corner`) would need a layer for
     // each end, in every frame of a drag.
-    fill = untouchable(rail);
+    lv_obj_t *fill = untouchable(bar);
     lv_obj_set_size(fill, LV_PCT(100), 0);
     lv_obj_set_align(fill, LV_ALIGN_BOTTOM_LEFT);
     lv_obj_t *shape = untouchable(fill);
@@ -314,6 +336,10 @@ static void build_rail(lv_obj_t *root)
     lv_obj_add_style(shape, &st_fill, 0);
     lv_obj_add_style(shape, &st_fill_muted, LV_STATE_CHECKED);
     lv_obj_bind_checked(shape, s_muted);
+
+    rail->fill = fill;
+    rail->shown_level = UNKNOWN;
+    lv_subject_add_observer_obj(s_level, show_level, fill, rail);
 }
 
 static lv_obj_t *icon_part(lv_obj_t *btn, const lv_image_dsc_t *src)
@@ -367,10 +393,9 @@ static void build_mute_button(lv_obj_t *root)
 
 static void rail_create(lv_obj_t *root, void *state)
 {
-    (void)state;
     model_init();
     rail_styles_init();
-    build_rail(root);
+    build_rail(root, state);
 }
 
 static void mute_create(lv_obj_t *root, void *state)
@@ -383,12 +408,13 @@ static void mute_create(lv_obj_t *root, void *state)
 
 const ui_widget_t volume_rail_widget = {
     .name = "volume_rail",
+    .state_size = sizeof(rail_t),
     .create = rail_create,
-    .on_message = rail_on_message,
+    .on_message = on_message,
 };
 
 const ui_widget_t volume_mute_widget = {
     .name = "volume_mute",
     .create = mute_create,
-    .on_message = mute_on_message,
+    .on_message = on_message,
 };

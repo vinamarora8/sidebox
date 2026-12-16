@@ -240,7 +240,7 @@ expect "few widgets: they work" 'spotify.play_pause macro.run id="lock"' \
     $FEW --tap 486,228 --tap 360,570
 expect "few widgets: nothing where the others used to be" "" \
     $FEW --tap 556,438 --tap 290,420 --tap 640,640
-expect "few widgets: no touches for the hidden ones" "" \
+expect "few widgets: no touches for the removed ones" "" \
     $FEW --drag 80,400,80,267,200 --tap 80,640 --tap 220,640 --tap 360,640 --tap 500,640
 expect "unknown widgets are skipped" 'macro.run id="lock"' \
     --layout sim/layouts/unknown.json --tap 150,115 --tap 360,80 --tap 360,640 --tap 640,80
@@ -264,9 +264,14 @@ expect "two players: the buttons of both work" \
 expect "two players: tap and swipe on the art of both" \
     "spotify.play_pause spotify.next spotify.play_pause spotify.prev" \
     $PLAYERS --tap 150,150 --swipe 250,150,100,150 --tap 150,500 --swipe 100,500,250,500
-# Goes away with the SHIM in ui.c
-expect "a second mute button is skipped: it can't have copies yet" "volume.mute muted=true" \
-    $COPIES --tap 640,80 --tap 500,80
+expect "two mute buttons: each knows what the other did" \
+    "volume.mute muted=true volume.mute muted=false" $COPIES --tap 640,80 --tap 500,80
+RAIL="--layout sim/layouts/rail.json"
+RAILS="--layout sim/layouts/rails.json" # the same one, and another
+RAILS_SWAPPED="--layout sim/layouts/rails-swapped.json"
+expect "two rails: each goes on from where the other one left off" \
+    "volume.set level=87 volume.set level=62" \
+    $RAILS --drag 80,400,80,267,0 --drag 360,400,360,533,0
 expect "no layout yet: no controls" "" --scene no_layout --tap 556,438 --tap 220,640
 
 # The layout changes while a finger is down (it never lifts in between: UP_MS is 0)
@@ -283,6 +288,9 @@ expect "held button is removed: no click, also not once it's back" 'macro.run id
     --tap 220,640
 expect "held rail moves away: the drag ends there" "volume.set level=87" \
     --drag 80,400,80,267,0,200,0 $FLIPPED --drag 80,267,80,100,200
+expect "held rail is removed: the drag ends there, also once it's back" "volume.set level=87" \
+    --drag 80,400,80,267,0,200,0 $EMPTY --drag 80,267,80,200,0,0,0 $DEFAULT \
+    --drag 80,200,80,100,200
 expect "the same layout again changes nothing for the finger" "spotify.play_pause" \
     --touch 556,438,200,0 $DEFAULT --touch 556,438,200,240
 
@@ -319,6 +327,13 @@ expect_same "two players show the same" \
     "--scene ending $PLAYERS --wait 432 $PLAYERS --wait 32"
 expect_same "two players stay in step" \
     "$PLAYERS --tap 416,228 --wait 2000" "$PLAYERS --tap 416,578 --wait 2000"
+expect_same "two rails show the same, while the fill is easing" \
+    "--scene volume_keys $RAILS --wait 432 $RAILS_SWAPPED --wait 32" \
+    "--scene volume_keys $RAILS --wait 432 $RAILS --wait 32"
+# Without the rail that's dragged, so that only the other one can look different
+expect_same "two rails: the other one follows the finger" \
+    "$RAILS --drag 360,400,360,267,200,0,0 $RAIL --wait 32" \
+    "$RAILS --drag 360,400,360,267,200,0,0 $RAIL --wait 1000"
 # The Mac sends the art again, to both. With the second one gone, only the first can look different
 expect_same "a new player doesn't make the other one fade its art in again" \
     "--scene paused $FEW --wait 400 $PLAYERS --wait 48 $FEW --wait 32" \
@@ -335,17 +350,33 @@ expect_same "a button that only moves isn't built again" \
 # After 5s without a message
 expect_same "new widgets are behind the waiting screen" \
     "--scene waiting $COPIES --wait 6000" "--scene waiting"
-# The widgets that are still hidden instead of deleted (the SHIM in ui.c). The Mac resends
-# everything when they come back, but one that didn't follow along would still be moving
-SINGLE="--layout sim/layouts/single.json" # only those: a new clock would still be moving too
-expect_same "hidden widgets follow along: volume" \
-    "--scene volume_keys $EMPTY --wait 2000 $SINGLE --wait 48" \
-    "--scene volume_keys $SINGLE --wait 2000 $SINGLE --wait 48"
+# The volume keeps changing while they're gone. After that a finger on the rail keeps it as it is,
+# so what it shows is from when it came back
+expect_same "volume that comes back is up to date: rails" \
+    "--scene volume_keys $RAILS $EMPTY --wait 1000 $RAILS --touch 80,300,400,0" \
+    "--scene volume_keys $RAILS $RAILS --wait 1000 $RAILS --touch 80,300,400,0"
+expect_same "volume that comes back is up to date: mute buttons" \
+    "--scene volume_keys $COPIES --wait 48 $EMPTY --wait 1000 $COPIES --wait 1000" \
+    "--scene volume_keys $COPIES --wait 48 $COPIES --wait 1000 $COPIES --wait 1000"
+# The second run has both until shortly before the end
+expect_same "a rail follows the Mac without a mute button" \
+    "--scene volume_keys $RAIL --wait 1000 $RAIL --wait 48" \
+    "--scene volume_keys $DEFAULT --wait 1000 $RAIL --wait 48"
+expect_same "a mute button follows the Mac without a rail" \
+    "--scene volume_keys $COPIES --wait 1000 $COPIES --wait 700" \
+    "--scene volume_keys $DEFAULT --wait 1000 $COPIES --wait 700"
 expect_same "held button moves away: not pressed anymore, with the finger still down" \
     "--touch 556,438,200,0 $FLIPPED --touch 556,438,400,0" "--wait 200 $FLIPPED --wait 400"
 expect_same "a dropped drag doesn't leave the rail held" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $FLIPPED --wait 1000 $DEFAULT --wait 1000" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $DEFAULT --wait 1000 $DEFAULT --wait 1000"
+expect_same "a rail that's removed during a drag doesn't leave the next one held" \
+    "--scene volume_keys $RAILS --drag 80,400,80,267,0,200,0 $EMPTY --wait 1000 $RAILS --wait 1000" \
+    "--scene volume_keys $RAILS --drag 80,400,80,267,0,200,0 $RAILS --wait 1000 $RAILS --wait 1000"
+# While what the Mac says is still ignored
+expect_same "a rail that's built right after a drag shows where it ended" \
+    "$RAILS --drag 80,400,80,267,0,200,0 $EMPTY $RAILS --wait 32" \
+    "$RAILS --drag 80,400,80,267,0,200,0 $EMPTY $RAILS --wait 1000"
 
 # LVGL's memory after adding and removing every widget in the layout $1 (--layout ...) $2 times
 memory_after() {
@@ -367,6 +398,7 @@ expect_no_leak() {
 }
 expect_no_leak "widgets" "$COPIES"
 expect_no_leak "players" "$PLAYERS"
+expect_no_leak "rails" "$RAILS"
 
 step "Firmware: build"
 if ! command -v idf.py >/dev/null; then
