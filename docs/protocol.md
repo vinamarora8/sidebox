@@ -57,7 +57,7 @@ What the board does with it:
 
 - It builds a widget when it enters the layout, and deletes it when it leaves. Entries in two layouts are the same widget if `type`, `id` and `name` match, and that one is only moved. A new one has nothing to show until it gets its topics.
 - Several of the same `type` and `id` work independently, but each gets every topic of its feature. Their actions don't say which one was touched.
-- **For now** only the macro buttons work like that. There's only one of each of the others: it's hidden when it isn't in the list, still follows its topics, and a second one is skipped with a warning.
+- **For now** the `player`, the `rail` and the `mute` button don't work like that yet. There's only one of each: it's hidden when it isn't in the list, still follows its topics, and a second one is skipped with a warning.
 - **Sizes:** every widget has only one size for now, the one in the table. If `w` and `h` say something else, the board logs a warning and shows the widget in its own size anyway, with its top left corner at (`x`, `y`). It may then cover a neighbor, or leave a gap.
 - A `type` or `id` that it doesn't know is skipped with a warning, since the Mac may be newer than the firmware. Unknown fields are ignored.
 - If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. A drag on the volume rail ends at the level it had. Getting the same layout again changes nothing.

@@ -247,12 +247,15 @@ expect "unknown widgets are skipped" 'macro.run id="lock"' \
 
 # Several of the same kind, which are told apart by their `name`
 COPIES="--layout sim/layouts/copies.json"
+SWAPPED="--layout sim/layouts/swapped.json" # the copies of each kind trade places
 EMPTY="--layout sim/layouts/empty.json"
 expect "two lock buttons: both work" 'macro.run id="lock" macro.run id="lock"' \
     $COPIES --tap 220,80 --tap 80,640
 expect "two microphone buttons: each knows what the other did" \
     'macro.run id="mic" on=true macro.run id="mic" on=false macro.run id="mic" on=true' \
     $COPIES --tap 80,80 --tap 640,640 --tap 80,80
+expect "two GitHub buttons: both work" "github.open github.open" \
+    $COPIES --tap 640,220 --tap 640,360
 # Goes away with the SHIM in ui.c
 expect "a second mute button is skipped: it can't have copies yet" "volume.mute muted=true" \
     $COPIES --tap 640,80 --tap 500,80
@@ -294,13 +297,19 @@ expect_same "nothing playing: calling it off leaves the empty player" \
     "--scene idle --tap 556,438 --tap 556,438 --wait 2000" "--scene idle"
 expect_same "no layout yet: still waiting for the Mac" "--scene no_layout" "--scene waiting"
 expect_same "data that came before the layout" \
-    "--scene no_layout $DEFAULT --wait 100" "--scene playing $DEFAULT --wait 100"
+    "--scene no_layout $DEFAULT --wait 700" "--scene playing $DEFAULT --wait 700"
 expect_same "two microphone buttons stay in step" \
     "$COPIES --tap 80,80 --wait 400" "$COPIES --tap 640,640 --wait 400"
-# In between two of the updates that the Mac sends every second, so those can't be what helps
-expect_same "a button that's removed and added again shows its state" \
-    "--scene macros_on --wait 400 $EMPTY $DEFAULT --wait 600" \
-    "--scene macros_on --wait 400 $DEFAULT $DEFAULT --wait 600"
+# They only move, so this shows if one has something that the other doesn't. A minute starts right
+# before it, and its digit is still rolling in
+expect_same "two of the same widget show the same" \
+    "--time 2026-12-14T15:34:58 $COPIES --wait 1500 $SWAPPED --wait 32" \
+    "--time 2026-12-14T15:34:58 $COPIES --wait 1500 $COPIES --wait 32"
+# In between two of the updates that the Mac sends every second, so those can't be what helps. But
+# long enough for the clock's digits to roll in
+expect_same "widgets that are removed and added again are up to date" \
+    "--scene macros_on --wait 400 $EMPTY $DEFAULT --wait 700" \
+    "--scene macros_on --wait 400 $DEFAULT $DEFAULT --wait 700"
 # A new one would still be changing color
 expect_same "a button that only moves isn't built again" \
     "--scene macros_on $FLIPPED $DEFAULT --wait 32" "--scene macros_on $DEFAULT $DEFAULT --wait 32"
@@ -309,12 +318,13 @@ expect_same "new widgets are behind the waiting screen" \
     "--scene waiting $COPIES --wait 6000" "--scene waiting"
 # The widgets that are still hidden instead of deleted (the SHIM in ui.c). The Mac resends
 # everything when they come back, but one that didn't follow along would still be moving
-expect_same "hidden widgets follow along: new track and minute" \
-    "--scene ending --time 2026-12-14T15:34:58 $EMPTY --wait 2000 $DEFAULT --wait 100" \
-    "--scene ending --time 2026-12-14T15:34:58 $DEFAULT --wait 2000 $DEFAULT --wait 100"
+SINGLE="--layout sim/layouts/single.json" # only those: a new clock would still be moving too
+expect_same "hidden widgets follow along: new track" \
+    "--scene ending $EMPTY --wait 2000 $SINGLE --wait 100" \
+    "--scene ending $SINGLE --wait 2000 $SINGLE --wait 100"
 expect_same "hidden widgets follow along: volume" \
-    "--scene volume_keys $EMPTY --wait 2000 $DEFAULT --wait 48" \
-    "--scene volume_keys $DEFAULT --wait 2000 $DEFAULT --wait 48"
+    "--scene volume_keys $EMPTY --wait 2000 $SINGLE --wait 48" \
+    "--scene volume_keys $SINGLE --wait 2000 $SINGLE --wait 48"
 expect_same "held button moves away: not pressed anymore, with the finger still down" \
     "--touch 556,438,200,0 $FLIPPED --touch 556,438,400,0" "--wait 200 $FLIPPED --wait 400"
 expect_same "a dropped drag doesn't leave the rail held" \

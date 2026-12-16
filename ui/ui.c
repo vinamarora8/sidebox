@@ -31,15 +31,15 @@ typedef struct {
 static const kind_t kinds[] = {
     // clang-format off: it would put two on a line
     { "rail", "", &volume_rail_widget, 112, 532, true },
-    { "clock", "", &clock_widget, 252, 182, true },
-    { "claude", "", &claude_widget, 252, 182, true },
+    { "clock", "", &clock_widget, 252, 182, false },
+    { "claude", "", &claude_widget, 252, 182, false },
     { "player", "", &player_widget, 532, 322, true },
     { "mute", "", &volume_mute_widget, 112, 112, true },
     { "macro", "mic", &macro_mic_widget, 112, 112, false },
     { "macro", "awake", &macro_awake_widget, 112, 112, false },
     { "macro", "screenshot", &macro_screenshot_widget, 112, 112, false },
     { "macro", "lock", &macro_lock_widget, 112, 112, false },
-    { "github", "", &github_widget, 112, 112, true },
+    { "github", "", &github_widget, 112, 112, false },
     // clang-format on
 };
 #define KIND_COUNT (sizeof(kinds) / sizeof(kinds[0]))
