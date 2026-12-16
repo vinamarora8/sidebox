@@ -31,6 +31,7 @@ const KNOWN = {
       read: isOn(widget, 'show_read') ? NOTIFICATIONS.read : null,
     }),
   },
+  slack: { name: 'Slack', about: 'Opens a workspace', corner: 56 },
   macro: {
     corner: 56,
     each: {

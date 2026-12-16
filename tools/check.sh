@@ -258,6 +258,9 @@ expect "two microphone buttons: each knows what the other did" \
     $COPIES --tap 80,80 --tap 640,640 --tap 80,80
 expect "two GitHub buttons: both work" 'github.open github.open widget="github-2"' \
     $COPIES --tap 640,220 --tap 640,360
+expect "two Slack buttons: each says which one it was" \
+    'slack.open widget="slack-2" slack.open widget="slack"' $COPIES --tap 500,640 --tap 220,640
+expect "drag off a Slack button cancels" "" $COPIES --swipe 220,640,220,540
 PLAYERS="--layout sim/layouts/players.json" # they need a screen of their own
 PLAYERS_SWAPPED="--layout sim/layouts/players-swapped.json"
 expect "two players: the buttons of both work" \

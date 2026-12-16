@@ -397,4 +397,5 @@ def test_widgets_are_told_apart_by_id(helper: Helper):
 def test_every_widget_belongs_to_one_provider():
     """Or it would stay empty after it's added."""
     owned = [widget for provider in ALL for widget in provider.widgets]
-    assert sorted(owned) == sorted({widget["type"] for widget in DEFAULT_WIDGETS})
+    not_in_default = {"slack"}
+    assert sorted(owned) == sorted({widget["type"] for widget in DEFAULT_WIDGETS} | not_in_default)

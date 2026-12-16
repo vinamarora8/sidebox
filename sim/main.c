@@ -672,8 +672,8 @@ static void on_action(const cJSON *msg)
         on_macro_action(msg);
         return;
     }
-    if (strcmp(action, "github.open") == 0) {
-        return; // it only opens a web page
+    if (strcmp(action, "github.open") == 0 || strcmp(action, "slack.open") == 0) {
+        return; // they only open something on the Mac
     }
 
     if (!track) { // all the UI can do then is play_pause, and a second one calls it off

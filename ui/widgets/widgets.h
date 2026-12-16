@@ -13,3 +13,4 @@ extern const ui_widget_t macro_awake_widget;      // Macro button: keep the Mac 
 extern const ui_widget_t macro_screenshot_widget; // Macro button: take a screenshot
 extern const ui_widget_t macro_lock_widget;       // Macro button: lock the Mac
 extern const ui_widget_t github_widget;           // GitHub notifications: unread and read
+extern const ui_widget_t slack_widget;            // Button that opens Slack

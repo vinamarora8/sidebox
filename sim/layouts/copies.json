@@ -12,7 +12,9 @@
     {"type": "claude", "x": 24, "y": 374, "w": 252, "h": 182},
     {"type": "claude", "name": "claude-2", "x": 304, "y": 374, "w": 252, "h": 182},
     {"type": "macro", "id": "lock", "name": "lock-2", "x": 24, "y": 584, "w": 112, "h": 112},
+    {"type": "slack", "name": "slack", "x": 164, "y": 584, "w": 112, "h": 112},
     {"type": "macro", "id": "screenshot", "name": "my screenshots", "x": 304, "y": 584, "w": 112, "h": 112},
+    {"type": "slack", "name": "slack-2", "x": 444, "y": 584, "w": 112, "h": 112},
     {"type": "macro", "id": "mic", "name": "mic-2", "x": 584, "y": 584, "w": 112, "h": 112}
   ]
 }

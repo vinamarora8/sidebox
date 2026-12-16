@@ -56,7 +56,7 @@ LV_FONT_DECLARE(font_icons_72)
 LV_FONT_DECLARE(font_icons_46)
 LV_FONT_DECLARE(font_icons_36)
 #define THEME_FONT_ICONS_72 (&font_icons_72) // where the art goes
-#define THEME_FONT_ICONS_46 (&font_icons_46) // macros, GitHub
+#define THEME_FONT_ICONS_46 (&font_icons_46) // macros, GitHub, Slack
 #define THEME_FONT_L        (&font_icons_36)
 // Icons that LVGL has no name for, as UTF-8
 #define THEME_SYMBOL_MIC_SLASH "\xEF\x84\xB1" // U+F131
@@ -64,6 +64,7 @@ LV_FONT_DECLARE(font_icons_36)
 #define THEME_SYMBOL_CROP      "\xEF\x95\xA5" // U+F565
 #define THEME_SYMBOL_LOCK      "\xEF\x80\xA3" // U+F023
 #define THEME_SYMBOL_GITHUB    "\xEF\x82\x9B" // U+F09B
+#define THEME_SYMBOL_SLACK     "\xEF\x86\x98" // U+F198
 
 // Text styles (font + color only, so widgets can add their own layout styles on top)
 extern lv_style_t theme_text_20;

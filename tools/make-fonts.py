@@ -42,7 +42,8 @@ RAISED_COLON = {":": "colon.uc"}  # between digits, as in "1:24"
 # The icons ui/ uses at each size, as codepoints from LVGL's lv_symbol_def.h, or else from
 # ui/theme.h. LVGL draws an empty box for one that isn't listed.
 ICONS_36 = (0xF048, 0xF04B, 0xF04C, 0xF051)  # PREV, PLAY, PAUSE, NEXT
-ICONS_46 = (0xF131, 0xF0F4, 0xF565, 0xF023, 0xF09B)  # MIC_SLASH, COFFEE, CROP, LOCK, GITHUB
+# MIC_SLASH, COFFEE, CROP, LOCK, GITHUB, SLACK
+ICONS_46 = (0xF131, 0xF0F4, 0xF565, 0xF023, 0xF09B, 0xF198)
 ICONS_72 = (0xF001,)  # AUDIO
 
 

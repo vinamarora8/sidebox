@@ -160,6 +160,14 @@ uv run --project host sidebox-host
 
 **GitHub:** the helper asks GitHub for your notification counts once a minute, through its command line tool. It needs `gh` (`brew install gh`), logged in with `gh auth login`. The helper never sees your credentials.
 
+**Slack:** the button opens Slack, in the workspace that's in its settings. It isn't in the default layout: drag it onto the screen in the Mac app, or put it in [the layout file](docs/protocol.md#layout). For now, the workspace can only be set in that file. There can be a button for each one:
+
+```json
+{"type": "slack", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"workspace": "T0123ABCD"}}
+```
+
+To find a workspace's id, open it in the browser: it's the part of the address that starts with a `T` (`app.slack.com/client/T0123ABCD/...`).
+
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
 ### Choosing the widgets and moving them around
