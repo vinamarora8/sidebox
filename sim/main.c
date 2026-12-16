@@ -25,7 +25,8 @@
 // --layout rearranges the widgets like the real helper does when its layout file changes, also in
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
 // first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation`
-// in it is only printed (`rotation: 90`): the picture stays upright.
+// in it is only printed (`rotation: 90`): the picture stays upright. The `settings` of its GitHub
+// buttons are applied. Unlike the real helper, names that are missing stay that way.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 
@@ -505,13 +506,41 @@ static void send_macro_state(void)
     deliver(msg);
 }
 
+// "" without one
+static const char *text_of(const cJSON *widget, const char *key)
+{
+    const char *text = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(widget, key));
+    return text ? text : "";
+}
+
+// null if the badge is turned off in the settings
+static void add_badge(cJSON *msg, const char *key, int count, const cJSON *settings,
+                      const char *setting)
+{
+    if (cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(settings, setting))) {
+        cJSON_AddNullToObject(msg, key);
+    } else {
+        cJSON_AddNumberToObject(msg, key, count);
+    }
+}
+
+// Each GitHub button gets its own, with its settings applied
 static void send_github_notifications(void)
 {
-    cJSON *msg = cJSON_CreateObject();
-    cJSON_AddStringToObject(msg, "topic", "github.notifications");
-    cJSON_AddNumberToObject(msg, "unread", inbox_unread);
-    cJSON_AddNumberToObject(msg, "read", inbox_read);
-    deliver(msg);
+    const cJSON *widget;
+    cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
+    {
+        if (strcmp(text_of(widget, "type"), "github") != 0) {
+            continue;
+        }
+        const cJSON *settings = cJSON_GetObjectItemCaseSensitive(widget, "settings");
+        cJSON *msg = cJSON_CreateObject();
+        cJSON_AddStringToObject(msg, "topic", "github.notifications");
+        cJSON_AddStringToObject(msg, "widget", text_of(widget, "name"));
+        add_badge(msg, "unread", inbox_unread, settings, "show_unread");
+        add_badge(msg, "read", inbox_read, settings, "show_read");
+        deliver(msg);
+    }
 }
 
 static void send_spotify_with_images(void)
@@ -533,13 +562,6 @@ static const struct {
     { { "github" }, send_github_notifications },
 };
 #define FEATURE_COUNT (sizeof(features) / sizeof(features[0]))
-
-// "" without one
-static const char *text_of(const cJSON *widget, const char *key)
-{
-    const char *text = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(widget, key));
-    return text ? text : "";
-}
 
 static bool same_text(const cJSON *a, const cJSON *b, const char *key)
 {

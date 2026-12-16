@@ -95,14 +95,14 @@ static uint32_t sent_tick;  // the last volume.set
 static uint32_t touch_tick; // the last release, or tap on mute
 static bool touched;        // there was one (touch_tick is valid)
 
-static void send_level(void)
+static void send_level(rail_t *rail)
 {
     if (!unsent) {
         return;
     }
     cJSON *params = cJSON_CreateObject();
     cJSON_AddNumberToObject(params, "level", lv_subject_get_int(s_level));
-    ui_send_action("volume.set", params);
+    ui_send_action(rail->fill, "volume.set", params);
     unsent = false;
     sent_tick = lv_tick_get();
 }
@@ -151,13 +151,13 @@ static void rail_event_cb(lv_event_t *e)
     case LV_EVENT_PRESSING: // also sent while the finger rests
         drag_to(rail, pointer_y());
         if (lv_tick_elaps(sent_tick) >= SEND_MS) {
-            send_level();
+            send_level(rail);
         }
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
     case LV_EVENT_INDEV_RESET: // the layout changed under the finger. This rail may be deleted next
-        send_level();
+        send_level(rail);
         held = false;
         wait_for_mac();
         break;
@@ -172,7 +172,7 @@ static void mute_clicked_cb(lv_event_t *e)
     set_volume(lv_subject_get_int(s_level), muted); // at once, without waiting for the Mac
     cJSON *params = cJSON_CreateObject();
     cJSON_AddBoolToObject(params, "muted", muted);
-    ui_send_action("volume.mute", params);
+    ui_send_action(lv_event_get_target_obj(e), "volume.mute", params);
     wait_for_mac();
 }
 

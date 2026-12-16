@@ -47,7 +47,7 @@ static void toggle_clicked_cb(lv_event_t *e)
     cJSON *params = cJSON_CreateObject();
     cJSON_AddStringToObject(params, "id", toggle->id);
     cJSON_AddBoolToObject(params, "on", on);
-    ui_send_action("macro.run", params);
+    ui_send_action(lv_event_get_target_obj(e), "macro.run", params);
 }
 
 static void set_enabled(lv_obj_t *obj, bool enabled)
@@ -86,7 +86,7 @@ static void run_clicked_cb(lv_event_t *e)
 {
     cJSON *params = cJSON_CreateObject();
     cJSON_AddStringToObject(params, "id", lv_event_get_user_data(e));
-    ui_send_action("macro.run", params);
+    ui_send_action(lv_event_get_target_obj(e), "macro.run", params);
 }
 
 static void build_run_button(lv_obj_t *root, const char *icon, const char *id)

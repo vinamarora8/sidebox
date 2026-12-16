@@ -16,7 +16,11 @@ class Provider:
     def on_settings(self, widgets: list[dict]) -> None:
         """Your widgets in the layout, each with its `name`, and its `settings` if it has any.
         Called at startup and whenever the layout changes. Apply them here on the Mac: the board
-        doesn't get them, only what you send."""
+        doesn't get them, only what you send.
+
+        If they can make a difference between two widgets of a kind, send each its own topic, with
+        its name as `widget`. Keep what you know about one by that name, and only as long as it's in
+        here: after it left, a new widget can get the same name."""
 
     def on_connect(self, board: Link) -> None:
         """Send your full current state, also what didn't change since the last time.
@@ -30,4 +34,5 @@ class Provider:
         schedule."""
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
-        """The board sent an action in your namespace, e.g. "spotify.next"."""
+        """The board sent an action in your namespace, e.g. "spotify.next". `msg["widget"]` is the
+        name of the widget it comes from."""

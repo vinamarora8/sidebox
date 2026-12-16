@@ -1,0 +1,6 @@
+{
+  "widgets": [
+    {"type": "github", "x": 164, "y": 304, "w": 112, "h": 112, "settings": {"show_read": false}},
+    {"type": "github", "name": "github-2", "x": 444, "y": 304, "w": 112, "h": 112, "settings": {"show_unread": false}}
+  ]
+}

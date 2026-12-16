@@ -89,6 +89,7 @@ typedef struct {
 
     int32_t press_x; // where the finger landed on the art
 
+    lv_obj_t *root;
     lv_obj_t *art_image;
     lv_obj_t *track_text; // title and artist
 } player_t;
@@ -361,7 +362,7 @@ static void update_paused(lv_obj_t *obj, bool playing)
 static void play_pause(player_t *player)
 {
     guess_play_pause(player);
-    ui_send_action("spotify.play_pause", NULL);
+    ui_send_action(player->root, "spotify.play_pause", NULL);
 }
 
 static void play_pause_clicked_cb(lv_event_t *e)
@@ -378,7 +379,7 @@ static void skip(player_t *player, int32_t direction)
     }
     player->skip_direction = direction;
     player->skip_tick = lv_tick_get();
-    ui_send_action(direction > 0 ? "spotify.next" : "spotify.prev", NULL);
+    ui_send_action(player->root, direction > 0 ? "spotify.next" : "spotify.prev", NULL);
 }
 
 static void prev_clicked_cb(lv_event_t *e)
@@ -581,6 +582,7 @@ static void build_transport(lv_obj_t *parent, player_t *player)
 static void create(lv_obj_t *root, void *state)
 {
     player_t *player = state;
+    player->root = root;
     model_init(player);
     styles_init();
     build_art(root, player);

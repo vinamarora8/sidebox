@@ -75,8 +75,7 @@ static void build_badge(lv_obj_t *btn, lv_align_t corner, uint32_t color, uint32
 
 static void clicked_cb(lv_event_t *e)
 {
-    (void)e;
-    ui_send_action("github.open", NULL);
+    ui_send_action(lv_event_get_target_obj(e), "github.open", NULL);
 }
 
 static void create(lv_obj_t *root, void *state)

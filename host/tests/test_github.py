@@ -42,46 +42,122 @@ def test_read_is_what_is_left_of_the_inbox(monkeypatch, unread, inbox, expected)
 
 
 class Board:
-    """Stands in for Link: remembers the numbers it was sent."""
+    """Stands in for Link: remembers which widget it was sent which numbers."""
 
     connected = False  # so that the provider doesn't ask GitHub
 
     def __init__(self) -> None:
         self.sent: list[tuple] = []
 
-    def send(self, topic: str, unread: int | None, read: int | None) -> None:
+    def send(self, topic: str, widget: str, unread: int | None, read: int | None) -> None:
         assert topic == "github.notifications"
-        self.sent.append((unread, read))
+        self.sent.append((widget, unread, read))
+
+
+def button(name: str, **settings: bool) -> dict:
+    return {"type": "github", "name": name, "settings": settings}
 
 
 @pytest.mark.parametrize(
-    ("widgets", "expected"),
+    ("settings", "expected"),
     [
-        ([], (2, 6)),  # not in the layout
-        ([{}], (2, 6)),
-        ([{"settings": {"show_unread": True, "show_read": True}}], (2, 6)),
-        ([{"settings": {"show_read": False}}], (2, None)),
-        ([{"settings": {"show_unread": False}}], (None, 6)),
-        ([{"settings": {"show_unread": False, "show_read": False}}], (None, None)),
+        ({}, (2, 6)),
+        ({"show_unread": True, "show_read": True}, (2, 6)),
+        ({"show_read": False}, (2, None)),
+        ({"show_unread": False}, (None, 6)),
+        ({"show_unread": False, "show_read": False}, (None, None)),
     ],
 )
-def test_badges_that_are_turned_off(widgets, expected):
+def test_badges_that_are_turned_off(settings, expected):
     provider, board = GitHub(), Board()
     provider.notifications = Notifications(2, 6)
-    provider.on_settings(widgets)
+    provider.on_settings([button("github", **settings)])
     provider.on_connect(board)
     provider.tick(board, 0)
-    assert board.sent == [expected]
+    assert board.sent == [("github", *expected)]
+
+
+def test_button_without_settings():
+    provider, board = GitHub(), Board()
+    provider.notifications = Notifications(2, 6)
+    provider.on_settings([{"type": "github", "name": "github"}])
+    provider.on_connect(board)
+    assert board.sent == [("github", 2, 6)]
+
+
+def test_no_button():
+    provider, board = GitHub(), Board()
+    provider.on_settings([])
+    provider.on_connect(board)
+    provider.tick(board, 0)
+    assert board.sent == []
 
 
 def test_turning_a_badge_off_and_on():
     provider, board = GitHub(), Board()
     provider.notifications = Notifications(2, 6)
+    provider.on_settings([button("github")])
     provider.on_connect(board)
-    provider.on_settings([{"settings": {"show_read": False}}])
+    provider.on_settings([button("github", show_read=False)])
     provider.tick(board, 0)
     provider.notifications = Notifications(2, 7)  # nobody can see that
     provider.tick(board, 1)
-    provider.on_settings([{"settings": {"show_read": True}}])
+    provider.on_settings([button("github", show_read=True)])
     provider.tick(board, 2)
-    assert board.sent == [(2, 6), (2, None), (2, 7)]
+    assert board.sent == [("github", 2, 6), ("github", 2, None), ("github", 2, 7)]
+
+
+def test_each_button_has_its_own_badges():
+    provider, board = GitHub(), Board()
+    provider.notifications = Notifications(2, 6)
+    provider.on_settings([button("github-2", show_unread=False), button("github", show_read=False)])
+    provider.on_connect(board)
+    assert board.sent == [("github-2", None, 6), ("github", 2, None)]
+
+    board.sent.clear()
+    provider.notifications = Notifications(3, 6)  # only one of them shows that
+    provider.tick(board, 0)
+    assert board.sent == [("github", 3, None)]
+
+
+def test_reconnecting_sends_everything_again():
+    provider, board = GitHub(), Board()
+    provider.on_settings([button("github"), button("github-2")])
+    provider.on_connect(board)
+    provider.tick(board, 0)
+    provider.on_connect(board)
+    assert board.sent == 2 * [("github", None, None), ("github-2", None, None)]
+
+
+def test_new_button_with_the_name_of_one_that_left():
+    """It's empty, even if it should show just what the old one did."""
+    provider, board = GitHub(), Board()
+    provider.notifications = Notifications(2, 6)
+    provider.on_settings([button("github"), button("github-2")])
+    provider.on_connect(board)
+    provider.on_settings([button("github")])
+    provider.tick(board, 0)
+    board.sent.clear()
+    provider.on_settings([button("github"), button("github-2")])
+    provider.tick(board, 1)
+    assert board.sent == [("github-2", 2, 6)]
+
+
+def test_one_fetch_for_all_buttons(monkeypatch):
+    fetches = []
+
+    def fetch() -> Notifications:
+        fetches.append(1)
+        return Notifications(2, 6)
+
+    monkeypatch.setattr(github, "fetch_notifications", fetch)
+    provider, board = GitHub(), Board()
+    board.connected = True
+    provider.on_settings([button("github"), button("github-2", show_read=False)])
+    provider.tick(board, 0)
+    provider.fetch.result()
+    board.sent.clear()
+    provider.tick(board, 1)
+    provider.tick(board, 2)
+    assert fetches == [1]
+    assert board.sent == [("github", 2, 6), ("github-2", 2, None)]
