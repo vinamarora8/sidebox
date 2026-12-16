@@ -22,6 +22,17 @@ const OPEN_MS = 1000;        // about how long Spotify takes to open and start p
 // `direction` is which way the last track change went: +1 next, -1 previous
 const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1, denied: false });
 
+CATALOG.player = {
+  title: 'Player',
+  states: {
+    playing: [{ type: 'player', state: samplePlayer() }],
+    paused: [{ type: 'player', state: { ...samplePlayer(), playing: false } }],
+    'nothing loaded': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null } }],
+    'opening Spotify': [{ type: 'player', state: { ...samplePlayer(), track: null } }],
+    'no access': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null, denied: true } }],
+  },
+};
+
 // Also for the backdrop
 function coverUrl({ bg, sun, band, dot }) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 304"><rect width="304" height="304" fill="${bg}"/>` +

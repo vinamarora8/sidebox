@@ -1,10 +1,12 @@
-// sidebox screen design: the default layout. The editor in configurator/ uses it too, as sample data.
+// Sample data: the default layout, for sample.js.
 //
-// The helper has the same one in host/sidebox_host/default_layout.json. tools/check.sh compares them.
+// It's a copy of the helper's, host/sidebox_host/default_layout.json, since a page that was opened with
+// a double click can't read that. tools/check.sh compares them.
 
 'use strict';
 
-// Where each widget goes: its top left corner, in board pixels. Its size is in its stylesheet.
+// Where each widget goes: its top left corner, in board pixels. Its size is in its
+// stylesheet, in design/widgets/.
 //
 //   x:  24 .. 136 | 164 .............. 416 | 444 .............. 696           (720 wide)
 //       rail        clock                    claude                           y  24..206

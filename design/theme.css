@@ -1,4 +1,4 @@
-/* sidebox screen design: what the widgets share, and the screen behind them.
+/* sidebox design: what the widgets share, and the screen behind them.
  *
  * Every length in here and in widgets/ is in board pixels. The panel is 720x720 and 4" across, so
  * 10px is about 1mm: text under 20px is too small to read from a desk, and anything you touch
@@ -15,14 +15,15 @@
 
 /* ---- Tokens --------------------------------------------------------------------------- */
 
-/* Grid. Three numbers place everything in LAYOUT (layout.js) and in the widgets; don't add a fourth.
+/* Grid. Three numbers decide how big widgets are, how far apart, and where things are in them. Don't
+ * add a fourth.
  *   24px  screen margin: screen edge to the nearest element, on all four sides
  *   28px  gutter: between neighbouring blocks, both ways
  *   20px  tile padding: tile edge to the nearest ink inside it (see "Widgets")
  *
- * Between the margins there is room for five 112px columns with gutters between them. The volume
- * rail takes one. The other four are split into two halves (252px each) or four buttons.
- * The rows are 182, 322 and 112px tall.
+ * Between the margins there is room for five 112px columns with gutters between them, both ways. A
+ * button is one column. Anything bigger has the gutters in it too: two columns are 252px, four are
+ * 532px. A height can also end halfway: 182 and 322px are one and a half and two and a half.
  */
 
 .widget {
@@ -73,7 +74,6 @@
  * from its top left corner. Where the box goes is up to the page. It sets all its text styles, so
  * it looks the same wherever it's put. */
 .widget { position: relative; color: var(--text); font: 20px/1.5 var(--font-text); font-variant-numeric: tabular-nums; text-align: left; }
-.screen > .widget { position: absolute; }
 :where(.widget) button { border: 0; margin: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* A tile fills its widget. The padding is not 20px on every side because the 20px is measured to

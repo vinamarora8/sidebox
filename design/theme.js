@@ -1,4 +1,4 @@
-// sidebox screen design: what the widgets share. How a widget is made, and how buttons work.
+// sidebox design: what the widgets share. How a widget is made, and how buttons work.
 //
 // Plain scripts, so that a page with them opens without a server: first this file, then the ones
 // in widgets/. Look and motion are in the stylesheets with the same names.
@@ -10,6 +10,16 @@ const SLOP_PX = 20; // a finger this far outside a button still counts as on it
 // How to build each type of widget. The files in widgets/ add theirs: a function that fills in
 // `element`, and returns the function that shows `state` in it.
 const WIDGETS = {};
+
+// Every state that a widget can show, for the catalog (index.html). Each file in widgets/ adds its own,
+// next to its sample data:
+//
+//   CATALOG.volume = { title: 'Volume', states: { muted: [{ type: 'rail', state }, { type: 'mute', state }] } }
+//
+// A state is a list of widgets, from top to bottom, with what createWidget() needs for them. The ones
+// that belong together get the same `state`. The first state of a widget is its normal one: that's on
+// the first page, and the others are in the widget's own view.
+const CATALOG = {};
 
 // Make a widget. It's a box of its own (`element`) that can go anywhere: the page only has to
 // place it. There can be any number of the same type.

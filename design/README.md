@@ -1,31 +1,44 @@
 # Design
 
-The sidebox screen as a working web page. This directory is the source of truth for how the UI looks, where things sit and how they move. The code in `ui/` follows it, not the other way around.
+The sidebox's widgets as a working web page. This directory is the source of truth for how the UI looks and moves. The code in `ui/` follows it, not the other way around.
+
+The design is two things:
+
+- **What the widgets share:** the grid, colors, type, buttons and motion, in `theme.css` and `theme.js`.
+- **Each widget:** its script and stylesheet in `widgets/`.
+
+Where the widgets go on the screen is *not* design. It's data, in a layout file that the user changes with the [Mac app](../configurator/README.md). The default layout (`host/sidebox_host/default_layout.json`) is only a place to start from.
 
 ## Viewing
 
 ```bash
-open design/index.html
+open design/index.html          # one of each widget
+open configurator/index.html    # a whole screen: the editor, with the default layout
 ```
 
-There is no build step and no server. The page runs on sample data: three made-up tracks, made-up Claude usage and GitHub notifications, and the real time. Under the screen it lists the actions the board would send for each touch.
+Open the catalog for how a widget behaves and which states it has, and the editor for how it looks among the others, on the grid and with its settings: a touch there only moves the widget.
 
-The page opens with a song playing. Two other states are one address away:
+There is no build step and no server. The first page of the catalog has one of each widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send.
 
-- **`index.html#idle`:** nothing is loaded in Spotify. Play opens it.
-- **`index.html#no-access`:** macOS doesn't let the helper control Spotify.
+A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's files. Touches change states there too, so after one a label can be wrong. A reload puts everything back.
 
 ## Files
 
-- **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
+- **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, all its states (`CATALOG`), what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
-- **`layout.js`:** where each widget goes by default (`LAYOUT`).
-- **`index.html`, `app.js`:** the page, with the list of actions under the screen.
-- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which the board's transport, macro and GitHub icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
+- **`index.html`, `app.js`:** the catalog, with the list of actions at the bottom.
+- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
+
+## Adding a widget
+
+1. Make its two files in `widgets/`. The `.js` adds the widget to `WIDGETS` and its states to `CATALOG`. The comments in `theme.js` say what goes into them.
+2. Add the two tags for them to `index.html`. The widgets on the page have the order of the scripts.
+
+The editor needs a bit more: see `AGENTS.md`.
 
 ## Using a widget somewhere else
 
-A widget is one element with its own size, and everything in it is placed from its top left corner. It works on any page that loads the same stylesheets and scripts as `index.html`, except `layout.js` and `app.js`:
+A widget is one element with its own size, and everything in it is placed from its top left corner. It works on any page that loads the same stylesheets and scripts as `index.html`, except `app.js`:
 
 ```js
 const { element } = createWidget('macro', { id: 'mic' });
@@ -41,11 +54,12 @@ There can be any number of the same widget, each with its own state. The comment
 2. **Copy the numbers.** Positions, sizes, colors, durations and curves are all written out in the stylesheets, and touch thresholds in the scripts. Take them from there; don't measure a screenshot or eyeball it. This README points to them instead of repeating them, so there is only one copy to keep right.
 3. **Never let the two drift.** If the board can't do what the design says (too slow, no such font, ...), change the design here with the user's OK. Don't quietly do something else in `ui/`.
 4. **Keep it plain.** No framework, no build step, sample data only. It must keep opening with a double click.
-5. **No options.** The page shows one design: no switches, variants or alternative modes. What the files show is the design. A state the board can be in (nothing playing, ...) is not an option: it gets an address (see "Viewing"), not a switch.
+5. **No options.** There is one design for each widget: no switches, variants or alternative modes. A state that a widget can be in (muted, nothing playing, ...) is not an option: it goes into the widget's own view.
+6. **Every state can be looked at.** A state that a widget's script can show is in its `CATALOG`, also if a touch gets there. The first one is its normal state, which is the one on the first page. `ui/` shouldn't have looks that can't be seen here.
 
 ## Reading the design
 
-**Grid.** Three numbers place everything: the screen margin, the gutter and the tile padding. They set up five equal columns, and every widget spans one or more of them. All of this is defined at the top of the "Tokens" section in `theme.css`, and the file's header comment says how big a board pixel is. The comment above `LAYOUT` in `layout.js` maps every widget to its coordinates. What's inside a widget is in the "Layout" section of its stylesheet.
+**Grid.** Three numbers decide how big widgets are and how far apart: the screen margin, the gutter and the tile padding. They set up five equal columns, and every widget spans one or more of them. All of this is defined at the top of the "Tokens" section in `theme.css`, and the file's header comment says how big a board pixel is. How big a widget is and what's inside it is in the "Layout" section of its stylesheet. Where it can go is up to the editor, which splits every column in two ("Making room" in [`configurator/README.md`](../configurator/README.md#making-room)).
 
 **Type.** On the board every size and weight is its own bitmap font, so the design uses only four. They are listed with the type tokens in `theme.css`.
 
@@ -67,10 +81,10 @@ There can be any number of the same widget, each with its own state. The comment
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
-- The transport and macro icons, the GitHub mark and the music note are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The macro icons have no name in LVGL, so theirs are in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
+- Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The ones without a name in LVGL have theirs in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
 - The speaker is drawn for this design. `tools/make-images.py` converts it from `widgets/volume.js`, one image per path, into `ui/images/`.
 
-**Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `theme.css`, so a change there has to be copied over. The simulator shows the same image for these three tracks.
+**Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `theme.css`, so a change there has to be copied over. In the catalog, every widget has a piece of it, at its real size. With nothing loaded in Spotify there is no art, only the color of `.screen`. The simulator shows the same image for these three tracks.
 
 ## Motion
 
@@ -87,3 +101,5 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` started as board F on 2026-12-14. From then on, changes are made in this directory.
 
 On 2026-12-15 the transport moved next to the art, which freed the bottom row for macros. The rail and the buttons got bigger. Later that day GitHub notifications took the place of the lock button, which is still there as a widget.
+
+Until then, the page was one screen with the default layout. Since the editor, the screen is whatever the user makes of it, so on the same day the page became a catalog of the widgets.
