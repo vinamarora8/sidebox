@@ -123,7 +123,7 @@ class SlackFile:
 
     def __init__(self, file: Path) -> None:
         self.file = file
-        self.provider = Slack(file)
+        self.provider = Slack(file, images=file.parent)
         self.sent: list[tuple[str, int | None]] = []  # which button got which number
         self.sent_icons: list[tuple[str, bytes | None]] = []  # and which icon
         self.now = 0.0
@@ -484,6 +484,26 @@ def test_icon_that_cannot_be_downloaded(icons, online, caplog):
     icons.now += RETRY_S
     assert icons.icons() == [("club", robot)]
     assert len(caplog.records) == 1
+
+
+def test_own_image_takes_the_place_of_the_icon(icons, monkeypatch, caplog):
+    """Also without a workspace. If it can't be shown, the button looks like it would without it."""
+    monkeypatch.setattr(slack.artwork, "icon", lambda content: b"pixels of " + content)
+    (icons.file.parent / "cat.png").write_bytes(b"cat")
+    cat, dog = {"image": "cat.png"}, {"image": "dog.png"}
+    icons.provider.on_settings(
+        [button("a", workspace="T2", **cat), button("b", **cat), button("c", workspace="T2", **dog)]
+    )
+    assert icons.icons() == [
+        ("a", b"pixels of cat"),
+        ("b", b"pixels of cat"),
+        ("c", None),
+        ("c", b"robot"),
+    ]
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    assert "dog.png" in caplog.text
+    icons.provider.on_settings([button("a", workspace="T2")])
+    assert icons.icons() == [("a", b"robot")]
 
 
 @pytest.mark.parametrize("icon", [None, 1, {}, {"image_68": None}, {"image_68": ["Robot"]}])

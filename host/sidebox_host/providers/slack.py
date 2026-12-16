@@ -5,7 +5,8 @@ Topics: slack.unread and slack.icon, which each `slack` widget gets for its own 
 Action: slack.open.
 
 The workspace is in the settings of a `slack` widget: its id, e.g. "T0123ABCD". Without one, Slack
-just comes to the front, all workspaces count, and there's no icon.
+just comes to the front, all workspaces count, and there's no icon. "image" is the name of one of
+the user's own images in IMAGES, which takes the icon's place.
 
 The ones to choose from, the numbers and the links to the icons come from a file that the Slack app
 keeps for itself (STATE), so there's no login. It isn't documented, so after an update of Slack
@@ -20,8 +21,10 @@ from pathlib import Path
 
 from AppKit import NSRunningApplication
 
+from sidebox_host import artwork
 from sidebox_host.artwork import ICON_SIDE
 from sidebox_host.choices import Choices
+from sidebox_host.layout_file import LAYOUT
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 from sidebox_host.slack_icons import SlackIcons
@@ -30,6 +33,7 @@ BUNDLE_ID = "com.tinyspeck.slackmacgap"
 APP = ["-b", BUNDLE_ID]  # for `open`
 WORKSPACE_ID = re.compile("T[0-9A-Z]+")
 STATE = Path.home() / "Library/Application Support/Slack/storage/root-state.json"
+IMAGES = LAYOUT.with_name("images")  # the Mac app puts them there (configurator/mac/Images.swift)
 POLL_S = 1.0  # looking at the file's date takes next to nothing. Reading it takes ~1ms
 
 log = logging.getLogger(__name__)
@@ -125,7 +129,7 @@ class Slack(Provider):
     name = "slack"
     widgets = ("slack",)
 
-    def __init__(self, file: Path = STATE) -> None:
+    def __init__(self, file: Path = STATE, images: Path = IMAGES) -> None:
         self.settings: dict[str, dict] = {}  # of every button, by its name
         self.file = file
         self.version: tuple[int, int] | None = None  # of the file, when it was last read
@@ -134,6 +138,8 @@ class Slack(Provider):
         self.running = False  # whether Slack is
         self.icon_links: dict[str, str] = {}  # by workspace
         self.icons = SlackIcons()
+        self.image_folder = images
+        self.images: dict[str, bytes | None] = {}  # by name. None: it can't be shown
         self.sent: dict[str, int | None] = {}  # the last count each button got, by its name
         self.sent_icons: dict[str, bytes | None] = {}  # the same for its icon
         self.next_poll = 0.0
@@ -233,6 +239,15 @@ class Slack(Provider):
         workspace = settings.get("workspace")
         return self.icon_links.get(workspace) if isinstance(workspace, str) else None
 
+    def own_image(self, settings: dict) -> bytes | None:
+        """The user's own image for a button with these settings, if it has one."""
+        name = settings.get("image")
+        if not isinstance(name, str):
+            return None
+        if name not in self.images:  # once is enough: the app never changes an image
+            self.images[name] = read_image(self.image_folder / name)
+        return self.images[name]
+
     def send_changes(self, board: Link) -> None:
         """Send every button its number and its icon, if they aren't what it got last. Another
         workspace in its settings can change them too."""
@@ -241,10 +256,18 @@ class Slack(Provider):
             if name not in self.sent or count != self.sent[name]:
                 self.sent[name] = count
                 board.send("slack.unread", widget=name, count=count)
-            icon = self.icons.get(self.icon_link(settings))
+            icon = self.own_image(settings) or self.icons.get(self.icon_link(settings))
             if name not in self.sent_icons or icon != self.sent_icons[name]:
                 self.sent_icons[name] = icon
                 send_icon(board, name, icon)
+
+
+def read_image(file: Path) -> bytes | None:
+    try:
+        return artwork.icon(file.read_bytes())
+    except Exception as e:  # noqa: BLE001 - there's no list of what a broken image can raise
+        log.warning("can't show your own image on a Slack button: %s", e)
+        return None
 
 
 def send_icon(board: Link, widget: str, icon: bytes | None) -> None:

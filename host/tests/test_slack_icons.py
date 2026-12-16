@@ -8,6 +8,7 @@ from urllib.response import addinfourl
 import numpy as np
 import pytest
 from PIL import Image
+from sidebox_host.artwork import icon
 from sidebox_host.slack_icons import MAX_BYTES, RETRY_S, IconError, SlackIcons, fetch_icon
 
 LINK = "https://avatars.slack-edge.com/2026-12-16/robots_68.png"
@@ -92,6 +93,12 @@ def test_see_through_stays_like_that(server):
     assert np.all(alphas(fetch_icon(LINK))[:38] == 0)  # above the logo
 
 
+def test_other_sizes_are_made_to_fit():
+    got = icon(image(size=(256, 128)))
+    assert np.all(alphas(got)[17:38] == 255) and np.all(pixels(got)[17:38] == RED)
+    assert np.all(alphas(got)[:17] == 0)
+
+
 @pytest.mark.parametrize(
     "link",
     [
@@ -131,14 +138,12 @@ def test_redirects_are_not_followed(server, to):
         b"",
         b"<html>Not here</html>",
         image()[:80],  # only the start of one
-        image(size=(88, 88)),
-        image(size=(68, 34)),
         b" " * MAX_BYTES + image(),
     ],
 )
 def test_not_an_icon(server, content):
     server.put(LINK, content)
-    with pytest.raises(IconError, match="68px image"):
+    with pytest.raises(IconError, match="isn't an image"):
         fetch_icon(LINK)
 
 
