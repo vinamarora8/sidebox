@@ -187,7 +187,8 @@ def without(layout: dict, *keys: tuple) -> dict:
 MIC, GITHUB = ("macro", "mic"), ("github", None)
 SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), GITHUB: (164, 584)})
 MIC_NAME, GITHUB_NAME = "Mute mic", "GitHub"
-LOCK_NAME = "Lock"  # the only one that isn't in the default layout
+SLACK_NAME, LOCK_NAME = "Slack", "Lock"
+NOT_IN_DEFAULT = [SLACK_NAME, LOCK_NAME]
 
 
 # --- Opening it ---------------------------------------------------------------------------------
@@ -198,7 +199,7 @@ def test_opens_without_the_mac(page: Page):
     page.goto(PAGE)
     expect(page.locator(".place")).to_have_count(len(DEFAULT_LAYOUT["widgets"]))
     expect(page.locator(".unknown")).to_have_count(0)  # a new widget has to be added to the page
-    expect(page.locator(".row:not(.on) .name")).to_have_text(LOCK_NAME)
+    expect(page.locator(".row:not(.on) .name")).to_have_text(NOT_IN_DEFAULT)
     layout = page.evaluate("sidebox.get().then(({ layout }) => layout)")
     for widgets in (layout["widgets"], default := list(DEFAULT_LAYOUT["widgets"])):
         widgets.sort(key=lambda widget: (widget["x"], widget["y"]))  # each has its own order
@@ -459,7 +460,7 @@ def test_library_rows_never_move(open_editor):
     boxes = [editor.row(name).bounding_box() for name in names]
     editor.mac(f"mac.state.layout = {json.dumps(DEFAULT_LAYOUT)}")
     assert editor.rows() == names
-    assert editor.off_screen == [LOCK_NAME]
+    assert editor.off_screen == NOT_IN_DEFAULT
     assert [editor.row(name).bounding_box() for name in names] == boxes
 
 
@@ -498,16 +499,16 @@ def test_library_in_a_small_window(open_editor):
     expect(row).to_be_in_viewport(ratio=1)
     expect(row).to_have_class("row target")
     editor.page.mouse.up()
-    assert editor.off_screen == ["Screenshot", LOCK_NAME]
+    assert editor.off_screen == [SLACK_NAME, "Screenshot", LOCK_NAME]
 
 
 def test_take_off_and_put_back(open_editor):
     editor = open_editor()
-    assert editor.off_screen == [LOCK_NAME]
+    assert editor.off_screen == NOT_IN_DEFAULT
     editor.drag_to_library("Clock")
     expect(editor.page.locator("#library")).to_have_class("library target")
     expect(editor.row("Clock")).to_have_class("row target")
-    assert editor.off_screen == ["Clock", LOCK_NAME]  # already shows how it will be
+    assert editor.off_screen == ["Clock", *NOT_IN_DEFAULT]  # already shows how it will be
     assert editor.saves == []
     editor.page.mouse.up()
     assert editor.file == without(DEFAULT_LAYOUT, ("clock", None))
@@ -519,7 +520,7 @@ def test_take_off_and_put_back(open_editor):
     expect(editor.page.locator("#slot")).to_have_class("slot on")
     assert len(editor.saves) == 1
     editor.page.mouse.up()
-    assert editor.off_screen == [LOCK_NAME]
+    assert editor.off_screen == NOT_IN_DEFAULT
     assert editor.shown()["Clock"] == [164, 24]
     by_type = sorted(editor.file["widgets"], key=lambda widget: json.dumps(widget, sort_keys=True))
     assert by_type == sorted(
@@ -529,7 +530,7 @@ def test_take_off_and_put_back(open_editor):
     editor.page.keyboard.press("Meta+z")
     editor.page.keyboard.press("Meta+z")
     assert editor.file == DEFAULT_LAYOUT
-    assert editor.off_screen == [LOCK_NAME]
+    assert editor.off_screen == NOT_IN_DEFAULT
 
 
 def test_quickly_dropped_on_the_library(open_editor):
@@ -550,7 +551,7 @@ def test_new_widget_takes_the_place_of_one_with_the_same_size(open_editor):
     assert editor.file["widgets"] == [
         lock if widget.get("id") == "mic" else widget for widget in DEFAULT_LAYOUT["widgets"]
     ]
-    assert editor.off_screen == [MIC_NAME]
+    assert editor.off_screen == [SLACK_NAME, MIC_NAME]
 
 
 def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
@@ -562,7 +563,7 @@ def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
     editor.page.mouse.move(*editor.point(255, 640), steps=5)
     editor.page.mouse.up()
     assert editor.shown()[LOCK_NAME] == [164, 584]
-    assert editor.off_screen == [MIC_NAME]
+    assert editor.off_screen == [SLACK_NAME, MIC_NAME]
 
 
 def test_new_widget_with_no_room(open_editor):
@@ -571,7 +572,7 @@ def test_new_widget_with_no_room(open_editor):
     expect(editor.message).to_contain_text("no room for it here")
     editor.page.mouse.up()
     assert editor.saves == []
-    assert editor.off_screen == [LOCK_NAME]
+    assert editor.off_screen == NOT_IN_DEFAULT
     assert LOCK_NAME not in editor.shown()
 
 
@@ -581,7 +582,7 @@ def test_the_others_make_room_for_a_new_widget(open_editor):
     editor.page.mouse.up()
     assert editor.shown()[LOCK_NAME] == [164, 584]
     assert MIC_NAME in editor.shown()  # not replaced, since there is a gap
-    assert editor.off_screen == [GITHUB_NAME]
+    assert editor.off_screen == [GITHUB_NAME, SLACK_NAME]
 
 
 def test_changed_my_mind_about_a_new_widget(open_editor):
@@ -589,13 +590,13 @@ def test_changed_my_mind_about_a_new_widget(open_editor):
     editor.drag_row(LOCK_NAME, 220, 640)
     expect(editor.row(MIC_NAME)).to_have_class("row")
     editor.page.keyboard.press("Escape")
-    assert editor.off_screen == [LOCK_NAME]
+    assert editor.off_screen == NOT_IN_DEFAULT
     editor.page.mouse.up()
 
     editor.drag_row(LOCK_NAME, 220, 640)
     editor.page.mouse.move(100, 400, steps=5)  # back into the library
     editor.page.mouse.up()
-    assert editor.off_screen == [LOCK_NAME]
+    assert editor.off_screen == NOT_IN_DEFAULT
     assert LOCK_NAME not in editor.shown()
     assert editor.saves == []
 
@@ -614,13 +615,13 @@ def test_library_from_the_keyboard(open_editor):
     editor.page.keyboard.press("Space")
     expect(editor.place(LOCK_NAME)).to_be_focused()
     assert editor.shown()[LOCK_NAME] == [584, 584]
-    assert editor.off_screen == [GITHUB_NAME]
+    assert editor.off_screen == [GITHUB_NAME, SLACK_NAME]
 
 
 def test_library_follows_the_file(open_editor):
     editor = open_editor()
     editor.mac(f"mac.state.layout = {json.dumps(without(DEFAULT_LAYOUT, MIC))}")
-    assert editor.off_screen == [MIC_NAME, LOCK_NAME]
+    assert editor.off_screen == [SLACK_NAME, MIC_NAME, LOCK_NAME]
     editor.mac("mac.state.error = 'not valid JSON'")
     editor.drag_row(LOCK_NAME, 220, 640)
     editor.page.mouse.up()
@@ -849,7 +850,7 @@ def test_two_of_a_kind(open_editor):
     assert badges(editor) == ["2", "6"]  # one each
     expect(editor.row(GITHUB_NAME)).to_have_count(1)
     expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("2 on the screen")
-    assert editor.off_screen == [MIC_NAME, LOCK_NAME]
+    assert editor.off_screen == [SLACK_NAME, MIC_NAME, LOCK_NAME]
     assert editor.saves == []
 
 
@@ -1107,7 +1108,7 @@ def test_copy_takes_the_place_of_another_kind(open_editor):
         github(164, 584, name="github-2") if widget.get("id") == "mic" else widget
         for widget in DEFAULT_LAYOUT["widgets"]
     ]
-    assert editor.off_screen == [MIC_NAME, LOCK_NAME]
+    assert editor.off_screen == [SLACK_NAME, MIC_NAME, LOCK_NAME]
     editor.page.keyboard.press("Meta+z")
     assert editor.file == DEFAULT_LAYOUT
 

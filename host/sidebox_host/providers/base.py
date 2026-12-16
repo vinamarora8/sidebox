@@ -11,7 +11,7 @@ class Provider:
     """
 
     name: str = ""
-    widgets: tuple[str, ...] = ()  # the widgets that show its topics, by `type` in the layout
+    widgets: tuple[str, ...] = ()  # the widgets it's for, by `type` in the layout
 
     def on_settings(self, widgets: list[dict]) -> None:
         """Your widgets in the layout, each with its `name`, and its `settings` if it has any.

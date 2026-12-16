@@ -55,6 +55,7 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 | `player` | | 532x322 |
 | `macro` | `mic`, `awake`, `screenshot` or `lock` | 112x112 |
 | `github` | | 112x112 |
+| `slack` | | 112x112 |
 
 What the board does with it:
 
@@ -98,6 +99,7 @@ They stay on the Mac. The helper gives them to the provider that the widget belo
 | `type` | Setting | |
 |---|---|---|
 | `github` | `show_unread`, `show_read` | `false` turns the badge off (see [`github.notifications`](#githubnotifications)) |
+| `slack` | `workspace` | The id of the Slack workspace that the button opens: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, the button just brings Slack to the front |
 
 ### `clock`
 
@@ -216,6 +218,7 @@ Besides these params, each has the `widget` that it comes from (see [Framing](#f
 | `macro.run` | `id`: `"mic"` or `"awake"`. `on`: bool | Mute or unmute the microphone, or keep the Mac awake or let it sleep again |
 | `macro.run` | `id`: `"screenshot"` or `"lock"` | Open the screenshot toolbar (like Cmd-Shift-5), or lock the screen |
 | `github.open` | | Open the GitHub notifications page in the browser |
+| `slack.open` | | Open Slack, in the workspace from the button's [settings](#layout) |
 
 While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release.
 

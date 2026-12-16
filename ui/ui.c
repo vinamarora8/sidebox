@@ -37,6 +37,7 @@ static const kind_t kinds[] = {
     { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
     { "macro", "lock", &macro_lock_widget, 112, 112 },
     { "github", "", &github_widget, 112, 112 },
+    { "slack", "", &slack_widget, 112, 112 },
     // clang-format on
 };
 #define KIND_COUNT (sizeof(kinds) / sizeof(kinds[0]))
