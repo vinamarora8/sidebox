@@ -1,6 +1,7 @@
 """Claude plan usage: the percent left of the session, weekly and Fable limits, and the pace.
 
-Topic: claude.usage.
+Topic: claude.usage, which each `claude` widget gets with its own settings applied: they can turn
+the numbers around, into the percent used.
 
 The numbers come from Claude Code: `/usage` as a prompt answers with a structured report (see
 SDKUsageReport in https://code.claude.com/docs/en/agent-sdk/typescript, marked experimental).
@@ -115,13 +116,18 @@ def pace(limit: str, resets_at: datetime, now: datetime) -> int:
     return to_percent(100 * ((resets_at - now) / WINDOWS[limit]))
 
 
-def usage_message(usage: Usage, now: datetime) -> dict:
-    """The fields of claude.usage."""
+def usage_message(usage: Usage, now: datetime, settings: dict) -> dict:
+    """The fields of claude.usage, for a widget with these settings."""
     paces = {limit: pace(limit, at, now) for limit, at in usage.resets_at.items()}
-    return {
-        **{limit: usage.percent_left.get(limit) for limit in WINDOWS},
-        "pace": {limit: paces.get(limit) for limit in WINDOWS},
-    }
+    show_used = settings.get("show_used") is True
+
+    def shown(percents_left: dict[str, int]) -> dict[str, int | None]:
+        percents = {
+            limit: 100 - left if show_used else left for limit, left in percents_left.items()
+        }
+        return {limit: percents.get(limit) for limit in WINDOWS}
+
+    return {**shown(usage.percent_left), "pace": shown(paces)}
 
 
 class Claude(Provider):
@@ -129,18 +135,29 @@ class Claude(Provider):
     widgets = ("claude",)
 
     def __init__(self) -> None:
+        self.settings: dict[str, dict] = {}  # of every widget, by its name
         self.usage = UNKNOWN
-        self.sent: dict = {}  # the last message
+        self.sent: dict[str, dict] = {}  # the last message each widget got, by its name
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.fetch: Future[Usage] | None = None  # the one in progress
         self.next_poll = 0.0
         self.expires = 0.0  # when to stop showing `usage`, unless a fetch succeeds
         self.last_error = ""
 
+    def on_settings(self, widgets: list[dict]) -> None:
+        self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
+        # The next widget may get the name of one that left
+        self.sent = {name: sent for name, sent in self.sent.items() if name in self.settings}
+
     def on_connect(self, board: Link) -> None:
-        self.send(board)
+        self.sent = {}
+        self.send_changes(board)
 
     def tick(self, board: Link, now: float) -> None:
+        self.poll_claude(board, now)
+        self.send_changes(board)
+
+    def poll_claude(self, board: Link, now: float) -> None:
         if self.fetch is None:
             if board.connected and now >= self.next_poll:
                 self.fetch = self.worker.submit(fetch_usage)
@@ -148,8 +165,6 @@ class Claude(Provider):
             fetch, self.fetch = self.fetch, None
             self.next_poll = now + POLL_S
             self.update(self.result(fetch, now))
-        if usage_message(self.usage, datetime.now(UTC)) != self.sent:  # the pace moves on its own
-            self.send(board)
 
     def result(self, fetch: Future[Usage], now: float) -> Usage:
         """The fetched usage, or if that failed, the last one for up to KEEP_S."""
@@ -169,6 +184,12 @@ class Claude(Provider):
             log.info("percent left: %s", usage.percent_left)
         self.usage = usage
 
-    def send(self, board: Link) -> None:
-        self.sent = usage_message(self.usage, datetime.now(UTC))
-        board.send("claude.usage", **self.sent)
+    def send_changes(self, board: Link) -> None:
+        """Send every widget its numbers, if they aren't what it got last. New settings can change
+        them too, and the pace moves on its own."""
+        now = datetime.now(UTC)
+        for name, settings in self.settings.items():
+            message = usage_message(self.usage, now, settings)
+            if message != self.sent.get(name):
+                self.sent[name] = message
+                board.send("claude.usage", widget=name, **message)

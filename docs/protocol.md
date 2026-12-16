@@ -98,6 +98,7 @@ They stay on the Mac. The helper gives them to the provider that the widget belo
 
 | `type` | Setting | |
 |---|---|---|
+| `claude` | `show_used` | `true` shows how much of each limit is used, instead of how much is left (see [`claude.usage`](#claudeusage)) |
 | `github` | `show_unread`, `show_read` | `false` turns the badge off (see [`github.notifications`](#githubnotifications)) |
 | `slack` | `workspace` | The id of the Slack workspace that the button opens: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, the button just brings Slack to the front. Its badge counts this workspace, or all of them without it (see [`slack.unread`](#slackunread)), and it has the workspace's icon (see [`slack.icon`](#slackicon-blob)) |
 
@@ -153,16 +154,18 @@ Sent right after `spotify.art`: the same cover, blurred and darkened to go behin
 
 ### `claude.usage`
 
-Sent on every change.
+How much is left of the Claude plan's limits, or how much is used. Each Claude widget gets its own, on every change of what it should show.
 
 ```json
-{"topic": "claude.usage", "session": 58, "weekly": 39, "fable": null,
+{"topic": "claude.usage", "widget": "claude", "session": 58, "weekly": 39, "fable": null,
  "pace": {"session": 40, "weekly": 52, "fable": null}}
 ```
 
+- `widget`: the name of the widget.
 - `session`, `weekly`, `fable`: percent left of each Claude plan limit, 0..100.
 - `null` when the Mac doesn't know: not fetched yet, no such limit on the plan, or an hour of failed fetches (logged out, offline, ...). The board shows an empty bar and no number.
 - `pace`: percent of each limit's window (5 hours for `session`, 7 days for the others) left, 0..100. It's what would be left of the limit if usage were spread evenly. `null` when the Mac doesn't know when the limit resets; the board then shows no pace bar.
+- With `show_used` in the widget's [settings](#layout), all of these are the other way around: percent used, and percent of the window that has passed. The board shows them in the same way, so it doesn't get to know which ones they are.
 
 ### `volume.state`
 

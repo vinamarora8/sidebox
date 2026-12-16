@@ -412,10 +412,10 @@ static void send_claude_usage(void)
 {
     cJSON *msg = cJSON_CreateObject();
     cJSON_AddStringToObject(msg, "topic", "claude.usage");
-    cJSON_AddNumberToObject(msg, "session", 58); // USAGE_LEFT in design/widgets/claude.js
+    cJSON_AddNumberToObject(msg, "session", 58); // USAGE.left in design/widgets/claude.js
     cJSON_AddNumberToObject(msg, "weekly", 39);
     cJSON_AddNumberToObject(msg, "fable", 72);
-    cJSON *pace = cJSON_AddObjectToObject(msg, "pace"); // PACE in design/widgets/claude.js
+    cJSON *pace = cJSON_AddObjectToObject(msg, "pace");
     cJSON_AddNumberToObject(pace, "session", 40);
     cJSON_AddNumberToObject(pace, "weekly", 52);
     cJSON_AddNumberToObject(pace, "fable", 52);
