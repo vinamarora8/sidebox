@@ -193,16 +193,18 @@ static void show_level(void)
     shown_level = level;
 }
 
-static void rail_on_message(const char *topic, const cJSON *msg)
+static void rail_on_message(void *state, const char *topic, const cJSON *msg)
 {
+    (void)state;
     if (strcmp(topic, "volume.state") == 0) {
         on_state(msg);
         show_level();
     }
 }
 
-static void mute_on_message(const char *topic, const cJSON *msg)
+static void mute_on_message(void *state, const char *topic, const cJSON *msg)
 {
+    (void)state;
     if (strcmp(topic, "volume.state") == 0) {
         on_state(msg);
     }
@@ -363,15 +365,17 @@ static void build_mute_button(lv_obj_t *root)
     lv_obj_bind_bool(btn, s_available, set_enabled);
 }
 
-static void rail_create(lv_obj_t *root)
+static void rail_create(lv_obj_t *root, void *state)
 {
+    (void)state;
     model_init();
     rail_styles_init();
     build_rail(root);
 }
 
-static void mute_create(lv_obj_t *root)
+static void mute_create(lv_obj_t *root, void *state)
 {
+    (void)state;
     model_init();
     icon_styles_init();
     build_mute_button(root);

@@ -44,8 +44,9 @@ static void model_init(void)
     }
 }
 
-static void on_message(const char *topic, const cJSON *msg)
+static void on_message(void *state, const char *topic, const cJSON *msg)
 {
+    (void)state;
     if (strcmp(topic, "claude.usage") != 0) {
         return;
     }
@@ -153,8 +154,9 @@ static lv_obj_t *build_row(lv_obj_t *parent, const limit_t *limit)
     return row;
 }
 
-static void create(lv_obj_t *root)
+static void create(lv_obj_t *root, void *state)
 {
+    (void)state;
     model_init();
     styles_init();
 

@@ -82,8 +82,9 @@ static void on_clock(const cJSON *msg)
     }
 }
 
-static void on_message(const char *topic, const cJSON *msg)
+static void on_message(void *state, const char *topic, const cJSON *msg)
 {
+    (void)state;
     if (strcmp(topic, "clock") == 0) {
         on_clock(msg);
     }
@@ -91,8 +92,9 @@ static void on_message(const char *topic, const cJSON *msg)
 
 /* --- Objects ----------------------------------------------------------------------------- */
 
-static void create(lv_obj_t *root)
+static void create(lv_obj_t *root, void *state)
 {
+    (void)state;
     lv_obj_t *tile = theme_tile(root);
     lv_obj_set_size(tile, LV_PCT(100), LV_PCT(100));
 

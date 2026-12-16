@@ -53,7 +53,7 @@ add_subdirectory(${lvgl_SOURCE_DIR} lvgl)
 # The board's UI, as-is. New widgets are picked up automatically.
 file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c ../ui/widgets/*.c)
 
-add_executable(sidebox-sim main.c ${UI_SOURCES} ${cjson_SOURCE_DIR}/cJSON.c)
+add_executable(sidebox-sim main.c memory.c ${UI_SOURCES} ${cjson_SOURCE_DIR}/cJSON.c)
 include(../ui/fonts.cmake)
 add_design_fonts(sidebox-sim)
 include(../ui/images.cmake)
