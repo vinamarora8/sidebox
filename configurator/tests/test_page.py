@@ -241,25 +241,50 @@ def test_letting_go_very_quickly(open_editor):
     assert editor.saves == [SWAPPED]
 
 
-def test_dropped_off_the_screen(open_editor):
+# Above it, below it, on the settings, and off the window
+@pytest.mark.parametrize("at", [(300, -60), (300, 760), (900, 300), (10_000, 10_000)])
+def test_dropped_off_the_screen(open_editor, at):
+    """Wherever that is, the widget is gone."""
     editor = open_editor()
     before = editor.shown()
     editor.drag(MIC_NAME, 590, 570)
     editor.page.wait_for_timeout(SETTLE_MS)
-    for x, y in [(-200, 300), (300, -90), (10_000, 10_000)]:  # the last one is off the window, too
-        editor.page.mouse.move(*editor.point(x, y), steps=3)
-        editor.page.wait_for_timeout(SETTLE_MS)
+    editor.page.mouse.move(*editor.point(*at), steps=3)
+    expect(editor.message).to_contain_text("Let go to take it off the screen")
+    expect(editor.row(MIC_NAME)).to_have_class("row target")
     others = {name: at for name, at in before.items() if name != MIC_NAME}
     assert {name: at for name, at in editor.shown().items() if name != MIC_NAME} == others
-    editor.page.mouse.up()
-    assert editor.shown() == before
     assert editor.saves == []
+    editor.page.mouse.up()
+    assert editor.shown() == others
+    assert editor.file == without(DEFAULT_LAYOUT, MIC)
+    expect(editor.message).not_to_contain_text("Let go")
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == DEFAULT_LAYOUT
 
 
 def test_quickly_dropped_off_the_screen(open_editor):
     editor = open_editor()
-    before = editor.shown()
     editor.drop(MIC_NAME, 300, -200, steps=1)
+    assert editor.file == without(DEFAULT_LAYOUT, MIC)
+
+
+def test_dropped_just_off_the_edge(open_editor):
+    """That's still meant for the screen."""
+    editor = open_editor()
+    editor.press(MIC_NAME)
+    editor.page.mouse.move(*editor.point(640, 735), steps=5)
+    editor.page.mouse.up()
+    assert editor.saves == [SWAPPED]
+
+
+def test_escape_off_the_screen(open_editor):
+    editor = open_editor()
+    before = editor.shown()
+    editor.drag(MIC_NAME, 900, 300)
+    expect(editor.message).to_contain_text("Let go")
+    editor.page.keyboard.press("Escape")
+    editor.page.mouse.up()
     assert editor.shown() == before
     assert editor.saves == []
 
@@ -441,7 +466,9 @@ def test_library_says_what_is_on_the_screen(open_editor):
     """Also to a screen reader."""
     editor = open_editor()
     expect(editor.row("Clock").locator(".note")).to_have_text("On the screen")
-    expect(editor.row("Clock")).to_have_accessible_name("Clock: on the screen. Enter selects it.")
+    expect(editor.row("Clock")).to_have_accessible_name(
+        "Clock: on the screen. Enter selects it, Delete takes it off the screen."
+    )
     expect(editor.row(LOCK_NAME).locator(".note")).to_have_text("Locks the Mac")
     expect(editor.row(LOCK_NAME)).to_have_accessible_name(
         "Lock: not on the screen. Locks the Mac. Enter puts it on the screen."
@@ -604,9 +631,11 @@ def test_library_follows_the_file(open_editor):
 def test_unknown_widgets_stay_on_the_screen(open_editor):
     """They aren't in the library, so there would be no way to put them back."""
     editor = open_editor(BY_HAND)
-    editor.drag_to_library("weather")
-    editor.page.mouse.up()
-    expect(editor.message).to_contain_text("can only be removed in the layout file")
+    editor.click("weather")
+    expect(editor.settings.get_by_role("button")).to_have_count(0)
+    for x, y in ((-200, 300), (300, -60)):
+        editor.drop("weather", x, y)
+        expect(editor.message).to_contain_text("can only be removed in the layout file")
     editor.place("weather").focus()
     editor.page.keyboard.press("Backspace")
     expect(editor.message).to_contain_text("can only be removed in the layout file")
@@ -686,6 +715,41 @@ def test_which_widget_the_panel_is_for(open_editor):
     expect(editor.page.locator(".selected")).to_have_count(0)
 
 
+def test_take_off_button(open_editor):
+    editor = open_editor(with_settings(show_read=False))
+    button = editor.settings.get_by_role("button", name="Take off the screen")
+    expect(button).to_have_count(0)
+    editor.click(GITHUB_NAME)
+    expect(editor.message).to_contain_text("Press Delete")
+    button.click()
+    assert editor.file == without(DEFAULT_LAYOUT, GITHUB)
+    expect(editor.settings).to_have_text("Click a widget to see its settings.")
+    expect(editor.row(GITHUB_NAME)).to_be_focused()
+    editor.page.locator("#undo").click()
+    assert editor.file == with_settings(show_read=False)  # with what was set
+    editor.click("Clock")  # also without settings
+    button.focus()
+    editor.page.keyboard.press("Enter")
+    assert "Clock" not in editor.shown()
+
+
+def test_delete_works_for_the_selected_widget(open_editor):
+    """Wherever the focus is, since the button in the settings says so."""
+    editor = open_editor()
+    editor.click(GITHUB_NAME)
+    editor.switch("Unread").focus()
+    editor.page.keyboard.press("Backspace")
+    assert GITHUB_NAME not in editor.shown()
+    editor.page.keyboard.press("Meta+z")
+    expect(editor.row(GITHUB_NAME)).to_be_focused()
+    editor.page.keyboard.press("Delete")
+    assert GITHUB_NAME not in editor.shown()
+    editor.page.keyboard.press("Delete")  # it's gone already
+    editor.page.locator("#undo").focus()
+    editor.page.keyboard.press("Delete")
+    assert len(editor.saves) == 3
+
+
 def test_settings_from_the_keyboard(open_editor):
     editor = open_editor()
     editor.place(GITHUB_NAME).focus()
@@ -706,6 +770,9 @@ def test_no_settings_while_the_file_has_a_mistake(open_editor):
     editor.click(GITHUB_NAME)
     editor.mac("mac.state.error = 'not valid JSON'")
     expect(editor.switch("Unread")).to_be_disabled()
+    expect(editor.settings.get_by_role("button")).to_be_disabled()
+    editor.page.keyboard.press("Delete")
+    assert editor.saves == []
     editor.mac("delete mac.state.error")
     expect(editor.switch("Unread")).to_be_enabled()
 

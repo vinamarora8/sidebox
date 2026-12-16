@@ -17,10 +17,10 @@ The page has no build step and needs no server. The widgets are the ones from [`
 
 ## What it does
 
-- Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go somewhere around the screen, or press Esc, and nothing changes.
-- The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say so, and the others say what they do. Drag one onto the screen to add it, or drag one from the screen into the library to take it off. With the default layout, only the lock button isn't on the screen.
+- Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go anywhere off the screen, and the widget is gone. Press Esc, and nothing changes.
+- The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say so, and the others say what they do. Drag one onto the screen to add it. With the default layout, only the lock button isn't on the screen.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
-- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a widget on the screen, or goes to it if it's already there. Cmd-Z undoes.
+- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a widget on the screen, or goes to it if it's already there. Cmd-Z undoes.
 - Click a widget, on the screen or in the library, and the **settings** on the right are for that one, as long as it's on the screen. With the keyboard, Enter goes there and Esc goes back. Only the GitHub button has settings for now: which of its two badges to show.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.

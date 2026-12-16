@@ -53,8 +53,8 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow
 .tool.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .tool:hover { background: color-mix(in srgb, var(--control) 90%, var(--ink)); }
 .tool:active { background: color-mix(in srgb, var(--control) 80%, var(--ink)); }
-/* Not `disabled`: that would take the focus away from a button that was just pressed */
-.tool[aria-disabled="true"] { background: var(--control); color: color-mix(in srgb, currentColor 42%, transparent); }
+/* At the top it's not `disabled`: that would take the focus away from a button that was just pressed */
+.tool[aria-disabled="true"], .tool:disabled { background: var(--control); color: color-mix(in srgb, currentColor 42%, transparent); }
 .tool:focus-visible, .row:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
 
 .main { flex: 1; min-height: 0; display: flex; }
@@ -104,6 +104,10 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow
 .settings label { height: 34px; display: flex; align-items: center; gap: 8px; }
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 
+/* Takes the widget off the screen */
+.settings .tool { width: 100%; margin-top: 18px; display: flex; align-items: center; justify-content: space-between; }
+.settings .tool span { color: var(--ink-dim); }
+
 /* A switch like the ones in System Settings */
 .settings input { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 19px; margin: 0 0 0 auto; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 24%, transparent); }
 .settings input::before { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
@@ -131,7 +135,7 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow
 .dragging .place::after { border-color: transparent; }
 .place.held { z-index: 1; cursor: grabbing; }
 .place.held > .widget { scale: 1.04; transform-origin: var(--grab-x) var(--grab-y); filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.55)); }
-/* Over the library it looks like the previews there: as small, and with the same dark box behind it.
+/* Off the screen it looks like the previews in the library: as small, and with the same dark box behind it.
  * --scale is that of the board. */
 .place.held.small { --held: calc(var(--small) / var(--scale)); }
 .place.held.small > .widget { scale: var(--held); filter: none; }

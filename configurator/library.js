@@ -59,12 +59,7 @@ function renderLibrary(widgets, drag) {
     row.classList.toggle('away', Boolean(drag?.mover) && drag.item === row);
     note.textContent = isShown ? 'On the screen' : aboutOf(widget);
     row.setAttribute('aria-label', isShown
-      ? `${nameOf(widget)}: on the screen. Enter selects it.`
+      ? `${nameOf(widget)}: on the screen. Enter selects it, Delete takes it off the screen.`
       : `${nameOf(widget)}: not on the screen. ${aboutOf(widget)}. Enter puts it on the screen.`);
   }
-}
-
-function isOverLibrary(event) {
-  const box = library.getBoundingClientRect();
-  return event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom;
 }
