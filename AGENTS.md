@@ -38,9 +38,9 @@ design/           The widgets as a working web page: a catalog with one of each,
 configurator/     The editor: a page to choose the widgets, move them around and change their settings,
                   and the Mac app that shows it
   editor.js         The page: dragging, keyboard, showing the screen
-  library.js        The sidebar with the widgets that aren't on the screen
+  library.js        The sidebar with all the widgets, on the screen or not
   settings.js       The sidebar with the settings of the widget that was clicked
-  widgets.js        Which widgets there are: names, groups, settings, how to show one
+  widgets.js        Which widgets there are: names, descriptions, settings, how to show one
   store.js          The layout: changing it, undo, saving. No page code
   room.js           Where widgets land, and how the others make room. The only code that knows the grid
   sample.js         Stands in for the Mac, so that the page also works in a browser. sample-layout.js
@@ -71,7 +71,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. All widgets exist from the start, and one that's not in the layout is only hidden.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.
-- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a group of the library in `KNOWN` in `widgets.js`. If it has settings, they go there too, and into the table in `docs/protocol.md`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
+- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a few words on what it does in `KNOWN` in `widgets.js` (next to related widgets, since the library has the same order). If it has settings, they go there too, and into the table in `docs/protocol.md`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
 - The Mac app only reads and writes the layout file. It never talks to the board or the helper. A new file that the page or `layout_file.py` needs also has to be packed by `configurator/mac/build.sh`.
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
