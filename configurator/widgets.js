@@ -8,8 +8,11 @@
 //
 // The name and `about` have to fit on one line there. Macros have them per button, in `each`.
 //
-// One with `settings` also has stateOf(): what it shows with those. Each switch is a field of the
-// widget's `settings` in the layout, and docs/protocol.md lists them.
+// `settings` has either switches or a menu. Each is a field of the widget's `settings` in the layout, and
+// docs/protocol.md lists them. If they change how the widget looks, stateOf() is what it shows with them.
+//
+// A menu offers what the Mac says there is to choose from (`choices` in README.md). Before that comes
+// `unset`: what it's called to have no such field.
 const KNOWN = {
   player: { name: 'Player', about: 'Controls Spotify', corner: 22 },
   rail: { name: 'Volume rail', about: 'Drag to set volume', corner: 56 },
@@ -31,7 +34,10 @@ const KNOWN = {
       read: isOn(widget, 'show_read') ? NOTIFICATIONS.read : null,
     }),
   },
-  slack: { name: 'Slack', about: 'Opens a workspace', corner: 56 },
+  slack: {
+    name: 'Slack', about: 'Opens a workspace', corner: 56,
+    settings: { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
+  },
   macro: {
     corner: 56,
     each: {

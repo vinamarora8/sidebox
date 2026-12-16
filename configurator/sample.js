@@ -16,8 +16,11 @@ window.sidebox ??= (() => {
   }
   const defaultLayout = { widgets: LAYOUT.map(withSize) };
   let layout = defaultLayout;
+  const choices = {
+    slack: { workspace: [{ value: 'T0SAMPLE1', label: 'Robot Club' }, { value: 'T0SAMPLE2', label: 'Night Bakery' }] },
+  };
   return {
-    get: async () => ({ layout, defaultLayout, connected: true }),
+    get: async () => ({ layout, defaultLayout, choices, connected: true }),
     save: async (next) => { layout = next; },
   };
 })();

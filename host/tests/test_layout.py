@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from sidebox_host import app
+from sidebox_host.choices import ChoicesFile
 from sidebox_host.layout import POLL_S, Layout
 from sidebox_host.layout_file import DEFAULT, load, with_names
 from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
@@ -331,6 +332,7 @@ def main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(app, "Layout", lambda: Layout(file))
         monkeypatch.setattr(app, "Link", FakeLink)
         monkeypatch.setattr(app, "ConnectedLock", FakeLock)
+        monkeypatch.setattr(app, "ChoicesFile", lambda: ChoicesFile(tmp_path / "choices.json"))
         monkeypatch.setattr(app, "ALL", [Clock, Volume])
         with pytest.raises(KeyboardInterrupt):
             app.run(None)

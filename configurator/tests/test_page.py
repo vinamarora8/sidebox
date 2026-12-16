@@ -45,7 +45,8 @@ class Editor:
         self.errors: list[str] = []
         page.set_default_timeout(2000)
         page.on("pageerror", lambda error: self.errors.append(str(error)))
-        state = {"defaultLayout": DEFAULT_LAYOUT, "connected": True, "layout": layout} | state
+        fine = {"defaultLayout": DEFAULT_LAYOUT, "connected": True, "choices": {}}
+        state = fine | {"layout": layout} | state
         page.add_init_script(FAKE_MAC % json.dumps(state))
         page.goto(PAGE)
         page.emulate_media(reduced_motion="reduce")  # so that everything is where it ends up
@@ -96,6 +97,14 @@ class Editor:
 
     def switch(self, label: str):
         return self.settings.get_by_role("switch", name=label, exact=True)
+
+    @property
+    def menu(self):
+        """The one for the workspace of a Slack button."""
+        return self.settings.get_by_role("combobox", name="Workspace to open")
+
+    def offered(self) -> list[str]:
+        return self.menu.locator("option").all_text_contents()
 
     # What was saved
 
@@ -811,6 +820,121 @@ def test_widget_that_goes_away_while_its_selected(open_editor):
     editor.click(GITHUB_NAME)
     editor.mac("mac.state.layout = { widgets: [] }")
     expect(editor.settings).to_have_text("Click a widget to see its settings.")
+
+
+# --- The workspace of a Slack button ------------------------------------------------------------
+
+CLUB, BAKERY = {"value": "T2", "label": "Robot Club"}, {"value": "T1", "label": "Night  Bakery"}
+ANY = "Whichever is open"
+
+
+def choices(*workspaces: dict) -> dict:
+    return {"slack": {"workspace": workspaces}}
+
+
+def slack(**fields) -> dict:
+    return {"type": "slack", "x": 584, "y": 584, "w": 112, "h": 112, **fields}
+
+
+def only(*widgets: dict) -> dict:
+    return {"widgets": list(widgets)}
+
+
+def test_choose_a_workspace(open_editor):
+    editor = open_editor(only(slack()), choices=choices(CLUB, BAKERY))
+    editor.click(SLACK_NAME)
+    assert editor.offered() == [ANY, "Robot Club", "Night  Bakery"]
+    expect(editor.menu).to_have_value("")
+    editor.menu.select_option("Robot Club")
+    assert editor.file == only(slack(settings={"workspace": "T2"}))
+    editor.menu.select_option("T1")
+    assert editor.file == only(slack(settings={"workspace": "T1"}))
+    editor.page.locator("#undo").click()
+    expect(editor.menu).to_have_value("T2")
+    assert editor.file == only(slack(settings={"workspace": "T2"}))
+    editor.menu.select_option(ANY)
+    assert editor.file == only(slack(settings={}))
+    editor.page.keyboard.press("Meta+z")
+    editor.page.keyboard.press("Meta+z")
+    assert editor.file == only(slack())
+    expect(editor.menu).to_have_value("")
+
+
+def test_each_slack_button_has_its_own_workspace(open_editor):
+    first = slack(settings={"workspace": "T1", "by_hand": 1})
+    second = slack(name="slack-2", x=24)
+    editor = open_editor(only(first, second), choices=choices(CLUB, BAKERY))
+    click_at(editor, second)
+    expect(editor.menu).to_have_value("")
+    editor.menu.select_option("Robot Club")
+    changed = second | {"settings": {"workspace": "T2"}}
+    assert editor.file == only(first, changed)
+    click_at(editor, first)
+    expect(editor.menu).to_have_value("T1")
+    editor.menu.select_option(ANY)
+    assert editor.file == only(first | {"settings": {"by_hand": 1}}, changed)
+
+
+def test_workspace_from_the_keyboard(open_editor):
+    editor = open_editor(only(slack()), choices=choices(CLUB, BAKERY))
+    editor.place(SLACK_NAME).focus()
+    editor.page.keyboard.press("Enter")
+    expect(editor.menu).to_be_focused()
+    editor.page.keyboard.type("Robot")
+    assert editor.file == only(slack(settings={"workspace": "T2"}))
+    expect(editor.menu).to_be_focused()
+    editor.page.keyboard.press("Tab")
+    expect(editor.settings.get_by_role("button")).to_be_focused()
+    editor.page.keyboard.press("Shift+Tab")
+    expect(editor.menu).to_be_focused()
+    editor.page.keyboard.press("Escape")
+    expect(editor.place(SLACK_NAME)).to_be_focused()
+
+
+@pytest.mark.parametrize("offered", [{}, choices(), choices(CLUB)])
+def test_workspace_that_isnt_offered(open_editor, offered):
+    """Set by hand, or Slack's file can't be read. It's still what the button opens."""
+    layout = only(slack(settings={"workspace": "T0123ABCD"}))
+    editor = open_editor(layout, choices=offered)
+    editor.click(SLACK_NAME)
+    expect(editor.menu).to_have_value("T0123ABCD")
+    assert editor.offered()[-1] == "T0123ABCD"
+    assert editor.saves == []
+    editor.menu.select_option(ANY)
+    editor.page.keyboard.press("Meta+z")
+    expect(editor.menu).to_have_value("T0123ABCD")
+    assert editor.file == layout
+
+
+def test_workspaces_that_change(open_editor):
+    editor = open_editor(only(slack(settings={"workspace": "T1"})), choices=choices(CLUB))
+    editor.click(SLACK_NAME)
+    editor.menu.focus()
+    assert editor.offered() == [ANY, "Robot Club", "T1"]
+    editor.mac(f"mac.state.choices = {json.dumps(choices(CLUB, BAKERY))}")
+    assert editor.offered() == [ANY, "Robot Club", "Night  Bakery"]
+    expect(editor.menu).to_have_value("T1")
+    expect(editor.menu).to_be_focused()
+    assert editor.saves == []
+
+
+def test_open_menu_is_left_alone(open_editor):
+    """Nothing in it changed, so its options have to stay the same ones."""
+    editor = open_editor(only(slack()), choices=choices(CLUB, BAKERY))
+    editor.click(SLACK_NAME)
+    option = editor.menu.locator("option").last.element_handle()
+    editor.mac("mac.state.connected = false")
+    expect(editor.status).to_have_text("Not connected")
+    assert option.evaluate("(option) => option.isConnected")
+
+
+def test_no_menu_while_the_file_has_a_mistake(open_editor):
+    editor = open_editor(only(slack()), choices=choices(CLUB))
+    editor.click(SLACK_NAME)
+    editor.mac("mac.state.error = 'not valid JSON'")
+    expect(editor.menu).to_be_disabled()
+    editor.mac("delete mac.state.error")
+    expect(editor.menu).to_be_enabled()
 
 
 # --- Several of a kind --------------------------------------------------------------------------

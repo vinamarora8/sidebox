@@ -68,8 +68,14 @@ const without = (key) => withWidgets(store.layout.widgets.filter((widget) => key
 
 function changeSetting(name, value) {
   change(withWidgets(store.layout.widgets.map((widget) => (keyOf(widget) === selected
-    ? { ...widget, settings: { ...widget.settings, [name]: value } }
+    ? { ...widget, settings: withSetting(widget.settings, name, value) }
     : widget))));
+}
+
+// Without a value, the field is gone
+function withSetting(settings, name, value) {
+  const { [name]: _, ...others } = settings ?? {};
+  return value === undefined ? others : { ...others, [name]: value };
 }
 
 // A new widget in the place of one with the same size, if the pointer is on that. Null if not.
@@ -414,7 +420,7 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
-  renderSettings(selectedWidget(), store.canChange, { onChange: changeSetting, onTakeOff: takeOff });
+  renderSettings(selectedWidget(), store.choices, store.canChange, { onChange: changeSetting, onTakeOff: takeOff });
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };

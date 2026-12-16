@@ -13,8 +13,8 @@ final class Editor: NSObject {
     private static let bridge = """
         window.sidebox = {
           get: async () => {
-            const { file, connected } = await webkit.messageHandlers.get.postMessage(null);
-            return { ...JSON.parse(file), connected };
+            const { file, ...others } = await webkit.messageHandlers.get.postMessage(null);
+            return { ...JSON.parse(file), ...others };
           },
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
         };
@@ -24,16 +24,18 @@ final class Editor: NSObject {
     private let root: URL
     private let file: LayoutFile
     private let connection: Connection
-    private var seen: (version: [Int], connected: Bool)
+    private let choices: URL
+    private var seen: (version: [Int], choices: NSDictionary, connected: Bool) = ([], [:], false)
 
-    /// `root` has the same folders as the repo: configurator/, design/ and host/.
-    init(root: URL, layout: URL, connectedLock: URL, forDevelopment: Bool) {
+    /// `root` has the same folders as the repo: configurator/, design/ and host/. `connectedLock` and
+    /// `choices` are the helper's: see connected.py and choices.py in host/sidebox_host/.
+    init(root: URL, layout: URL, connectedLock: URL, choices: URL, forDevelopment: Bool) {
         self.root = root
         // Absolute, to compare it with the URLs from WebKit. A bundle gives relative ones
         page = root.appending(path: "configurator/index.html").absoluteURL
         file = LayoutFile(layout, root: root)
         connection = Connection(lockFile: connectedLock)
-        seen = (file.version, connection.isUp)
+        self.choices = choices
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.addUserScript(
@@ -47,6 +49,7 @@ final class Editor: NSObject {
             view = PlainWebView(frame: .zero, configuration: configuration)
         }
         super.init()
+        seen = look()
 
         for name in ["get", "save"] {
             configuration.userContentController.addScriptMessageHandler(
@@ -54,8 +57,9 @@ final class Editor: NSObject {
         }
         view.navigationDelegate = self
         load()
-        // Polling, since it catches everything: the file can be replaced, deleted, or in a folder
-        // that doesn't exist yet. It only looks at the file's date, so it costs next to nothing.
+        // Polling, since it catches everything: a file can be replaced, deleted, or in a folder that
+        // doesn't exist yet. It costs next to nothing: the layout file is only read if its date is
+        // new, and the choices are tiny.
         let timer = Timer(timeInterval: Self.pollSeconds, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
@@ -72,8 +76,15 @@ final class Editor: NSObject {
         file.finish()
     }
 
+    private func look() -> (version: [Int], choices: NSDictionary, connected: Bool) {
+        // There is none until the helper has run
+        let content = (try? Data(contentsOf: choices)) ?? Data()
+        let offered = try? JSONSerialization.jsonObject(with: content) as? NSDictionary
+        return (file.version, offered ?? [:], connection.isUp)
+    }
+
     private func poll() {
-        let now = (version: file.version, connected: connection.isUp)
+        let now = look()
         guard now != seen else { return }
         seen = now
         view.evaluateJavaScript("window.sidebox?.onchange?.()")
@@ -92,7 +103,9 @@ extension Editor: WKScriptMessageHandlerWithReply {
             let content = try await file.read()
             // Not what's true right now: if that's newer than the last poll, and changes back before
             // the next one, the page would never hear about it
-            return (["file": content, "connected": seen.connected], nil)
+            return (
+                ["file": content, "choices": seen.choices, "connected": seen.connected], nil
+            )
         } catch {
             return (nil, error.localizedDescription)
         }
