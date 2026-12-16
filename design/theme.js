@@ -6,6 +6,7 @@
 'use strict';
 
 const SLOP_PX = 20; // a finger this far outside a button still counts as on it
+const MOST = 99;    // what a badge has room for. Above that it says "99+"
 
 // How to build each type of widget. The files in widgets/ add theirs: a function that fills in
 // `element`, and returns the function that shows `state` in it.
@@ -67,6 +68,13 @@ function onTap(button, action) {
     box = null;
     hold(event);
   });
+}
+
+// What a badge says. There is none for 0, and none without a number: the Mac doesn't know it, or the
+// badge is turned off.
+function showCount(badge, count) {
+  badge.hidden = !count;
+  badge.textContent = count > MOST ? `${MOST}+` : count;
 }
 
 // Start a one-shot CSS animation (a class from "Motion") on an element, from the beginning.

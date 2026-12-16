@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+from types import MappingProxyType
+
 from sidebox_host.link import Link
 
 
@@ -12,6 +15,9 @@ class Provider:
 
     name: str = ""
     widgets: tuple[str, ...] = ()  # the widgets whose settings it wants, by `type` in the layout
+    # What a setting of those can be set to, if only the Mac knows. The app offers them: see
+    # choices.py. It can change at any time, so this may also be a property.
+    choices: Mapping[str, list[dict]] = MappingProxyType({})
 
     def on_settings(self, widgets: list[dict]) -> None:
         """Your widgets in the layout, each with its `settings` if it has any. Called at startup

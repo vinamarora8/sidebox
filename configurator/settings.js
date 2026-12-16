@@ -4,26 +4,29 @@
 
 const settings = document.getElementById('settings');
 
-// The widget that the sidebar was made for, by keyOf(). It's only made again for another one, so that
-// a switch keeps the focus after it was pressed.
+// What the sidebar was made for: the widget, by keyOf(), and its choices. It's only made again when
+// one of them is different, so that a switch keeps the focus after it was pressed.
 let madeFor = null;
 
-// Without a widget, it says how to get here. onChange(name, value) is for when the user changes one.
-function renderSettings(widget, canChange, onChange) {
-  const key = widget ? keyOf(widget) : '';
-  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange));
+// Without a widget, it says how to get here. `choices` is what its menus offer: [{ value, label }].
+// onChange(name, value) is for when the user changes a setting.
+function renderSettings(widget, choices, canChange, onChange) {
+  const key = widget ? JSON.stringify([keyOf(widget), choices]) : '';
+  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, choices, onChange));
   madeFor = key;
-  for (const input of settings.querySelectorAll('input')) {
-    input.checked = isOn(widget, input.name);
-    input.disabled = !canChange;
+  for (const input of settings.querySelectorAll('input')) input.checked = isOn(widget, input.name);
+  for (const select of settings.querySelectorAll('select')) {
+    const menu = KNOWN[widget.type].settings.menus.find(({ name }) => name === select.name);
+    showChosen(select, chosen(widget, menu));
   }
+  for (const control of settings.querySelectorAll('input, select')) control.disabled = !canChange;
 }
 
 function focusSettings() {
-  settings.querySelector('input')?.focus();
+  settings.querySelector('input, select')?.focus();
 }
 
-function makeSettings(widget, onChange) {
+function makeSettings(widget, choices, onChange) {
   if (!widget) return [makeHint('Click a widget to see its settings.')];
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
@@ -32,8 +35,11 @@ function makeSettings(widget, onChange) {
   const group = document.createElement('fieldset');
   const legend = document.createElement('legend');
   legend.textContent = offered.title;
-  group.append(legend, ...offered.switches.map((each) => makeSwitch(each, onChange)));
-  return [title, group];
+  group.append(legend);
+  for (const each of offered.switches ?? []) group.append(makeSwitch(each, onChange));
+  for (const each of offered.menus ?? []) group.append(makeMenu(each, offered.options, choices, onChange));
+  if (!offered.menus || choices.length > 0) return [title, group];
+  return [title, group, makeHint(offered.noChoices)];
 }
 
 function makeSwitch({ name, label, color }, onChange) {
@@ -49,6 +55,28 @@ function makeSwitch({ name, label, color }, onChange) {
   input.addEventListener('change', () => onChange(name, input.checked));
   row.append(dot, label, input);
   return row;
+}
+
+function makeMenu({ name, label }, options, choices, onChange) {
+  const row = document.createElement('label');
+  row.className = 'menu';
+  const select = document.createElement('select');
+  select.name = name;
+  select.tabIndex = 0; // like for a switch
+  for (const [value, text] of Object.entries(options)) select.append(new Option(text, value));
+  if (choices.length > 0) select.append(document.createElement('hr'));
+  for (const { value, label } of choices) select.append(new Option(label, value));
+  select.addEventListener('change', () => onChange(name, select.value));
+  row.append(label, select);
+  return row;
+}
+
+// Also when it isn't offered, e.g. a workspace that you left: it stays until something else is picked
+function showChosen(select, value) {
+  if (![...select.options].some((option) => option.value === value)) {
+    select.append(new Option('Not available', value));
+  }
+  select.value = value;
 }
 
 function makeHint(text) {

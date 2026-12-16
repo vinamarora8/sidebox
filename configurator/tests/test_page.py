@@ -16,6 +16,8 @@ DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
 
 expect.set_options(timeout=2000)
 
+WORKSPACES = [{"value": "T1", "label": "Lab"}, {"value": "T2", "label": "Coffee & <b>Co</b>"}]
+
 SETTLE_MS = 300  # more than the page waits before the other widgets move
 
 # What the Mac window will provide (see README.md), with a layout file that's only a variable.
@@ -44,7 +46,12 @@ class Editor:
         self.errors: list[str] = []
         page.set_default_timeout(2000)
         page.on("pageerror", lambda error: self.errors.append(str(error)))
-        state = {"defaultLayout": DEFAULT_LAYOUT, "connected": True, "layout": layout} | state
+        state = {
+            "defaultLayout": DEFAULT_LAYOUT,
+            "connected": True,
+            "choices": {"slack": WORKSPACES},
+            "layout": layout,
+        } | state
         page.add_init_script(FAKE_MAC % json.dumps(state))
         page.goto(PAGE)
         page.emulate_media(reduced_motion="reduce")  # so that everything is where it ends up
@@ -90,6 +97,9 @@ class Editor:
 
     def switch(self, label: str):
         return self.settings.get_by_role("switch", name=label, exact=True)
+
+    def menu(self, label: str):
+        return self.settings.get_by_role("combobox", name=label, exact=True)
 
     # What was saved
 
@@ -183,7 +193,8 @@ def without(layout: dict, *keys: tuple) -> dict:
 MIC, GITHUB = ("macro", "mic"), ("github", None)
 SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), GITHUB: (164, 584)})
 MIC_NAME, GITHUB_NAME = "Mute the microphone", "GitHub notifications"
-LOCK_NAME = "Lock the Mac"  # the only one that isn't in the default layout
+SCREENSHOT_NAME, LOCK_NAME = "Take a screenshot", "Lock the Mac"
+SPARE = [SCREENSHOT_NAME, LOCK_NAME]  # the ones that aren't in the default layout
 
 
 # --- Opening it ---------------------------------------------------------------------------------
@@ -194,7 +205,7 @@ def test_opens_without_the_mac(page: Page):
     page.goto(PAGE)
     expect(page.locator(".place")).to_have_count(len(DEFAULT_LAYOUT["widgets"]))
     expect(page.locator(".unknown")).to_have_count(0)  # a new widget has to be added to the page
-    expect(page.locator(".card:visible")).to_have_attribute("title", LOCK_NAME)
+    expect(page.locator(".card:visible")).to_have_count(len(SPARE))
     layout = page.evaluate("sidebox.get().then(({ layout }) => layout)")
     for widgets in (layout["widgets"], default := list(DEFAULT_LAYOUT["widgets"])):
         widgets.sort(key=lambda widget: (widget["x"], widget["y"]))  # each has its own order
@@ -372,7 +383,7 @@ def test_everything_can_be_reached_with_tab(open_editor):
     """And it's visible where the focus is. WebKit skips buttons by default."""
     editor = open_editor(SWAPPED)
     seen = []
-    for _ in range(5 + len(DEFAULT_LAYOUT["widgets"])):
+    for _ in range(4 + len(SPARE) + len(DEFAULT_LAYOUT["widgets"])):
         editor.page.keyboard.press("Tab")
         seen.append(
             editor.page.evaluate("""() => {
@@ -384,7 +395,7 @@ def test_everything_can_be_reached_with_tab(open_editor):
             }""")
         )
     buttons = ["rotate-left", "rotate-right", "undo", "reset"]
-    assert seen == [[name, True] for name in [*buttons, LOCK_NAME, *editor.shown()]]
+    assert seen == [[name, True] for name in [*buttons, *SPARE, *editor.shown()]]
 
 
 def test_buttons_from_the_keyboard(open_editor):
@@ -413,10 +424,10 @@ def test_library_has_every_widget(open_editor):
 
 def test_take_off_and_put_back(open_editor):
     editor = open_editor()
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == SPARE
     editor.drag_to_library("Clock")
     expect(editor.page.locator("#library")).to_have_class("library target")
-    assert editor.library == ["Clock", LOCK_NAME]  # where it will go
+    assert editor.library == ["Clock", *SPARE]  # where it will go
     assert editor.saves == []
     editor.page.mouse.up()
     assert editor.file == without(DEFAULT_LAYOUT, ("clock", None))
@@ -427,7 +438,7 @@ def test_take_off_and_put_back(open_editor):
     expect(editor.page.locator("#slot")).to_have_class("slot on")
     assert len(editor.saves) == 1
     editor.page.mouse.up()
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == SPARE
     assert editor.shown()["Clock"] == [164, 24]
     by_type = sorted(editor.file["widgets"], key=lambda widget: json.dumps(widget, sort_keys=True))
     assert by_type == sorted(
@@ -437,7 +448,7 @@ def test_take_off_and_put_back(open_editor):
     editor.page.keyboard.press("Meta+z")
     editor.page.keyboard.press("Meta+z")
     assert editor.file == DEFAULT_LAYOUT
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == SPARE
 
 
 def test_quickly_dropped_on_the_library(open_editor):
@@ -458,7 +469,7 @@ def test_new_widget_takes_the_place_of_one_with_the_same_size(open_editor):
     assert editor.file["widgets"] == [
         lock if widget.get("id") == "mic" else widget for widget in DEFAULT_LAYOUT["widgets"]
     ]
-    assert editor.library == [MIC_NAME]
+    assert editor.library == [MIC_NAME, SCREENSHOT_NAME]
 
 
 def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
@@ -470,7 +481,7 @@ def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
     editor.page.mouse.move(*editor.point(255, 640), steps=5)
     editor.page.mouse.up()
     assert editor.shown()[LOCK_NAME] == [164, 584]
-    assert editor.library == [MIC_NAME]
+    assert editor.library == [MIC_NAME, SCREENSHOT_NAME]
 
 
 def test_new_widget_with_no_room(open_editor):
@@ -479,7 +490,7 @@ def test_new_widget_with_no_room(open_editor):
     expect(editor.message).to_contain_text("no room for it here")
     editor.page.mouse.up()
     assert editor.saves == []
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == SPARE
     assert LOCK_NAME not in editor.shown()
 
 
@@ -489,7 +500,7 @@ def test_the_others_make_room_for_a_new_widget(open_editor):
     editor.page.mouse.up()
     assert editor.shown()[LOCK_NAME] == [164, 584]
     assert MIC_NAME in editor.shown()  # not replaced, since there is a gap
-    assert editor.library == [GITHUB_NAME]
+    assert editor.library == [SCREENSHOT_NAME, GITHUB_NAME]
 
 
 def test_changed_my_mind_about_a_new_widget(open_editor):
@@ -497,13 +508,13 @@ def test_changed_my_mind_about_a_new_widget(open_editor):
     editor.drag_card(LOCK_NAME, 220, 640)
     expect(editor.card(MIC_NAME)).to_be_visible()
     editor.page.keyboard.press("Escape")
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == SPARE
     editor.page.mouse.up()
 
     editor.drag_card(LOCK_NAME, 220, 640)
     editor.page.mouse.move(100, 400, steps=5)  # back into the library
     editor.page.mouse.up()
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == SPARE
     assert LOCK_NAME not in editor.shown()
     assert editor.saves == []
 
@@ -523,13 +534,13 @@ def test_library_from_the_keyboard(open_editor):
     editor.page.keyboard.press("Space")
     expect(editor.place(LOCK_NAME)).to_be_focused()
     assert editor.shown()[LOCK_NAME] == [584, 584]
-    assert editor.library == [GITHUB_NAME]
+    assert editor.library == [SCREENSHOT_NAME, GITHUB_NAME]
 
 
 def test_library_follows_the_file(open_editor):
     editor = open_editor()
     editor.mac(f"mac.state.layout = {json.dumps(without(DEFAULT_LAYOUT, MIC))}")
-    assert editor.library == [MIC_NAME, LOCK_NAME]
+    assert editor.library == [MIC_NAME, *SPARE]
     editor.mac("mac.state.error = 'not valid JSON'")
     editor.drag_card(LOCK_NAME, 220, 640)
     editor.page.mouse.up()
@@ -554,18 +565,25 @@ def test_unknown_widgets_stay_on_the_screen(open_editor):
 # --- Settings -----------------------------------------------------------------------------------
 
 
-def with_settings(**settings) -> dict:
-    """The default layout, with settings for the GitHub button."""
+def with_settings(of: str = "github", **settings) -> dict:
+    """The default layout, with settings for one of the widgets."""
     return DEFAULT_LAYOUT | {
         "widgets": [
-            w | {"settings": settings} if w["type"] == "github" else w
-            for w in DEFAULT_LAYOUT["widgets"]
+            w | {"settings": settings} if w["type"] == of else w for w in DEFAULT_LAYOUT["widgets"]
         ]
     }
 
 
 def badges(editor: Editor) -> list[str]:
     return editor.page.locator(".place .github .badge:visible").all_text_contents()
+
+
+def slack_badges(editor: Editor) -> list[str]:
+    """Which corners have one."""
+    classes = editor.page.locator(".place .slack .badge:visible").evaluate_all(
+        "(badges) => badges.map((badge) => badge.className)"
+    )
+    return [name.removeprefix("badge ") for name in classes]
 
 
 def test_github_badges(open_editor):
@@ -606,6 +624,61 @@ def test_moving_and_reset_keep_the_settings(open_editor):
     assert badges(editor) == ["2"]
     editor.page.locator("#reset").click()
     assert editor.file == with_settings(show_read=False)
+
+
+def test_slack_corners(open_editor):
+    editor = open_editor()
+    assert slack_badges(editor) == ["top right"]
+    editor.click("Slack")
+    expect(editor.menu("Top right")).to_have_value("all")
+    expect(editor.menu("Top left")).to_have_value("off")
+    names = ["No badge", "All workspaces", *(workspace["label"] for workspace in WORKSPACES)]
+    for menu in editor.settings.get_by_role("combobox").all():
+        assert menu.locator("option").all_text_contents() == names
+    editor.menu("Bottom left").select_option("Lab")
+    assert slack_badges(editor) == ["top right", "bottom left"]
+    editor.menu("Top right").select_option("No badge")
+    assert slack_badges(editor) == ["bottom left"]
+    assert editor.file == with_settings("slack", bottom_left="T1", top_right="off")
+    editor.page.keyboard.press("Meta+z")
+    expect(editor.menu("Top right")).to_have_value("all")
+    assert editor.file == with_settings("slack", bottom_left="T1")
+
+
+def test_workspace_that_isnt_there_anymore(open_editor):
+    """It's kept until something else is picked."""
+    editor = open_editor(with_settings("slack", top_right="T9"))
+    editor.click("Slack")
+    expect(editor.menu("Top right")).to_have_value("T9")
+    expect(editor.menu("Top right").locator("option:checked")).to_have_text("Not available")
+    assert editor.saves == []
+    editor.menu("Top left").select_option("Lab")
+    assert editor.file == with_settings("slack", top_right="T9", top_left="T1")
+
+
+def test_choices_that_come_later(open_editor):
+    editor = open_editor(with_settings("slack", top_right="T1"), choices={})
+    editor.click("Slack")
+    expect(editor.settings).to_contain_text("Your workspaces show up here")
+    expect(editor.menu("Top right").locator("option:checked")).to_have_text("Not available")
+    editor.mac(f"mac.state.choices = {json.dumps({'slack': WORKSPACES})}")
+    expect(editor.settings).not_to_contain_text("Your workspaces show up here")
+    expect(editor.menu("Top right").locator("option:checked")).to_have_text("Lab")
+    editor.mac("mac.state.error = 'not valid JSON'")
+    expect(editor.menu("Top right")).to_be_disabled()
+    assert editor.saves == []
+
+
+def test_menus_from_the_keyboard(open_editor):
+    editor = open_editor()
+    editor.place("Slack").focus()
+    editor.page.keyboard.press("Enter")
+    expect(editor.menu("Top left")).to_be_focused()
+    editor.mac("")  # nothing is different, so it's still the same menu
+    editor.page.keyboard.press("Tab")
+    expect(editor.menu("Top right")).to_be_focused()
+    editor.page.keyboard.press("Escape")
+    expect(editor.place("Slack")).to_be_focused()
 
 
 def test_which_widget_the_panel_is_for(open_editor):

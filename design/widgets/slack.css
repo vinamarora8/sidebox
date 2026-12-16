@@ -1,0 +1,9 @@
+/* Slack: a glass button with up to four badges (both in theme.css) */
+
+/* ---- Layout --------------------------------------------------------------------------- */
+
+.slack { width: 112px; height: 112px; }
+
+/* ---- Look ----------------------------------------------------------------------------- */
+
+.slack .badge { background: var(--unread); }

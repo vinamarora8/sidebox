@@ -81,11 +81,20 @@
 .tile { width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; border-radius: 28px; background-color: var(--surface); }
 
 /* A round button with an icon in the middle */
-.btn { display: flex; align-items: center; justify-content: center; border-radius: 50%; touch-action: none; }
+.btn { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 50%; touch-action: none; }
 
 /* A button that fills its widget, on a see-through circle. White while it's on. */
 .glass { width: 100%; height: 100%; background-color: var(--rail); }
 .glass.on { background-color: #fff; color: var(--on-white); }
+
+/* A number on a glass button. It sits in a corner of the widget, which puts it on the circle's edge.
+ * A wider number grows towards the middle. Its color is up to the widget. */
+.badge { position: absolute; min-width: 36px; height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 18px; font-size: 24px; line-height: 36px; text-align: center; }
+.badge.top { top: 0; }
+.badge.bottom { bottom: 0; }
+.badge.left { left: 0; }
+.badge.right { right: 0; }
+.badge[hidden] { display: none; }
 
 /* ---- Motion --------------------------------------------------------------------------- */
 /* Rule of thumb: things move only when touched or when something really changed. Nothing

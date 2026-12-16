@@ -8,7 +8,7 @@ A desk companion for the Mac.
 
 [Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
 
-<img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player, macro buttons and GitHub notifications">
+<img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player, macro buttons, Slack and GitHub notifications">
 
 <sub>The default layout, with sample data. Open [`configurator/index.html`](configurator/index.html) in a browser to move things around, or [`design/index.html`](design/index.html) to try every widget.</sub>
 
@@ -16,7 +16,7 @@ A desk companion for the Mac.
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
-You choose the widgets and where they go in the [Mac app](configurator/README.md). By default, it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom three macro buttons: mute the microphone, keep the Mac awake and screenshot. The last button shows your GitHub notifications, unread (red) and read but not done (yellow), and opens them in the browser. Each of the two badges can be turned off in the Mac app.
+You choose the widgets and where they go in the [Mac app](configurator/README.md). By default, it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom two macro buttons: mute the microphone and keep the Mac awake. Next to them, the Slack button shows how many mentions and direct messages are unread. The last button shows your GitHub notifications, unread (red) and read but not done (yellow), and opens them in the browser. What the badges on these two count is up to you, also in the Mac app.
 
 ## Quick start
 
@@ -156,15 +156,19 @@ uv run --project host sidebox-host
 - **Microphone:** mutes the Mac's default input device. The button follows changes made on the Mac.
 - **Keep awake:** while it's on, the Mac doesn't go to sleep or turn off its screen by itself. Closing the lid still puts it to sleep. It turns off when the helper restarts.
 - **Screenshot:** opens the screenshot toolbar, like Cmd-Shift-5.
-- **Lock:** locks the screen. It's not in the default layout: to use it, put it in your own (see [the layout file](docs/protocol.md#layout)).
+- **Lock:** locks the screen.
+
+Screenshot and lock aren't in the default layout. Drag them onto the screen in [the app](#choosing-the-widgets-and-moving-them-around) to use them.
 
 **GitHub:** the helper asks GitHub for your notification counts once a minute, through its command line tool. It needs `gh` (`brew install gh`), logged in with `gh auth login`. The helper never sees your credentials.
+
+**Slack:** the helper reads the same counts that Slack shows on its icon in the Dock, from a file that the Slack app keeps for itself. So it needs no login and no permission, but Slack has to be running: without it there are no badges. The file isn't documented. If the badges are gone after an update of Slack, `host/login-item.sh logs` says why. This is for the Slack from slack.com; the one from the App Store keeps its files somewhere else.
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
 ### Choosing the widgets and moving them around
 
-The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left are the ones that aren't on the screen: drag them in, or drag others out. Click a widget to see its settings on the right, e.g. which badges the GitHub button shows. Build it once, and then open it from Spotlight:
+The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left are the ones that aren't on the screen: drag them in, or drag others out. Click a widget to see its settings on the right, e.g. which Slack workspaces to count. Build it once, and then open it from Spotlight:
 
 ```bash
 configurator/mac/build.sh   # puts it into ~/Applications

@@ -3,7 +3,7 @@ import Foundation
 /// The layout file. What may be in it is up to the helper's Python code: see
 /// host/sidebox_host/layout_file.py.
 final class LayoutFile: Sendable {
-    private let url: URL
+    let url: URL
     private let root: URL  // has host/, like the repo
     private let queue = DispatchQueue(label: "layout file")  // one thing at a time, in order
 
@@ -24,14 +24,6 @@ final class LayoutFile: Sendable {
     /// Wait for saves that are still on their way.
     func finish() {
         queue.sync {}
-    }
-
-    /// Different after every change. Also if another file took its place, which is how many editors
-    /// save. Empty without a file.
-    var version: [Int] {
-        var info = stat()
-        guard stat(url.path, &info) == 0 else { return [] }
-        return [Int(info.st_ino), info.st_ctimespec.tv_sec, info.st_ctimespec.tv_nsec]
     }
 
     private func python(_ command: String, input: String = "") async throws -> String {

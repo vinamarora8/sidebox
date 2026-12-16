@@ -27,6 +27,7 @@ host/             Mac helper (uv project). Always running, as a login item (logi
   sidebox_host/layout_file.py          Where the layout file is, and what may be in it. The Mac app runs
                                        this too, with macOS's Python 3.9: no packages, nothing newer
   sidebox_host/connected.py            A lock that tells the Mac app whether the board is connected
+  sidebox_host/choices.py              A file that tells it what a setting can be set to
   sidebox_host/default_layout.json     Where the widgets go, unless the user has a layout.json
   tests/                               pytest
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches. layouts/ has
@@ -72,7 +73,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.
 - `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a group of the library in `KNOWN` in `widgets.js`. If it has settings, they go there too, and into the table in `docs/protocol.md`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`).
-- The Mac app only reads and writes the layout file. It never talks to the board or the helper. A new file that the page or `layout_file.py` needs also has to be packed by `configurator/mac/build.sh`.
+- The Mac app reads and writes the layout file. It also reads two files that only the helper writes: `connected.lock`, and `choices.json` with what a setting can be set to where only the Mac knows (e.g. the workspaces in Slack). A provider offers those with `choices` in `providers/base.py`. The app never reads another app's data itself, and never talks to the board or the helper. A new file that the page or `layout_file.py` needs also has to be packed by `configurator/mac/build.sh`.
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.

@@ -13,8 +13,8 @@ final class Editor: NSObject {
     private static let bridge = """
         window.sidebox = {
           get: async () => {
-            const { file, connected } = await webkit.messageHandlers.get.postMessage(null);
-            return { ...JSON.parse(file), connected };
+            const { file, choices, connected } = await webkit.messageHandlers.get.postMessage(null);
+            return { ...JSON.parse(file), choices: JSON.parse(choices), connected };
           },
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
         };
@@ -24,16 +24,26 @@ final class Editor: NSObject {
     private let root: URL
     private let file: LayoutFile
     private let connection: Connection
-    private var seen: (version: [Int], connected: Bool)
+    private let choices: URL
+    private var seen: Seen
 
-    /// `root` has the same folders as the repo: configurator/, design/ and host/.
-    init(root: URL, layout: URL, connectedLock: URL, forDevelopment: Bool) {
+    /// What the page has to hear about when it changes.
+    private struct Seen: Equatable {
+        let layout: [Int]
+        let choices: [Int]
+        let connected: Bool
+    }
+
+    /// `root` has the same folders as the repo: configurator/, design/ and host/. `connectedLock` and
+    /// `choices` are from the helper: see connected.py and choices.py in host/sidebox_host/.
+    init(root: URL, layout: URL, connectedLock: URL, choices: URL, forDevelopment: Bool) {
         self.root = root
         // Absolute, to compare it with the URLs from WebKit. A bundle gives relative ones
         page = root.appending(path: "configurator/index.html").absoluteURL
         file = LayoutFile(layout, root: root)
         connection = Connection(lockFile: connectedLock)
-        seen = (file.version, connection.isUp)
+        self.choices = choices
+        seen = Self.look(file, choices, connection)
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.addUserScript(
@@ -72,8 +82,13 @@ final class Editor: NSObject {
         file.finish()
     }
 
+    private static func look(_ file: LayoutFile, _ choices: URL, _ connection: Connection) -> Seen {
+        Seen(
+            layout: file.url.fileVersion, choices: choices.fileVersion, connected: connection.isUp)
+    }
+
     private func poll() {
-        let now = (version: file.version, connected: connection.isUp)
+        let now = Self.look(file, choices, connection)
         guard now != seen else { return }
         seen = now
         view.evaluateJavaScript("window.sidebox?.onchange?.()")
@@ -92,7 +107,10 @@ extension Editor: WKScriptMessageHandlerWithReply {
             let content = try await file.read()
             // Not what's true right now: if that's newer than the last poll, and changes back before
             // the next one, the page would never hear about it
-            return (["file": content, "connected": seen.connected], nil)
+            let connected = seen.connected
+            // There is none until the helper has run
+            let choices = (try? String(contentsOf: choices, encoding: .utf8)) ?? "{}"
+            return (["file": content, "choices": choices, "connected": connected], nil)
         } catch {
             return (nil, error.localizedDescription)
         }

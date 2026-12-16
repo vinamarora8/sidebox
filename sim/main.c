@@ -10,7 +10,7 @@
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
 // no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic,
 // no_access (macOS keeps the helper out of Spotify), no_layout (the Mac sends everything but the
-// layout), inbox_full, inbox_empty (GitHub's)
+// layout), inbox_full, inbox_empty (GitHub's and Slack's)
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
 // uv run --project host tools/make-backdrops.py cover.png backdrop.png
@@ -115,7 +115,7 @@ typedef struct {
     bool no_mic;      // the Mac has no microphone that can be muted
     bool no_access;   // macOS doesn't let the helper control Spotify
     bool no_layout;
-    bool inbox_full; // more GitHub notifications than a badge can show
+    bool inbox_full; // a badge everywhere, also with more than it can show
     bool inbox_empty;
 } scene_t;
 
@@ -506,6 +506,18 @@ static void send_github_notifications(int unread, int read)
     deliver(msg);
 }
 
+// A corner with 0 gets no badge, like one with `null` from the real helper
+static void send_slack_unread(int top_left, int top_right, int bottom_left, int bottom_right)
+{
+    cJSON *msg = cJSON_CreateObject();
+    cJSON_AddStringToObject(msg, "topic", "slack.unread");
+    cJSON_AddNumberToObject(msg, "top_left", top_left);
+    cJSON_AddNumberToObject(msg, "top_right", top_right);
+    cJSON_AddNumberToObject(msg, "bottom_left", bottom_left);
+    cJSON_AddNumberToObject(msg, "bottom_right", bottom_right);
+    deliver(msg);
+}
+
 // Prints `action: NAME key=value ...`
 static void print_action(const char *action, const cJSON *msg)
 {
@@ -569,8 +581,8 @@ static void on_action(const cJSON *msg)
         on_macro_action(msg);
         return;
     }
-    if (strcmp(action, "github.open") == 0) {
-        return; // it only opens a web page
+    if (strcmp(action, "github.open") == 0 || strcmp(action, "slack.open") == 0) {
+        return; // it only opens something on the Mac
     }
 
     if (!track) { // all the UI can do then is play_pause, and a second one calls it off
@@ -807,10 +819,13 @@ int main(int argc, char **argv)
         send_macro_state();
         if (scene->inbox_full) {
             send_github_notifications(128, 42);
+            send_slack_unread(7, 128, 42, 61);
         } else if (scene->inbox_empty) {
             send_github_notifications(0, 0);
+            send_slack_unread(0, 0, 0, 0);
         } else {
             send_github_notifications(2, 6); // NOTIFICATIONS in design/widgets/github.js
+            send_slack_unread(0, 3, 0, 0);   // MENTIONS in design/widgets/slack.js
         }
     }
 

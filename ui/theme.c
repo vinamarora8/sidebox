@@ -1,6 +1,10 @@
 #include "theme.h"
 
-#define SLOP_PX 20 // from design/theme.js: a finger this far outside a button still counts as on it
+// From design/theme.js
+#define SLOP_PX 20 // a finger this far outside a button still counts as on it
+#define MOST    99 // what a badge has room for. Above that it says "99+"
+
+#define BADGE_SIDE 36
 
 lv_style_t theme_text_20;
 lv_style_t theme_text_20_dim;
@@ -12,6 +16,7 @@ static lv_style_t st_bare, st_tile;
 // A style holds one transition, and scale and colors move differently: two styles per state
 static lv_style_t st_btn, st_btn_colors, st_btn_pressed, st_btn_pressed_colors;
 static lv_style_t st_glass_btn, st_glass_btn_on;
+static lv_style_t st_badge;
 
 /* --- Motion ------------------------------------------------------------------------------ */
 
@@ -104,6 +109,16 @@ static void button_styles_init(void)
     lv_style_set_bg_color(&st_glass_btn_on, lv_color_white());
     lv_style_set_bg_opa(&st_glass_btn_on, LV_OPA_COVER);
     lv_style_set_text_color(&st_glass_btn_on, lv_color_hex(THEME_ON_WHITE));
+
+    lv_style_init(&st_badge);
+    lv_style_set_min_width(&st_badge, BADGE_SIDE);
+    lv_style_set_height(&st_badge, BADGE_SIDE);
+    lv_style_set_pad_hor(&st_badge, 8);
+    lv_style_set_pad_top(&st_badge, (BADGE_SIDE - lv_font_get_line_height(THEME_FONT_24)) / 2);
+    lv_style_set_radius(&st_badge, LV_RADIUS_CIRCLE);
+    lv_style_set_bg_opa(&st_badge, LV_OPA_COVER);
+    lv_style_set_text_font(&st_badge, THEME_FONT_24);
+    lv_style_set_text_align(&st_badge, LV_TEXT_ALIGN_CENTER);
 }
 
 void theme_init(void)
@@ -231,6 +246,28 @@ lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const char *icon)
     lv_obj_add_style(btn, &st_glass_btn, 0);
     lv_obj_add_style(btn, &st_glass_btn_on, LV_STATE_CHECKED);
     return btn;
+}
+
+static void show_count(lv_observer_t *observer, lv_subject_t *subject)
+{
+    lv_obj_t *badge = lv_observer_get_target_obj(observer);
+    int32_t count = lv_subject_get_int(subject);
+    lv_obj_set_hidden(badge, count == 0);
+    if (count > MOST) {
+        lv_label_set_text_fmt(badge, "%d+", MOST);
+    } else {
+        lv_label_set_text_fmt(badge, "%d", (int)count);
+    }
+}
+
+void theme_badge(lv_obj_t *btn, lv_align_t corner, uint32_t color, uint32_t text_color,
+                 lv_subject_t *count)
+{
+    lv_obj_t *badge = theme_label(btn, &st_badge, "");
+    lv_obj_set_style_bg_color(badge, lv_color_hex(color), 0);
+    lv_obj_set_style_text_color(badge, lv_color_hex(text_color), 0);
+    lv_obj_align(badge, corner, 0, 0);
+    lv_subject_add_observer_obj(count, show_count, badge, NULL);
 }
 
 void theme_set_background(lv_obj_t *obj, uint32_t top)

@@ -214,9 +214,9 @@ const TESTS = {
 
   'a button dropped on another one swaps with it'() {
     const index = (id) => DEFAULT.findIndex((widget) => widget.id === id);
-    const [mic, screenshot] = [index('mic'), index('screenshot')];
-    const after = mover(DEFAULT, mic).near(DEFAULT[screenshot].x, DEFAULT[screenshot].y);
-    const want = DEFAULT.map((widget, i) => ({ ...widget, x: DEFAULT[{ [mic]: screenshot, [screenshot]: mic }[i] ?? i].x }));
+    const [mic, awake] = [index('mic'), index('awake')];
+    const after = mover(DEFAULT, mic).near(DEFAULT[awake].x, DEFAULT[awake].y);
+    const want = DEFAULT.map((widget, i) => ({ ...widget, x: DEFAULT[{ [mic]: awake, [awake]: mic }[i] ?? i].x }));
     assert(JSON.stringify(after) === JSON.stringify(want), 'not a swap', after);
   },
 

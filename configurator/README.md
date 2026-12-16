@@ -18,10 +18,10 @@ The page has no build step and needs no server. The widgets are the ones from [`
 ## What it does
 
 - Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go somewhere around the screen, or press Esc, and nothing changes.
-- The **library** on the left has every widget that isn't on the screen, grouped by what it's for. Point at one to see its name. Drag one onto the screen to add it, or drag one from the screen into the library to take it off. With the default layout, only the lock button is in there.
+- The **library** on the left has every widget that isn't on the screen, grouped by what it's for. Point at one to see its name. Drag one onto the screen to add it, or drag one from the screen into the library to take it off. With the default layout, only the lock and screenshot buttons are in there.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which then goes to the library.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, and Enter puts one from the library on it. Cmd-Z undoes.
-- Click a widget, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Only the GitHub button has settings for now: which of its two badges to show.
+- Click a widget, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Two widgets have settings for now. GitHub: which of its two badges to show. Slack: what the badge in each corner counts, i.e. one workspace, all of them, or nothing (no badge).
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
 - **Reset** goes back to the default layout. Widgets that aren't in that one go to the library. The rotation and the settings of the others stay.
@@ -68,6 +68,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
   - `Connection.swift` knows if the sidebox is connected.
+  - `FileVersion.swift` tells whether a file has changed.
 
 ## The connection to the Mac
 
@@ -75,20 +76,23 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 
 | | |
 |---|---|
-| `get()` | Returns a promise for `{ layout, defaultLayout, connected }` |
+| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected }` |
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
-| `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, or the sidebox was plugged in or out. The page then calls `get()` again |
+| `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out. The page then calls `get()` again |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
-- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
+- `choices` is what a setting can be set to, where only the Mac knows: e.g. `{ slack: [{ value: 'T0123', label: 'My lab' }] }`, by the `type` of the widget. `value` goes into the settings, and the menu shows `label`. It's `{}` if there's nothing to offer yet.
+- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
 
 **The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. It runs that with `/usr/bin/python3`, which takes ~0.1s each time. This Python is older than the helper's (3.9), so that file can't use anything newer, or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
 
-**Changes from outside:** the app looks at the file's date twice a second.
+**Changes from outside:** the app looks at the dates of the layout file and `choices.json` twice a second.
+
+**`choices`:** the helper writes these to `choices.json`, next to the layout file (`host/sidebox_host/choices.py`). The app only passes them on. They are there once the helper has run, also while it isn't running or connected.
 
 **`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The app only asks who holds it. While the firmware is being updated, the helper is stopped, so the app says "Not connected".
 

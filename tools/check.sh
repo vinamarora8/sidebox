@@ -58,7 +58,7 @@ step "Editor: making room, the Mac app, and page tests in WebKit"
 mac_app() {
     configurator/mac/build.sh "$MAC_DIR" &&
         xcrun swiftc -swift-version 6 -target "$(uname -m)-apple-macosx14.0" -o "$MAC_DIR/test" \
-            configurator/tests/mac.swift configurator/mac/{Editor,LayoutFile,Connection}.swift &&
+            configurator/tests/mac.swift configurator/mac/{Editor,LayoutFile,FileVersion,Connection}.swift &&
         "$MAC_DIR/test" "$MAC_DIR/Sidebox.app"
 }
 mac_app >"$MAC_LOG" 2>&1 &
@@ -206,17 +206,23 @@ expect "microphone again, right away" 'macro.run id="mic" on=true macro.run id="
 expect "microphone and keep awake, already on" \
     'macro.run id="mic" on=false macro.run id="awake" on=false' \
     --scene macros_on --tap 220,640 --tap 360,640
-expect "screenshot" 'macro.run id="screenshot"' --tap 500,640
 expect "no microphone: its button does nothing" 'macro.run id="awake" on=true' \
     --scene no_mic --tap 220,640 --tap 360,640
-expect "macros work with nothing playing" 'macro.run id="screenshot"' --scene idle --tap 500,640
-expect "drag from one macro to the next" "" --swipe 360,640,500,640
+expect "macros work with nothing playing" 'macro.run id="awake" on=true' --scene idle --tap 360,640
+expect "drag from one macro to the next" "" --swipe 220,640,360,640
 
 # GitHub
 expect "GitHub button" "github.open" --tap 640,640
 expect "tap on a badge" "github.open github.open" --tap 678,602 --tap 678,678
 expect "GitHub button with no badges" "github.open" --scene inbox_empty --tap 640,640
 expect "drag off the GitHub button cancels" "" --swipe 640,640,640,540
+
+# Slack
+expect "Slack button" "slack.open" --tap 500,640
+expect "tap on a badge in each corner" "slack.open slack.open slack.open slack.open" \
+    --scene inbox_full --tap 462,602 --tap 538,602 --tap 462,678 --tap 538,678
+expect "Slack button with no badges" "slack.open" --scene inbox_empty --tap 500,640
+expect "drag from Slack to GitHub" "" --swipe 500,640,640,640
 
 # Layouts. What the widgets do may not depend on where they are
 DEFAULT="--layout host/sidebox_host/default_layout.json"
@@ -228,16 +234,16 @@ expect "flipped: tap and swipe on art" "spotify.play_pause spotify.next" \
 expect "flipped: volume" "volume.set level=87 volume.mute muted=true" \
     $FLIPPED --drag 640,500,640,367,0 --tap 640,80
 expect "flipped: macros" \
-    'macro.run id="mic" on=true macro.run id="awake" on=true macro.run id="screenshot"' \
-    $FLIPPED --tap 500,80 --tap 360,80 --tap 220,80
-expect "flipped: GitHub" "github.open" $FLIPPED --tap 80,80
+    'macro.run id="mic" on=true macro.run id="awake" on=true' $FLIPPED --tap 500,80 --tap 360,80
+expect "flipped: Slack and GitHub" "slack.open github.open" $FLIPPED --tap 220,80 --tap 80,80
 expect "flipped and back" "spotify.play_pause" \
     $FLIPPED --wait 100 $DEFAULT --tap 556,438
 
-# Only the player and the lock button, both somewhere else
+# Only the player and the two macros that aren't in the default layout
 FEW="--layout sim/layouts/few.json"
-expect "few widgets: they work" 'spotify.play_pause macro.run id="lock"' \
-    $FEW --tap 486,228 --tap 360,570
+expect "few widgets: they work" \
+    'spotify.play_pause macro.run id="lock" macro.run id="screenshot"' \
+    $FEW --tap 486,228 --tap 360,570 --tap 640,430
 expect "few widgets: nothing where the others used to be" "" \
     $FEW --tap 556,438 --tap 290,420 --tap 640,640
 expect "few widgets: no touches for the hidden ones" "" \

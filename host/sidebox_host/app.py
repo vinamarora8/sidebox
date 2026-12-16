@@ -10,6 +10,7 @@ import time
 
 from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
+from sidebox_host.choices import ChoicesFile
 from sidebox_host.connected import ConnectedLock
 from sidebox_host.layout import Layout
 from sidebox_host.link import Link, LinkError
@@ -50,6 +51,10 @@ def give_settings(layout: Layout, providers: list[Provider]) -> None:
         p.on_settings(layout.widgets(p.widgets))
 
 
+def all_choices(providers: list[Provider]) -> dict[str, list[dict]]:
+    return {widget: offered for p in providers for widget, offered in p.choices.items()}
+
+
 def run(port: str | None) -> None:
     providers = [cls() for cls in ALL]
     layout = Layout()
@@ -57,6 +62,7 @@ def run(port: str | None) -> None:
     give_settings(layout, providers)
     board = Link(port)
     connected = ConnectedLock()
+    choices = ChoicesFile()
     next_connect = 0.0
     log.info("looking for sidebox...")
 
@@ -81,6 +87,7 @@ def run(port: str | None) -> None:
             log.info("lost connection to sidebox (%s), retrying", e)
             board.close()
         connected.update(board.connected)
+        choices.update(all_choices(providers))
 
 
 def main() -> None:

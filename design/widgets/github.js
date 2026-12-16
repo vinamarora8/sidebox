@@ -4,7 +4,6 @@
 'use strict';
 
 const NOTIFICATIONS = { unread: 2, read: 6 };
-const MOST = 99; // what a badge has room for. Above that it says "99+"
 
 CATALOG.github = {
   title: 'GitHub',
@@ -21,16 +20,11 @@ const GITHUB_ICON = '<svg width="44.56" height="46" viewBox="0 0 496 512" fill="
 WIDGETS.github = (element, { state = { ...NOTIFICATIONS }, send }) => {
   element.innerHTML = `
     <button class="btn glass" aria-label="GitHub notifications">
-      ${GITHUB_ICON}<span class="badge" data-count="unread"></span><span class="badge" data-count="read"></span>
+      ${GITHUB_ICON}<span class="badge top right" data-count="unread"></span><span class="badge bottom right" data-count="read"></span>
     </button>`;
   onTap(element.querySelector('.btn'), () => send('github.open'));
 
-  // No badge for 0, and none for `null`: the Mac doesn't know, or the badge is turned off
   return function render() {
-    for (const badge of element.querySelectorAll('.badge')) {
-      const count = state[badge.dataset.count];
-      badge.hidden = !count;
-      badge.textContent = count > MOST ? `${MOST}+` : count;
-    }
+    for (const badge of element.querySelectorAll('.badge')) showCount(badge, state[badge.dataset.count]);
   };
 };

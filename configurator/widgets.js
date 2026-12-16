@@ -6,8 +6,9 @@
 // The widgets that the design has: what to call them, how round their corners are, and where to find
 // them in the library, where the groups have the same order as here.
 //
-// One with `settings` also has stateOf(): what it shows with those. Each switch is a field of the
-// widget's `settings` in the layout, and docs/protocol.md lists them.
+// One with `settings` also has stateOf(): what it shows with those. Each switch or menu is a field of
+// the widget's `settings` in the layout, and docs/protocol.md lists them. A menu has the `options`, and
+// then what the Mac says there is to choose from (`choices` in README.md).
 const KNOWN = {
   rail: { name: 'Volume rail', corner: 56, group: 'Music and sound' },
   mute: { name: 'Mute', corner: 56, group: 'Music and sound' },
@@ -30,6 +31,23 @@ const KNOWN = {
       read: isOn(widget, 'show_read') ? NOTIFICATIONS.read : null,
     }),
   },
+  slack: {
+    name: 'Slack', corner: 56, group: 'Buttons',
+    settings: {
+      title: 'Unread mentions and DMs in',
+      menus: [
+        { name: 'top_left', label: 'Top left', byDefault: 'off' },
+        { name: 'top_right', label: 'Top right', byDefault: 'all' },
+        { name: 'bottom_left', label: 'Bottom left', byDefault: 'off' },
+        { name: 'bottom_right', label: 'Bottom right', byDefault: 'off' },
+      ],
+      options: { off: 'No badge', all: 'All workspaces' },
+      noChoices: 'Your workspaces show up here once the helper has found them. It needs the Slack app.',
+    },
+    // The same number everywhere: how many there are in a workspace is up to the helper
+    stateOf: (widget) => Object.fromEntries(KNOWN.slack.settings.menus.map((menu) =>
+      [menu.name, chosen(widget, menu) === 'off' ? null : MENTIONS.top_right])),
+  },
 };
 const UNKNOWN_CORNER = 28;
 
@@ -46,6 +64,7 @@ function nameOf(widget) {
 
 // A switch is on unless it was turned off
 const isOn = (widget, name) => widget.settings?.[name] !== false;
+const chosen = (widget, { name, byDefault }) => String(widget.settings?.[name] ?? byDefault);
 
 const cornerOf = (widget) => (isKnown(widget) ? KNOWN[widget.type].corner : UNKNOWN_CORNER);
 

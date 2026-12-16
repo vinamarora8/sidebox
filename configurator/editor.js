@@ -376,7 +376,7 @@ function render() {
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
   const clicked = store.layout?.widgets.find((widget) => keyOf(widget) === selected);
-  renderSettings(clicked, store.canChange, changeSetting);
+  renderSettings(clicked, store.choices[clicked?.type] ?? [], store.canChange, changeSetting);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };

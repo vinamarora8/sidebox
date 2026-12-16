@@ -50,6 +50,7 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 | `player` | | 532x322 |
 | `macro` | `mic`, `awake`, `screenshot` or `lock` | 112x112 |
 | `github` | | 112x112 |
+| `slack` | | 112x112 |
 
 What the board does with it:
 
@@ -82,6 +83,7 @@ They stay on the Mac. The helper gives them to the provider that the widget belo
 | `type` | Setting | |
 |---|---|---|
 | `github` | `show_unread`, `show_read` | `false` turns the badge off (see [`github.notifications`](#githubnotifications)) |
+| `slack` | `top_left`, `top_right`, `bottom_left`, `bottom_right` | What the badge in that corner counts (see [`slack.unread`](#slackunread)): `"all"`, the id of a workspace (e.g. `"T0123"`), or `"off"` for no badge. By default `top_right` is `"all"` and the others are `"off"` |
 
 ### `clock`
 
@@ -181,6 +183,17 @@ What's in the GitHub inbox, for the badges. Sent on every change. The helper ask
 - `read`: how many are read, but not done.
 - Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the [settings](#layout). The board shows no badge then, like for 0.
 
+### `slack.unread`
+
+How many mentions and direct messages are unread in Slack, for the badge in each corner. Sent on every change. The helper looks for new numbers once a second, but it's up to Slack how soon it has them.
+
+```json
+{"topic": "slack.unread", "top_left": null, "top_right": 3, "bottom_left": null, "bottom_right": null}
+```
+
+- A number is for one workspace or for all of them, depending on the [settings](#layout). The board doesn't know which.
+- `null` when there's no badge in that corner, or when the Mac doesn't know: Slack isn't running, you're not in that workspace anymore, or an update of Slack changed where the numbers are. The board shows no badge then, like for 0.
+
 ## Actions (board → Mac)
 
 | Action | Params | Effect |
@@ -193,6 +206,7 @@ What's in the GitHub inbox, for the badges. Sent on every change. The helper ask
 | `macro.run` | `id`: `"mic"` or `"awake"`. `on`: bool | Mute or unmute the microphone, or keep the Mac awake or let it sleep again |
 | `macro.run` | `id`: `"screenshot"` or `"lock"` | Open the screenshot toolbar (like Cmd-Shift-5), or lock the screen |
 | `github.open` | | Open the GitHub notifications page in the browser |
+| `slack.open` | | Open Slack, or bring it to the front |
 
 While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release.
 
