@@ -1,9 +1,9 @@
-// sidebox design: the catalog page. It shows every widget in all its states (CATALOG), and has what
-// happens around them: time passes, the art behind them follows the song, and it lists the actions
-// the board would send to the Mac.
+// sidebox design: the catalog page. It shows one of each widget, or with a widget's name in the address
+// (index.html#player) that one in all its states. And it has what happens around them: time passes,
+// the art behind them follows the song, and it lists the actions the board would send to the Mac.
 //
-// Which states there are is up to the files in widgets/, and so is how they look and what a touch
-// does.
+// Which states there are is up to the files in widgets/ (CATALOG), and so is how they look and what a
+// touch does.
 
 'use strict';
 
@@ -35,20 +35,35 @@ function send(action, params) {
 const renders = []; // shows the state of now, one per widget
 const players = []; // the state of each player on the page
 
-// `name` is what the address can end in, to see only this one
-function addSection(name, { title, states }) {
-  const section = document.createElement('section');
-  section.id = name;
-  section.innerHTML = `
-    <h2><a href="#${name}">${title}</a><a class="all" href="#">Show all</a></h2>
-    <div class="states"></div>`;
-  for (const [caption, widgets] of Object.entries(states)) {
-    const figure = document.createElement('figure');
-    figure.append(...widgets.map(makePiece));
-    figure.insertAdjacentHTML('beforeend', `<figcaption>${caption}</figcaption>`);
-    section.lastElementChild.append(figure);
+// One of each widget, in the first state that it has in CATALOG. Their names open their own view.
+function showAll() {
+  const shown = new Set();
+  const isNew = ({ type, id }) => !shown.has(`${type} ${id}`);
+  for (const [name, { title, states }] of Object.entries(CATALOG)) {
+    const section = document.createElement('section');
+    section.innerHTML = `<div class="pieces"></div><h2 class="name"><a href="#${name}">${title}</a></h2>`;
+    for (const widgets of Object.values(states)) {
+      if (!widgets.some(isNew)) continue;
+      section.firstElementChild.append(makeFigure(widgets));
+      for (const { type, id } of widgets) shown.add(`${type} ${id}`);
+    }
+    $('catalog').append(section);
   }
-  $('catalog').append(section);
+}
+
+function showStates({ title, states }) {
+  $('catalog').innerHTML = `<h2 class="path"><a href="#">All widgets</a> / ${title}</h2>`;
+  for (const [state, widgets] of Object.entries(states)) {
+    const figure = makeFigure(widgets);
+    figure.insertAdjacentHTML('beforeend', `<figcaption>${state}</figcaption>`);
+    $('catalog').append(figure);
+  }
+}
+
+function makeFigure(widgets) {
+  const figure = document.createElement('figure');
+  figure.append(...widgets.map(makePiece));
+  return figure;
 }
 
 // A widget with a piece of the screen behind it. The art there is the player's, if it is one.
@@ -58,9 +73,9 @@ function makePiece({ type, id, state }) {
   if (type === 'player') players.push(state);
 
   const piece = document.createElement('div');
-  piece.className = 'screen';
-  piece.innerHTML = '<div class="backdrop" aria-hidden="true"></div>';
-  const backdrop = piece.firstElementChild;
+  piece.className = 'piece';
+  piece.innerHTML = '<div class="screen" aria-hidden="true"><div class="backdrop"></div></div>';
+  const backdrop = piece.querySelector('.backdrop');
   piece.append(widget.element);
   renders.push(() => {
     widget.render();
@@ -82,6 +97,9 @@ function tick() {
   render();
 }
 
-for (const [name, entry] of Object.entries(CATALOG)) addSection(name, entry);
+const name = location.hash.slice(1);
+if (Object.hasOwn(CATALOG, name)) showStates(CATALOG[name]);
+else showAll();
+addEventListener('hashchange', () => location.reload()); // also puts back what was touched
 render();
 setInterval(tick, TICK_MS);

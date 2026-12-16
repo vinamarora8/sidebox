@@ -12,17 +12,17 @@ Where the widgets go on the screen is *not* design. It's data, in a layout file 
 ## Viewing
 
 ```bash
-open design/index.html          # every widget, in all its states
+open design/index.html          # one of each widget
 open configurator/index.html    # a whole screen: the editor, with the default layout
 ```
 
-There is no build step and no server. The first page is a catalog: it has every widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send. A touch can change the state of a widget, and a reload puts everything back.
+There is no build step and no server. The first page is a catalog: it has one of each widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send.
 
-To see only one widget, click its name or put it in the address: `index.html#player`. It's the name of the widget's files.
+A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's files. Touches change states there too, so after one a label can be wrong. A reload puts everything back.
 
 ## Files
 
-- **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, its states for the catalog, what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
+- **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, all its states (`CATALOG`), what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
 - **`index.html`, `app.js`:** the catalog, with the list of actions at the bottom.
 - **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
@@ -52,8 +52,8 @@ There can be any number of the same widget, each with its own state. The comment
 2. **Copy the numbers.** Positions, sizes, colors, durations and curves are all written out in the stylesheets, and touch thresholds in the scripts. Take them from there; don't measure a screenshot or eyeball it. This README points to them instead of repeating them, so there is only one copy to keep right.
 3. **Never let the two drift.** If the board can't do what the design says (too slow, no such font, ...), change the design here with the user's OK. Don't quietly do something else in `ui/`.
 4. **Keep it plain.** No framework, no build step, sample data only. It must keep opening with a double click.
-5. **No options.** There is one design for each widget: no switches, variants or alternative modes. A state that a widget can be in (muted, nothing playing, ...) is not an option: it goes on the page, next to the others.
-6. **Every state is on the page.** A state that a widget's script can show is in its `CATALOG`. `ui/` shouldn't have looks that can't be seen here.
+5. **No options.** There is one design for each widget: no switches, variants or alternative modes. A state that a widget can be in (muted, nothing playing, ...) is not an option: it goes into the widget's own view.
+6. **Every state can be looked at.** A state that a widget's script can show is in its `CATALOG`, also if a touch gets there. The first one is its normal state, which is the one on the first page. `ui/` shouldn't have looks that can't be seen here.
 
 ## Reading the design
 

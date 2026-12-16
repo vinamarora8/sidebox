@@ -11,12 +11,14 @@ const SLOP_PX = 20; // a finger this far outside a button still counts as on it
 // `element`, and returns the function that shows `state` in it.
 const WIDGETS = {};
 
-// What the catalog (index.html) shows. Each file in widgets/ adds its own, next to its sample data:
+// Every state that a widget can show, for the catalog (index.html). Each file in widgets/ adds its own,
+// next to its sample data:
 //
 //   CATALOG.volume = { title: 'Volume', states: { muted: [{ type: 'rail', state }, { type: 'mute', state }] } }
 //
 // A state is a list of widgets, from top to bottom, with what createWidget() needs for them. The ones
-// that belong together get the same `state`.
+// that belong together get the same `state`. The first state of a widget is its normal one: that's on
+// the first page, and the others are in the widget's own view.
 const CATALOG = {};
 
 // Make a widget. It's a box of its own (`element`) that can go anywhere: the page only has to

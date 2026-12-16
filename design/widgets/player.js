@@ -28,6 +28,7 @@ CATALOG.player = {
     playing: [{ type: 'player', state: samplePlayer() }],
     paused: [{ type: 'player', state: { ...samplePlayer(), playing: false } }],
     'nothing loaded': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null } }],
+    'opening Spotify': [{ type: 'player', state: { ...samplePlayer(), track: null } }],
     'no access': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null, denied: true } }],
   },
 };

@@ -31,8 +31,8 @@ host/             Mac helper (uv project). Always running, as a login item (logi
   tests/                               pytest
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches. layouts/ has
                   layouts for its tests
-design/           The widgets as a working web page: a catalog with every widget in all its states. Source
-                  of truth for how they look and move
+design/           The widgets as a working web page: a catalog with one of each, and a view per widget
+                  with all its states. Source of truth for how they look and move
   theme.css/.js     What the widgets share: grid, colors, type, buttons, motion
   widgets/          One script and stylesheet per feature, with its sample data and its states
 configurator/     The editor: a page to choose the widgets, move them around and change their settings,
@@ -62,7 +62,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
   2. The options, e.g. a shim vs. rearchitecting, each with a rough effort estimate (files touched, hours/sessions) and what the shim costs long-term.
   3. Your recommendation.
   Never silently shim. If the user picks a shim, mark it with a `// SHIM:` / `# SHIM:` comment saying why, so it's easy to find and undo later.
-- **`design/` is the source of truth for how the UI looks and moves:** `theme.css` and `theme.js` for what the widgets share, and the files in `widgets/` for each widget. Every state that a widget's script can show is in its `CATALOG`, so that it's on the page. A UI change starts there, in the same PR as the `ui/` change. Copy its numbers (board pixels, colors, durations) instead of eyeballing them. If the board can't do what it says, change the design with the user's OK; never let `ui/` and `design/` drift. See `design/README.md`.
+- **`design/` is the source of truth for how the UI looks and moves:** `theme.css` and `theme.js` for what the widgets share, and the files in `widgets/` for each widget. Every state that a widget's script can show is in its `CATALOG`, so that it can be looked at in the widget's own view (`design/index.html#player`). A UI change starts there, in the same PR as the `ui/` change. Copy its numbers (board pixels, colors, durations) instead of eyeballing them. If the board can't do what it says, change the design with the user's OK; never let `ui/` and `design/` drift. See `design/README.md`.
 - **Where the widgets go isn't design, it's data.** `host/sidebox_host/default_layout.json` is only a place to start from, so a new widget doesn't need a place in it to be designed or used.
 - `ui/` stays platform-free: no ESP-IDF, FreeRTOS or SDL includes. Anything platform-specific goes through `ui_platform_t`.
 - Widgets and providers don't know about each other; they only talk through topics and actions.
@@ -88,7 +88,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI, also with the widget somewhere else (`--layout`). Tests for the editor are in `configurator/tests/`.
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
-- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against `design/index.html` and the whole screen against `configurator/index.html`. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
+- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against `configurator/index.html`. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
 
 ## Commands
@@ -102,7 +102,7 @@ idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash   # over UART: partition
 host/login-item.sh restart | stop | start | status | logs   # the background helper
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window
-open design/index.html                              # every widget in all its states, in a browser
+open design/index.html                              # one of each widget. Their names open all states
 open configurator/index.html                        # the editor, with the whole screen. Sample data
 configurator/mac/build.sh [dev]                     # the Mac app, into ~/Applications. Ask first
 sim/build/sidebox-sim --tap 556,438 --screenshot out.png   # scripted touch + screenshot
