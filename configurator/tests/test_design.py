@@ -70,17 +70,17 @@ def test_every_state_is_in_a_view(page: Page, catalog) -> None:
 def test_to_a_view_and_back(page: Page, catalog) -> None:
     page.locator(".mute button").click()
     page.get_by_role("link", name="Volume").click()
-    expect(catalog.state("50% and up").locator(".rail:not(.muted)")).to_be_visible()  # starts over
+    expect(catalog.state("34% to 66%").locator(".rail:not(.muted)")).to_be_visible()  # starts over
     page.get_by_role("link", name="All widgets").click()
     expect(page.locator(".player")).to_have_count(1)
 
 
 def test_touch_only_changes_its_own_state(catalog) -> None:
     catalog.open("volume")
-    touched = catalog.state("50% and up")
+    touched = catalog.state("34% to 66%")
     touched.get_by_role("button", name="Mute").click()
     expect(touched.locator(".rail.muted")).to_be_visible()  # the two have one volume
-    expect(catalog.state("under 50%").locator(".rail:not(.muted)")).to_be_visible()
+    expect(catalog.state("under 34%").locator(".rail:not(.muted)")).to_be_visible()
     expect(catalog.log).to_have_text(['volume.mute {"muted":true}'])
 
 

@@ -17,9 +17,11 @@
 .rail-fill { background-color: var(--text); }
 .rail.muted .rail-fill { background-color: var(--muted-fill); }
 
-/* The speaker shows the level: one wave above 0, two from 50 up, a cross when silent */
-.wave { opacity: 0; }
-.mute:not(.silent) .wave-1, .mute.loud .wave-2, .mute.silent .wave-x { opacity: 1; }
+/* The speaker shows the level like the Mac's menu bar: all three waves are there, dim until the
+ * level reaches them (WAVES_FROM in volume.js). When silent, a cross takes their place. */
+.wave { opacity: 0.3; }
+.wave.lit { opacity: 1; }
+.mute.silent .wave, .mute:not(.silent) .cross { opacity: 0; }
 
 /* ---- Motion --------------------------------------------------------------------------- */
 
@@ -29,4 +31,4 @@
 .rail.dragging .rail-bar { left: 18px; width: 124px; }
 .rail-fill { transition: height 260ms var(--out), background-color 200ms; }
 .rail.dragging .rail-fill { transition: background-color 200ms; }
-.wave { transition: opacity 150ms; }
+.wave, .cross { transition: opacity 150ms; }
