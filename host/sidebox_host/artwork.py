@@ -1,5 +1,5 @@
 """The images the board shows: for an album cover the art and the blurred backdrop, and the icon of
-a Slack workspace.
+a Slack workspace or the user's own image for it.
 
 All are RGB565, little-endian, at exactly the size the board shows them. After the pixels of an icon
 comes how see-through each one is.
@@ -8,7 +8,7 @@ comes how see-through each one is.
 import io
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 ART_SIDE = 252  # px; must match ART_SIDE in ui/widgets/player.c
 ICON_SIDE = 68  # px; must match ICON_SIDE in ui/widgets/slack.c
@@ -50,7 +50,17 @@ def icon(image_bytes: bytes, remove_white: bool) -> bytes:
     on_white = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img)
     if not _is_see_through(img):
         img = _without_white(on_white) if remove_white else on_white
-    rgba = np.asarray(img if _is_bright_enough(img) else on_white)
+    return _with_alpha(img if _is_bright_enough(img) else on_white)
+
+
+def own_icon(image_bytes: bytes) -> bytes:
+    """The user's own image in the place of an icon, as big as fits. See-through around it."""
+    img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
+    return _with_alpha(ImageOps.pad(img, (ICON_SIDE, ICON_SIDE), Image.LANCZOS, "#0000"))
+
+
+def _with_alpha(img: Image.Image) -> bytes:
+    rgba = np.asarray(img)
     return _pack(rgba[..., :3] >> (3, 2, 3)) + rgba[..., 3].tobytes()
 
 

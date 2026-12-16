@@ -19,8 +19,15 @@ window.sidebox ??= (() => {
   const choices = {
     slack: { workspace: [{ value: 'T0SAMPLE1', label: 'Robot Club' }, { value: 'T0SAMPLE2', label: 'Night Bakery' }, { value: 'T0SAMPLE3', label: 'Roof Garden' }] },
   };
+  const images = new Map(); // by name
   return {
     get: async () => ({ layout, defaultLayout, choices, connected: true }),
     save: async (next) => { layout = next; },
+    saveImage: async (png) => {
+      const name = `${images.size + 1}.png`;
+      images.set(name, png);
+      return name;
+    },
+    image: async (name) => images.get(name) ?? null,
   };
 })();

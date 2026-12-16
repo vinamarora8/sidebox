@@ -21,7 +21,7 @@ The page has no build step and needs no server. The widgets are the ones from [`
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a new widget on the screen. Cmd-Z undoes.
-- Click a widget on the screen, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Three widgets have settings for now: Claude usage (how much is left, or how much is used), the GitHub button (which of its two badges to show) and the Slack button (which workspace to open, and if the white around its icon is cut out).
+- Click a widget on the screen, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Three widgets have settings for now: Claude usage (how much is left, or how much is used), the GitHub button (which of its two badges to show) and the Slack button (which workspace to open, an image of your own for it, and if the white around the workspace's icon is cut out).
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The rotation and the settings of the others stay.
@@ -34,6 +34,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - A Slack workspace that isn't in the menu, e.g. because you left it, is shown by its id. It stays until you choose another one.
 - Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others.
 - A widget that it doesn't know isn't in the library and can't be dragged there, since there would be no way to put it back. Only Reset removes it, and Undo brings it back.
+- If an image of your own isn't in its folder, the button looks like it would without one.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
 - If the file changes while the page is open, the page shows the new layout and undo starts over.
 - While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
@@ -63,6 +64,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
 - **`widgets.js`:** which widgets there are: their names, what they do, their settings, and how to show one.
+- **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
 - **`sample.js`:** stands in for the Mac, with the default layout in `sample-layout.js`.
@@ -70,6 +72,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
   - `App.swift` has the window and the menu.
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
+  - `Images.swift` keeps your own images.
   - `Connection.swift` knows if the sidebox is connected.
 
 ## The connection to the Mac
@@ -80,6 +83,8 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 |---|---|
 | `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected }` |
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
+| `saveImage(png)` | Keeps an image, a PNG as base64. Returns a promise for its name, which goes into the settings. If that didn't work, it rejects like `save()` |
+| `image(name)` | Returns a promise for the image with that name, as base64, or `null` if there's none |
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out. The page then calls `get()` again |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
@@ -91,6 +96,8 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
 
 **The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. It runs that with `/usr/bin/python3`, which takes ~0.1s each time. This Python is older than the helper's (3.9), so that file can't use anything newer, or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
+
+**Images:** the page makes an image at most 256px wide and tall, and the app saves it in `images/`, next to the layout file. It's named after its contents, and is never changed or deleted: undo and a copied widget can still need it, and they are ~100KB at most. The helper makes it the right size for the board (`host/sidebox_host/images.py`).
 
 **`choices`:** the helper writes them to `choices.json`, next to the layout file, whenever they change (`host/sidebox_host/choices.py`). The app only reads that file. Without one, or if it can't be read, there are no choices.
 

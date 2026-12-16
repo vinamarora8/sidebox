@@ -6,7 +6,8 @@ Action: slack.open.
 
 The workspace is in the settings of a `slack` widget: its id, e.g. "T0123ABCD". Without one, Slack
 just comes to the front, all workspaces count, and there's no icon. With "remove_white": false, the
-icon keeps the white around it.
+icon keeps the white around it. "image" is the name of one of the user's own images, which takes the
+icon's place (see images.py).
 
 The ones to choose from, the numbers and the links to the icons come from a file that the Slack app
 keeps for itself (STATE), so there's no login. It isn't documented, so after an update of Slack
@@ -21,8 +22,9 @@ from pathlib import Path
 
 from AppKit import NSRunningApplication
 
-from sidebox_host.artwork import ICON_SIDE
+from sidebox_host.artwork import ICON_SIDE, own_icon
 from sidebox_host.choices import Choices
+from sidebox_host.images import IMAGES, Images
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 from sidebox_host.slack_icons import SlackIcons
@@ -126,7 +128,7 @@ class Slack(Provider):
     name = "slack"
     widgets = ("slack",)
 
-    def __init__(self, file: Path = STATE) -> None:
+    def __init__(self, file: Path = STATE, images: Path = IMAGES) -> None:
         self.settings: dict[str, dict] = {}  # of every button, by its name
         self.file = file
         self.version: tuple[int, int] | None = None  # of the file, when it was last read
@@ -135,6 +137,7 @@ class Slack(Provider):
         self.running = False  # whether Slack is
         self.icon_links: dict[str, str] = {}  # by workspace
         self.icons = SlackIcons()
+        self.images = Images(own_icon, images)
         self.sent: dict[str, int | None] = {}  # the last count each button got, by its name
         self.sent_icons: dict[str, bytes | None] = {}  # the same for its icon
         self.next_poll = 0.0
@@ -162,7 +165,11 @@ class Slack(Provider):
             self.next_poll = now + POLL_S
             self.running = is_running()
             self.poll_file()
-        links = {self.icon_link(settings) for settings in self.settings.values()}
+        links = {
+            self.icon_link(settings)
+            for settings in self.settings.values()
+            if self.images.get(settings.get("image")) is None
+        }
         self.icons.update(links - {None}, now)
         self.send_changes(board)
 
@@ -231,6 +238,9 @@ class Slack(Provider):
 
     def icon(self, settings: dict) -> bytes | None:
         """The pixels for a button with these settings. None: it has no icon, or not yet."""
+        own = self.images.get(settings.get("image"))
+        if own is not None:
+            return own
         icon = self.icons.get(self.icon_link(settings))
         if icon is None:
             return None

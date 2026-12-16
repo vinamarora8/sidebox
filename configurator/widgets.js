@@ -8,16 +8,18 @@
 //
 // The name and `about` have to fit on one line there. Macros have them per button, in `each`.
 //
-// `settings` is a list of groups, from top to bottom. Each has either switches or a menu, and an optional
-// `title`. With `appliesTo`, it's only there for the widgets that it says yes to. Each switch or menu is a
-// field of the widget's `settings` in the layout, and docs/protocol.md lists them. If they change how the
-// widget looks, stateOf() is what it shows with them.
+// `settings` is a list of groups, from top to bottom. Each has switches, a menu or an image, and an
+// optional `title`. With `appliesTo`, it's only there for the widgets that it says yes to. Each switch, menu
+// or image is a field of the widget's `settings` in the layout, and docs/protocol.md lists them. If they
+// change how the widget looks, stateOf() is what it shows with them.
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
 // that's about something with that color in the widget. `details` go below it, for what the label can't say.
 //
 // A menu offers what the Mac says there is to choose from (`choices` in README.md). Before that comes
 // `unset`: what it's called to have no such field.
+//
+// An image is one of the user's own (see images.js).
 const KNOWN = {
   player: { name: 'Player', about: 'Controls Spotify', corner: 22 },
   rail: { name: 'Volume rail', about: 'Drag to set volume', corner: 56 },
@@ -52,8 +54,10 @@ const KNOWN = {
     name: 'Slack', about: 'Opens a workspace', corner: 56,
     settings: [
       { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
+      { title: 'Icon', image: { name: 'image' } },
       {
-        appliesTo: (widget) => Boolean(widget.settings?.workspace), // or it has Slack's logo
+        // The others have Slack's logo, or an image that's shown as it is
+        appliesTo: ({ settings }) => Boolean(settings?.workspace && !settings.image),
         switches: [{
           name: 'remove_white', label: 'Remove white',
           details: 'Cut out the white around the workspace’s icon. You’ll see it on the sidebox, not here.',
@@ -61,7 +65,10 @@ const KNOWN = {
       },
     ],
     // Without a workspace, the badge counts all of them
-    stateOf: (widget) => ({ count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all }),
+    stateOf: (widget) => ({
+      count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all,
+      image: imageUrl(widget.settings?.image),
+    }),
   },
   macro: {
     corner: 56,

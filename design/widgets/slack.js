@@ -6,6 +6,8 @@
 //
 // An icon with white around it gets to the board without that white: it would be a bright box on the
 // dark button. One that would be too dark to see without it keeps it.
+//
+// The user's own image takes the place of any of them. It's shown as it is, and as big as fits.
 
 'use strict';
 
@@ -19,6 +21,9 @@ const WORKSPACE_ICONS = {
   garden: { circles: [[26, 34, 24, '#6cc9a4'], [46, 42, 18, '#f2c14e']] },
 };
 
+// Stands in for an image that the user chose, which can have any shape
+const OWN_IMAGE = svgUrl('0 0 90 60', '<path d="M0 0H90V60H0Z" fill="#e8956d"/><path d="M0 60 30 18 50 44 62 30 90 60Z" fill="#27303f"/>');
+
 CATALOG.slack = {
   title: 'Slack',
   states: {
@@ -29,6 +34,7 @@ CATALOG.slack = {
     'icon, no badge': [{ type: 'slack', state: { count: 0, icon: 'robots' } }],
     'another icon': [{ type: 'slack', state: { count: SLACK_UNREAD.one, icon: 'bakery' } }],
     'see-through icon': [{ type: 'slack', state: { count: SLACK_UNREAD.one, icon: 'garden' } }],
+    'your own image': [{ type: 'slack', state: { count: SLACK_UNREAD.one, image: OWN_IMAGE } }],
   },
 };
 
@@ -36,10 +42,13 @@ CATALOG.slack = {
 const SLACK_LOGO = '<svg width="40.25" height="46" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M94 315Q94 335 80 348.5Q66 362 47 362Q28 362 14 348.5Q0 335 0 315.5Q0 296 14 282Q28 268 47 268H94ZM118 315Q118 296 131.5 282Q145 268 164.5 268Q184 268 198 282Q212 296 212 315V433Q212 452 198 466Q184 480 164.5 480Q145 480 131.5 466Q118 452 118 433ZM165 126Q145 126 131.5 112Q118 98 118 79Q118 60 131.5 46Q145 32 164.5 32Q184 32 198 46Q212 60 212 79V126ZM165 150Q184 150 198 163.5Q212 177 212 196.5Q212 216 198 230Q184 244 165 244H47Q28 244 14 230Q0 216 0 197Q0 184 6.5 173Q13 162 23.5 156Q34 150 47 150ZM354 197Q354 177 368 163.5Q382 150 401 150Q420 150 434 163.5Q448 177 448 196.5Q448 216 434 230Q420 244 401 244H354ZM330 197Q330 216 316.5 230Q303 244 283.5 244Q264 244 250 230Q236 216 236 197V79Q236 60 250 46Q264 32 283 32Q296 32 307 38.5Q318 45 324 55.5Q330 66 330 79ZM283 386Q303 386 316.5 400Q330 414 330 433Q330 452 316.5 466Q303 480 283.5 480Q264 480 250 466Q236 452 236 433V386ZM283 362Q264 362 250 348.5Q236 335 236 315.5Q236 296 250 282Q264 268 283 268H401Q420 268 434 282Q448 296 448 315.5Q448 335 434 348.5Q420 362 401 362Z"/></svg>';
 
 function workspaceIconUrl({ bg, circles }) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 68">` +
-    (bg ? `<rect width="68" height="68" fill="${bg}"/>` : '') +
-    circles.map(([x, y, r, color]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`).join('') + '</svg>';
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  return svgUrl('0 0 68 68', (bg ? `<rect width="68" height="68" fill="${bg}"/>` : '') +
+    circles.map(([x, y, r, color]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`).join(''));
+}
+
+function svgUrl(viewBox, content) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${content}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 WIDGETS.slack = (element, { state = { count: SLACK_UNREAD.all }, send }) => {
@@ -50,8 +59,9 @@ WIDGETS.slack = (element, { state = { count: SLACK_UNREAD.all }, send }) => {
   onTap(element.querySelector('.btn'), () => send('slack.open'));
   return function render() {
     const icon = WORKSPACE_ICONS[state.icon];
-    element.classList.toggle('has-icon', Boolean(icon));
-    element.querySelector('.workspace-icon').style.backgroundImage = icon ? workspaceIconUrl(icon) : '';
+    const image = state.image ?? (icon && workspaceIconUrl(icon));
+    element.classList.toggle('has-icon', Boolean(image));
+    element.querySelector('.workspace-icon').style.backgroundImage = image ? `url("${image}")` : '';
     showCount(element.querySelector('.badge'), state.count);
   };
 };

@@ -111,17 +111,21 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow
 .settings select { height: 27px; margin: 0; font: inherit; font-size: 13px; }
 .settings select:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
 
+/* The user's own image */
+.settings .image .tool { width: 100%; margin-top: 4px; }
+.settings .image p:not(:empty) { margin-top: 6px; }
+
 /* Takes the widget off the screen */
-.settings .tool { width: 100%; margin-top: 18px; display: flex; align-items: center; justify-content: space-between; }
-.settings .tool span { color: var(--ink-dim); }
+.settings .take-off { width: 100%; margin-top: 18px; display: flex; align-items: center; justify-content: space-between; }
+.settings .take-off span { color: var(--ink-dim); }
 
 /* A switch like the ones in System Settings */
-.settings input { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 19px; margin: 0 0 0 auto; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 24%, transparent); }
-.settings input::before { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
-.settings input:checked { background: var(--accent); }
-.settings input:checked::before { transform: translateX(13px); }
-.settings input:disabled { opacity: 0.45; }
-.settings input:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
+.settings [role=switch] { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 19px; margin: 0 0 0 auto; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 24%, transparent); }
+.settings [role=switch]::before { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.settings [role=switch]:checked { background: var(--accent); }
+.settings [role=switch]:checked::before { transform: translateX(13px); }
+.settings [role=switch]:disabled { opacity: 0.45; }
+.settings [role=switch]:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
 
 /* ---- The sidebox ---------------------------------------------------------------------- */
 
@@ -165,8 +169,8 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow
 .place::after { transition: border-color 120ms; }
 .slot { transition: opacity 120ms; }
 .library, .row { transition: background-color 120ms; }
-.settings input { transition: background-color 150ms; }
-.settings input::before { transition: transform 150ms; }
+.settings [role=switch] { transition: background-color 150ms; }
+.settings [role=switch]::before { transition: transform 150ms; }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }

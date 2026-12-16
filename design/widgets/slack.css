@@ -1,5 +1,5 @@
 /* Slack: a glass button with a badge (both in theme.css). With .has-icon, the icon of the button's
- * workspace takes the place of Slack's logo. */
+ * workspace or the user's own image takes the place of Slack's logo. */
 
 /* ---- Layout --------------------------------------------------------------------------- */
 
@@ -10,5 +10,5 @@
 /* ---- Look ----------------------------------------------------------------------------- */
 
 /* As round as in Slack's own sidebar, which has 8px at a size of 36px */
-.workspace-icon { border-radius: 15px; background-size: cover; }
+.workspace-icon { border-radius: 15px; background: center / contain no-repeat; }
 .slack:not(.has-icon) .workspace-icon, .slack.has-icon svg { display: none; }

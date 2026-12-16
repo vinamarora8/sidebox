@@ -126,7 +126,8 @@ class SlackFile:
 
     def __init__(self, file: Path) -> None:
         self.file = file
-        self.provider = Slack(file)
+        self.provider = Slack(file, images=file.with_name("images"))
+        self.provider.images.convert = lambda content: content
         self.sent: list[tuple[str, int | None]] = []  # which button got which number
         self.sent_icons: list[tuple[str, bytes | None]] = []  # and which icon
         self.now = 0.0
@@ -142,6 +143,10 @@ class SlackFile:
                 "other": [1],
             }
         )
+
+    def save_image(self, name: str, content: bytes) -> None:
+        self.provider.images.folder.mkdir(exist_ok=True)
+        (self.provider.images.folder / name).write_bytes(content)
 
     def write(self, content: object) -> None:
         self.file.write_text(json.dumps(content))
@@ -496,6 +501,31 @@ def test_white_around_an_icon_can_stay(icons):
         [button("club", workspace="T2", remove_white=False), CLUB | {"name": "white"}]
     )
     assert icons.icons() == [("club", b"robot on white"), ("white", b"robot")]
+
+
+def test_own_image_takes_the_place_of_the_icon(icons, online):
+    """And the icon isn't downloaded then, since nothing shows it."""
+    icons.save_image("cat.png", b"cat")
+    icons.provider.on_settings([button("club", workspace="T2", image="cat.png")])
+    assert icons.icons() == [("club", b"cat")]
+    assert icons.provider.icons.get(icon_link("T2")) is None
+    icons.provider.on_settings([CLUB])
+    assert icons.icons() == [("club", None), ("club", b"robot")]
+
+
+def test_own_image_without_a_workspace(icons):
+    icons.save_image("cat.png", b"cat")
+    icons.provider.on_settings([button("slack", image="cat.png"), button("other")])
+    assert icons.icons() == [("slack", b"cat"), ("other", None)]
+
+
+def test_own_image_that_is_missing(icons, caplog):
+    """The button shows what it would without one, until it's there."""
+    icons.provider.on_settings([button("club", workspace="T2", image="cat.png")])
+    assert icons.icons() == [("club", None), ("club", b"robot")]
+    assert "cat.png" in caplog.text
+    icons.save_image("cat.png", b"cat")
+    assert icons.icons() == [("club", b"cat")]
 
 
 @pytest.mark.parametrize("value", [True, None, 0, "no"])

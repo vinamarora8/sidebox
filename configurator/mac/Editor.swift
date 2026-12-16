@@ -17,23 +17,28 @@ final class Editor: NSObject {
             return { ...JSON.parse(file), ...others };
           },
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
+          saveImage: (png) => webkit.messageHandlers.saveImage.postMessage(png),
+          image: (name) => webkit.messageHandlers.image.postMessage(name),
         };
         """
 
     private let page: URL
     private let root: URL
     private let file: LayoutFile
+    private let images: Images
     private let connection: Connection
     private let choices: URL
     private var seen: (version: [Int], choices: NSDictionary, connected: Bool) = ([], [:], false)
 
-    /// `root` has the same folders as the repo: configurator/, design/ and host/. `connectedLock` and
-    /// `choices` are the helper's: see connected.py and choices.py in host/sidebox_host/.
+    /// `root` has the same folders as the repo: configurator/, design/ and host/. The images are next
+    /// to the layout file. `connectedLock` and `choices` are the helper's: see connected.py and
+    /// choices.py in host/sidebox_host/.
     init(root: URL, layout: URL, connectedLock: URL, choices: URL, forDevelopment: Bool) {
         self.root = root
         // Absolute, to compare it with the URLs from WebKit. A bundle gives relative ones
         page = root.appending(path: "configurator/index.html").absoluteURL
         file = LayoutFile(layout, root: root)
+        images = Images(folder: layout.deletingLastPathComponent().appending(path: "images"))
         connection = Connection(lockFile: connectedLock)
         self.choices = choices
 
@@ -51,11 +56,12 @@ final class Editor: NSObject {
         super.init()
         seen = look()
 
-        for name in ["get", "save"] {
+        for name in ["get", "save", "saveImage", "image"] {
             configuration.userContentController.addScriptMessageHandler(
                 self, contentWorld: .page, name: name)
         }
         view.navigationDelegate = self
+        view.uiDelegate = self
         load()
         // Polling, since it catches everything: a file can be replaced, deleted, or in a folder that
         // doesn't exist yet. It costs next to nothing: the layout file is only read if its date is
@@ -96,19 +102,41 @@ extension Editor: WKScriptMessageHandlerWithReply {
         _: WKUserContentController, didReceive message: WKScriptMessage
     ) async -> (Any?, String?) {
         do {
-            if message.name == "save", let layout = message.body as? String {
-                try await file.save(layout)
-                return (true, nil)
-            }
-            let content = try await file.read()
-            // Not what's true right now: if that's newer than the last poll, and changes back before
-            // the next one, the page would never hear about it
-            return (
-                ["file": content, "choices": seen.choices, "connected": seen.connected], nil
-            )
+            return (try await answer(message.name, message.body as? String ?? ""), nil)
         } catch {
             return (nil, error.localizedDescription)
         }
+    }
+
+    private func answer(_ name: String, _ body: String) async throws -> Any {
+        switch name {
+        case "save":
+            try await file.save(body)
+            return true
+        case "saveImage":
+            guard let png = Data(base64Encoded: body) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            return try images.save(png)
+        case "image":
+            return images.read(body)?.base64EncodedString() ?? NSNull()
+        default:
+            let content = try await file.read()
+            // Not what's true right now: if that's newer than the last poll, and changes back before
+            // the next one, the page would never hear about it
+            return ["file": content, "choices": seen.choices, "connected": seen.connected]
+        }
+    }
+}
+
+extension Editor: WKUIDelegate {
+    /// A web view has no dialog of its own to choose a file.
+    func webView(
+        _: WKWebView, runOpenPanelWith _: WKOpenPanelParameters, initiatedByFrame _: WKFrameInfo
+    ) async -> [URL]? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        return await panel.begin() == .OK ? panel.urls : nil
     }
 }
 

@@ -11,17 +11,18 @@ let groups = []; // what's in it for that widget, as { element, appliesTo }
 
 // Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
 // all widgets. `actions` is what the user can do:
-//   onChange(name, value)   change a setting. Without a value, it goes back to not being set
-//   onTakeOff(widget)       take the widget off the screen
+//   onChange(widget, name, value)   change a setting. Without a value, it goes back to not being set
+//   onTakeOff(widget)               take the widget off the screen
 function renderSettings(widget, choices, canChange, actions) {
   const key = widget ? keyOf(widget) : '';
   if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, actions));
   madeFor = key;
   for (const { element, appliesTo } of groups) element.hidden = !(appliesTo?.(widget) ?? true);
-  for (const input of settings.querySelectorAll('input')) input.checked = isOn(widget, input.name);
+  for (const input of settings.querySelectorAll('[role=switch]')) input.checked = isOn(widget, input.name);
   for (const select of settings.querySelectorAll('select')) {
     renderMenu(select, choices[widget.type]?.[select.name] ?? [], widget.settings?.[select.name]);
   }
+  for (const group of settings.querySelectorAll('.image')) renderImage(group, widget.settings?.[group.name]);
   for (const control of settings.querySelectorAll('input, select, button')) control.disabled = !canChange;
 }
 
@@ -50,7 +51,10 @@ function makeSettings(widget, { onChange, onTakeOff }) {
   title.textContent = nameOf(widget);
   if (!isKnown(widget)) return [title, makeHint('This one has no settings.')];
   groups = (KNOWN[widget.type].settings ?? [])
-    .map((group) => ({ element: makeControls(group, onChange), appliesTo: group.appliesTo }));
+    .map((group) => ({
+      element: makeControls(group, (name, value) => onChange(widget, name, value)),
+      appliesTo: group.appliesTo,
+    }));
   return [
     title,
     ...(groups.length ? groups.map(({ element }) => element) : [makeHint('This one has no settings.')]),
@@ -58,7 +62,10 @@ function makeSettings(widget, { onChange, onTakeOff }) {
   ];
 }
 
-const makeControls = (group, onChange) => (group.menu ? makeMenu : makeSwitches)(group, onChange);
+function makeControls(group, onChange) {
+  if (group.menu) return makeMenu(group, onChange);
+  return group.image ? makeImage(group, onChange) : makeSwitches(group, onChange);
+}
 
 // renderMenu() adds what there is to choose from
 function makeMenu({ title, menu }, onChange) {
@@ -73,27 +80,76 @@ function makeMenu({ title, menu }, onChange) {
   return row;
 }
 
+// A button to choose one, and one to go back to having none. The widget itself shows which one it is.
+function makeImage({ title, image }, onChange) {
+  const group = makeGroup(title);
+  group.className = 'image';
+  group.name = image.name;
+  const problem = makeHint('');
+  problem.setAttribute('role', 'status');
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.hidden = true; // the button opens it
+  input.addEventListener('change', async () => {
+    const [file] = input.files;
+    input.value = ''; // or choosing the same file again would do nothing
+    problem.textContent = '';
+    try {
+      onChange(image.name, await keepImage(file));
+    } catch (error) {
+      problem.textContent = error.message;
+    }
+  });
+  const choose = makeButton('Choose image…', () => input.click());
+  choose.classList.add('choose');
+  const remove = makeButton('Remove image', () => {
+    choose.focus(); // the one with the focus is about to be gone
+    onChange(image.name);
+  });
+  remove.classList.add('remove');
+  group.append(input, choose, remove, problem);
+  return group;
+}
+
+function renderImage(group, name) {
+  group.querySelector('.choose').textContent = name ? 'Change image…' : 'Choose image…';
+  group.querySelector('.remove').hidden = !name;
+}
+
 // The title is optional: a single switch can say it all itself
-function makeSwitches({ title, switches }, onChange) {
+function makeGroup(title) {
   const group = document.createElement('fieldset');
   if (title) {
     const legend = document.createElement('legend');
     legend.textContent = title;
     group.append(legend);
   }
+  return group;
+}
+
+function makeSwitches({ title, switches }, onChange) {
+  const group = makeGroup(title);
   group.append(...switches.flatMap((each) => makeSwitch(each, onChange)));
   return group;
 }
 
-function makeTakeOff(onClick) {
+function makeButton(label, onClick) {
   const button = document.createElement('button');
   button.className = 'tool';
   button.tabIndex = 0; // like the switches
+  button.append(label);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function makeTakeOff(onClick) {
+  const button = makeButton('Take off the screen', onClick);
+  button.classList.add('take-off');
   const key = document.createElement('span');
   key.textContent = '⌫'; // it does the same
   key.setAttribute('aria-hidden', 'true');
-  button.append('Take off the screen', key);
-  button.addEventListener('click', onClick);
+  button.append(key);
   return button;
 }
 

@@ -66,10 +66,11 @@ function rotate(degrees) {
 const withWidgets = (widgets) => ({ ...store.layout, widgets });
 const without = (key) => withWidgets(store.layout.widgets.filter((widget) => keyOf(widget) !== key));
 
-function changeSetting(name, value) {
-  change(withWidgets(store.layout.widgets.map((widget) => (keyOf(widget) === selected
-    ? { ...widget, settings: withSetting(widget.settings, name, value) }
-    : widget))));
+// Goes by its key, since `widget` may be from before another change
+function changeSetting(widget, name, value) {
+  change(withWidgets(store.layout.widgets.map((each) => (keyOf(each) === keyOf(widget)
+    ? { ...each, settings: withSetting(each.settings, name, value) }
+    : each))));
 }
 
 // Without a value, the field is gone
@@ -448,5 +449,6 @@ new ResizeObserver(([{ contentRect }]) => {
   board.style.setProperty('--scale', scale);
 }).observe($('device'));
 
+onImage = render;
 sidebox.onchange = () => store.read();
 store.read();
