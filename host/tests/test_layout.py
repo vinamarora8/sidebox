@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from sidebox_host import app
+from sidebox_host.choices import ChoicesFile
 from sidebox_host.layout import POLL_S, Layout
 from sidebox_host.layout_file import DEFAULT
 from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
@@ -206,12 +207,14 @@ def test_file_that_cant_be_read(helper: Helper, caplog: pytest.LogCaptureFixture
 
 def test_main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Who gets what, and in which order: when the helper starts, and when the file changes."""
-    file = tmp_path / "layout.json"
+    file, choices = tmp_path / "layout.json", tmp_path / "choices.json"
     clock = {**CLOCK, "settings": {"hours": 24}}
+    offered = {"clock": [{"value": "nl", "label": "Delft"}]}
     events = []
 
     class Clock(Provider):
         widgets = ("clock",)
+        choices = offered
 
         def on_settings(self, widgets):
             events.append(("settings", widgets))
@@ -248,6 +251,7 @@ def test_main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(app, "Layout", lambda: Layout(file))
     monkeypatch.setattr(app, "Link", FakeLink)
     monkeypatch.setattr(app, "ConnectedLock", FakeLock)
+    monkeypatch.setattr(app, "ChoicesFile", lambda: ChoicesFile(choices))
     monkeypatch.setattr(app, "ALL", [Clock])
     with pytest.raises(KeyboardInterrupt):
         app.run(None)
@@ -258,3 +262,4 @@ def test_main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         ("settings", []),
         ("layout", [MUTE]),
     ]
+    assert json.loads(choices.read_text()) == offered
