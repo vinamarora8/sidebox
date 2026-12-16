@@ -18,6 +18,8 @@ Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display
 
 You choose the widgets and where they go in the [Mac app](configurator/README.md). By default, it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom three macro buttons: mute the microphone, keep the Mac awake and screenshot. The last button shows your GitHub notifications, unread (red) and read but not done (yellow), and opens them in the browser. Each of the two badges can be turned off in the Mac app.
 
+The volume button isn't there by default. It's the rail and mute in one: tap it to mute, or drag it up or down to change the volume.
+
 ## Quick start
 
 You need a Mac with the Spotify desktop app, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`).
@@ -149,7 +151,7 @@ uv run --project host sidebox-host
 
 **Claude usage:** the helper asks Claude Code for its `/usage` report every 5 minutes, which takes ~2 seconds and doesn't use up any of the plan. It needs Claude Code 2.1.273 or newer, logged in with `/login`. The helper never sees your credentials.
 
-**Volume:** the helper checks the Mac's output volume 10 times a second, so the rail follows the volume keys and the menu bar. This needs no permission. Outputs without a volume control (e.g. some HDMI displays) leave the rail and mute doing nothing.
+**Volume:** the helper checks the Mac's output volume 10 times a second, so the sidebox follows the volume keys and the menu bar. This needs no permission. Outputs without a volume control (e.g. some HDMI displays) leave the volume widgets doing nothing.
 
 **Macros:** what each button does is in `host/sidebox_host/providers/macro.py`.
 

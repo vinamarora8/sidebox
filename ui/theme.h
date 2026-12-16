@@ -14,6 +14,7 @@
 #define THEME_SESSION  0xe8956d
 #define THEME_WEEKLY   0x7aa7f0
 #define THEME_FABLE    0x6cc9a4
+#define THEME_SLIDER   0x2b2d34 // the unfilled part of the volume button's slider
 #define THEME_UNREAD   0xe5484d
 #define THEME_READ     0xf2c14e
 // The others are white at some opacity. Not pre-mixed, because what's behind them varies.
@@ -86,6 +87,13 @@ lv_obj_t *theme_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h
 
 // Move a theme_box(), so that the area it was made for starts at (x, y)
 void theme_box_set_pos(lv_obj_t *box, int32_t x, int32_t y);
+
+// Let things stick out of a theme_box() further than THEME_ROOM: by `above` and `below` px more.
+// What's in it stays where it is.
+void theme_box_set_room(lv_obj_t *box, int32_t above, int32_t below);
+
+// Where the area that a theme_box() was made for starts
+int32_t theme_box_get_y(lv_obj_t *box);
 
 // Full-size flex column; children are stacked along `main_place` and centered horizontally
 lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place);

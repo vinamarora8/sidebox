@@ -183,7 +183,8 @@ def without(layout: dict, *keys: tuple) -> dict:
 MIC, GITHUB = ("macro", "mic"), ("github", None)
 SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), GITHUB: (164, 584)})
 MIC_NAME, GITHUB_NAME = "Mute the microphone", "GitHub notifications"
-LOCK_NAME = "Lock the Mac"  # the only one that isn't in the default layout
+VOLUME_NAME, LOCK_NAME = "Volume button", "Lock the Mac"
+NOT_IN_DEFAULT = [VOLUME_NAME, LOCK_NAME]
 
 
 # --- Opening it ---------------------------------------------------------------------------------
@@ -194,7 +195,8 @@ def test_opens_without_the_mac(page: Page):
     page.goto(PAGE)
     expect(page.locator(".place")).to_have_count(len(DEFAULT_LAYOUT["widgets"]))
     expect(page.locator(".unknown")).to_have_count(0)  # a new widget has to be added to the page
-    expect(page.locator(".card:visible")).to_have_attribute("title", LOCK_NAME)
+    cards = page.locator(".card:visible")
+    assert cards.evaluate_all("(all) => all.map((card) => card.title)") == NOT_IN_DEFAULT
     layout = page.evaluate("sidebox.get().then(({ layout }) => layout)")
     for widgets in (layout["widgets"], default := list(DEFAULT_LAYOUT["widgets"])):
         widgets.sort(key=lambda widget: (widget["x"], widget["y"]))  # each has its own order
@@ -372,7 +374,7 @@ def test_everything_can_be_reached_with_tab(open_editor):
     """And it's visible where the focus is. WebKit skips buttons by default."""
     editor = open_editor(SWAPPED)
     seen = []
-    for _ in range(5 + len(DEFAULT_LAYOUT["widgets"])):
+    for _ in range(6 + len(DEFAULT_LAYOUT["widgets"])):
         editor.page.keyboard.press("Tab")
         seen.append(
             editor.page.evaluate("""() => {
@@ -384,7 +386,7 @@ def test_everything_can_be_reached_with_tab(open_editor):
             }""")
         )
     buttons = ["rotate-left", "rotate-right", "undo", "reset"]
-    assert seen == [[name, True] for name in [*buttons, LOCK_NAME, *editor.shown()]]
+    assert seen == [[name, True] for name in [*buttons, *NOT_IN_DEFAULT, *editor.shown()]]
 
 
 def test_buttons_from_the_keyboard(open_editor):
@@ -413,10 +415,10 @@ def test_library_has_every_widget(open_editor):
 
 def test_take_off_and_put_back(open_editor):
     editor = open_editor()
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == NOT_IN_DEFAULT
     editor.drag_to_library("Clock")
     expect(editor.page.locator("#library")).to_have_class("library target")
-    assert editor.library == ["Clock", LOCK_NAME]  # where it will go
+    assert editor.library == [VOLUME_NAME, "Clock", LOCK_NAME]  # where it will go
     assert editor.saves == []
     editor.page.mouse.up()
     assert editor.file == without(DEFAULT_LAYOUT, ("clock", None))
@@ -427,7 +429,7 @@ def test_take_off_and_put_back(open_editor):
     expect(editor.page.locator("#slot")).to_have_class("slot on")
     assert len(editor.saves) == 1
     editor.page.mouse.up()
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == NOT_IN_DEFAULT
     assert editor.shown()["Clock"] == [164, 24]
     by_type = sorted(editor.file["widgets"], key=lambda widget: json.dumps(widget, sort_keys=True))
     assert by_type == sorted(
@@ -437,7 +439,7 @@ def test_take_off_and_put_back(open_editor):
     editor.page.keyboard.press("Meta+z")
     editor.page.keyboard.press("Meta+z")
     assert editor.file == DEFAULT_LAYOUT
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == NOT_IN_DEFAULT
 
 
 def test_quickly_dropped_on_the_library(open_editor):
@@ -458,7 +460,7 @@ def test_new_widget_takes_the_place_of_one_with_the_same_size(open_editor):
     assert editor.file["widgets"] == [
         lock if widget.get("id") == "mic" else widget for widget in DEFAULT_LAYOUT["widgets"]
     ]
-    assert editor.library == [MIC_NAME]
+    assert editor.library == [VOLUME_NAME, MIC_NAME]
 
 
 def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
@@ -470,7 +472,7 @@ def test_new_widget_replaces_the_one_under_the_pointer(open_editor):
     editor.page.mouse.move(*editor.point(255, 640), steps=5)
     editor.page.mouse.up()
     assert editor.shown()[LOCK_NAME] == [164, 584]
-    assert editor.library == [MIC_NAME]
+    assert editor.library == [VOLUME_NAME, MIC_NAME]
 
 
 def test_new_widget_with_no_room(open_editor):
@@ -479,7 +481,7 @@ def test_new_widget_with_no_room(open_editor):
     expect(editor.message).to_contain_text("no room for it here")
     editor.page.mouse.up()
     assert editor.saves == []
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == NOT_IN_DEFAULT
     assert LOCK_NAME not in editor.shown()
 
 
@@ -489,7 +491,7 @@ def test_the_others_make_room_for_a_new_widget(open_editor):
     editor.page.mouse.up()
     assert editor.shown()[LOCK_NAME] == [164, 584]
     assert MIC_NAME in editor.shown()  # not replaced, since there is a gap
-    assert editor.library == [GITHUB_NAME]
+    assert editor.library == [VOLUME_NAME, GITHUB_NAME]
 
 
 def test_changed_my_mind_about_a_new_widget(open_editor):
@@ -497,13 +499,13 @@ def test_changed_my_mind_about_a_new_widget(open_editor):
     editor.drag_card(LOCK_NAME, 220, 640)
     expect(editor.card(MIC_NAME)).to_be_visible()
     editor.page.keyboard.press("Escape")
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == NOT_IN_DEFAULT
     editor.page.mouse.up()
 
     editor.drag_card(LOCK_NAME, 220, 640)
     editor.page.mouse.move(100, 400, steps=5)  # back into the library
     editor.page.mouse.up()
-    assert editor.library == [LOCK_NAME]
+    assert editor.library == NOT_IN_DEFAULT
     assert LOCK_NAME not in editor.shown()
     assert editor.saves == []
 
@@ -523,13 +525,13 @@ def test_library_from_the_keyboard(open_editor):
     editor.page.keyboard.press("Space")
     expect(editor.place(LOCK_NAME)).to_be_focused()
     assert editor.shown()[LOCK_NAME] == [584, 584]
-    assert editor.library == [GITHUB_NAME]
+    assert editor.library == [VOLUME_NAME, GITHUB_NAME]
 
 
 def test_library_follows_the_file(open_editor):
     editor = open_editor()
     editor.mac(f"mac.state.layout = {json.dumps(without(DEFAULT_LAYOUT, MIC))}")
-    assert editor.library == [MIC_NAME, LOCK_NAME]
+    assert editor.library == [VOLUME_NAME, MIC_NAME, LOCK_NAME]
     editor.mac("mac.state.error = 'not valid JSON'")
     editor.drag_card(LOCK_NAME, 220, 640)
     editor.page.mouse.up()

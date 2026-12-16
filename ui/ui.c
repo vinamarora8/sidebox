@@ -30,6 +30,7 @@ static const struct {
     { "claude", "", &claude_widget, 252, 182 },
     { "player", "", &player_widget, 532, 322 },
     { "mute", "", &volume_mute_widget, 112, 112 },
+    { "volume", "", &volume_button_widget, 112, 112 },
     { "macro", "mic", &macro_mic_widget, 112, 112 },
     { "macro", "awake", &macro_awake_widget, 112, 112 },
     { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
@@ -44,6 +45,36 @@ static lv_obj_t *roots[WIDGET_COUNT]; // the box of each widget
 static cJSON *layout;                 // `widgets` in the last `layout`, NULL until there is one
 static lv_subject_t *s_ready; // bool: there is a layout, and a message arrived in the last STALE_MS
 static uint32_t last_msg_tick;
+static lv_obj_t *elsewhere;          // the screen around a widget that covers others. Else hidden
+static void (*close_covering)(void); // closes that widget, NULL if there is none
+
+/* --- A widget over the others ------------------------------------------------------------ */
+
+ui_side_t ui_make_room(lv_obj_t *root, int32_t px, void (*close)(void))
+{
+    bool fits_above = theme_box_get_y(root) - px >= THEME_MARGIN;
+    theme_box_set_room(root, fits_above ? px : 0, fits_above ? 0 : px);
+
+    // In front of the other widgets, but still behind the waiting screen, which is the last one
+    int32_t front = (int32_t)lv_obj_get_child_count(lv_screen_active()) - 2;
+    lv_obj_move_to_index(elsewhere, front);
+    lv_obj_move_to_index(root, front);
+    lv_obj_set_hidden(elsewhere, false);
+    close_covering = close;
+    return fits_above ? UI_ABOVE : UI_BELOW;
+}
+
+void ui_stop_covering(void)
+{
+    lv_obj_set_hidden(elsewhere, true);
+    close_covering = NULL;
+}
+
+static void elsewhere_pressed_cb(lv_event_t *e)
+{
+    lv_indev_wait_release(lv_event_get_indev(e)); // or the rest of the touch goes to what's there
+    close_covering();
+}
 
 /* --- Layout ------------------------------------------------------------------------------ */
 
@@ -118,6 +149,9 @@ static void on_layout(const cJSON *msg)
     layout = cJSON_Duplicate(places, true);
 
     drop_touches();
+    if (close_covering) {
+        close_covering();
+    }
     for (size_t i = 0; i < WIDGET_COUNT; i++) {
         lv_obj_set_hidden(roots[i], true);
     }
@@ -229,6 +263,11 @@ void ui_init(const ui_platform_t *p)
         lv_obj_set_hidden(roots[i], true); // until it's in a layout
         widgets[i].widget->create(roots[i]);
     }
+
+    elsewhere = theme_cont(scr);
+    lv_obj_set_size(elsewhere, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_hidden(elsewhere, true);
+    lv_obj_add_event_cb(elsewhere, elsewhere_pressed_cb, LV_EVENT_PRESSED, NULL);
 
     build_waiting_screen(scr); // last, so it covers the widgets
     lv_timer_create(staleness_cb, 250, NULL);

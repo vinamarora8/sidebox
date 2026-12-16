@@ -20,7 +20,7 @@ Open the catalog for how a widget behaves and which states it has, and the edito
 
 There is no build step and no server. The first page of the catalog has one of each widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send.
 
-A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's files. Touches change states there too, so after one a label can be wrong. A reload puts everything back.
+A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's files. Touches change states there too, so after one a label can be wrong. An open slider stays open until it's touched. A reload puts everything back.
 
 ## Files
 
@@ -75,6 +75,8 @@ There can be any number of the same widget, each with its own state. The comment
 - A button acts when the finger lifts, and only if it is still on the button (or within `SLOP_PX` of it). Dragging off cancels, dragging back presses it again.
 - The volume rail is a *relative* drag: the level moves by how far the finger moved, so a stray touch never jumps the volume.
 - Moving the level unmutes.
+- The volume button is the only widget that covers others: a drag or holding still stretches it into a slider. It opens upwards, and downwards if there's no room for that. The fill always grows from the bottom, and up is always louder. While it's open, a touch anywhere else only closes it.
+- A drag on the volume button can run out of screen: in the bottom row there are only ~80px below the finger, ~20% of the level. The slider then stays open for longer (`VOLUME_IDLE_MS`), to grab it again further up. The mouse stops at the edge of the screen too, so this can be tried in the catalog.
 - "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
 - Play/pause flips at once, without waiting for the Mac. So do the macros that have an on and an off.
 - With nothing loaded, play opens Spotify. The button stays on pause until the song is there, and goes back to play if it doesn't come within 10 seconds, or at a second tap.

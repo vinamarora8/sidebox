@@ -1,4 +1,4 @@
-/* Volume, as two widgets: a rail to drag, and a mute button */
+/* Volume, as three widgets: a rail to drag, a mute button, and one button that does both */
 
 /* ---- Layout --------------------------------------------------------------------------- */
 
@@ -10,6 +10,18 @@
 
 .mute { width: 112px; height: 112px; }
 
+/* The volume button. The slider it opens sticks out, up or down, and covers other widgets. It grows
+ * away from the icon, which stays where it is. */
+.volume { width: 112px; height: 112px; }
+.volume-slider { position: absolute; left: 0; bottom: 0; z-index: 1; width: 112px; height: 112px; overflow: hidden; transform-origin: 50% calc(100% - 56px); }
+.volume.open .volume-slider { height: 392px; }
+.volume-slider::before { content: ""; position: absolute; left: 0; bottom: 0; width: 112px; height: 112px; } /* the ring */
+.volume-fill { position: absolute; left: 0; right: 0; bottom: 0; } /* height = level, set by volume.js */
+.volume .speaker { position: absolute; left: 29px; bottom: 29px; }
+.volume.down .volume-slider { top: 0; bottom: auto; transform-origin: 50% 56px; }
+.volume.down .volume-slider::before { top: 0; bottom: auto; }
+.volume.down .speaker { top: 29px; bottom: auto; }
+
 /* ---- Look ----------------------------------------------------------------------------- */
 
 .rail-zone { touch-action: none; cursor: ns-resize; }
@@ -17,9 +29,23 @@
 .rail-fill { background-color: var(--text); }
 .rail.muted .rail-fill { background-color: var(--muted-fill); }
 
+/* The volume button. Closed, a 5px ring shows the level, clockwise from the top. Muted, the button is
+ * white and has no ring. --level is set by volume.js */
+.volume-slider { border-radius: 56px; background-color: var(--rail); touch-action: none; }
+.volume-slider::before { border-radius: 50%; background: conic-gradient(var(--text) calc(var(--level) * 1%), var(--track) 0); -webkit-mask: radial-gradient(circle, transparent 50.5px, #000 51.5px); mask: radial-gradient(circle, transparent 50.5px, #000 51.5px); }
+.volume.muted:not(.open) .volume-slider { background-color: #fff; color: var(--on-white); }
+.volume.muted .volume-slider::before { opacity: 0; }
+/* Open, the fill replaces the ring, and the icon turns dark once the fill is behind it */
+.volume-fill { background-color: var(--text); opacity: 0; }
+.volume.open .volume-slider { background-color: var(--slider); }
+.volume.open .volume-slider::before { opacity: 0; }
+.volume.open .volume-fill { opacity: 1; }
+.volume.muted .volume-fill { background-color: var(--muted-fill); }
+.volume.open.icon-covered:not(.muted) .volume-slider { color: var(--on-white); }
+
 /* The speaker shows the level: one wave above 0, two from 50 up, a cross when silent */
 .wave { opacity: 0; }
-.mute:not(.silent) .wave-1, .mute.loud .wave-2, .mute.silent .wave-x { opacity: 1; }
+.speaker:not(.silent) .wave-1, .speaker.loud .wave-2, .speaker.silent .wave-x { opacity: 1; }
 
 /* ---- Motion --------------------------------------------------------------------------- */
 
@@ -29,4 +55,14 @@
 .rail.dragging .rail-bar { left: 18px; width: 124px; }
 .rail-fill { transition: height 260ms var(--out), background-color 200ms; }
 .rail.dragging .rail-fill { transition: background-color 200ms; }
+
+/* The volume button grows like the others while held, then stretches into the slider. Its fill moves
+ * like the rail's. */
+.volume-slider { transition: height 260ms var(--out), transform 260ms var(--spring-soft), background-color 120ms, color 120ms; }
+.volume-slider.pressed { transform: scale(1.1); }
+.volume.open .volume-slider { transform: none; }
+.volume-slider::before { transition: opacity 120ms; }
+.volume-fill { transition: height 260ms var(--out), background-color 200ms; }
+.volume.dragging .volume-fill { transition: background-color 200ms; }
+
 .wave { transition: opacity 150ms; }

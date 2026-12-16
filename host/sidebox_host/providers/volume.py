@@ -1,4 +1,4 @@
-"""The Mac's output volume: the board's volume rail and mute button.
+"""The Mac's output volume: the board's volume widgets (rail, mute, volume button).
 
 Topic: volume.state. Actions: volume.set, volume.mute.
 

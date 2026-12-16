@@ -5,7 +5,6 @@
 
 'use strict';
 
-const SCREEN_PX = 720;
 const DRAG_PX = 4;     // less than this is a click, not a drag
 const OUTSIDE_PX = 20; // the pointer may be this far off the screen (in board pixels) and still drop
 const SETTLE_MS = 70;  // the others move once the pointer slows down, so that they don't jump about

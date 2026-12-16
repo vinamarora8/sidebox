@@ -5,6 +5,8 @@
 
 'use strict';
 
+const SCREEN_PX = 720; // the board's screen, both ways
+const SCREEN_MARGIN_PX = 24; // the screen margin (see theme.css)
 const SLOP_PX = 20; // a finger this far outside a button still counts as on it
 
 // How to build each type of widget. The files in widgets/ add theirs: a function that fills in
@@ -17,8 +19,9 @@ const WIDGETS = {};
 //   CATALOG.volume = { title: 'Volume', states: { muted: [{ type: 'rail', state }, { type: 'mute', state }] } }
 //
 // A state is a list of widgets, from top to bottom, with what createWidget() needs for them. The ones
-// that belong together get the same `state`. The first state of a widget is its normal one: that's on
-// the first page, and the others are in the widget's own view.
+// that belong together get the same `state`. One that sticks out of its box in that state also says how
+// far, as `above` or `below`. The first state of a widget is its normal one: that's on the first page,
+// and the others are in the widget's own view.
 const CATALOG = {};
 
 // Make a widget. It's a box of its own (`element`) that can go anywhere: the page only has to
@@ -27,6 +30,10 @@ const CATALOG = {};
 //   id             which macro it is. Only for the type `macro`
 //   state          what it shows, changed by touches. Widgets that get the same one stay in step.
 //                  Without it, a widget has its own, with the sample data
+//   y              how far down the screen it is. Only for what opens over other widgets: that decides
+//                  which way. Without it, it's in the bottom row
+//   screen         the element that stands for the whole screen, for the same ones: a touch anywhere on
+//                  it closes them
 //   send(action, params)   what the board would send to the Mac for a touch
 //   changed()      a touch changed `state`. By default, the widget shows it
 //

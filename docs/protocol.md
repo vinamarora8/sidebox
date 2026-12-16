@@ -45,6 +45,7 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 |---|---|---|
 | `rail` (volume) | | 112x532 |
 | `mute` | | 112x112 |
+| `volume` (volume and mute in one button) | | 112x112 |
 | `clock` | | 252x182 |
 | `claude` | | 252x182 |
 | `player` | | 532x322 |
@@ -56,7 +57,7 @@ What the board does with it:
 - A widget that isn't in the list is hidden. It still follows its topics, so it's up to date when it comes back.
 - **Sizes:** every widget has only one size for now, the one in the table. If `w` and `h` say something else, the board logs a warning and shows the widget in its own size anyway, with its top left corner at (`x`, `y`). It may then cover a neighbor, or leave a gap.
 - A `type` or `id` that it doesn't know is skipped with a warning, since the Mac may be newer than the firmware. Unknown fields are ignored.
-- If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. A drag on the volume rail ends at the level it had. Getting the same layout again changes nothing.
+- If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. A drag on the volume rail or button ends at the level it had, and the button's slider closes. Getting the same layout again changes nothing.
 - It doesn't look for overlaps. That's up to the Mac.
 - **Rotation:** the display's driver can only turn the picture from the start, so for a new `rotation` the board restarts. It waits until there was no other one for 1s, so a few in a row are one restart. Without the field, or with any other number, the rotation stays as it is. `sidebox-otg-update` leaves it out, since a restart would get in the way of the update.
 
@@ -194,7 +195,7 @@ What's in the GitHub inbox, for the badges. Sent on every change. The helper ask
 | `macro.run` | `id`: `"screenshot"` or `"lock"` | Open the screenshot toolbar (like Cmd-Shift-5), or lock the screen |
 | `github.open` | | Open the GitHub notifications page in the browser |
 
-While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release.
+While the volume rail or button is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release.
 
 ## Firmware updates
 

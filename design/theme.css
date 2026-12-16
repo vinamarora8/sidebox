@@ -34,6 +34,7 @@
   --surface: rgba(255, 255, 255, 0.1);    /* tiles */
   --track: rgba(255, 255, 255, 0.16);     /* the unfilled part of a bar */
   --rail: rgba(255, 255, 255, 0.13);      /* the unfilled part of the volume rail, glass buttons */
+  --slider: #2b2d34;                      /* the unfilled part of the volume button's slider. Opaque: it's over other widgets */
   --muted-fill: rgba(255, 255, 255, 0.3); /* volume fill while muted */
   --on-white: #0b0c10;                    /* icons and text on white, or on another light color */
   --session: #e8956d;

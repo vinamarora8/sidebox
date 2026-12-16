@@ -11,6 +11,7 @@
 const KNOWN = {
   rail: { name: 'Volume rail', corner: 56, group: 'Music and sound' },
   mute: { name: 'Mute', corner: 56, group: 'Music and sound' },
+  volume: { name: 'Volume button', corner: 56, group: 'Music and sound' },
   clock: { name: 'Clock', corner: 28, group: 'Information' },
   claude: { name: 'Claude usage', corner: 28, group: 'Information' },
   player: { name: 'Player', corner: 22, group: 'Music and sound' },

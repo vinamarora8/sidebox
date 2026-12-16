@@ -18,7 +18,7 @@ The page has no build step and needs no server. The widgets are the ones from [`
 ## What it does
 
 - Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go somewhere around the screen, or press Esc, and nothing changes.
-- The **library** on the left has every widget that isn't on the screen, grouped by what it's for. Point at one to see its name. Drag one onto the screen to add it, or drag one from the screen into the library to take it off. With the default layout, only the lock button is in there.
+- The **library** on the left has every widget that isn't on the screen, grouped by what it's for. Point at one to see its name. Drag one onto the screen to add it, or drag one from the screen into the library to take it off. With the default layout, only the volume button and the lock button are in there.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which then goes to the library.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, and Enter puts one from the library on it. Cmd-Z undoes.
 - Click a widget, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Only the GitHub button has settings for now: which of its two badges to show.

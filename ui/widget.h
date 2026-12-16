@@ -31,6 +31,18 @@ typedef struct {
 // consumed (its items move into the message).
 void ui_send_action(const char *action, cJSON *params);
 
+typedef enum { UI_ABOVE, UI_BELOW } ui_side_t;
+
+// For a widget that opens over the others: give it `px` of room above its box, or below if that
+// doesn't fit on the screen, and put it on top. Returns the side, since a widget doesn't know where
+// it is.
+//
+// Until ui_stop_covering(), a touch anywhere else on the screen does nothing but call `close`. So
+// does a new layout. `close` has to call ui_stop_covering(). From then on the others get their
+// touches again, but the room stays, so the widget can take its time to close.
+ui_side_t ui_make_room(lv_obj_t *root, int32_t px, void (*close)(void));
+void ui_stop_covering(void);
+
 // Reading message fields, with a fallback when the field is missing or has the wrong type
 const char *ui_json_str(const cJSON *obj, const char *key, const char *fallback);
 int32_t ui_json_int(const cJSON *obj, const char *key, int32_t fallback);

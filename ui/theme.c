@@ -143,16 +143,33 @@ lv_obj_t *theme_cont(lv_obj_t *parent)
 lv_obj_t *theme_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h)
 {
     lv_obj_t *box = theme_cont(parent);
-    theme_box_set_pos(box, x, y);
     lv_obj_set_size(box, w + 2 * THEME_ROOM, h + 2 * THEME_ROOM);
     lv_obj_set_style_pad_all(box, THEME_ROOM, 0);
+    theme_box_set_pos(box, x, y);
     lv_obj_set_clickable(box, false);
     return box;
 }
 
 void theme_box_set_pos(lv_obj_t *box, int32_t x, int32_t y)
 {
-    lv_obj_set_pos(box, x - THEME_ROOM, y - THEME_ROOM);
+    lv_obj_set_pos(box, x - lv_obj_get_style_pad_left(box, 0),
+                   y - lv_obj_get_style_pad_top(box, 0));
+}
+
+int32_t theme_box_get_y(lv_obj_t *box)
+{
+    return lv_obj_get_style_y(box, 0) + lv_obj_get_style_pad_top(box, 0);
+}
+
+void theme_box_set_room(lv_obj_t *box, int32_t above, int32_t below)
+{
+    int32_t y = theme_box_get_y(box);
+    int32_t h = lv_obj_get_style_height(box, 0) - lv_obj_get_style_pad_top(box, 0) -
+                lv_obj_get_style_pad_bottom(box, 0);
+    lv_obj_set_style_pad_top(box, THEME_ROOM + above, 0);
+    lv_obj_set_style_pad_bottom(box, THEME_ROOM + below, 0);
+    lv_obj_set_height(box, h + above + below + 2 * THEME_ROOM);
+    lv_obj_set_y(box, y - THEME_ROOM - above);
 }
 
 lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place)

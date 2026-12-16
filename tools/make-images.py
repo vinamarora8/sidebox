@@ -36,10 +36,10 @@ SPEAKER = {
 
 
 def speaker_svg() -> ET.Element:
-    """The mute button's icon in the design."""
-    found = re.search(r"WIDGETS\.mute.*?(<svg.*?</svg>)", DESIGN.read_text(), re.DOTALL)
+    """The icon of the mute and volume buttons in the design."""
+    found = re.search(r"const SPEAKER = .*?(<svg.*?</svg>)", DESIGN.read_text(), re.DOTALL)
     if not found:
-        raise SystemExit(f"error: no icon for the mute button in {DESIGN}")
+        raise SystemExit(f"error: no speaker icon in {DESIGN}")
     return ET.fromstring(found[1])
 
 

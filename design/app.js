@@ -44,7 +44,7 @@ function showAll() {
     section.innerHTML = `<div class="pieces"></div><h2 class="name"><a href="#${name}">${title}</a></h2>`;
     for (const widgets of Object.values(states)) {
       if (!widgets.some(isNew)) continue;
-      section.firstElementChild.append(makeFigure(widgets));
+      section.firstElementChild.append(makeFigure(widgets, $('catalog')));
       for (const { type, id } of widgets) shown.add(`${type} ${id}`);
     }
     $('catalog').append(section);
@@ -60,20 +60,25 @@ function showStates({ title, states }) {
   }
 }
 
-function makeFigure(widgets) {
+// `screen` is what counts as one screen: a touch on it closes an open slider. In a widget's own view
+// that's each state, so that the others stay as they are.
+function makeFigure(widgets, screen) {
   const figure = document.createElement('figure');
-  figure.append(...widgets.map(makePiece));
+  figure.append(...widgets.map((widget) => makePiece(widget, screen ?? figure)));
   return figure;
 }
 
-// A widget with a piece of the screen behind it. The art there is the player's, if it is one.
-function makePiece({ type, id, state }) {
-  const widget = createWidget(type, { id, state, send, changed: render });
+// A widget with a piece of the screen behind it, with room for what sticks out. The art there is the
+// player's, if it is one.
+function makePiece({ type, id, state, y, above = 0, below = 0 }, screen) {
+  const widget = createWidget(type, { id, state, y, screen, send, changed: render });
   const song = type === 'player' ? state : samplePlayer();
   if (type === 'player') players.push(state);
 
   const piece = document.createElement('div');
   piece.className = 'piece';
+  piece.style.setProperty('--above', `${above}px`);
+  piece.style.setProperty('--below', `${below}px`);
   piece.innerHTML = '<div class="screen" aria-hidden="true"><div class="backdrop"></div></div>';
   const backdrop = piece.querySelector('.backdrop');
   piece.append(widget.element);

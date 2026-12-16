@@ -114,6 +114,18 @@ $SIM --scene ending --wait 364 --screenshot sim/build/screens/ending.png >/dev/n
 echo "  ending (the track ended on its own: like next, but no button moves)"
 $SIM --layout sim/layouts/flipped.json --screenshot sim/build/screens/flipped.png >/dev/null
 echo "  flipped (every widget somewhere else: the default layout, turned by 180 degrees)"
+BUTTON="--layout sim/layouts/volume.json"         # the volume button in the bottom left corner
+BUTTON_TOP="--layout sim/layouts/volume_top.json" # in the top left one
+$SIM $BUTTON --wait 300 --screenshot sim/build/screens/volume.png >/dev/null
+echo "  volume (the volume button, with its ring)"
+$SIM $BUTTON --touch 80,640,432,0 --screenshot sim/build/screens/volume_opening.png >/dev/null
+echo "  volume_opening (stretching into a slider, over the rail)"
+$SIM $BUTTON --touch 80,640,400,600 --screenshot sim/build/screens/volume_open.png >/dev/null
+echo "  volume_open"
+$SIM $BUTTON --scene muted --touch 80,640,400,600 --screenshot sim/build/screens/volume_open_muted.png >/dev/null
+echo "  volume_open_muted"
+$SIM $BUTTON_TOP --touch 80,80,400,600 --screenshot sim/build/screens/volume_open_down.png >/dev/null
+echo "  volume_open_down (over the art)"
 
 step "Simulator: touch tests"
 # The actions the UI sends during a simulator run, space separated
@@ -198,6 +210,38 @@ expect_slow_drag "slow drag is throttled" 12 --drag 80,100,80,366,1000
 expect_slow_drag "volume changes on the Mac don't move a held rail" 87 \
     --scene volume_keys --drag 80,400,80,267,1000
 
+# The volume button: its slider is 392px tall, and a drag starts after 8px. Where the slider goes there
+# is the rail, or the art: a tap there tells whether it's open
+expect "volume button: tap, and again right away" "volume.mute muted=true volume.mute muted=false" \
+    $BUTTON --touch 80,640,48,48 --touch 80,640,48,240
+expect "volume button: small wobble is a tap" "volume.mute muted=true" $BUTTON --swipe 80,640,86,647
+expect "volume button: drag up a quarter" "volume.set level=87" $BUTTON --drag 80,640,80,534,0
+expect "volume button: drag off sideways cancels" "" $BUTTON --drag 80,640,180,640,100,500
+expect "volume button: muted, moving the level unmutes" "volume.set level=87 volume.mute muted=true" \
+    $BUTTON --scene muted --drag 80,640,80,534,0 --tap 80,640
+expect "volume button: holding still opens it, and doesn't mute" "volume.mute muted=true" \
+    $BUTTON --touch 80,640,400,240 --tap 80,400
+expect "volume button: drag the open slider by its other end" "volume.set level=12" \
+    $BUTTON --touch 80,640,400,300 --drag 80,350,80,554,0
+expect "volume button: closes after a while" "" $BUTTON --touch 80,640,400,2800 --tap 80,400
+expect "volume button: closes soon after a drag in one go" "volume.set level=87" \
+    $BUTTON --drag 80,640,80,534,0,0,1000 --tap 80,400
+expect "volume button: a drag that runs out of screen leaves it open" \
+    "volume.set level=44 volume.mute muted=true" $BUTTON --drag 80,640,80,719,0,0,1000 --tap 80,400
+expect "volume button: touching something else only closes it" "spotify.play_pause" \
+    $BUTTON --touch 80,640,400,240 --tap 556,438 --tap 556,438
+expect "volume button: swiping something else only closes it" "" \
+    $BUTTON --touch 80,640,400,240 --swipe 400,360,180,360
+expect "volume button: near the top it opens downwards, and up is still louder" \
+    "volume.mute muted=true volume.set level=87" \
+    $BUTTON_TOP --touch 80,80,400,240 --tap 80,380 --drag 80,380,80,274,0
+expect "volume button: drag down near the top" "volume.set level=37" $BUTTON_TOP --drag 80,80,80,186,0
+expect "volume button: no volume control" "" \
+    $BUTTON --scene no_volume --tap 80,640 --drag 80,640,80,534,200 --touch 80,640,400,240 --tap 80,400
+expect "volume button: helper not running" "" $BUTTON --scene waiting --tap 80,640
+expect_slow_drag "volume button: slow drag is throttled" 10 \
+    $BUTTON --drag 80,640,80,600,0 --drag 80,350,80,593,1000
+
 # Macros
 expect "microphone: on and off again" \
     'macro.run id="mic" on=true macro.run id="mic" on=false' --tap 220,640 --tap 220,640
@@ -257,6 +301,14 @@ expect "held art moves away: no tap and no skip" "" \
     --touch 290,360,200,0 $FLIPPED --swipe 290,360,80,360
 expect "held rail moves away: the drag ends there" "volume.set level=87" \
     --drag 80,400,80,267,0,200,0 $FLIPPED --drag 80,267,80,100,200
+expect "dragged volume button moves away: the drag ends there" "volume.set level=87" \
+    $BUTTON --drag 80,640,80,534,0,200,0 $BUTTON_TOP --drag 80,534,80,300,200
+expect "held volume button moves away: it doesn't open, or mute" "" \
+    $BUTTON --touch 80,640,200,0 $BUTTON_TOP --touch 80,640,400,240
+expect "open slider moves away: it closes, and touches go to the others" "spotify.play_pause" \
+    $BUTTON --touch 80,640,400,240 $BUTTON_TOP --tap 416,438
+expect "open slider is taken off the screen" "spotify.play_pause" \
+    $BUTTON --touch 80,640,400,240 $DEFAULT --tap 556,438
 expect "the same layout again changes nothing for the finger" "spotify.play_pause" \
     --touch 556,438,200,0 $DEFAULT --touch 556,438,200,240
 
@@ -290,6 +342,10 @@ expect_same "hidden widgets follow along: volume" \
     "--scene volume_keys $DEFAULT --wait 2000 $DEFAULT --wait 48"
 expect_same "held button moves away: not pressed anymore, with the finger still down" \
     "--touch 556,438,200,0 $FLIPPED --touch 556,438,400,0" "--wait 200 $FLIPPED --wait 400"
+expect_same "a closed slider leaves nothing behind" \
+    "$BUTTON --touch 80,640,400,240 --tap 556,600 --wait 1000" "$BUTTON --wait 1960"
+expect_same "the volume widgets stay in step" \
+    "$BUTTON --drag 80,640,80,534,0 --wait 2000" "$BUTTON --drag 80,400,80,267,0 --wait 2000"
 expect_same "a dropped drag doesn't leave the rail held" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $FLIPPED --wait 1000 $DEFAULT --wait 1000" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $DEFAULT --wait 1000 $DEFAULT --wait 1000"
