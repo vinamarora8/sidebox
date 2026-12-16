@@ -34,8 +34,8 @@ typedef struct {
     // animations. Optional.
     void (*destroy)(void *state);
 
-    // A message from the Mac. Every copy sees every topic and ignores the ones it doesn't use.
-    // Optional.
+    // A message from the Mac. A copy sees every topic, except for the ones that are for another
+    // widget, and ignores what it doesn't use. Optional.
     void (*on_message)(void *state, const char *topic, const cJSON *msg);
 
     // A BLOB from the Mac. `data` is only valid during the call: copy what you keep. Optional.
@@ -43,9 +43,10 @@ typedef struct {
                     size_t len);
 } ui_widget_t;
 
-// Send {"action": action, ...params} to the Mac helper. `params` is an object or NULL; it is
-// consumed (its items move into the message).
-void ui_send_action(const char *action, cJSON *params);
+// Send {"action": action, ...params} to the Mac helper, with the name of the copy it comes from.
+// `obj` says which one that is: its `root`, or any object in it. `params` is an object or NULL; it
+// is consumed (its items move into the message).
+void ui_send_action(lv_obj_t *obj, const char *action, cJSON *params);
 
 // Reading message fields, with a fallback when the field is missing or has the wrong type
 const char *ui_json_str(const cJSON *obj, const char *key, const char *fallback);

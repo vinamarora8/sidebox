@@ -114,6 +114,8 @@ $SIM --scene ending --wait 364 --screenshot sim/build/screens/ending.png >/dev/n
 echo "  ending (the track ended on its own: like next, but no button moves)"
 $SIM --layout sim/layouts/flipped.json --screenshot sim/build/screens/flipped.png >/dev/null
 echo "  flipped (every widget somewhere else: the default layout, turned by 180 degrees)"
+$SIM --layout sim/layouts/badges.json --screenshot sim/build/screens/badges.png >/dev/null
+echo "  badges (two GitHub buttons: only unread on the left, only read on the right)"
 
 step "Simulator: touch tests"
 # The actions the UI sends during a simulator run, space separated
@@ -245,32 +247,32 @@ expect "few widgets: no touches for the removed ones" "" \
 expect "unknown widgets are skipped" 'macro.run id="lock"' \
     --layout sim/layouts/unknown.json --tap 150,115 --tap 360,80 --tap 360,640 --tap 640,80
 
-# Several of the same kind, which are told apart by their `name`
+# Several of the same kind, which are told apart by their `name`. Their actions say which one it was
 COPIES="--layout sim/layouts/copies.json"
 SWAPPED="--layout sim/layouts/swapped.json" # the copies of each kind trade places
 EMPTY="--layout sim/layouts/empty.json"
-expect "two lock buttons: both work" 'macro.run id="lock" macro.run id="lock"' \
+expect "two lock buttons: both work" 'macro.run id="lock" macro.run id="lock" widget="lock-2"' \
     $COPIES --tap 220,80 --tap 80,640
 expect "two microphone buttons: each knows what the other did" \
-    'macro.run id="mic" on=true macro.run id="mic" on=false macro.run id="mic" on=true' \
+    'macro.run id="mic" on=true macro.run id="mic" on=false widget="mic-2" macro.run id="mic" on=true' \
     $COPIES --tap 80,80 --tap 640,640 --tap 80,80
-expect "two GitHub buttons: both work" "github.open github.open" \
+expect "two GitHub buttons: both work" 'github.open github.open widget="github-2"' \
     $COPIES --tap 640,220 --tap 640,360
 PLAYERS="--layout sim/layouts/players.json" # they need a screen of their own
 PLAYERS_SWAPPED="--layout sim/layouts/players-swapped.json"
 expect "two players: the buttons of both work" \
-    "spotify.prev spotify.play_pause spotify.next spotify.prev spotify.play_pause spotify.next" \
+    'spotify.prev spotify.play_pause spotify.next spotify.prev widget="player-2" spotify.play_pause widget="player-2" spotify.next widget="player-2"' \
     $PLAYERS --tap 316,228 --tap 416,228 --tap 516,228 --tap 316,578 --tap 416,578 --tap 516,578
 expect "two players: tap and swipe on the art of both" \
-    "spotify.play_pause spotify.next spotify.play_pause spotify.prev" \
+    'spotify.play_pause spotify.next spotify.play_pause widget="player-2" spotify.prev widget="player-2"' \
     $PLAYERS --tap 150,150 --swipe 250,150,100,150 --tap 150,500 --swipe 100,500,250,500
 expect "two mute buttons: each knows what the other did" \
-    "volume.mute muted=true volume.mute muted=false" $COPIES --tap 640,80 --tap 500,80
+    'volume.mute muted=true widget="mute-2" volume.mute muted=false' $COPIES --tap 640,80 --tap 500,80
 RAIL="--layout sim/layouts/rail.json"
 RAILS="--layout sim/layouts/rails.json" # the same one, and another
 RAILS_SWAPPED="--layout sim/layouts/rails-swapped.json"
 expect "two rails: each goes on from where the other one left off" \
-    "volume.set level=87 volume.set level=62" \
+    'volume.set level=87 volume.set level=62 widget="rail-2"' \
     $RAILS --drag 80,400,80,267,0 --drag 360,400,360,533,0
 expect "no layout yet: no controls" "" --scene no_layout --tap 556,438 --tap 220,640
 
@@ -309,6 +311,14 @@ expect_same() {
         fail "$1: see sim/build/screens/same-1.png and same-2.png"
     echo "  ok: $1"
 }
+# expect_different "<name>" "<sim args>" "<sim args>": two runs that don't
+expect_different() {
+    $SIM $2 --screenshot sim/build/screens/different-1.png >/dev/null
+    $SIM $3 --screenshot sim/build/screens/different-2.png >/dev/null
+    ! cmp -s sim/build/screens/different-1.png sim/build/screens/different-2.png ||
+        fail "$1: both end on sim/build/screens/different-1.png"
+    echo "  ok: $1"
+}
 expect_same "nothing playing: calling it off leaves the empty player" \
     "--scene idle --tap 556,438 --tap 556,438 --wait 2000" "--scene idle"
 expect_same "no layout yet: still waiting for the Mac" "--scene no_layout" "--scene waiting"
@@ -321,7 +331,12 @@ expect_same "two microphone buttons stay in step" \
 expect_same "two of the same widget show the same" \
     "--time 2026-12-14T15:34:58 $COPIES --wait 1500 $SWAPPED --wait 32" \
     "--time 2026-12-14T15:34:58 $COPIES --wait 1500 $COPIES --wait 32"
-# The same, while a new track is sliding in and its art fades in
+# The other way around: these two have different settings, so it shows when they trade places
+BADGES="--layout sim/layouts/badges.json"
+BADGES_SWAPPED="--layout sim/layouts/badges-swapped.json"
+expect_different "two GitHub buttons: each has its own badges" \
+    "$BADGES --wait 400 $BADGES_SWAPPED --wait 400" "$BADGES --wait 400 $BADGES --wait 400"
+# Both the same again, while a new track is sliding in and its art fades in
 expect_same "two players show the same" \
     "--scene ending $PLAYERS --wait 432 $PLAYERS_SWAPPED --wait 32" \
     "--scene ending $PLAYERS --wait 432 $PLAYERS --wait 32"

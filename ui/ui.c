@@ -68,6 +68,15 @@ static copy_t *copy_at(uint32_t i)
     return lv_obj_get_user_data(lv_obj_get_child(dashboard, (int32_t)i));
 }
 
+// The copy that `obj` is in
+static const copy_t *copy_of(lv_obj_t *obj)
+{
+    while (lv_obj_get_parent(obj) != dashboard) {
+        obj = lv_obj_get_parent(obj);
+    }
+    return lv_obj_get_user_data(obj);
+}
+
 static copy_t *build_copy(const kind_t *kind, const char *name)
 {
     copy_t *copy = lv_malloc_zeroed(sizeof(*copy));
@@ -220,6 +229,18 @@ static void mark_alive(void)
     lv_subject_set_int(s_ready, layout != NULL);
 }
 
+// `widget` in a message: the name of the one it's for, or NULL if it's for all of them. There may
+// be none with that name: it can have left the screen in the meantime.
+static const char *recipient(const cJSON *msg)
+{
+    return ui_json_str(msg, "widget", NULL);
+}
+
+static bool gets(const copy_t *copy, const char *to)
+{
+    return !to || strcmp(to, copy->name) == 0;
+}
+
 void ui_on_message(const cJSON *msg)
 {
     const char *topic = ui_json_str(msg, "topic", "");
@@ -227,10 +248,13 @@ void ui_on_message(const cJSON *msg)
         on_layout(msg);
     }
     mark_alive();
-    backdrop_on_message(topic, msg);
+    const char *to = recipient(msg);
+    if (!to) {
+        backdrop_on_message(topic, msg);
+    }
     for (uint32_t i = 0; i < copy_count(); i++) {
         const copy_t *copy = copy_at(i);
-        if (copy->kind->widget->on_message) {
+        if (copy->kind->widget->on_message && gets(copy, to)) {
             copy->kind->widget->on_message(copy->state, topic, msg);
         }
     }
@@ -240,19 +264,26 @@ void ui_on_blob(const cJSON *header, const uint8_t *data, size_t len)
 {
     mark_alive();
     const char *topic = ui_json_str(header, "topic", "");
-    backdrop_on_blob(topic, header, data, len);
+    const char *to = recipient(header);
+    if (!to) {
+        backdrop_on_blob(topic, header, data, len);
+    }
     for (uint32_t i = 0; i < copy_count(); i++) {
         const copy_t *copy = copy_at(i);
-        if (copy->kind->widget->on_blob) {
+        if (copy->kind->widget->on_blob && gets(copy, to)) {
             copy->kind->widget->on_blob(copy->state, topic, header, data, len);
         }
     }
 }
 
-void ui_send_action(const char *action, cJSON *params)
+void ui_send_action(lv_obj_t *obj, const char *action, cJSON *params)
 {
     cJSON *msg = params ? params : cJSON_CreateObject();
     cJSON_AddStringToObject(msg, "action", action);
+    const char *name = copy_of(obj)->name;
+    if (name[0] != '\0') {
+        cJSON_AddStringToObject(msg, "widget", name);
+    }
     platform->send(msg);
     cJSON_Delete(msg);
 }

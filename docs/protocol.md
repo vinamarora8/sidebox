@@ -17,6 +17,9 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 
 - **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
 - **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
+- Both can have a `"widget"`: the `name` that one widget has in the [layout](#layout). A BLOB has it in its header.
+  - In a topic, it's the only widget that gets it. Without it every widget of the feature does. If there's none with that name, the topic is dropped: the widget may just have left the screen.
+  - In an action, it's the widget that was touched. The board adds it to every action of a widget that has a name, and the helper gives every widget one.
 - Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it on the board and the main loop (`app.py`) on the Mac, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
 - When the helper (re)connects it resends every topic's current value, so the board never has to ask. It does the same for one feature when a widget of it is added to the [layout](#layout).
 
@@ -56,7 +59,7 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 What the board does with it:
 
 - It builds a widget when it enters the layout, and deletes it when it leaves. Entries in two layouts are the same widget if `type`, `id` and `name` match, and that one is only moved. A new one has nothing to show until it gets its topics.
-- Several of the same `type` and `id` work independently, but each gets every topic of its feature. Their actions don't say which one was touched.
+- Several of the same `type` and `id` work independently. Each gets every topic of its feature, except for the ones that are for another widget (see [Framing](#framing)).
 - **Sizes:** every widget has only one size for now, the one in the table. If `w` and `h` say something else, the board logs a warning and shows the widget in its own size anyway, with its top left corner at (`x`, `y`). It may then cover a neighbor, or leave a gap.
 - A `type` or `id` that it doesn't know is skipped with a warning, since the Mac may be newer than the firmware. Unknown fields are ignored.
 - If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. A drag on the volume rail ends at the level it had. Getting the same layout again changes nothing.
@@ -90,7 +93,7 @@ What the board does with it:
 {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": false}}
 ```
 
-They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `providers/base.py`), and the provider then sends the board what to show. A topic goes to every widget of its feature, so for now all GitHub buttons on the board show what the first one in the file is set to.
+They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `providers/base.py`), and the provider then sends the board what to show. If two widgets of a kind can have to show something else, each gets its own topic, with its name in `widget`.
 
 | `type` | Setting | |
 |---|---|---|
@@ -184,17 +187,24 @@ The macros that have an on and an off. Sent on every change and at least once a 
 
 ### `github.notifications`
 
-What's in the GitHub inbox, for the badges. Sent on every change. The helper asks GitHub once a minute, so it can be that far behind.
+What's in the GitHub inbox, for the badges. Each GitHub button gets its own, on every change of what it should show. The helper asks GitHub once a minute (for all of them), so it can be that far behind.
 
 ```json
-{"topic": "github.notifications", "unread": 2, "read": 6}
+{"topic": "github.notifications", "widget": "github-2", "unread": 2, "read": null}
 ```
 
+- `widget`: the name of the button.
 - `unread`: how many are unread.
 - `read`: how many are read, but not done.
-- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the [settings](#layout). The board shows no badge then, like for 0.
+- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the button's [settings](#layout). The board shows no badge then, like for 0.
 
 ## Actions (board → Mac)
+
+Besides these params, each has the `widget` that it comes from (see [Framing](#framing)):
+
+```json
+{"action": "macro.run", "id": "lock", "widget": "lock-2"}
+```
 
 | Action | Params | Effect |
 |---|---|---|
