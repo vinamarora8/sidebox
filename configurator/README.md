@@ -18,10 +18,10 @@ The page has no build step and needs no server. The widgets are the ones from [`
 ## What it does
 
 - Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go anywhere off the screen, and the widget is gone. Press Esc, and nothing changes.
-- The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say so, and the others say what they do. Drag one onto the screen to add it. With the default layout, only the lock button isn't on the screen.
+- The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
-- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a widget on the screen, or goes to it if it's already there. Cmd-Z undoes.
-- Click a widget, on the screen or in the library, and the **settings** on the right are for that one, as long as it's on the screen. With the keyboard, Enter goes there and Esc goes back. Only the GitHub button has settings for now: which of its two badges to show.
+- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a new widget on the screen. Cmd-Z undoes.
+- Click a widget on the screen, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Only the GitHub button has settings for now: which of its two badges to show.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The rotation and the settings of the others stay.
@@ -29,7 +29,8 @@ The page has no build step and needs no server. The widgets are the ones from [`
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
 
 - Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
-- There can be several widgets of a kind, if all but one have a [`name`](../docs/protocol.md#layout) in the file. Each has its own place and settings. The library still has one row for all of them, which says "On the screen" while there's at least one. The row selects or removes the one that's selected, or else the first one in the file. The page can't add a second one yet, and never writes a name that wasn't there.
+- Several widgets of a kind are told apart by their [`name`](../docs/protocol.md#layout) in the file, and each has its own place and settings. The page gives a new one a name only if it needs one: the first that no other widget has, out of `github-2`, `github-3`, ... It never changes the names of the others.
+- The library has one row for all widgets of a kind. Delete on a row takes off the one that's selected, or else the first one in the file.
 - Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others.
 - A widget that it doesn't know isn't in the library and can't be dragged there, since there would be no way to put it back. Only Reset removes it, and Undo brings it back.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
@@ -97,7 +98,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 The grid has 10x10 cells of 42px, with 28px between them and 24px around them. All of today's widgets fit it exactly. They only start at every second column, so that they line up.
 
-The widget you drop is fixed, and `room.js` looks for the cheapest way to place the others. Moving a widget costs something, and more the further it goes. So does every row that something starts in, which keeps things lined up. The widget may also land next to where you dropped it, if that's a lot tidier. The numbers are at the top of the file. This takes ~1ms for a full screen.
+The widget you drop is fixed, and `room.js` looks for the cheapest way to place the others. Moving a widget costs something, and more the further it goes. So does every row that something starts in, which keeps things lined up. The widget may also land next to where you dropped it, if that's a lot tidier. The numbers are at the top of the file. This takes ~1ms for the default layout. Many round buttons have many more ways to fit, so with ~20 of them it takes ~0.1s while dragging, and ~0.4s to add one with Enter.
 
 ## Tests
 

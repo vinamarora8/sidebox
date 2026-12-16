@@ -46,10 +46,24 @@ const UNKNOWN_CORNER = 28;
 // Which kind of widget it is. The library has a row for each, and a layout can have several of one.
 const kindOf = ({ type, id }) => JSON.stringify([type, id]);
 
-// Tells the widgets apart. Their names are unique in a layout, and one without a name has its kind's:
-// the same as name_of() in the helper (host/sidebox_host/layout_file.py). The type and id are in it for
-// when another layout gives the name to another kind.
-const keyOf = ({ type, id, name }) => JSON.stringify([type, id, name || (id ? `${type}-${id}` : type)]);
+// Its name in the layout, which no other widget there has. One without a `name` has its kind's: the same
+// as name_of() in the helper (host/sidebox_host/layout_file.py). Not to be shown: that's nameOf().
+const layoutName = ({ type, id, name }) => name || (id ? `${type}-${id}` : type);
+
+// Tells the widgets apart. The type and id are in it for when another layout gives the name to another
+// kind.
+const keyOf = (widget) => JSON.stringify([widget.type, widget.id, layoutName(widget)]);
+
+// The widget with a `name` that none of the others has, whatever their kind. Without one, if its kind's
+// own name is still free.
+function withFreeName({ name: _, ...widget }, others) {
+  const taken = new Set(others.map(layoutName));
+  const kindName = layoutName(widget);
+  if (!taken.has(kindName)) return widget;
+  let number = 2;
+  while (taken.has(`${kindName}-${number}`)) number++;
+  return { ...widget, name: `${kindName}-${number}` };
+}
 
 const isKnown = ({ type, id }) => Object.hasOwn(KNOWN, type) &&
   (KNOWN[type].each ? Object.hasOwn(KNOWN[type].each, id) : id === undefined);
