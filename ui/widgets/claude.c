@@ -18,16 +18,19 @@ typedef struct {
     const char *key; // field in claude.usage, and in its `pace`
     const char *label;
     uint32_t color;
-    lv_subject_t *percent; // 0..100, or UNKNOWN
-    lv_subject_t *pace;    // the same
 } limit_t;
 
-static limit_t limits[] = {
+static const limit_t limits[] = {
     { .key = "session", .label = "Session", .color = THEME_SESSION },
     { .key = "weekly", .label = "Weekly", .color = THEME_WEEKLY },
     { .key = "fable", .label = "Fable", .color = THEME_FABLE },
 };
 #define LIMIT_COUNT (sizeof(limits) / sizeof(limits[0]))
+
+typedef struct {                        // in the order of `limits`
+    lv_subject_t *percent[LIMIT_COUNT]; // 0..100, or UNKNOWN
+    lv_subject_t *pace[LIMIT_COUNT];    // the same
+} usage_t;
 
 static lv_subject_t *unknown_percent(void)
 {
@@ -36,24 +39,33 @@ static lv_subject_t *unknown_percent(void)
     return subject;
 }
 
-static void model_init(void)
+static void model_init(usage_t *usage)
 {
     for (size_t i = 0; i < LIMIT_COUNT; i++) {
-        limits[i].percent = unknown_percent();
-        limits[i].pace = unknown_percent();
+        usage->percent[i] = unknown_percent();
+        usage->pace[i] = unknown_percent();
+    }
+}
+
+static void destroy(void *state)
+{
+    usage_t *usage = state;
+    for (size_t i = 0; i < LIMIT_COUNT; i++) {
+        lv_subject_delete(usage->percent[i]);
+        lv_subject_delete(usage->pace[i]);
     }
 }
 
 static void on_message(void *state, const char *topic, const cJSON *msg)
 {
-    (void)state;
+    usage_t *usage = state;
     if (strcmp(topic, "claude.usage") != 0) {
         return;
     }
     const cJSON *pace = cJSON_GetObjectItemCaseSensitive(msg, "pace");
     for (size_t i = 0; i < LIMIT_COUNT; i++) {
-        lv_subject_set_int(limits[i].percent, ui_json_int(msg, limits[i].key, UNKNOWN));
-        lv_subject_set_int(limits[i].pace, ui_json_int(pace, limits[i].key, UNKNOWN));
+        lv_subject_set_int(usage->percent[i], ui_json_int(msg, limits[i].key, UNKNOWN));
+        lv_subject_set_int(usage->pace[i], ui_json_int(pace, limits[i].key, UNKNOWN));
     }
 }
 
@@ -63,6 +75,12 @@ static lv_style_t st_tile, st_row, st_head, st_bar_track, st_bar_fill, st_pace;
 
 static void styles_init(void)
 {
+    static bool done;
+    if (done) { // by another copy
+        return;
+    }
+    done = true;
+
     lv_style_init(&st_tile);
     lv_style_set_pad_hor(&st_tile, THEME_TILE_PAD);
     lv_style_set_pad_top(&st_tile, THEME_TILE_PAD - 3); // text sits a few px inside its line
@@ -122,16 +140,17 @@ static void show_pace(lv_observer_t *observer, lv_subject_t *subject)
     }
 }
 
-static void build_pace_bar(lv_obj_t *row, const limit_t *limit)
+static void build_pace_bar(lv_obj_t *row, lv_subject_t *pace)
 {
     lv_obj_t *bar = theme_cont(row);
     lv_obj_add_style(bar, &st_pace, 0);
     lv_obj_set_floating(bar, true); // lies over the row's column
-    lv_subject_add_observer_obj(limit->pace, show_pace, bar, NULL);
+    lv_subject_add_observer_obj(pace, show_pace, bar, NULL);
 }
 
 // Label and value on one line, the bar under them
-static lv_obj_t *build_row(lv_obj_t *parent, const limit_t *limit)
+static lv_obj_t *build_row(lv_obj_t *parent, const limit_t *limit, lv_subject_t *percent,
+                           lv_subject_t *pace)
 {
     lv_obj_t *row = theme_cont(parent);
     lv_obj_add_style(row, &st_row, 0);
@@ -142,29 +161,29 @@ static lv_obj_t *build_row(lv_obj_t *parent, const limit_t *limit)
     theme_label(head, &theme_text_20_dim, limit->label);
     lv_obj_t *value = theme_label(head, &theme_text_20, "");
     lv_obj_align(value, LV_ALIGN_TOP_RIGHT, 0, 0);
-    lv_subject_add_observer_obj(limit->percent, show_percent, value, NULL);
+    lv_subject_add_observer_obj(percent, show_percent, value, NULL);
 
     lv_obj_t *bar = lv_bar_create(row); // its range is 0..100 and clamps, so UNKNOWN is empty
     lv_obj_remove_style_all(bar);
     lv_obj_add_style(bar, &st_bar_track, LV_PART_MAIN);
     lv_obj_add_style(bar, &st_bar_fill, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(bar, lv_color_hex(limit->color), LV_PART_INDICATOR);
-    lv_bar_bind_value(bar, limit->percent);
-    build_pace_bar(row, limit);
+    lv_bar_bind_value(bar, percent);
+    build_pace_bar(row, pace);
     return row;
 }
 
 static void create(lv_obj_t *root, void *state)
 {
-    (void)state;
-    model_init();
+    usage_t *usage = state;
+    model_init(usage);
     styles_init();
 
     lv_obj_t *tile = theme_tile(root);
     lv_obj_add_style(tile, &st_tile, 0);
     lv_obj_set_size(tile, LV_PCT(100), LV_PCT(100));
     for (size_t i = 0; i < LIMIT_COUNT; i++) {
-        lv_obj_t *row = build_row(tile, &limits[i]);
+        lv_obj_t *row = build_row(tile, &limits[i], usage->percent[i], usage->pace[i]);
         // 54.5px apart, rounded up like a browser does. Flex would round every gap down.
         lv_obj_set_y(row, (109 * (int32_t)i + 1) / 2);
     }
@@ -172,6 +191,8 @@ static void create(lv_obj_t *root, void *state)
 
 const ui_widget_t claude_widget = {
     .name = "claude",
+    .state_size = sizeof(usage_t),
     .create = create,
+    .destroy = destroy,
     .on_message = on_message,
 };

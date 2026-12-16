@@ -21,8 +21,10 @@
 
 #define TIME_CHARS 5 // "12:34"
 
-static lv_obj_t *char_labels[TIME_CHARS]; // one label per character, so each can roll on its own
-static lv_obj_t *date_label;
+typedef struct {
+    lv_obj_t *chars[TIME_CHARS]; // one per character of the time, so each can roll on its own
+    lv_obj_t *date;
+} labels_t;
 
 /* --- Motion ------------------------------------------------------------------------------ */
 
@@ -51,21 +53,22 @@ static void roll_in(lv_obj_t *label, uint32_t delay)
 /* --- Time and date ----------------------------------------------------------------------- */
 
 // Characters are compared by position from the left, so 9:59 -> 10:00 rolls the whole row
-static void show_time(const char *text)
+static void show_time(const labels_t *labels, const char *text)
 {
     size_t len = strlen(text);
     for (size_t i = 0; i < TIME_CHARS; i++) {
         char c[2] = { i < len ? text[i] : '\0' }; // an empty label takes no room
-        if (strcmp(lv_label_get_text(char_labels[i]), c) == 0) {
+        lv_obj_t *label = labels->chars[i];
+        if (strcmp(lv_label_get_text(label), c) == 0) {
             continue;
         }
-        lv_label_set_text(char_labels[i], c);
-        lv_obj_set_style_margin_top(char_labels[i], c[0] == ':' ? -COLON_RAISE : 0, 0);
-        roll_in(char_labels[i], i * ROLL_DELAY_MS);
+        lv_label_set_text(label, c);
+        lv_obj_set_style_margin_top(label, c[0] == ':' ? -COLON_RAISE : 0, 0);
+        roll_in(label, i * ROLL_DELAY_MS);
     }
 }
 
-static void on_clock(const cJSON *msg)
+static void on_clock(const labels_t *labels, const cJSON *msg)
 {
     time_t local = (time_t)ui_json_int(msg, "unix", 0) + ui_json_int(msg, "utc_offset", 0);
     const struct tm *tm = gmtime(&local); // the offset is already in, so no time zone here
@@ -73,20 +76,19 @@ static void on_clock(const cJSON *msg)
     char text[32];
     int hour = tm->tm_hour % 12;
     snprintf(text, sizeof(text), "%d:%02d", hour ? hour : 12, tm->tm_min);
-    show_time(text);
+    show_time(labels, text);
 
     size_t len = strftime(text, sizeof(text), "%A, %b ", tm);
     snprintf(text + len, sizeof(text) - len, "%d", tm->tm_mday); // strftime would pad it
-    if (strcmp(lv_label_get_text(date_label), text) != 0) {      // don't redraw it every second
-        lv_label_set_text(date_label, text);
+    if (strcmp(lv_label_get_text(labels->date), text) != 0) {    // don't redraw it every second
+        lv_label_set_text(labels->date, text);
     }
 }
 
 static void on_message(void *state, const char *topic, const cJSON *msg)
 {
-    (void)state;
     if (strcmp(topic, "clock") == 0) {
-        on_clock(msg);
+        on_clock(state, msg);
     }
 }
 
@@ -94,7 +96,7 @@ static void on_message(void *state, const char *topic, const cJSON *msg)
 
 static void create(lv_obj_t *root, void *state)
 {
-    (void)state;
+    labels_t *labels = state;
     lv_obj_t *tile = theme_tile(root);
     lv_obj_set_size(tile, LV_PCT(100), LV_PCT(100));
 
@@ -105,16 +107,17 @@ static void create(lv_obj_t *root, void *state)
     lv_obj_set_style_pad_top(time_row, TIME_INK_Y, 0);
     lv_obj_set_flex_flow(time_row, LV_FLEX_FLOW_ROW);
     for (size_t i = 0; i < TIME_CHARS; i++) {
-        char_labels[i] = theme_label(time_row, &theme_text_clock, "");
+        labels->chars[i] = theme_label(time_row, &theme_text_clock, "");
     }
 
-    date_label = theme_label(tile, &theme_text_24_dim, "");
+    labels->date = theme_label(tile, &theme_text_24_dim, "");
     // DATE_BASELINE is to its baseline, not the bottom of its line
-    lv_obj_align(date_label, LV_ALIGN_BOTTOM_MID, 0, THEME_FONT_24->base_line - DATE_BASELINE);
+    lv_obj_align(labels->date, LV_ALIGN_BOTTOM_MID, 0, THEME_FONT_24->base_line - DATE_BASELINE);
 }
 
 const ui_widget_t clock_widget = {
     .name = "clock",
+    .state_size = sizeof(labels_t),
     .create = create,
     .on_message = on_message,
 };
