@@ -197,15 +197,18 @@ static void on_state(const cJSON *msg)
     refresh_progress();
 }
 
-static void on_message(const char *topic, const cJSON *msg)
+static void on_message(void *state, const char *topic, const cJSON *msg)
 {
+    (void)state;
     if (strcmp(topic, "spotify.state") == 0) {
         on_state(msg);
     }
 }
 
-static void on_blob(const char *topic, const cJSON *header, const uint8_t *data, size_t len)
+static void on_blob(void *state, const char *topic, const cJSON *header, const uint8_t *data,
+                    size_t len)
 {
+    (void)state;
     if (strcmp(topic, "spotify.art") == 0 && mac_image_update(&art, ART_SIDE, header, data, len)) {
         fade_art_in();
     }
@@ -536,8 +539,9 @@ static void build_transport(lv_obj_t *parent)
     skip_button(row, LV_SYMBOL_NEXT, next_clicked_cb);
 }
 
-static void create(lv_obj_t *root)
+static void create(lv_obj_t *root, void *state)
 {
+    (void)state;
     model_init();
     styles_init();
     play_icon_styles_init();

@@ -2,9 +2,9 @@
 // routes messages from the Mac to them. A "waiting for the Mac" screen covers everything until
 // there is a layout, and while the helper isn't connected.
 //
-// Every widget is built at startup. One that's not in the layout is hidden, but still gets its
-// messages, so it's up to date when it comes back. Widgets don't know where they are or what's next
-// to them.
+// A widget is built when it enters the layout, and deleted when it leaves. One that only moves is
+// kept. There can be several of the same kind, and each of those copies has its own state. Widgets
+// don't know where they are or what's next to them.
 
 #include "ui.h"
 
@@ -16,64 +16,166 @@
 
 #define STALE_MS 5000 // the helper sends `clock` every second; give up after this long
 
-// Every widget: what the Mac calls it in `layout`, and the size it's built for, in board pixels
-// (from its stylesheet in design/widgets/)
-static const struct {
+// Every kind of widget: what the Mac calls it in `layout`, and the size it's built for, in board
+// pixels (from its stylesheet in design/widgets/)
+typedef struct {
     const char *type;
     const char *id; // which one, for a type that has several
     const ui_widget_t *widget;
     int32_t w, h;
-} widgets[] = {
+    // SHIM: its state is still in `static`s, so there can be only one. It's built at startup, and
+    // hidden while it's not in the layout. Goes away once every widget keeps its state per copy.
+    bool single;
+} kind_t;
+
+static const kind_t kinds[] = {
     // clang-format off: it would put two on a line
-    { "rail", "", &volume_rail_widget, 112, 532 },
-    { "clock", "", &clock_widget, 252, 182 },
-    { "claude", "", &claude_widget, 252, 182 },
-    { "player", "", &player_widget, 532, 322 },
-    { "mute", "", &volume_mute_widget, 112, 112 },
-    { "macro", "mic", &macro_mic_widget, 112, 112 },
-    { "macro", "awake", &macro_awake_widget, 112, 112 },
-    { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
-    { "macro", "lock", &macro_lock_widget, 112, 112 },
-    { "github", "", &github_widget, 112, 112 },
+    { "rail", "", &volume_rail_widget, 112, 532, true },
+    { "clock", "", &clock_widget, 252, 182, true },
+    { "claude", "", &claude_widget, 252, 182, true },
+    { "player", "", &player_widget, 532, 322, true },
+    { "mute", "", &volume_mute_widget, 112, 112, true },
+    { "macro", "mic", &macro_mic_widget, 112, 112, false },
+    { "macro", "awake", &macro_awake_widget, 112, 112, false },
+    { "macro", "screenshot", &macro_screenshot_widget, 112, 112, false },
+    { "macro", "lock", &macro_lock_widget, 112, 112, false },
+    { "github", "", &github_widget, 112, 112, true },
     // clang-format on
 };
-#define WIDGET_COUNT (sizeof(widgets) / sizeof(widgets[0]))
+#define KIND_COUNT (sizeof(kinds) / sizeof(kinds[0]))
+
+// A widget that's been built
+typedef struct {
+    const kind_t *kind;
+    char *name; // `name` in the layout, "" without one. Tells copies of the same kind apart
+    lv_obj_t *root;
+    void *state; // the widget's own
+} copy_t;
 
 static const ui_platform_t *platform;
-static lv_obj_t *roots[WIDGET_COUNT]; // the box of each widget
-static cJSON *layout;                 // `widgets` in the last `layout`, NULL until there is one
+static lv_obj_t *dashboard;   // holds the `root` of every copy, and nothing else
+static cJSON *layout;         // `widgets` in the last `layout`, NULL until there is one
 static lv_subject_t *s_ready; // bool: there is a layout, and a message arrived in the last STALE_MS
 static uint32_t last_msg_tick;
 
+/* --- Copies ------------------------------------------------------------------------------ */
+
+// The dashboard's children are the list of copies, so there's no other one to keep up to date
+static uint32_t copy_count(void)
+{
+    return lv_obj_get_child_count(dashboard);
+}
+
+static copy_t *copy_at(uint32_t i)
+{
+    return lv_obj_get_user_data(lv_obj_get_child(dashboard, (int32_t)i));
+}
+
+static copy_t *build_copy(const kind_t *kind, const char *name)
+{
+    copy_t *copy = lv_malloc_zeroed(sizeof(*copy));
+    copy->kind = kind;
+    copy->name = lv_strdup(name);
+    copy->root = theme_box(dashboard, 0, 0, kind->w, kind->h);
+    copy->state = lv_malloc_zeroed(kind->widget->state_size);
+    lv_obj_set_user_data(copy->root, copy);
+    kind->widget->create(copy->root, copy->state);
+    return copy;
+}
+
+static void delete_copy(copy_t *copy)
+{
+    lv_obj_delete(copy->root); // before the state, which its objects still use until they're gone
+    if (copy->kind->widget->destroy) {
+        copy->kind->widget->destroy(copy->state);
+    }
+    lv_free(copy->state);
+    lv_free(copy->name);
+    lv_free(copy);
+}
+
 /* --- Layout ------------------------------------------------------------------------------ */
 
-// The index in `widgets` of the one that `place` (an entry in the layout) is for, or -1
-static int find_widget(const cJSON *place)
+// What `place` (an entry in the layout) is for, or NULL
+static const kind_t *find_kind(const cJSON *place)
 {
     const char *type = ui_json_str(place, "type", "");
     const char *id = ui_json_str(place, "id", "");
-    for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        if (strcmp(type, widgets[i].type) == 0 && strcmp(id, widgets[i].id) == 0) {
-            return (int)i;
+    for (size_t i = 0; i < KIND_COUNT; i++) {
+        if (strcmp(type, kinds[i].type) == 0 && strcmp(id, kinds[i].id) == 0) {
+            return &kinds[i];
         }
     }
-    return -1;
+    return NULL;
+}
+
+static bool is_for(const cJSON *place, const copy_t *copy)
+{
+    if (find_kind(place) != copy->kind) {
+        return false;
+    }
+    return copy->kind->single // SHIM: it's the only one, whatever its name is
+           || strcmp(ui_json_str(place, "name", ""), copy->name) == 0;
+}
+
+static copy_t *find_copy(const cJSON *place)
+{
+    for (uint32_t i = 0; i < copy_count(); i++) {
+        if (is_for(place, copy_at(i))) {
+            return copy_at(i);
+        }
+    }
+    return NULL;
+}
+
+static bool in_layout(const copy_t *copy)
+{
+    const cJSON *place;
+    cJSON_ArrayForEach(place, layout)
+    {
+        if (is_for(place, copy)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void remove_unused(void)
+{
+    for (uint32_t i = copy_count(); i-- > 0;) { // from the end, since it gets shorter
+        copy_t *copy = copy_at(i);
+        if (copy->kind->single) {
+            lv_obj_set_hidden(copy->root, true); // SHIM: until show_widget()
+        } else if (!in_layout(copy)) {
+            delete_copy(copy);
+        }
+    }
 }
 
 static void show_widget(const cJSON *place)
 {
-    int i = find_widget(place);
-    if (i < 0) { // the Mac may be newer than this firmware
+    const kind_t *kind = find_kind(place);
+    if (!kind) { // the Mac may be newer than this firmware
         LV_LOG_WARN("skipping unknown widget: %s %s", ui_json_str(place, "type", "(no type)"),
                     ui_json_str(place, "id", ""));
         return;
     }
-    if (ui_json_int(place, "w", 0) != widgets[i].w || ui_json_int(place, "h", 0) != widgets[i].h) {
-        LV_LOG_WARN("%s stays %dx%d, the only size it has", widgets[i].type, (int)widgets[i].w,
-                    (int)widgets[i].h);
+    if (ui_json_int(place, "w", 0) != kind->w || ui_json_int(place, "h", 0) != kind->h) {
+        LV_LOG_WARN("%s stays %dx%d, the only size it has", kind->type, (int)kind->w, (int)kind->h);
     }
-    theme_box_set_pos(roots[i], ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
-    lv_obj_set_hidden(roots[i], false);
+    copy_t *copy = find_copy(place);
+    if (!copy) {
+        copy = build_copy(kind, ui_json_str(place, "name", ""));
+    }
+    if (kind->single) { // SHIM
+        if (!lv_obj_is_hidden(copy->root)) {
+            LV_LOG_WARN("skipping %s %s: there can only be one for now", kind->type,
+                        ui_json_str(place, "name", ""));
+            return;
+        }
+        lv_obj_set_hidden(copy->root, false);
+    }
+    theme_box_set_pos(copy->root, ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
 }
 
 // For when what's under the finger is about to change. The widget it's on gets
@@ -118,9 +220,7 @@ static void on_layout(const cJSON *msg)
     layout = cJSON_Duplicate(places, true);
 
     drop_touches();
-    for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        lv_obj_set_hidden(roots[i], true);
-    }
+    remove_unused();
     const cJSON *place;
     cJSON_ArrayForEach(place, layout)
     {
@@ -144,9 +244,10 @@ void ui_on_message(const cJSON *msg)
     }
     mark_alive();
     backdrop_on_message(topic, msg);
-    for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        if (widgets[i].widget->on_message) {
-            widgets[i].widget->on_message(topic, msg);
+    for (uint32_t i = 0; i < copy_count(); i++) {
+        const copy_t *copy = copy_at(i);
+        if (copy->kind->widget->on_message) {
+            copy->kind->widget->on_message(copy->state, topic, msg);
         }
     }
 }
@@ -156,9 +257,10 @@ void ui_on_blob(const cJSON *header, const uint8_t *data, size_t len)
     mark_alive();
     const char *topic = ui_json_str(header, "topic", "");
     backdrop_on_blob(topic, header, data, len);
-    for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        if (widgets[i].widget->on_blob) {
-            widgets[i].widget->on_blob(topic, header, data, len);
+    for (uint32_t i = 0; i < copy_count(); i++) {
+        const copy_t *copy = copy_at(i);
+        if (copy->kind->widget->on_blob) {
+            copy->kind->widget->on_blob(copy->state, topic, header, data, len);
         }
     }
 }
@@ -224,10 +326,11 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_style_bg_color(scr, lv_color_hex(THEME_SCREEN), 0);
 
     backdrop_create(theme_box(scr, 0, 0, 720, 720)); // first, so it's behind the widgets
-    for (size_t i = 0; i < WIDGET_COUNT; i++) {
-        roots[i] = theme_box(scr, 0, 0, widgets[i].w, widgets[i].h);
-        lv_obj_set_hidden(roots[i], true); // until it's in a layout
-        widgets[i].widget->create(roots[i]);
+    dashboard = theme_box(scr, 0, 0, 720, 720);
+    for (size_t i = 0; i < KIND_COUNT; i++) { // SHIM
+        if (kinds[i].single) {
+            lv_obj_set_hidden(build_copy(&kinds[i], "")->root, true);
+        }
     }
 
     build_waiting_screen(scr); // last, so it covers the widgets

@@ -15,8 +15,9 @@
 
 static lv_subject_t *s_unread, *s_read; // 0 also when the Mac doesn't say
 
-static void on_message(const char *topic, const cJSON *msg)
+static void on_message(void *state, const char *topic, const cJSON *msg)
 {
+    (void)state;
     if (strcmp(topic, "github.notifications") != 0) {
         return;
     }
@@ -70,8 +71,9 @@ static void clicked_cb(lv_event_t *e)
     ui_send_action("github.open", NULL);
 }
 
-static void create(lv_obj_t *root)
+static void create(lv_obj_t *root, void *state)
 {
+    (void)state;
     s_unread = lv_subject_create(LV_SUBJECT_TYPE_INT);
     s_read = lv_subject_create(LV_SUBJECT_TYPE_INT);
     styles_init();

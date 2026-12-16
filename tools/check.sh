@@ -34,7 +34,7 @@ build() {
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
 PY_FILES="host tools configurator"
 SWIFT_FILES=$(git ls-files -co --exclude-standard 'configurator/*.swift')
-C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c')
+C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c' 'sim/memory.[ch]')
 
 step "Python: ruff"
 if ((FIX)); then
@@ -244,6 +244,18 @@ expect "few widgets: no touches for the hidden ones" "" \
     $FEW --drag 80,400,80,267,200 --tap 80,640 --tap 220,640 --tap 360,640 --tap 500,640
 expect "unknown widgets are skipped" 'macro.run id="lock"' \
     --layout sim/layouts/unknown.json --tap 150,115 --tap 360,80 --tap 360,640 --tap 640,80
+
+# Several of the same kind, which are told apart by their `name`
+COPIES="--layout sim/layouts/copies.json"
+EMPTY="--layout sim/layouts/empty.json"
+expect "two lock buttons: both work" 'macro.run id="lock" macro.run id="lock"' \
+    $COPIES --tap 220,80 --tap 80,640
+expect "two microphone buttons: each knows what the other did" \
+    'macro.run id="mic" on=true macro.run id="mic" on=false macro.run id="mic" on=true' \
+    $COPIES --tap 80,80 --tap 640,640 --tap 80,80
+# Goes away with the SHIM in ui.c
+expect "a second mute button is skipped: it can't have copies yet" "volume.mute muted=true" \
+    $COPIES --tap 640,80 --tap 500,80
 expect "no layout yet: no controls" "" --scene no_layout --tap 556,438 --tap 220,640
 
 # The layout changes while a finger is down (it never lifts in between: UP_MS is 0)
@@ -255,6 +267,9 @@ expect "held button moves under the finger again: no click" "" \
     --touch 556,438,200,0 $FLIPPED --drag 556,438,416,368,200
 expect "held art moves away: no tap and no skip" "" \
     --touch 290,360,200,0 $FLIPPED --swipe 290,360,80,360
+expect "held button is removed: no click, also not once it's back" 'macro.run id="mic" on=true' \
+    --touch 220,640,200,0 $EMPTY --touch 220,640,200,0 $DEFAULT --touch 220,640,200,240 \
+    --tap 220,640
 expect "held rail moves away: the drag ends there" "volume.set level=87" \
     --drag 80,400,80,267,0,200,0 $FLIPPED --drag 80,267,80,100,200
 expect "the same layout again changes nothing for the finger" "spotify.play_pause" \
@@ -277,11 +292,23 @@ expect_same() {
 }
 expect_same "nothing playing: calling it off leaves the empty player" \
     "--scene idle --tap 556,438 --tap 556,438 --wait 2000" "--scene idle"
-EMPTY="--layout sim/layouts/empty.json"
 expect_same "no layout yet: still waiting for the Mac" "--scene no_layout" "--scene waiting"
 expect_same "data that came before the layout" \
     "--scene no_layout $DEFAULT --wait 100" "--scene playing $DEFAULT --wait 100"
-# They come back 2.7s in: right before the Mac resends everything, so that can't be what helps
+expect_same "two microphone buttons stay in step" \
+    "$COPIES --tap 80,80 --wait 400" "$COPIES --tap 640,640 --wait 400"
+# In between two of the updates that the Mac sends every second, so those can't be what helps
+expect_same "a button that's removed and added again shows its state" \
+    "--scene macros_on --wait 400 $EMPTY $DEFAULT --wait 600" \
+    "--scene macros_on --wait 400 $DEFAULT $DEFAULT --wait 600"
+# A new one would still be changing color
+expect_same "a button that only moves isn't built again" \
+    "--scene macros_on $FLIPPED $DEFAULT --wait 32" "--scene macros_on $DEFAULT $DEFAULT --wait 32"
+# After 5s without a message
+expect_same "new widgets are behind the waiting screen" \
+    "--scene waiting $COPIES --wait 6000" "--scene waiting"
+# The widgets that are still hidden instead of deleted (the SHIM in ui.c). The Mac resends
+# everything when they come back, but one that didn't follow along would still be moving
 expect_same "hidden widgets follow along: new track and minute" \
     "--scene ending --time 2026-12-14T15:34:58 $EMPTY --wait 2000 $DEFAULT --wait 100" \
     "--scene ending --time 2026-12-14T15:34:58 $DEFAULT --wait 2000 $DEFAULT --wait 100"
@@ -293,6 +320,21 @@ expect_same "held button moves away: not pressed anymore, with the finger still 
 expect_same "a dropped drag doesn't leave the rail held" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $FLIPPED --wait 1000 $DEFAULT --wait 1000" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $DEFAULT --wait 1000 $DEFAULT --wait 1000"
+
+# LVGL's memory after adding and removing every widget in copies.json $1 times
+memory_after() {
+    local rounds=() i
+    for ((i = 0; i < $1; i++)); do
+        rounds+=($COPIES $EMPTY)
+    done
+    $SIM "${rounds[@]}" --wait 1000 --screenshot sim/build/screens/memory.png |
+        sed -n 's/^memory: //p'
+}
+once=$(memory_after 1)
+often=$(memory_after 300)
+[[ -n "$once" && "$once" == "$often" ]] ||
+    fail "removed widgets leave something behind: $once bytes after 1 round, $often after 300"
+echo "  ok: adding and removing widgets 300 times takes no memory ($often bytes)"
 
 step "Firmware: build"
 if ! command -v idf.py >/dev/null; then

@@ -32,12 +32,14 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 {"topic": "layout", "rotation": 0, "widgets": [
   {"type": "rail", "x": 24, "y": 24, "w": 112, "h": 532},
   {"type": "clock", "x": 164, "y": 24, "w": 252, "h": 182},
-  {"type": "macro", "id": "mic", "x": 164, "y": 584, "w": 112, "h": 112}
+  {"type": "macro", "id": "mic", "x": 164, "y": 584, "w": 112, "h": 112},
+  {"type": "macro", "id": "mic", "name": "mic-2", "x": 304, "y": 584, "w": 112, "h": 112}
 ]}
 ```
 
 - `rotation`: how far the picture is turned, in degrees: 0, 90, 180 or 270. Clockwise, and 0 is how the panel is built in. Positions don't depend on it.
 - `type`: which widget (see below). Macro buttons also have an `id`, the same one as in `macro.run`. The others don't have one.
+- `name`: tells several of the same `type` and `id` apart. Any text. Optional: the board takes a missing one as `""`.
 - `x`, `y`: its top left corner, in board pixels. The screen is 720x720.
 - `w`, `h`: its size, in board pixels.
 
@@ -53,7 +55,9 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 
 What the board does with it:
 
-- A widget that isn't in the list is hidden. It still follows its topics, so it's up to date when it comes back.
+- It builds a widget when it enters the layout, and deletes it when it leaves. Entries in two layouts are the same widget if `type`, `id` and `name` match, and that one is only moved. A new one has nothing to show until it gets its topics.
+- Several of the same `type` and `id` work independently, but each gets every topic of its feature. Their actions don't say which one was touched.
+- **For now** only the macro buttons work like that. There's only one of each of the others: it's hidden when it isn't in the list, still follows its topics, and a second one is skipped with a warning.
 - **Sizes:** every widget has only one size for now, the one in the table. If `w` and `h` say something else, the board logs a warning and shows the widget in its own size anyway, with its top left corner at (`x`, `y`). It may then cover a neighbor, or leave a gap.
 - A `type` or `id` that it doesn't know is skipped with a warning, since the Mac may be newer than the firmware. Unknown fields are ignored.
 - If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. A drag on the volume rail ends at the level it had. Getting the same layout again changes nothing.
@@ -68,7 +72,7 @@ What the board does with it:
 **The layout file:** the helper takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`, plus the widgets' settings. The Mac app in `configurator/` saves to it too. `host/sidebox_host/layout_file.py` has the rules for it. The helper checks the file 10 times a second, so the board follows right after a save.
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
-- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), the same one twice (`type` and `id`), and more than fits in a message (4 KiB).
+- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), the same one twice (`type` and `id`, also with another `name` for now), and more than fits in a message (4 KiB).
 - When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one.
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
 

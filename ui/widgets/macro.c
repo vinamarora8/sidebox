@@ -14,7 +14,7 @@
 
 /* --- Macros with an on and an off ---------------------------------------------------------- */
 
-typedef struct {
+typedef struct {             // the state of one button
     const char *id;          // in macro.run, and the field in macro.state
     lv_subject_t *available; // bool: the Mac can turn it on and off
     lv_subject_t *on;        // bool
@@ -22,8 +22,9 @@ typedef struct {
     bool tapped;             // there was one (tap_tick is valid)
 } toggle_t;
 
-static void toggle_on_message(toggle_t *toggle, const char *topic, const cJSON *msg)
+static void toggle_on_message(void *state, const char *topic, const cJSON *msg)
 {
+    toggle_t *toggle = state;
     if (strcmp(topic, "macro.state") != 0) {
         return;
     }
@@ -63,14 +64,22 @@ static lv_obj_t *build_button(lv_obj_t *root, const char *icon)
     return btn;
 }
 
-static void build_toggle(lv_obj_t *root, const char *icon, toggle_t *toggle)
+static void build_toggle(lv_obj_t *root, const char *icon, const char *id, toggle_t *toggle)
 {
+    toggle->id = id;
     toggle->available = lv_subject_create(LV_SUBJECT_TYPE_INT);
     toggle->on = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_obj_t *btn = build_button(root, icon);
     lv_obj_add_event_cb(btn, toggle_clicked_cb, LV_EVENT_CLICKED, toggle);
     lv_obj_bind_checked(btn, toggle->on);
     lv_obj_bind_bool(btn, toggle->available, set_enabled);
+}
+
+static void toggle_destroy(void *state)
+{
+    toggle_t *toggle = state;
+    lv_subject_delete(toggle->available);
+    lv_subject_delete(toggle->on);
 }
 
 static void run_clicked_cb(lv_event_t *e)
@@ -87,49 +96,42 @@ static void build_run_button(lv_obj_t *root, const char *icon, const char *id)
 
 /* --- Widgets ------------------------------------------------------------------------------- */
 
-static toggle_t mic = { .id = "mic" };
-static toggle_t awake = { .id = "awake" };
-
-static void mic_create(lv_obj_t *root)
+static void mic_create(lv_obj_t *root, void *state)
 {
-    build_toggle(root, THEME_SYMBOL_MIC_SLASH, &mic);
+    build_toggle(root, THEME_SYMBOL_MIC_SLASH, "mic", state);
 }
 
-static void mic_on_message(const char *topic, const cJSON *msg)
+static void awake_create(lv_obj_t *root, void *state)
 {
-    toggle_on_message(&mic, topic, msg);
+    build_toggle(root, THEME_SYMBOL_COFFEE, "awake", state);
 }
 
-static void awake_create(lv_obj_t *root)
+static void screenshot_create(lv_obj_t *root, void *state)
 {
-    build_toggle(root, THEME_SYMBOL_COFFEE, &awake);
-}
-
-static void awake_on_message(const char *topic, const cJSON *msg)
-{
-    toggle_on_message(&awake, topic, msg);
-}
-
-static void screenshot_create(lv_obj_t *root)
-{
+    (void)state;
     build_run_button(root, THEME_SYMBOL_CROP, "screenshot");
 }
 
-static void lock_create(lv_obj_t *root)
+static void lock_create(lv_obj_t *root, void *state)
 {
+    (void)state;
     build_run_button(root, THEME_SYMBOL_LOCK, "lock");
 }
 
 const ui_widget_t macro_mic_widget = {
     .name = "macro_mic",
+    .state_size = sizeof(toggle_t),
     .create = mic_create,
-    .on_message = mic_on_message,
+    .destroy = toggle_destroy,
+    .on_message = toggle_on_message,
 };
 
 const ui_widget_t macro_awake_widget = {
     .name = "macro_awake",
+    .state_size = sizeof(toggle_t),
     .create = awake_create,
-    .on_message = awake_on_message,
+    .destroy = toggle_destroy,
+    .on_message = toggle_on_message,
 };
 
 const ui_widget_t macro_screenshot_widget = {

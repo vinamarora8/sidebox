@@ -1,4 +1,4 @@
-// Every widget. Add new ones here and to `widgets` in ui.c.
+// Every widget. Add new ones here and to `kinds` in ui.c.
 #pragma once
 
 #include "widget.h"

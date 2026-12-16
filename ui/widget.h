@@ -3,6 +3,10 @@
 // A widget is one self-contained thing on the dashboard: it builds its own objects (LVGL's labels,
 // buttons, ...), keeps its own state (LVGL subjects), handles the topics it cares about and sends
 // actions. Widgets never reach into each other; everything goes through messages.
+//
+// A ui_widget_t is one kind of widget. It can be on the screen any number of times, and each copy
+// has its own objects and its own `state`: nothing about a copy may be in a `static`. What's the
+// same for all of them may, like styles. LVGL wants those initialized only once, not per copy.
 #pragma once
 
 #include <stdbool.h>
@@ -12,19 +16,31 @@
 typedef struct {
     const char *name;
 
-    // Build the widget inside `root`: a theme_box() owned by the shell, with the size it has in
-    // ui.c. The widget's top left corner is (0, 0), wherever on the screen that is.
-    //
-    // The shell moves, hides and shows `root` when the Mac says so, also in the middle of a touch.
-    // That touch then ends with LV_EVENT_INDEV_RESET: no LV_EVENT_RELEASED, no LV_EVENT_CLICKED.
-    void (*create)(lv_obj_t *root);
+    // The size of a copy's state, which is whatever struct the widget wants. The shell allocates
+    // it, zeroed, and frees it. It stays at the same address, so it can be the user data of events.
+    size_t state_size;
 
-    // A message from the Mac. Every widget sees every topic and ignores the ones it doesn't use.
+    // Build a copy inside `root`: a theme_box() owned by the shell (and so is its user data), with
+    // the size it has in ui.c. The widget's top left corner is (0, 0), wherever on the screen that
+    // is. The Mac sends all its topics right after this.
+    //
+    // The shell moves `root` when the Mac says so, and deletes it when the copy leaves the screen,
+    // also in the middle of a touch. That touch then ends with LV_EVENT_INDEV_RESET: no
+    // LV_EVENT_RELEASED, no LV_EVENT_CLICKED.
+    void (*create)(lv_obj_t *root, void *state);
+
+    // Delete what the copy has besides its objects: subjects, timers, buffers, and animations of
+    // something else than an object. The objects are already gone by now, with their observers and
+    // animations. Optional.
+    void (*destroy)(void *state);
+
+    // A message from the Mac. Every copy sees every topic and ignores the ones it doesn't use.
     // Optional.
-    void (*on_message)(const char *topic, const cJSON *msg);
+    void (*on_message)(void *state, const char *topic, const cJSON *msg);
 
     // A BLOB from the Mac. `data` is only valid during the call: copy what you keep. Optional.
-    void (*on_blob)(const char *topic, const cJSON *header, const uint8_t *data, size_t len);
+    void (*on_blob)(void *state, const char *topic, const cJSON *header, const uint8_t *data,
+                    size_t len);
 } ui_widget_t;
 
 // Send {"action": action, ...params} to the Mac helper. `params` is an object or NULL; it is

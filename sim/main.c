@@ -27,6 +27,7 @@
 // first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation`
 // in it is only printed (`rotation: 90`): the picture stays upright.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
+// How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 
 #include <math.h>
 #include <stdbool.h>
@@ -39,6 +40,7 @@
 #include "cJSON.h"
 #include "lvgl.h"
 #include "lvgl_private.h" // lv_image_decoder_dsc_t internals (decoded pixels)
+#include "memory.h"
 #include "src/libs/lodepng/lodepng.h"
 #include "theme.h"
 #include "ui.h"
@@ -332,6 +334,8 @@ static bool mic_muted, awake; // the macros that have an on and an off
 static bool no_mic;           // the Mac has no microphone that can be muted
 static bool macro_changed;    // an action changed one
 
+static int inbox_unread = 2, inbox_read = 6; // NOTIFICATIONS in design/widgets/github.js
+
 static uint32_t fake_position(void)
 {
     if (!track) {
@@ -347,6 +351,8 @@ static void deliver(cJSON *msg)
     cJSON_Delete(msg);
 }
 
+static cJSON *layout; // the last one that was sent, NULL: none
+
 static void send_layout(const char *path)
 {
     size_t len;
@@ -358,7 +364,9 @@ static void send_layout(const char *path)
         exit(1);
     }
     cJSON_AddStringToObject(msg, "topic", "layout");
-    deliver(msg);
+    ui_on_message(msg);
+    cJSON_Delete(layout);
+    layout = msg;
 }
 
 static void send_clock(void)
@@ -497,13 +505,86 @@ static void send_macro_state(void)
     deliver(msg);
 }
 
-static void send_github_notifications(int unread, int read)
+static void send_github_notifications(void)
 {
     cJSON *msg = cJSON_CreateObject();
     cJSON_AddStringToObject(msg, "topic", "github.notifications");
-    cJSON_AddNumberToObject(msg, "unread", unread);
-    cJSON_AddNumberToObject(msg, "read", read);
+    cJSON_AddNumberToObject(msg, "unread", inbox_unread);
+    cJSON_AddNumberToObject(msg, "read", inbox_read);
     deliver(msg);
+}
+
+static void send_spotify_with_images(void)
+{
+    sent_art = NULL;
+    send_spotify();
+}
+
+// Like the helper's providers (`widgets` and on_connect() in providers/base.py)
+static const struct {
+    const char *widgets[2]; // the ones that show its topics, by `type` in the layout
+    void (*send)(void);     // all of its topics
+} features[] = {
+    { { "clock" }, send_clock },
+    { { "claude" }, send_claude_usage },
+    { { "player" }, send_spotify_with_images },
+    { { "rail", "mute" }, send_volume_state },
+    { { "macro" }, send_macro_state },
+    { { "github" }, send_github_notifications },
+};
+#define FEATURE_COUNT (sizeof(features) / sizeof(features[0]))
+
+// "" without one
+static const char *text_of(const cJSON *widget, const char *key)
+{
+    const char *text = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(widget, key));
+    return text ? text : "";
+}
+
+static bool same_text(const cJSON *a, const cJSON *b, const char *key)
+{
+    return strcmp(text_of(a, key), text_of(b, key)) == 0;
+}
+
+static bool has_widget(const cJSON *of_layout, const cJSON *widget)
+{
+    const cJSON *other;
+    cJSON_ArrayForEach(other, cJSON_GetObjectItemCaseSensitive(of_layout, "widgets"))
+    {
+        if (same_text(widget, other, "type") && same_text(widget, other, "id") &&
+            same_text(widget, other, "name")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether `layout` has a widget of this type that the one before didn't
+static bool has_added(const cJSON *before, const char *type)
+{
+    const cJSON *widget;
+    cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
+    {
+        if (strcmp(text_of(widget, "type"), type) == 0 && !has_widget(before, widget)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The layout file changed. Like in the helper, a feature that got a new widget is sent again
+static void change_layout(const char *path)
+{
+    cJSON *before = layout;
+    layout = NULL; // or send_layout() would delete it
+    send_layout(path);
+    for (size_t i = 0; i < FEATURE_COUNT; i++) {
+        const char *const *widgets = features[i].widgets;
+        if (has_added(before, widgets[0]) || (widgets[1] && has_added(before, widgets[1]))) {
+            features[i].send();
+        }
+    }
+    cJSON_Delete(before);
 }
 
 // Prints `action: NAME key=value ...`
@@ -796,21 +877,18 @@ int main(int argc, char **argv)
     mic_muted = awake = scene->macros_on;
     no_mic = scene->no_mic;
     no_access = scene->no_access;
+    if (scene->inbox_full) {
+        inbox_unread = 128;
+        inbox_read = 42;
+    } else if (scene->inbox_empty) {
+        inbox_unread = inbox_read = 0;
+    }
     if (scene->helper_running) {
         if (!scene->no_layout) {
             send_layout(DEFAULT_LAYOUT);
         }
-        send_clock();
-        send_claude_usage();
-        send_spotify();
-        send_volume_state();
-        send_macro_state();
-        if (scene->inbox_full) {
-            send_github_notifications(128, 42);
-        } else if (scene->inbox_empty) {
-            send_github_notifications(0, 0);
-        } else {
-            send_github_notifications(2, 6); // NOTIFICATIONS in design/widgets/github.js
+        for (size_t i = 0; i < FEATURE_COUNT; i++) {
+            features[i].send();
         }
     }
 
@@ -819,7 +897,7 @@ int main(int argc, char **argv)
     while (!screenshot || script_pos < script_len) {
         uint32_t idle = lv_timer_handler();
         if (next_layout) {
-            send_layout(next_layout);
+            change_layout(next_layout);
             next_layout = NULL;
         }
         if (scene->helper_running && now_ms() - last_beat >= 1000) {
@@ -852,5 +930,6 @@ int main(int argc, char **argv)
     }
 
     lv_refr_now(disp);
+    printf("memory: %zu\n", memory_in_use());
     return save_screenshot(screenshot);
 }
