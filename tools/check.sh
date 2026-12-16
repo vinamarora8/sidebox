@@ -120,6 +120,10 @@ for scene in playing inbox_full inbox_empty; do
     $SIM --scene "$scene" --layout sim/layouts/slack.json --screenshot "sim/build/screens/slack_$scene.png" >/dev/null
     echo "  slack_$scene (two Slack buttons: all workspaces on the left, one on the right)"
 done
+$SIM --layout sim/layouts/icons.json --screenshot sim/build/screens/icons.png >/dev/null
+echo "  icons (three Slack buttons: two with the icon of their workspace, one without a workspace)"
+$SIM --layout sim/layouts/icons.json --touch 220,360,200,0 --screenshot sim/build/screens/icon_pressed.png >/dev/null
+echo "  icon_pressed (the icon grows along with the button)"
 
 step "Simulator: touch tests"
 # The actions the UI sends during a simulator run, space separated
@@ -264,6 +268,8 @@ expect "two GitHub buttons: both work" 'github.open github.open widget="github-2
     $COPIES --tap 640,220 --tap 640,360
 expect "two Slack buttons: each says which one it was" \
     'slack.open widget="slack-2" slack.open widget="slack"' $COPIES --tap 500,640 --tap 220,640
+expect "Slack buttons with an icon" 'slack.open widget="slack" slack.open widget="slack-2"' \
+    --layout sim/layouts/icons.json --tap 220,360 --tap 360,360
 expect "drag off a Slack button cancels" "" $COPIES --swipe 220,640,220,540
 expect "tap on a Slack button's badge" 'slack.open widget="slack"' $COPIES --tap 258,602
 PLAYERS="--layout sim/layouts/players.json" # they need a screen of their own
@@ -348,6 +354,14 @@ expect_different "two GitHub buttons: each has its own badges" \
     "$BADGES --wait 400 $BADGES_SWAPPED --wait 400" "$BADGES --wait 400 $BADGES --wait 400"
 expect_different "two Slack buttons: each has its own badge" \
     "$SLACKS --wait 400 $SLACKS_SWAPPED --wait 400" "$SLACKS --wait 400 $SLACKS --wait 400"
+ICONS="--layout sim/layouts/icons.json"
+ICONS_CHANGED="--layout sim/layouts/icons-changed.json" # each button has another one's workspace
+# Without badges, so that only the icons can look different
+expect_different "two Slack buttons: each has its own icon" \
+    "--scene inbox_empty $ICONS --wait 400" "--scene inbox_empty $ICONS_CHANGED --wait 400"
+# One gets another icon, one its first, and one goes back to Slack's logo
+expect_same "a Slack button follows its workspace" \
+    "$ICONS_CHANGED --wait 400 $ICONS --wait 400" "$ICONS --wait 400 $ICONS --wait 400"
 # Both the same again, while a new track is sliding in and its art fades in
 expect_same "two players show the same" \
     "--scene ending $PLAYERS --wait 432 $PLAYERS_SWAPPED --wait 32" \

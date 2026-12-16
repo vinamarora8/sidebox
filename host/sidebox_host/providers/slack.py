@@ -1,15 +1,15 @@
-"""Slack: opens it on the Mac, in the workspace of the button that was tapped, and how many mentions
-and direct messages are unread there.
+"""Slack: opens it on the Mac, in the workspace of the button that was tapped, how many mentions and
+direct messages are unread there, and the workspace's icon.
 
-Topic: slack.unread, which each `slack` widget gets for its own workspace.
+Topics: slack.unread and slack.icon, which each `slack` widget gets for its own workspace.
 Action: slack.open.
 
 The workspace is in the settings of a `slack` widget: its id, e.g. "T0123ABCD". Without one, Slack
-just comes to the front, and all workspaces count.
+just comes to the front, all workspaces count, and there's no icon.
 
-The ones to choose from and the numbers come from a file that the Slack app keeps for itself
-(STATE), so there's no login. It isn't documented, so after an update of Slack there may be none
-until this is fixed.
+The ones to choose from, the numbers and the links to the icons come from a file that the Slack app
+keeps for itself (STATE), so there's no login. It isn't documented, so after an update of Slack
+there may be none until this is fixed.
 """
 
 import json
@@ -20,9 +20,11 @@ from pathlib import Path
 
 from AppKit import NSRunningApplication
 
+from sidebox_host.artwork import ICON_SIDE
 from sidebox_host.choices import Choices
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
+from sidebox_host.slack_icons import SlackIcons
 
 BUNDLE_ID = "com.tinyspeck.slackmacgap"
 APP = ["-b", BUNDLE_ID]  # for `open`
@@ -94,6 +96,20 @@ def parse_unread(state: dict) -> dict[str, int]:
     return unread
 
 
+def parse_icon_links(state: dict) -> dict[str, str]:
+    """The link to each workspace's icon in Slack's file, by the workspace's id."""
+    try:
+        signed_in = state["workspaces"].values()
+        links = {each["id"]: each["icon"]["image_68"] for each in signed_in if "icon" in each}
+    except (KeyError, TypeError, AttributeError) as e:
+        raise unexpected(e) from e
+    if not all(isinstance(link, str) for link in links.values()):
+        raise StateError("a link to an icon in Slack's file isn't text")
+    if signed_in and not links:
+        raise StateError("Slack's file has no icons")
+    return links
+
+
 def what_to_open(settings: dict) -> list[str]:
     """The arguments for `open`, for a button with these settings."""
     workspace = settings.get("workspace")
@@ -116,7 +132,10 @@ class Slack(Provider):
         self.workspaces: list[dict] = []
         self.unread: dict[str, int] | None = None  # by workspace. None: we don't know
         self.running = False  # whether Slack is
+        self.icon_links: dict[str, str] = {}  # by workspace
+        self.icons = SlackIcons()
         self.sent: dict[str, int | None] = {}  # the last count each button got, by its name
+        self.sent_icons: dict[str, bytes | None] = {}  # the same for its icon
         self.next_poll = 0.0
         self.problems: list[str] = []  # with the file, as of its last version
 
@@ -128,9 +147,13 @@ class Slack(Provider):
         self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
         # The next button may get the name of one that left
         self.sent = {name: sent for name, sent in self.sent.items() if name in self.settings}
+        self.sent_icons = {
+            name: sent for name, sent in self.sent_icons.items() if name in self.settings
+        }
 
     def on_connect(self, board: Link) -> None:
         self.sent = {}
+        self.sent_icons = {}
         self.send_changes(board)
 
     def tick(self, board: Link, now: float) -> None:
@@ -138,6 +161,8 @@ class Slack(Provider):
             self.next_poll = now + POLL_S
             self.running = is_running()
             self.poll_file()
+        links = {self.icon_link(settings) for settings in self.settings.values()}
+        self.icons.update(links - {None}, now)
         self.send_changes(board)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
@@ -158,15 +183,16 @@ class Slack(Provider):
             content = self.file.read_bytes()
         except OSError as e:
             self.version, self.workspaces, self.unread = None, [], None
+            self.icon_links = {}
             self.report([f"can't read Slack's file: {e}"])
             return
         self.version = version
         self.read(content)
 
     def read(self, content: bytes) -> None:
-        """Take what we can from Slack's file. The workspaces and the numbers are in different
-        places there, so one of them can be missing without the other."""
-        self.workspaces, self.unread = [], None
+        """Take what we can from Slack's file. The workspaces, the numbers and the icons are in
+        different places there, so one of them can be missing without the others."""
+        self.workspaces, self.unread, self.icon_links = [], None, {}
         try:
             state = parse_state(content)
         except StateError as e:
@@ -181,6 +207,10 @@ class Slack(Provider):
             self.unread = parse_unread(state)
         except StateError as e:
             problems.append(f"no badges on the Slack buttons: {e}")
+        try:
+            self.icon_links = parse_icon_links(state)
+        except StateError as e:
+            problems.append(f"no icons on the Slack buttons: {e}")
         self.report(problems)
 
     def report(self, problems: list[str]) -> None:
@@ -198,11 +228,28 @@ class Slack(Provider):
             return sum(self.unread.values())
         return self.unread.get(workspace) if isinstance(workspace, str) else None
 
+    def icon_link(self, settings: dict) -> str | None:
+        """Where the icon for a button with these settings is, if it has one."""
+        workspace = settings.get("workspace")
+        return self.icon_links.get(workspace) if isinstance(workspace, str) else None
+
     def send_changes(self, board: Link) -> None:
-        """Send every button its number, if it isn't what it got last. Another workspace in its
-        settings can change it too."""
+        """Send every button its number and its icon, if they aren't what it got last. Another
+        workspace in its settings can change them too."""
         for name, settings in self.settings.items():
             count = self.count(settings)
             if name not in self.sent or count != self.sent[name]:
                 self.sent[name] = count
                 board.send("slack.unread", widget=name, count=count)
+            icon = self.icons.get(self.icon_link(settings))
+            if name not in self.sent_icons or icon != self.sent_icons[name]:
+                self.sent_icons[name] = icon
+                send_icon(board, name, icon)
+
+
+def send_icon(board: Link, widget: str, icon: bytes | None) -> None:
+    if icon is None:  # without an image, it says that there's none
+        board.send("slack.icon", widget=widget)
+    else:
+        side = {"w": ICON_SIDE, "h": ICON_SIDE}
+        board.send_blob("slack.icon", icon, widget=widget, **side, format="rgb565")

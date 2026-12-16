@@ -1,9 +1,13 @@
 import json
+from concurrent.futures import wait
 from pathlib import Path
+from threading import Event
 
 import pytest
+from sidebox_host import slack_icons
 from sidebox_host.providers import slack
 from sidebox_host.providers.slack import POLL_S, Slack
+from sidebox_host.slack_icons import RETRY_S, IconError
 
 JUST_SLACK = ["/usr/bin/open", "-b", "com.tinyspeck.slackmacgap"]
 
@@ -14,6 +18,20 @@ def opened(monkeypatch) -> list[list[str]]:
     commands: list[list[str]] = []
     monkeypatch.setattr(slack.subprocess, "Popen", commands.append)
     return commands
+
+
+@pytest.fixture(autouse=True)
+def online(monkeypatch) -> dict[str, bytes]:
+    """The icons there are, by their link. For every test, so that none of them goes online."""
+    icons = {icon_link("T1"): b"bread", icon_link("T2"): b"robot"}
+
+    def fetch(link: str) -> bytes:
+        if link not in icons:
+            raise IconError("not there")
+        return icons[link]
+
+    monkeypatch.setattr(slack_icons, "fetch_icon", fetch)
+    return icons
 
 
 def button(name: str, **settings) -> dict:
@@ -83,7 +101,17 @@ def test_unknown_action(opened):
 
 
 def workspace(id: str, name: str, order: int) -> dict:
-    return {"id": id, "name": name, "domain": name.lower().replace(" ", "-"), "order": order}
+    return {
+        "id": id,
+        "name": name,
+        "domain": name.lower().replace(" ", "-"),
+        "order": order,
+        "icon": {"image_68": icon_link(id), "image_88": "https://a.slack-edge.com/bigger.png"},
+    }
+
+
+def icon_link(id: str) -> str:
+    return f"https://a.slack-edge.com/{id}_68.png"
 
 
 ROBOTS, BAKERY = workspace("T2", "Robot Club", 0), workspace("T1", "Bäckerei", 1)
@@ -97,6 +125,7 @@ class SlackFile:
         self.file = file
         self.provider = Slack(file)
         self.sent: list[tuple[str, int | None]] = []  # which button got which number
+        self.sent_icons: list[tuple[str, bytes | None]] = []  # and which icon
         self.now = 0.0
 
     def save(self, *workspaces: dict, **unread: int) -> None:
@@ -114,10 +143,19 @@ class SlackFile:
     def write(self, content: object) -> None:
         self.file.write_text(json.dumps(content))
 
-    def send(self, topic: str, widget: str, count: int | None) -> None:
+    def send(self, topic: str, widget: str, **fields) -> None:
         """Stands in for Link."""
+        if topic == "slack.icon":
+            assert fields == {}
+            self.sent_icons.append((widget, None))
+            return
         assert topic == "slack.unread"
-        self.sent.append((widget, count))
+        self.sent.append((widget, fields["count"]))
+
+    def send_blob(self, topic: str, data: bytes, widget: str, **fields) -> None:
+        assert topic == "slack.icon"
+        assert fields == {"w": 68, "h": 68, "format": "rgb565"}
+        self.sent_icons.append((widget, data))
 
     def poll(self) -> list[dict]:
         """What the menu offers after the next look at the file."""
@@ -130,6 +168,14 @@ class SlackFile:
         self.sent = []
         self.poll()
         return self.sent
+
+    def icons(self) -> list[tuple[str, bytes | None]]:
+        """The icons that the buttons get after the next look at the file, and the downloads."""
+        self.sent_icons = []
+        self.poll()
+        wait(self.provider.icons.fetches.values())
+        self.provider.tick(self, self.now)
+        return self.sent_icons
 
 
 @pytest.fixture(autouse=True)
@@ -345,3 +391,133 @@ def test_new_button_with_the_name_of_one_that_left(slack_file):
     slack_file.provider.on_settings([ALL])
     slack_file.provider.on_settings([ALL, CLUB])
     assert slack_file.badges() == [("club", 3)]
+
+
+# --- The workspaces' icons ----------------------------------------------------------------------
+
+BAKERS = button("bakery", workspace="T1")
+
+
+@pytest.fixture
+def icons(slack_file) -> SlackFile:
+    """Slack's file, with the two workspaces whose icons are `online`."""
+    slack_file.save(ROBOTS, BAKERY)
+    return slack_file
+
+
+def test_each_button_gets_the_icon_of_its_workspace(icons, caplog):
+    """The ones that have one first get none, since it's still being downloaded."""
+    icons.provider.on_settings([ALL, CLUB, BAKERS])
+    assert icons.icons() == [
+        ("slack", None),
+        ("club", None),
+        ("bakery", None),
+        ("club", b"robot"),
+        ("bakery", b"bread"),
+    ]
+    assert icons.icons() == []
+    assert caplog.records == []
+
+
+def test_only_the_icons_that_are_needed(icons):
+    icons.provider.on_settings([ALL, CLUB])
+    icons.icons()
+    assert icons.provider.icons.get(icon_link("T2")) == b"robot"
+    assert icons.provider.icons.get(icon_link("T1")) is None
+
+
+def test_download_does_not_hold_up_the_helper(icons, monkeypatch):
+    started, finish = Event(), Event()
+
+    def fetch(link: str) -> bytes:
+        started.set()
+        assert finish.wait(5)
+        return b"robot"
+
+    monkeypatch.setattr(slack_icons, "fetch_icon", fetch)
+    icons.provider.on_settings([CLUB])
+    icons.poll()
+    assert started.wait(5)
+    icons.poll()
+    assert icons.sent_icons == [("club", None)]
+    assert icons.sent == [("club", 0)]
+    finish.set()
+    assert icons.icons() == [("club", b"robot")]
+
+
+def test_button_follows_its_workspace(icons):
+    icons.provider.on_settings([CLUB, BAKERS])
+    icons.icons()
+    icons.provider.on_settings([button("club", workspace="T1"), button("bakery")])
+    assert icons.icons() == [("club", b"bread"), ("bakery", None)]
+
+
+@pytest.mark.parametrize("workspace", ["T9", "", 2, ["T2"]])
+def test_workspace_without_an_icon(icons, caplog, workspace):
+    icons.provider.on_settings([button("slack", workspace=workspace)])
+    assert icons.icons() == [("slack", None)]
+    assert caplog.records == []
+
+
+def test_new_button_gets_its_icon_right_away(icons):
+    icons.provider.on_settings([CLUB])
+    icons.icons()
+    icons.sent_icons = []
+    icons.provider.on_settings([CLUB, button("club-2", workspace="T2")])
+    icons.provider.on_connect(icons)  # the helper calls it when a button is added
+    assert icons.sent_icons == [("club", b"robot"), ("club-2", b"robot")]
+
+
+def test_new_button_with_the_name_of_one_that_left_gets_its_icon(icons):
+    icons.provider.on_settings([ALL, CLUB])
+    icons.icons()
+    icons.provider.on_settings([ALL])
+    icons.provider.on_settings([ALL, CLUB])
+    assert icons.icons() == [("club", b"robot")]
+
+
+def test_icon_that_cannot_be_downloaded(icons, online, caplog):
+    robot = online.pop(icon_link("T2"))
+    icons.provider.on_settings([CLUB, BAKERS])
+    assert icons.icons() == [("club", None), ("bakery", None), ("bakery", b"bread")]
+    online[icon_link("T2")] = robot
+    icons.now += RETRY_S
+    assert icons.icons() == [("club", robot)]
+    assert len(caplog.records) == 1
+
+
+@pytest.mark.parametrize("icon", [None, 1, {}, {"image_68": None}, {"image_68": ["Robot"]}])
+def test_icons_are_not_what_we_expect(icons, caplog, icon):
+    """Slack's logo then, and the log says so once. The menu and the numbers don't need them."""
+    icons.provider.on_settings([CLUB])
+    icons.icons()
+    for unread in range(3):
+        icons.save(ROBOTS | {"icon": icon}, T2=unread)
+        assert icons.poll() == CHOICES[:1]
+    assert icons.sent_icons[-1] == ("club", None)
+    assert icons.sent[-1] == ("club", 2)
+    assert len(caplog.records) == 1
+    assert "Robot" not in caplog.text
+    icons.save(ROBOTS)
+    assert icons.icons() == [("club", b"robot")]
+
+
+def test_no_icons_in_the_file(icons, caplog):
+    icons.provider.on_settings([CLUB])
+    without = {key: value for key, value in ROBOTS.items() if key != "icon"}
+    icons.save(without, BAKERY)  # only one of them: it may be new
+    assert icons.icons() == [("club", None)]
+    assert caplog.records == []
+    icons.save(without)
+    icons.poll()
+    assert "no icons on the Slack buttons" in caplog.text
+
+
+@pytest.mark.parametrize("missing", ["order", "unreads"])
+def test_icons_do_not_need_the_rest(icons, missing):
+    """Neither the menu nor the numbers."""
+    icons.provider.on_settings([CLUB])
+    robots = {key: value for key, value in ROBOTS.items() if key != missing}
+    teams = {} if missing == "unreads" else {"T2": {"unreads": {"unreadHighlights": 1}}}
+    icons.write({"workspaces": {"T2": robots}, "webapp": {"teams": teams}})
+    assert icons.icons() == [("club", None), ("club", b"robot")]

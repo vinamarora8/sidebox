@@ -1,6 +1,7 @@
-"""The two images the board shows for an album cover: the art, and the blurred backdrop.
+"""The images the board shows: for an album cover the art and the blurred backdrop, and the icon of
+a Slack workspace.
 
-Both are RGB565, little-endian, at exactly the size the board shows them.
+All are RGB565, little-endian, at exactly the size the board shows them.
 """
 
 import io
@@ -9,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 ART_SIDE = 252  # px; must match ART_SIDE in ui/widgets/player.c
+ICON_SIDE = 68  # px; must match ICON_SIDE in ui/widgets/slack.c
 
 # The backdrop's look, from `.screen` and `.backdrop` in design/theme.css
 BACKDROP_SIDE = 720  # px, the whole screen
@@ -31,6 +33,16 @@ def read_cover(image_bytes: bytes) -> Image.Image:
 
 def art(cover: Image.Image) -> bytes:
     return _pack(np.asarray(cover) >> (3, 2, 3))
+
+
+def icon(image_bytes: bytes) -> bytes:
+    """An icon as it is, with its corners: the board rounds them. Where it's see-through, it gets
+    white. ValueError if it has another size."""
+    img = Image.open(io.BytesIO(image_bytes))
+    if img.size != (ICON_SIDE, ICON_SIDE):  # before decoding it
+        raise ValueError(f"not {ICON_SIDE}x{ICON_SIDE}")
+    white = Image.new("RGBA", img.size, "white")
+    return art(Image.alpha_composite(white, img.convert("RGBA")).convert("RGB"))
 
 
 def backdrop(cover: Image.Image) -> bytes:
