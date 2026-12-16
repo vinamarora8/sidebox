@@ -16,6 +16,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a new widget on the screen. Cmd-Z undoes.
 - Click a widget on the screen, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Three widgets have settings for now: Claude usage (how much is left, or how much is used), the GitHub button (which of its two badges to show) and the Slack button (which workspace to open and an image of your own for it).
+- A Slack button shows the icon of its workspace. After the helper starts, it can take a few seconds until it's there.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The rotation and the settings of the others stay.
@@ -82,7 +83,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out. The page then calls `get()` again |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
-- `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. It's `{}` if there are none.
+- `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. A Slack workspace can also have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
 - If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.

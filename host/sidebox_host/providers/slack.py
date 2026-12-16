@@ -147,7 +147,11 @@ class Slack(Provider):
 
     @property
     def choices(self) -> Choices:
-        return {"slack": {"workspace": self.workspaces}}
+        return {"slack": {"workspace": [self.with_icon(each) for each in self.workspaces]}}
+
+    def with_icon(self, workspace: dict) -> dict:
+        icon = self.icons.get(self.icon_links.get(workspace["value"]))
+        return workspace | {"icon": icon.url} if icon else workspace
 
     def on_settings(self, widgets: list[dict]) -> None:
         self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
@@ -167,8 +171,12 @@ class Slack(Provider):
             self.next_poll = now + POLL_S
             self.running = is_running()
             self.poll_file()
-        links = {self.icon_link(settings) for settings in self.settings.values()}
-        self.icons.update(links - {None}, now)
+        if self.settings:
+            # All of them, so that the Mac app has the icon of whichever workspace is chosen. The
+            # ones that the board needs go first.
+            needed = {self.icon_link(settings) for settings in self.settings.values()}
+            links = sorted(self.icon_links.values(), key=lambda link: link not in needed)
+            self.icons.update(links, now)
         self.send_changes(board)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
@@ -239,6 +247,12 @@ class Slack(Provider):
         workspace = settings.get("workspace")
         return self.icon_links.get(workspace) if isinstance(workspace, str) else None
 
+    def icon(self, settings: dict) -> bytes | None:
+        """The pixels for a button with these settings. None: it has no icon, or not yet."""
+        own = self.own_image(settings)
+        icon = self.icons.get(self.icon_link(settings))
+        return own or (icon.pixels if icon else None)
+
     def own_image(self, settings: dict) -> bytes | None:
         """The user's own image for a button with these settings, if it has one."""
         name = settings.get("image")
@@ -256,7 +270,7 @@ class Slack(Provider):
             if name not in self.sent or count != self.sent[name]:
                 self.sent[name] = count
                 board.send("slack.unread", widget=name, count=count)
-            icon = self.own_image(settings) or self.icons.get(self.icon_link(settings))
+            icon = self.icon(settings)
             if name not in self.sent_icons or icon != self.sent_icons[name]:
                 self.sent_icons[name] = icon
                 send_icon(board, name, icon)

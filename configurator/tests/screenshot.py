@@ -35,6 +35,14 @@ CHOICES = {
     }
 }
 
+# The same icons as in the simulator. Only the page can draw them, since they are from design/
+ICONS = """
+const [club, bakery] = mac.state.choices.slack.workspace;
+club.icon = workspaceIconUrl(WORKSPACE_ICONS.robots);
+bakery.icon = workspaceIconUrl(WORKSPACE_ICONS.bakery);
+sidebox.onchange();
+"""
+
 # What happens on the Mac once the page is open
 SCENES = {
     "connected": "",
@@ -58,7 +66,7 @@ def show(page: Page, state: dict, scene: str, select: str | None) -> None:
     open_page(page, **state, choices=CHOICES)
     if select:
         page.locator(f""".place[data-key$=',"{select}"]']""").click()
-    page.evaluate(f"{{ {SCENES[scene]} }}")
+    page.evaluate(f"{{ {ICONS} {SCENES[scene]} }}")
     page.wait_for_timeout(100)  # until the page has heard about it
     page.wait_for_function("!store.updating")
 

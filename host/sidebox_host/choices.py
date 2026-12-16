@@ -6,7 +6,8 @@ providers/base.py), by the widget's `type` and the name of the setting:
 
     {"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}, ...]}}
 
-`value` is what goes into the settings, and `label` is what the user sees.
+`value` is what goes into the settings, and `label` is what the user sees. A Slack workspace can
+also have its `icon`, as a data: URL.
 """
 
 import json
