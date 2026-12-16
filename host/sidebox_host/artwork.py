@@ -8,12 +8,19 @@ comes how see-through each one is.
 import base64
 import io
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
 ART_SIDE = 252  # px; must match ART_SIDE in ui/widgets/player.c
 ICON_SIDE = 68  # px; must match ICON_SIDE in ui/widgets/slack.c
+
+# The small Slack logo on an icon, from `.slack-mark` and `.workspace-icon` in
+# design/widgets/slack.css
+_MARK = Path(__file__).with_name("slack_mark.png")
+_MARK_CENTER = (14, 54)  # px, in the icon
+_MARK_GAP = 16  # px from its middle to the icon around it
 
 # The backdrop's look, from `.screen` and `.backdrop` in design/theme.css
 BACKDROP_SIDE = 720  # px, the whole screen
@@ -64,15 +71,34 @@ def own_icon(image_bytes: bytes) -> bytes:
 @lru_cache
 def icon_url(icon: bytes) -> str:
     """An icon from here as a PNG in a data: URL, so that the Mac app can show the same one."""
+    file = io.BytesIO()
+    _to_image(icon).save(file, "PNG")
+    return f"data:image/png;base64,{base64.b64encode(file.getvalue()).decode()}"
+
+
+def with_slack_mark(icon: bytes) -> bytes:
+    """An icon from here with a small Slack logo in its corner, and a round gap around that."""
+    img = _to_image(icon)
+    x, y = _MARK_CENTER
+    rows, columns = np.indices(img.size)
+    distance = np.hypot(columns + 0.5 - x, rows + 0.5 - y)
+    outside = np.clip(distance - _MARK_GAP + 0.5, 0, 1)  # with a smooth edge
+    alpha = np.asarray(img.getchannel("A")) * outside
+    img.putalpha(Image.fromarray(alpha.round().astype(np.uint8)))
+    mark = Image.open(_MARK).convert("RGBA")
+    img.alpha_composite(mark, (x - mark.width // 2, y - mark.height // 2))
+    return _with_alpha(img)
+
+
+def _to_image(icon: bytes) -> Image.Image:
+    """The opposite of _with_alpha()."""
     count = ICON_SIDE * ICON_SIDE
     pixels = np.frombuffer(icon, "<u2", count)
     levels = np.stack([pixels >> 11, pixels >> 5 & 63, pixels & 31], axis=-1)
     rgb = (levels * (255 / np.float32((31, 63, 31)))).round().astype(np.uint8)
     alpha = np.frombuffer(icon, np.uint8, offset=2 * count)
-    file = io.BytesIO()
     rgba = np.column_stack([rgb, alpha]).reshape(ICON_SIDE, ICON_SIDE, 4)
-    Image.fromarray(rgba, "RGBA").save(file, "PNG")
-    return f"data:image/png;base64,{base64.b64encode(file.getvalue()).decode()}"
+    return Image.fromarray(rgba, "RGBA")
 
 
 def _with_alpha(img: Image.Image) -> bytes:

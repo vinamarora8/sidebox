@@ -34,6 +34,7 @@ def online(monkeypatch) -> dict[str, Icon]:
         return icons[link]
 
     monkeypatch.setattr(slack_icons, "fetch_icon", fetch)
+    monkeypatch.setattr(slack, "with_slack_mark", lambda icon: b"marked " + icon)
     monkeypatch.setattr(slack, "icon_url", lambda icon: f"url of {icon.decode()}")
     return icons
 
@@ -164,7 +165,8 @@ class SlackFile:
     def send_blob(self, topic: str, data: bytes, widget: str, **fields) -> None:
         assert topic == "slack.icon"
         assert fields == {"w": 68, "h": 68, "format": "rgb565a8"}
-        self.sent_icons.append((widget, data))
+        assert data.startswith(b"marked ")  # every icon has the small logo
+        self.sent_icons.append((widget, data.removeprefix(b"marked ")))
 
     def poll(self) -> list[dict]:
         """What the menu offers after the next look at the file."""

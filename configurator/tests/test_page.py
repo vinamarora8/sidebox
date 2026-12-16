@@ -943,6 +943,7 @@ def test_icon_of_the_workspace(open_editor):
     expect(icon).to_be_hidden()
     editor.menu.select_option("Robot Club")
     expect(icon).to_have_css("background-image", 'url("data:,cut-out")')
+    expect(editor.page.locator(".place .slack-mark")).to_be_visible()
     editor.switch("Remove white").click()
     expect(icon).to_have_css("background-image", 'url("data:,as-it-is")')
     editor.menu.select_option("T1")

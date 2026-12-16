@@ -230,6 +230,7 @@ The icon of a Slack button's workspace or your own image for it, which the butto
 - `widget`: the name of the button.
 - Data: `w*h` RGB565 pixels as in `spotify.art`, then `w*h` bytes with the alpha of each (0 is see-through), at the size that Slack has its icons in. They are square: the board rounds the corners.
 - An icon with white around it gets there without that white, which would be a bright box on the dark button. The `remove_white` setting turns that off. White inside of it stays. If what's left would be too dark to see, like a black logo, the white stays too. The helper does this (`host/sidebox_host/artwork.py`).
+- Both have a small Slack logo in the bottom left corner already, with a see-through gap around it.
 - Your own image is as big as fits, see-through around it, and otherwise as it is.
 
 As a JSON message, without an image, it says that there's none. The button then shows Slack's logo:

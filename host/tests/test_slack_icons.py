@@ -9,7 +9,7 @@ from urllib.response import addinfourl
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
-from sidebox_host.artwork import icon_url
+from sidebox_host.artwork import icon_url, with_slack_mark
 from sidebox_host.slack_icons import MAX_BYTES, RETRY_S, IconError, SlackIcons, fetch_icon
 
 LINK = "https://avatars.slack-edge.com/2026-12-16/robots_68.png"
@@ -151,6 +151,21 @@ def test_app_shows_the_same_icon_as_the_board(server):
     assert np.array_equal(rgba[..., 3], alphas(icon))
     assert tuple(rgba[34, 15]) == (255, 0, 0, 255)
     assert tuple(rgba[34, 34]) == (255, 255, 255, 255)
+
+
+def test_small_slack_logo(server):
+    server.put(LINK, image("red"))
+    before = fetch_icon(LINK).without_white
+    after = with_slack_mark(before)
+    rows, columns = np.indices((68, 68))
+    distance = np.hypot(columns + 0.5 - 14, rows + 0.5 - 54)
+    around, gap = distance > 17, (distance > 13.5) & (distance < 15)
+    assert np.array_equal(pixels(after)[around], pixels(before)[around])
+    assert np.all(alphas(after)[around] == 255)
+    assert np.all(alphas(after)[gap] == 0)
+    logo = (distance < 13) & (alphas(after) == 255)
+    assert logo.sum() > 100
+    assert np.all(pixels(after)[logo] == WHITE)
 
 
 def test_see_through_icon_stays_like_that(server):

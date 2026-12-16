@@ -22,7 +22,7 @@ from pathlib import Path
 
 from AppKit import NSRunningApplication
 
-from sidebox_host.artwork import ICON_SIDE, icon_url, own_icon
+from sidebox_host.artwork import ICON_SIDE, icon_url, own_icon, with_slack_mark
 from sidebox_host.choices import Choices
 from sidebox_host.images import IMAGES, Images
 from sidebox_host.link import Link
@@ -282,4 +282,5 @@ def send_icon(board: Link, widget: str, icon: bytes | None) -> None:
         board.send("slack.icon", widget=widget)
     else:
         side = {"w": ICON_SIDE, "h": ICON_SIDE}
-        board.send_blob("slack.icon", icon, widget=widget, **side, format="rgb565a8")
+        pixels = with_slack_mark(icon)
+        board.send_blob("slack.icon", pixels, widget=widget, **side, format="rgb565a8")

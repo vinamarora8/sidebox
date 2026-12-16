@@ -26,8 +26,8 @@
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
 // first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation`
 // in it is only printed (`rotation: 90`): the picture stays upright. The `settings` of its GitHub
-// and Slack buttons are applied, and three sample workspaces have an icon. Unlike the real helper,
-// names that are missing stay that way.
+// and Slack buttons are applied, and three sample workspaces have an icon. Unlike with the real
+// helper, the icons don't have a small Slack logo, and names that are missing stay that way.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 

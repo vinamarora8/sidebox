@@ -8,6 +8,8 @@
 // dark button. One that would be too dark to see without it keeps it.
 //
 // The user's own image takes the place of any of them. It's shown as it is, and as big as fits.
+//
+// Both have a small Slack logo in a corner, since nothing else says that the button is for Slack.
 
 'use strict';
 
@@ -54,7 +56,7 @@ function svgUrl(viewBox, content) {
 WIDGETS.slack = (element, { state = { count: SLACK_UNREAD.all }, send }) => {
   element.innerHTML = `
     <button class="btn glass" aria-label="Slack">
-      ${SLACK_LOGO}<span class="workspace-icon"></span><span class="badge"></span>
+      ${SLACK_LOGO}<span class="workspace-icon"></span><span class="slack-mark">${SLACK_LOGO}</span><span class="badge"></span>
     </button>`;
   onTap(element.querySelector('.btn'), () => send('slack.open'));
   return function render() {

@@ -1,14 +1,22 @@
 /* Slack: a glass button with a badge (both in theme.css). With .has-icon, the icon of the button's
- * workspace or the user's own image takes the place of Slack's logo. */
+ * workspace or the user's own image takes the place of Slack's logo, with a small one in its corner.
+ *
+ * On the board, the icon is an image from the Mac that has the small logo and the gap around it in it
+ * already: a change to those has to be copied to host/sidebox_host/artwork.py. */
 
 /* ---- Layout --------------------------------------------------------------------------- */
 
 .slack { width: 112px; height: 112px; }
 /* In the middle of the circle, and never scaled: it's the size that Slack has it in */
 .workspace-icon { width: 68px; height: 68px; }
+/* Inside the icon's square, since it's part of its image on the board. Its middle is that of the gap. */
+.slack-mark { position: absolute; left: 23px; top: 63px; width: 26px; height: 26px; display: grid; place-items: center; }
+.slack-mark svg { width: auto; height: 26px; }
 
 /* ---- Look ----------------------------------------------------------------------------- */
 
 /* As round as in Slack's own sidebar, which has 8px at a size of 36px */
 .workspace-icon { border-radius: 15px; background: center / contain no-repeat; }
-.slack:not(.has-icon) .workspace-icon, .slack.has-icon svg { display: none; }
+/* A round gap for the small logo, 16px from its middle, so that it can be seen on any icon */
+.workspace-icon { mask: radial-gradient(circle at 14px 54px, transparent 15.5px, #000 16.5px); }
+.slack:not(.has-icon) :is(.workspace-icon, .slack-mark), .slack.has-icon .btn > svg { display: none; }
