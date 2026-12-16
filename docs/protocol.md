@@ -99,7 +99,7 @@ They stay on the Mac. The helper gives them to the provider that the widget belo
 | `type` | Setting | |
 |---|---|---|
 | `github` | `show_unread`, `show_read` | `false` turns the badge off (see [`github.notifications`](#githubnotifications)) |
-| `slack` | `workspace` | The id of the Slack workspace that the button opens: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, the button just brings Slack to the front. Its badge counts this workspace, or all of them without it (see [`slack.unread`](#slackunread)) |
+| `slack` | `workspace` | The id of the Slack workspace that the button opens: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, the button just brings Slack to the front. Its badge counts this workspace, or all of them without it (see [`slack.unread`](#slackunread)), and it has the workspace's icon (see [`slack.icon`](#slackicon-blob)) |
 
 ### `clock`
 
@@ -213,6 +213,27 @@ How many mentions and direct messages are unread in Slack, for the badge: what S
 - It's `null` when the Mac doesn't know: Slack isn't running, the button's workspace isn't one that you're signed in to, or the helper can't find the numbers. The board shows no badge then, like for 0.
 
 The numbers are from a file that the Slack app keeps for itself, which isn't documented. The helper looks every second if it changed.
+
+### `slack.icon` (BLOB)
+
+The icon of a Slack button's workspace, which the button shows instead of Slack's logo. Each Slack button gets its own, whenever it should show another one.
+
+```json
+{"topic": "slack.icon", "widget": "slack-2", "w": 68, "h": 68, "format": "rgb565"}
+```
+
+- `widget`: the name of the button.
+- Data: as in `spotify.art`, at the size that Slack has its icons in. They are square: the board rounds the corners.
+
+As a JSON message, without an image, it says that there's none. The button then shows Slack's logo:
+
+```json
+{"topic": "slack.icon", "widget": "slack"}
+```
+
+That's for a button without a workspace in its [settings](#layout), and when the Mac doesn't have the icon: it's still downloading, it couldn't (offline, the icon is gone, ...), or the workspace isn't one that you're signed in to.
+
+The link to the icon is in the same file as the numbers of `slack.unread`. The helper (`host/sidebox_host/slack_icons.py`) only follows links to the two servers that Slack has its icons on, downloads each icon once, and keeps it until it restarts. If that fails, it tries again every minute.
 
 ## Actions (board → Mac)
 

@@ -26,7 +26,8 @@
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
 // first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation`
 // in it is only printed (`rotation: 90`): the picture stays upright. The `settings` of its GitHub
-// and Slack buttons are applied. Unlike the real helper, names that are missing stay that way.
+// and Slack buttons are applied, and two sample workspaces have an icon. Unlike the real helper,
+// names that are missing stay that way.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 
@@ -48,6 +49,7 @@
 
 #define SCREEN    720
 #define ART_SIDE  252                // what the real helper sends (ART_SIDE in ui/widgets/player.c)
+#define ICON_SIDE 68                 // the same (ICON_SIDE in ui/widgets/slack.c)
 #define VOLUME    62                 // the fake Mac's volume at first (design/widgets/volume.js)
 #define KEY_MS    100                // between two steps of the fake volume keys
 #define SAMPLE_MS LV_DEF_REFR_PERIOD // the touch input is read once per display refresh
@@ -95,6 +97,20 @@ static const track_t tracks[] = {
       { 0x2f7a59, { 250, 54, 100, 0xf6b9c6 }, { 228, 0x1d4d38 }, { 70, 172, 22, 0xffe27a } } },
 };
 #define TRACK_COUNT (int)(sizeof(tracks) / sizeof(tracks[0]))
+
+// The fake Slack's workspaces that have an icon: WORKSPACE_ICONS in design/widgets/slack.js, with
+// the ids from configurator/sample.js
+typedef struct {
+    const char *workspace;
+    uint32_t bg;
+    circle_t circles[2];
+} icon_t;
+
+static const icon_t icons[] = {
+    { "T0SAMPLE1", 0xf2c14e, { { 22, 34, 9, 0x27303f }, { 46, 34, 9, 0x27303f } } },
+    { "T0SAMPLE2", 0x2b2f6b, { { 34, 34, 20, 0xf6e7c8 }, { 43, 28, 17, 0x2b2f6b } } },
+};
+#define ICON_COUNT (sizeof(icons) / sizeof(icons[0]))
 
 // Not in the design: too long for every line, with the first track's cover
 static const track_t long_track = {
@@ -257,6 +273,18 @@ static void draw_cover(const track_t *track, uint16_t *out)
     }
 }
 
+static void draw_icon(const icon_t *icon, uint16_t *out)
+{
+    for (int y = 0; y < ICON_SIDE; y++) {
+        for (int x = 0; x < ICON_SIDE; x++) {
+            lv_color_t c =
+                over_circle(lv_color_hex(icon->bg), &icon->circles[0], x + 0.5f, y + 0.5f);
+            c = over_circle(c, &icon->circles[1], x + 0.5f, y + 0.5f);
+            out[y * ICON_SIDE + x] = rgb565(c.red, c.green, c.blue);
+        }
+    }
+}
+
 /* --- Headless rendering ---------------------------------------------------------------- */
 
 // LVGL refuses a buffer that isn't LV_DRAW_BUF_ALIGN-aligned (a uint16_t array only promises 2)
@@ -394,10 +422,14 @@ static void send_claude_usage(void)
     deliver(msg);
 }
 
-static void send_image(const char *topic, const uint16_t *pixels, int side)
+// `widget`: the name of the only one it's for, NULL: all of them
+static void send_image(const char *topic, const char *widget, const uint16_t *pixels, int side)
 {
     cJSON *header = cJSON_CreateObject();
     cJSON_AddStringToObject(header, "topic", topic);
+    if (widget) {
+        cJSON_AddStringToObject(header, "widget", widget);
+    }
     cJSON_AddNumberToObject(header, "w", side);
     cJSON_AddNumberToObject(header, "h", side);
     cJSON_AddStringToObject(header, "format", "rgb565");
@@ -416,7 +448,7 @@ static void send_art(void)
     if (!art_path || !png_pixels(art_path, ART_SIDE, pixels)) {
         draw_cover(track, pixels);
     }
-    send_image("spotify.art", pixels, ART_SIDE);
+    send_image("spotify.art", NULL, pixels, ART_SIDE);
 }
 
 static void send_backdrop(void)
@@ -425,7 +457,7 @@ static void send_backdrop(void)
     char of_track[512];
     snprintf(of_track, sizeof(of_track), BACKDROPS_DIR "/%d.png", track_index());
     if (png_pixels(backdrop_path ? backdrop_path : of_track, SCREEN, pixels)) {
-        send_image("spotify.backdrop", pixels, SCREEN);
+        send_image("spotify.backdrop", NULL, pixels, SCREEN);
     }
 }
 
@@ -566,6 +598,49 @@ static void send_slack_unread(void)
     send_to_each("slack", "slack.unread", fill_slack_unread);
 }
 
+// The icon of the workspace in these settings, or NULL
+static const icon_t *find_icon(const cJSON *settings)
+{
+    for (size_t i = 0; i < ICON_COUNT; i++) {
+        if (strcmp(text_of(settings, "workspace"), icons[i].workspace) == 0) {
+            return &icons[i];
+        }
+    }
+    return NULL;
+}
+
+static void send_slack_icon(const char *widget, const icon_t *icon)
+{
+    if (icon) {
+        static uint16_t pixels[ICON_SIDE * ICON_SIDE];
+        draw_icon(icon, pixels);
+        send_image("slack.icon", widget, pixels, ICON_SIDE);
+        return;
+    }
+    cJSON *msg = cJSON_CreateObject(); // without an image: there's none
+    cJSON_AddStringToObject(msg, "topic", "slack.icon");
+    cJSON_AddStringToObject(msg, "widget", widget);
+    deliver(msg);
+}
+
+static void send_slack_icons(void)
+{
+    const cJSON *widget;
+    cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
+    {
+        if (strcmp(text_of(widget, "type"), "slack") == 0) {
+            const cJSON *settings = cJSON_GetObjectItemCaseSensitive(widget, "settings");
+            send_slack_icon(text_of(widget, "name"), find_icon(settings));
+        }
+    }
+}
+
+static void send_slack(void)
+{
+    send_slack_unread();
+    send_slack_icons();
+}
+
 static void send_spotify_with_images(void)
 {
     sent_art = NULL;
@@ -583,7 +658,7 @@ static const struct {
     { { "rail", "mute" }, send_volume_state },
     { { "macro" }, send_macro_state },
     { { "github" }, send_github_notifications },
-    { { "slack" }, send_slack_unread },
+    { { "slack" }, send_slack },
 };
 #define FEATURE_COUNT (sizeof(features) / sizeof(features[0]))
 
@@ -592,21 +667,28 @@ static bool same_text(const cJSON *a, const cJSON *b, const char *key)
     return strcmp(text_of(a, key), text_of(b, key)) == 0;
 }
 
+static bool same_settings(const cJSON *a, const cJSON *b)
+{
+    const cJSON *of_a = cJSON_GetObjectItemCaseSensitive(a, "settings");
+    const cJSON *of_b = cJSON_GetObjectItemCaseSensitive(b, "settings");
+    return (!of_a && !of_b) || cJSON_Compare(of_a, of_b, true);
+}
+
 static bool has_widget(const cJSON *of_layout, const cJSON *widget)
 {
     const cJSON *other;
     cJSON_ArrayForEach(other, cJSON_GetObjectItemCaseSensitive(of_layout, "widgets"))
     {
         if (same_text(widget, other, "type") && same_text(widget, other, "id") &&
-            same_text(widget, other, "name")) {
+            same_text(widget, other, "name") && same_settings(widget, other)) {
             return true;
         }
     }
     return false;
 }
 
-// Whether `layout` has a widget of this type that the one before didn't
-static bool has_added(const cJSON *before, const char *type)
+// Whether `layout` has a widget of this type that the one before didn't, or with other settings
+static bool has_changed(const cJSON *before, const char *type)
 {
     const cJSON *widget;
     cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
@@ -618,7 +700,8 @@ static bool has_added(const cJSON *before, const char *type)
     return false;
 }
 
-// The layout file changed. Like in the helper, a feature that got a new widget is sent again
+// The layout file changed. Like in the helper, a feature that got a new widget, or other
+// settings for one, is sent again
 static void change_layout(const char *path)
 {
     cJSON *before = layout;
@@ -626,7 +709,7 @@ static void change_layout(const char *path)
     send_layout(path);
     for (size_t i = 0; i < FEATURE_COUNT; i++) {
         const char *const *widgets = features[i].widgets;
-        if (has_added(before, widgets[0]) || (widgets[1] && has_added(before, widgets[1]))) {
+        if (has_changed(before, widgets[0]) || (widgets[1] && has_changed(before, widgets[1]))) {
             features[i].send();
         }
     }
