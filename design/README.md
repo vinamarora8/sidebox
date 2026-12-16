@@ -16,7 +16,9 @@ open design/index.html          # one of each widget
 open configurator/index.html    # a whole screen: the editor, with the default layout
 ```
 
-There is no build step and no server. The first page is a catalog: it has one of each widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send.
+Open the catalog for how a widget behaves and which states it has, and the editor for how it looks among the others, on the grid and with its settings: a touch there only moves the widget.
+
+There is no build step and no server. The first page of the catalog has one of each widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send.
 
 A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's files. Touches change states there too, so after one a label can be wrong. A reload puts everything back.
 

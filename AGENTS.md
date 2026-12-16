@@ -88,7 +88,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI, also with the widget somewhere else (`--layout`). Tests for the editor are in `configurator/tests/`.
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
-- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against `configurator/index.html`. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
+- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against `configurator/index.html`. The first is for how a widget behaves and which states it has, the second for how it looks among the others, on the grid and with its settings. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
 
 ## Commands
