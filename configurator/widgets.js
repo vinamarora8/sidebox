@@ -37,6 +37,8 @@ const KNOWN = {
   slack: {
     name: 'Slack', about: 'Opens a workspace', corner: 56,
     settings: { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
+    // Without a workspace, the badge counts all of them
+    stateOf: (widget) => ({ count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all }),
   },
   macro: {
     corner: 56,

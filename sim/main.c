@@ -10,7 +10,7 @@
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
 // no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic,
 // no_access (macOS keeps the helper out of Spotify), no_layout (the Mac sends everything but the
-// layout), inbox_full, inbox_empty (GitHub's)
+// layout), inbox_full, inbox_empty (GitHub's and Slack's badges)
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
 // uv run --project host tools/make-backdrops.py cover.png backdrop.png
@@ -26,7 +26,7 @@
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
 // first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation`
 // in it is only printed (`rotation: 90`): the picture stays upright. The `settings` of its GitHub
-// buttons are applied. Unlike the real helper, names that are missing stay that way.
+// and Slack buttons are applied. Unlike the real helper, names that are missing stay that way.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 
@@ -118,7 +118,7 @@ typedef struct {
     bool no_mic;      // the Mac has no microphone that can be muted
     bool no_access;   // macOS doesn't let the helper control Spotify
     bool no_layout;
-    bool inbox_full; // more GitHub notifications than a badge can show
+    bool inbox_full; // more is unread than a badge can show, in GitHub and in Slack
     bool inbox_empty;
 } scene_t;
 
@@ -336,6 +336,7 @@ static bool no_mic;           // the Mac has no microphone that can be muted
 static bool macro_changed;    // an action changed one
 
 static int inbox_unread = 2, inbox_read = 6; // NOTIFICATIONS in design/widgets/github.js
+static int slack_all = 5, slack_one = 2;     // SLACK_UNREAD in design/widgets/slack.js
 
 static uint32_t fake_position(void)
 {
@@ -524,23 +525,45 @@ static void add_badge(cJSON *msg, const char *key, int count, const cJSON *setti
     }
 }
 
-// Each GitHub button gets its own, with its settings applied
-static void send_github_notifications(void)
+// Each widget of this type gets its own message, with its settings applied by `fill`
+static void send_to_each(const char *type, const char *topic,
+                         void (*fill)(cJSON *msg, const cJSON *settings))
 {
     const cJSON *widget;
     cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
     {
-        if (strcmp(text_of(widget, "type"), "github") != 0) {
+        if (strcmp(text_of(widget, "type"), type) != 0) {
             continue;
         }
-        const cJSON *settings = cJSON_GetObjectItemCaseSensitive(widget, "settings");
         cJSON *msg = cJSON_CreateObject();
-        cJSON_AddStringToObject(msg, "topic", "github.notifications");
+        cJSON_AddStringToObject(msg, "topic", topic);
         cJSON_AddStringToObject(msg, "widget", text_of(widget, "name"));
-        add_badge(msg, "unread", inbox_unread, settings, "show_unread");
-        add_badge(msg, "read", inbox_read, settings, "show_read");
+        fill(msg, cJSON_GetObjectItemCaseSensitive(widget, "settings"));
         deliver(msg);
     }
+}
+
+static void fill_github_notifications(cJSON *msg, const cJSON *settings)
+{
+    add_badge(msg, "unread", inbox_unread, settings, "show_unread");
+    add_badge(msg, "read", inbox_read, settings, "show_read");
+}
+
+static void send_github_notifications(void)
+{
+    send_to_each("github", "github.notifications", fill_github_notifications);
+}
+
+// Every workspace has the same number here
+static void fill_slack_unread(cJSON *msg, const cJSON *settings)
+{
+    bool has_workspace = cJSON_HasObjectItem(settings, "workspace");
+    cJSON_AddNumberToObject(msg, "count", has_workspace ? slack_one : slack_all);
+}
+
+static void send_slack_unread(void)
+{
+    send_to_each("slack", "slack.unread", fill_slack_unread);
 }
 
 static void send_spotify_with_images(void)
@@ -560,6 +583,7 @@ static const struct {
     { { "rail", "mute" }, send_volume_state },
     { { "macro" }, send_macro_state },
     { { "github" }, send_github_notifications },
+    { { "slack" }, send_slack_unread },
 };
 #define FEATURE_COUNT (sizeof(features) / sizeof(features[0]))
 
@@ -902,8 +926,10 @@ int main(int argc, char **argv)
     if (scene->inbox_full) {
         inbox_unread = 128;
         inbox_read = 42;
+        slack_all = slack_one = 128;
     } else if (scene->inbox_empty) {
         inbox_unread = inbox_read = 0;
+        slack_all = slack_one = 0;
     }
     if (scene->helper_running) {
         if (!scene->no_layout) {

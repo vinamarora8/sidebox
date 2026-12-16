@@ -84,8 +84,13 @@
 .btn { display: flex; align-items: center; justify-content: center; border-radius: 50%; touch-action: none; }
 
 /* A button that fills its widget, on a see-through circle. White while it's on. */
-.glass { width: 100%; height: 100%; background-color: var(--rail); }
+.glass { position: relative; width: 100%; height: 100%; background-color: var(--rail); }
 .glass.on { background-color: #fff; color: var(--on-white); }
+
+/* How many there are of something, on a glass button: a red badge in the top right corner of its square,
+ * which puts it on the circle's edge. A wider number grows to the left. */
+.badge { position: absolute; top: 0; right: 0; min-width: 36px; height: 36px; box-sizing: border-box; padding: 0 8px; border-radius: 18px; background: var(--unread); text-align: center; font-size: 24px; line-height: 36px; }
+.badge[hidden] { display: none; }
 
 /* ---- Motion --------------------------------------------------------------------------- */
 /* Rule of thumb: things move only when touched or when something really changed. Nothing

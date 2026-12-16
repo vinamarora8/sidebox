@@ -1,12 +1,15 @@
-"""Slack: opens it on the Mac, in the workspace of the button that was tapped.
+"""Slack: opens it on the Mac, in the workspace of the button that was tapped, and how many mentions
+and direct messages are unread there.
 
+Topic: slack.unread, which each `slack` widget gets for its own workspace.
 Action: slack.open.
 
 The workspace is in the settings of a `slack` widget: its id, e.g. "T0123ABCD". Without one, Slack
-just comes to the front.
+just comes to the front, and all workspaces count.
 
-The ones to choose from come from a file that the Slack app keeps for itself (STATE). It isn't
-documented, so after an update of Slack there may be none until this is fixed.
+The ones to choose from and the numbers come from a file that the Slack app keeps for itself
+(STATE), so there's no login. It isn't documented, so after an update of Slack there may be none
+until this is fixed.
 """
 
 import json
@@ -15,14 +18,17 @@ import re
 import subprocess
 from pathlib import Path
 
+from AppKit import NSRunningApplication
+
 from sidebox_host.choices import Choices
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 
-APP = ["-b", "com.tinyspeck.slackmacgap"]  # its bundle id
+BUNDLE_ID = "com.tinyspeck.slackmacgap"
+APP = ["-b", BUNDLE_ID]  # for `open`
 WORKSPACE_ID = re.compile("T[0-9A-Z]+")
 STATE = Path.home() / "Library/Application Support/Slack/storage/root-state.json"
-POLL_S = 5.0  # how often to look for new workspaces. It takes ~1ms
+POLL_S = 1.0  # looking at the file's date takes next to nothing. Reading it takes ~1ms
 
 log = logging.getLogger(__name__)
 
@@ -36,21 +42,56 @@ def is_workspace_id(value: object) -> bool:
     return isinstance(value, str) and WORKSPACE_ID.fullmatch(value) is not None
 
 
-def parse_workspaces(content: bytes) -> list[dict]:
+def is_running() -> bool:
+    return len(NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID)) > 0
+
+
+def unexpected(error: Exception) -> StateError:
+    # Not its repr(): that can have the whole file in it
+    return StateError(f"Slack's file isn't what we expect ({type(error).__name__}: {error})")
+
+
+def parse_state(content: bytes) -> dict:
+    try:
+        return json.loads(content)
+    except (ValueError, RecursionError) as e:
+        raise unexpected(e) from e
+
+
+def parse_workspaces(state: dict) -> list[dict]:
     """The workspaces in Slack's file that a button can open, in Slack's order, as `choices`."""
     try:
-        found = sorted(json.loads(content)["workspaces"].values(), key=lambda each: each["order"])
+        found = sorted(state["workspaces"].values(), key=lambda each: each["order"])
         workspaces = [
             {"value": each["id"], "label": each["name"]}
             for each in found
             if is_workspace_id(each["id"])
         ]
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
-        # Not its repr(): that can have the whole file in it
-        raise StateError(f"Slack's file isn't what we expect ({type(e).__name__}: {e})") from e
+    except (KeyError, TypeError, AttributeError) as e:
+        raise unexpected(e) from e
     if found and not workspaces:
         raise StateError("no workspace in Slack's file has an id like T0123ABCD")
     return workspaces
+
+
+def parse_unread(state: dict) -> dict[str, int]:
+    """How many mentions and direct messages are unread in each workspace in Slack's file, by its
+    id. It's what Slack counts for its Dock icon."""
+    try:
+        signed_in = {each["id"] for each in state["workspaces"].values()}
+        unread = {
+            id: team["unreads"]["unreadHighlights"]
+            for id, team in state["webapp"]["teams"].items()
+            # It also has ones that you've left, and a new one may not have its number yet
+            if id in signed_in and "unreads" in team
+        }
+    except (KeyError, TypeError, AttributeError) as e:
+        raise unexpected(e) from e
+    if not all(type(count) is int and count >= 0 for count in unread.values()):
+        raise StateError("an unread count in Slack's file isn't a number")
+    if signed_in and not unread:  # none at all would look like good news
+        raise StateError("Slack's file has no unread counts")
+    return unread
 
 
 def what_to_open(settings: dict) -> list[str]:
@@ -71,9 +112,13 @@ class Slack(Provider):
     def __init__(self, file: Path = STATE) -> None:
         self.settings: dict[str, dict] = {}  # of every button, by its name
         self.file = file
+        self.version: tuple[int, int] | None = None  # of the file, when it was last read
         self.workspaces: list[dict] = []
+        self.unread: dict[str, int] | None = None  # by workspace. None: we don't know
+        self.running = False  # whether Slack is
+        self.sent: dict[str, int | None] = {}  # the last count each button got, by its name
         self.next_poll = 0.0
-        self.last_error = ""
+        self.problems: list[str] = []  # with the file, as of its last version
 
     @property
     def choices(self) -> Choices:
@@ -81,19 +126,19 @@ class Slack(Provider):
 
     def on_settings(self, widgets: list[dict]) -> None:
         self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
+        # The next button may get the name of one that left
+        self.sent = {name: sent for name, sent in self.sent.items() if name in self.settings}
+
+    def on_connect(self, board: Link) -> None:
+        self.sent = {}
+        self.send_changes(board)
 
     def tick(self, board: Link, now: float) -> None:
-        if now < self.next_poll:
-            return
-        self.next_poll = now + POLL_S
-        try:
-            self.workspaces = parse_workspaces(self.file.read_bytes())
-            self.last_error = ""
-        except (OSError, StateError) as e:
-            self.workspaces = []
-            if str(e) != self.last_error:  # say it once, not every POLL_S
-                log.warning("no workspaces to choose from in the Mac app: %s", e)
-            self.last_error = str(e)
+        if now >= self.next_poll:
+            self.next_poll = now + POLL_S
+            self.running = is_running()
+            self.poll_file()
+        self.send_changes(board)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         if action != "slack.open":
@@ -102,3 +147,62 @@ class Slack(Provider):
         log.info("%s", msg)
         settings = self.settings.get(msg.get("widget"), {})  # it may have just left the layout
         subprocess.Popen(["/usr/bin/open", *what_to_open(settings)])  # without waiting for Slack
+
+    def poll_file(self) -> None:
+        """Read Slack's file, if it's another one than the last time."""
+        try:
+            info = self.file.stat()
+            version = (info.st_ino, info.st_mtime_ns)
+            if version == self.version:
+                return
+            content = self.file.read_bytes()
+        except OSError as e:
+            self.version, self.workspaces, self.unread = None, [], None
+            self.report([f"can't read Slack's file: {e}"])
+            return
+        self.version = version
+        self.read(content)
+
+    def read(self, content: bytes) -> None:
+        """Take what we can from Slack's file. The workspaces and the numbers are in different
+        places there, so one of them can be missing without the other."""
+        self.workspaces, self.unread = [], None
+        try:
+            state = parse_state(content)
+        except StateError as e:
+            self.report([str(e)])
+            return
+        problems = []
+        try:
+            self.workspaces = parse_workspaces(state)
+        except StateError as e:
+            problems.append(f"no workspaces to choose from in the Mac app: {e}")
+        try:
+            self.unread = parse_unread(state)
+        except StateError as e:
+            problems.append(f"no badges on the Slack buttons: {e}")
+        self.report(problems)
+
+    def report(self, problems: list[str]) -> None:
+        for problem in problems:
+            if problem not in self.problems:  # say it once, not for every new version
+                log.warning("%s", problem)
+        self.problems = problems
+
+    def count(self, settings: dict) -> int | None:
+        """How many are unread, for a button with these settings. None: we don't know."""
+        if self.unread is None or not self.running:  # the file keeps its numbers after Slack quits
+            return None
+        workspace = settings.get("workspace")
+        if workspace is None:
+            return sum(self.unread.values())
+        return self.unread.get(workspace) if isinstance(workspace, str) else None
+
+    def send_changes(self, board: Link) -> None:
+        """Send every button its number, if it isn't what it got last. Another workspace in its
+        settings can change it too."""
+        for name, settings in self.settings.items():
+            count = self.count(settings)
+            if name not in self.sent or count != self.sent[name]:
+                self.sent[name] = count
+                board.send("slack.unread", widget=name, count=count)
