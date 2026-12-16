@@ -33,7 +33,7 @@ static const kind_t kinds[] = {
     { "rail", "", &volume_rail_widget, 112, 532, true },
     { "clock", "", &clock_widget, 252, 182, false },
     { "claude", "", &claude_widget, 252, 182, false },
-    { "player", "", &player_widget, 532, 322, true },
+    { "player", "", &player_widget, 532, 322, false },
     { "mute", "", &volume_mute_widget, 112, 112, true },
     { "macro", "mic", &macro_mic_widget, 112, 112, false },
     { "macro", "awake", &macro_awake_widget, 112, 112, false },
