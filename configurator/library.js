@@ -1,5 +1,5 @@
-// The library: the sidebar with all the widgets, on the screen or not. Dragging them in and out is up
-// to editor.js.
+// The library: the sidebar with all the widgets, on the screen or not. Each row gives new ones, as many
+// as fit. Dragging them in and out is up to editor.js.
 
 'use strict';
 
@@ -49,18 +49,24 @@ function makeRow(type) {
 // `widgets` are the ones on the screen, if we know them. `drag` is the one in editor.js.
 function renderLibrary(widgets, drag) {
   libraryList.hidden = !widgets;
-  const onScreen = new Set(widgets?.map(kindOf));
+  const kinds = widgets?.map(kindOf) ?? [];
   const isGoing = drag?.target && !widgets.some((widget) => keyOf(widget) === drag.key);
   const dropKind = isGoing ? kindOf(drag.widget) : null; // letting go puts it here
   library.classList.toggle('target', dropKind !== null);
   for (const [kind, { widget, row, note }] of libraryRows) {
-    const isShown = onScreen.has(kind);
-    row.classList.toggle('on', isShown);
+    const count = kinds.filter((each) => each === kind).length;
+    row.classList.toggle('on', count > 0);
     row.classList.toggle('target', kind === dropKind);
     row.classList.toggle('away', Boolean(drag?.mover) && drag.item === row);
-    note.textContent = isShown ? 'On the screen' : aboutOf(widget);
-    row.setAttribute('aria-label', isShown
-      ? `${nameOf(widget)}: on the screen. Enter selects it, Delete takes it off the screen.`
-      : `${nameOf(widget)}: not on the screen. ${aboutOf(widget)}. Enter puts it on the screen.`);
+    note.textContent = count ? onScreen(count) : aboutOf(widget);
+    row.setAttribute('aria-label', `${nameOf(widget)}: ${spokenNote(widget, count)}`);
   }
+}
+
+const onScreen = (count) => (count === 1 ? 'On the screen' : `${count} on the screen`);
+
+// What a row says to a screen reader, after its name
+function spokenNote(widget, count) {
+  if (!count) return `not on the screen. ${aboutOf(widget)}. Enter puts it on the screen.`;
+  return `${onScreen(count).toLowerCase()}. Enter adds another one, Delete takes ${count === 1 ? 'it' : 'one'} off the screen.`;
 }

@@ -75,7 +75,7 @@ What the board does with it:
 - When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one. One with another `name` is, like for the board.
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
 
-**Names:** a widget only needs a `name` in the file if there are several of its kind. Without one (or with `""`), it's named after its kind: its `type`, plus `-` and its `id` if it has one (`clock`, `macro-mic`). These count too, so nothing else can be named `clock` while there's a clock without a name. The helper fills them in for the board and the providers, but never writes them into the file. Neither does the Mac app. So this is a file with two GitHub buttons:
+**Names:** a widget only needs a `name` in the file if there are several of its kind. Without one (or with `""`), it's named after its kind: its `type`, plus `-` and its `id` if it has one (`clock`, `macro-mic`). These count too, so nothing else can be named `clock` while there's a clock without a name. The helper fills them in for the board and the providers, but never writes them into the file. The Mac app only writes one for a widget that you add there, if its kind's name is taken. So this is a file with two GitHub buttons:
 
 ```json
 {"widgets": [

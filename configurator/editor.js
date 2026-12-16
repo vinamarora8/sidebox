@@ -25,10 +25,9 @@ let notice = '';     // about the last thing the user did
 let selected = null; // the widget whose settings are in the sidebar, by keyOf()
 
 // While a widget is held:
-//   widget, key             which one. From the library, its x and y are missing
+//   widget, key             which one. A new one has its name already, but no x and y
 //   item                    what was pressed: its place on the screen, or its row in the library
-//   isNew                   it's not on the screen yet
-//   isFixed                 it's the row of one that is. That can be clicked, but not dragged
+//   isNew                   it's from the library, so it's not on the screen yet
 //   pointer, startX, startY
 //   grabX, grabY            where in the widget the pointer is, in board pixels
 //   mover                   only once it's a drag, and not just a click
@@ -81,14 +80,21 @@ function swapIn(widget, x, y) {
   return old ? widgets.map((each) => (each === old ? { ...widget, x: old.x, y: old.y } : each)) : null;
 }
 
+// Once it's in, the new widget may not need its name anymore: swapIn() can take out the one that had it
+function nameAgain(layout, key) {
+  const isIt = (widget) => keyOf(widget) === key;
+  const others = layout.widgets.filter((widget) => !isIt(widget));
+  return { ...layout, widgets: layout.widgets.map((widget) => (isIt(widget) ? withFreeName(widget, others) : widget)) };
+}
+
 const NOT_IN_LIBRARY = 'This one isn’t in the list, so it can only be removed in the layout file.';
 
 /* --- Selecting a widget, to see its settings ------------------------------------------------ */
 
 const selectedWidget = () => store.layout?.widgets.find((widget) => keyOf(widget) === selected);
 
-// The widget on the screen that a place or a row in the library is for, if there is one. A row is for a
-// whole kind: with several on the screen it's the selected one, or else the first.
+// The widget on the screen that a place is for. Or the one that Delete takes off in a row of the library,
+// if there is one: with several of its kind it's the selected one, or else the first.
 function widgetOf(item) {
   const { key, kind } = item.dataset;
   const { widgets } = store.layout;
@@ -96,20 +102,17 @@ function widgetOf(item) {
   return [selectedWidget(), ...widgets].find((widget) => widget && kindOf(widget) === kind);
 }
 
+// What a row in the library gives. It isn't in the layout yet, so its name isn't taken by this.
+const newWidget = (row) => withFreeName(libraryRows.get(row.dataset.kind).widget, store.layout.widgets);
+
 function select(key) {
   selected = key;
   render();
 }
 
-// From the library to the widget on the screen, as if that was clicked
-function goTo(key) {
-  select(key);
-  shown.get(key).place.focus();
-}
-
 // Not for the buttons at the top: Undo is also for settings
 function clickAway(event) {
-  if (!event.target.closest('.place, .row.on, .settings')) select(null);
+  if (!event.target.closest('.place, .settings')) select(null);
 }
 
 // To the settings and back, with the keyboard
@@ -183,10 +186,10 @@ function pressKey(item, pressed) {
   const isPress = pressed === 'Enter' || pressed === ' ';
   const widget = widgetOf(item);
   const isRow = item.matches('.row');
-  if (isRow && isPress && !widget) putOn(libraryRows.get(item.dataset.kind).widget);
+  if (isRow && isPress) putOn(newWidget(item));
   else if (!widget) return false;
   else if (isDelete(pressed)) takeOff(widget);
-  else if (isPress) (isRow ? goTo : enterSettings)(keyOf(widget));
+  else if (isPress) enterSettings(keyOf(widget));
   else if (!isRow && pressed in ARROWS) step(store.layout.widgets.indexOf(widget), ...ARROWS[pressed]);
   else return false;
   return true;
@@ -208,18 +211,16 @@ function grab(event) {
   const item = event.target.closest('.place, .row');
   // Ctrl-click is a right click on a Mac. A second finger doesn't take over from the first.
   if (!item || drag || event.button !== 0 || event.ctrlKey || !store.canChange) return;
-  const fromLibrary = item.matches('.row');
-  const onScreen = widgetOf(item);
-  const widget = onScreen ?? libraryRows.get(item.dataset.kind).widget;
+  const isNew = item.matches('.row');
+  const widget = isNew ? newWidget(item) : widgetOf(item);
   const box = item.getBoundingClientRect();
   item.setPointerCapture(event.pointerId); // also when the pointer leaves the window
   drag = {
-    widget, key: keyOf(widget), item,
-    isNew: !onScreen, isFixed: fromLibrary && Boolean(onScreen), pointer: event.pointerId,
+    widget, key: keyOf(widget), item, isNew, pointer: event.pointerId,
     startX: event.clientX, startY: event.clientY,
     // A row can be pressed anywhere, so a new widget is always held in its middle
-    grabX: fromLibrary ? widget.w / 2 : ((event.clientX - box.left) / box.width) * widget.w,
-    grabY: fromLibrary ? widget.h / 2 : ((event.clientY - box.top) / box.height) * widget.h,
+    grabX: isNew ? widget.w / 2 : ((event.clientX - box.left) / box.width) * widget.w,
+    grabY: isNew ? widget.h / 2 : ((event.clientY - box.top) / box.height) * widget.h,
     mover: null, timer: null, target: null,
   };
 }
@@ -232,7 +233,6 @@ function follow(event) {
   const point = boardPoint(event);
   if (!drag.mover) {
     if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_PX) return;
-    if (drag.isFixed) return cancelDrag();
     const { widgets } = store.layout;
     const all = drag.isNew ? [...widgets, drag.widget] : widgets;
     drag.mover = mover(all, all.indexOf(drag.widget));
@@ -277,16 +277,18 @@ function aimAtScreen(x, y) {
 function drop(event) {
   if (event.pointerId !== drag?.pointer) return;
   follow(event); // it may be somewhere else than at the last move
+  const { key, isNew } = drag;
   if (!drag.mover) { // a click: the widget gets the focus, so the arrow keys move it
-    const { key, isNew } = drag;
     drag = null;
-    if (!isNew) goTo(key);
+    if (isNew) return;
+    select(key);
+    shown.get(key).place.focus();
     return;
   }
   aim(event);
   const { target } = drag;
   endDrag();
-  if (target) change(target);
+  if (target) change(isNew ? nameAgain(target, key) : target);
   else render();
 }
 
