@@ -7,13 +7,22 @@ A file with a mistake changes nothing, and the log says what's wrong with it.
 This is the only place in the helper that reads the file. The main loop (app.py) has the one Layout:
 it sends the board its part (topic: layout), and gives each provider the settings of its widgets.
 
-What may be in the file is checked in layout_file.py.
+What may be in the file is checked in layout_file.py. Names that are missing in it are filled in
+when it's read, so the board and the providers get one for every widget.
 """
 
 import logging
 from pathlib import Path
 
-from sidebox_host.layout_file import DEFAULT, LAYOUT, LayoutError, identity, label, load, message
+from sidebox_host.layout_file import (
+    DEFAULT,
+    LAYOUT,
+    LayoutError,
+    identity,
+    load,
+    message,
+    with_names,
+)
 from sidebox_host.link import Link
 
 POLL_S = 0.1  # a read takes well under 1ms
@@ -24,7 +33,7 @@ log = logging.getLogger(__name__)
 class Layout:
     def __init__(self, file: Path = LAYOUT) -> None:
         self.file = file
-        self.current = load(DEFAULT)  # the last good one
+        self.current = with_names(load(DEFAULT))  # the last good one
         self.added: list[dict] = []  # its widgets that the one before didn't have
         self.last_error = ""
         self.next_poll = 0.0
@@ -39,7 +48,7 @@ class Layout:
     def reload(self) -> bool:
         """Read the file again. Returns whether the layout is a new one."""
         try:
-            new = load(self.file)
+            new = with_names(load(self.file))
         except LayoutError as e:
             if str(e) != self.last_error:  # say it once, not every POLL_S
                 log.warning("ignoring %s: %s", self.file, e)
@@ -51,7 +60,7 @@ class Layout:
         before = [identity(widget) for widget in self.current["widgets"]]
         self.added = [widget for widget in new["widgets"] if identity(widget) not in before]
         self.current = new
-        widgets = ", ".join(label(w) for w in new["widgets"]) or "no widgets"
+        widgets = ", ".join(w["name"] for w in new["widgets"]) or "no widgets"
         log.info("new layout, turned by %d degrees: %s", new.get("rotation", 0), widgets)
         return True
 
