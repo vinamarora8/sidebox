@@ -238,7 +238,7 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 ## Development
 
 - Every change goes through a branch and a PR.
-- Run `tools/check.sh` before committing (`--fix` applies formatting). It lints the Python and Swift code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
+- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It lints the Python and Swift code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
 ## Changing the logo
