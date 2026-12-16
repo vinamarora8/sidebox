@@ -85,6 +85,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 ## Workflow
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
+- Subagents, delegated tasks and threads that implement something run on Claude Opus at high effort, unless the user says otherwise. Set the model and effort explicitly: by default they may inherit the orchestrator's.
 - Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI, also with the widget somewhere else (`--layout`). Tests for the editor are in `configurator/tests/`.
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
