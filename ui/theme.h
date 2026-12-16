@@ -111,6 +111,12 @@ lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon);
 // (on).
 lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const char *icon);
 
+// How many there are of something: a badge in a `corner` (LV_ALIGN_*) of a glass button's square,
+// which puts it on the circle's edge. It follows `count`, and is hidden while that's 0. Above what
+// it has room for it says "99+".
+lv_obj_t *theme_badge(lv_obj_t *btn, lv_align_t corner, uint32_t color, uint32_t text_color,
+                      lv_subject_t *count);
+
 // Animation curves (lv_anim_path_cb_t)
 int32_t theme_path_spring_soft(const lv_anim_t *a); // overshoots a little: presses, pops
 int32_t theme_path_out(const lv_anim_t *a);         // fast start, soft landing: things arriving

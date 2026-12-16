@@ -875,6 +875,19 @@ def test_each_slack_button_has_its_own_workspace(open_editor):
     assert editor.file == only(first | {"settings": {"by_hand": 1}}, changed)
 
 
+def test_slack_badge(open_editor):
+    """With a workspace it's only the one from there, so it's another number."""
+    layout = only(slack(), slack(name="slack-2", x=24, settings={"workspace": "T1"}))
+    editor = open_editor(layout, choices=choices(CLUB, BAKERY))
+    badges = editor.page.locator(".place .slack .badge")
+    expect(badges).to_have_text(["5", "2"])
+    click_at(editor, slack())
+    editor.menu.select_option("Robot Club")
+    expect(badges).to_have_text(["2", "2"])
+    editor.menu.select_option(ANY)
+    expect(badges).to_have_text(["5", "2"])
+
+
 def test_workspace_from_the_keyboard(open_editor):
     editor = open_editor(only(slack()), choices=choices(CLUB, BAKERY))
     editor.place(SLACK_NAME).focus()

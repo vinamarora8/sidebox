@@ -1,4 +1,4 @@
-// sidebox design: what the widgets share. How a widget is made, and how buttons work.
+// sidebox design: what the widgets share. How a widget is made, and how buttons and badges work.
 //
 // Plain scripts, so that a page with them opens without a server: first this file, then the ones
 // in widgets/. Look and motion are in the stylesheets with the same names.
@@ -6,6 +6,7 @@
 'use strict';
 
 const SLOP_PX = 20; // a finger this far outside a button still counts as on it
+const BADGE_MAX = 99; // what a badge has room for. Above that it says "99+"
 
 // How to build each type of widget. The files in widgets/ add theirs: a function that fills in
 // `element`, and returns the function that shows `state` in it.
@@ -67,6 +68,12 @@ function onTap(button, action) {
     box = null;
     hold(event);
   });
+}
+
+// What a .badge says. There is none for 0, and none for `null`: the Mac doesn't know, or it's turned off.
+function showCount(badge, count) {
+  badge.hidden = !count;
+  badge.textContent = count > BADGE_MAX ? `${BADGE_MAX}+` : count;
 }
 
 // Start a one-shot CSS animation (a class from "Motion") on an element, from the beginning.

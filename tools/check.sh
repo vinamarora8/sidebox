@@ -116,6 +116,10 @@ $SIM --layout sim/layouts/flipped.json --screenshot sim/build/screens/flipped.pn
 echo "  flipped (every widget somewhere else: the default layout, turned by 180 degrees)"
 $SIM --layout sim/layouts/badges.json --screenshot sim/build/screens/badges.png >/dev/null
 echo "  badges (two GitHub buttons: only unread on the left, only read on the right)"
+for scene in playing inbox_full inbox_empty; do
+    $SIM --scene "$scene" --layout sim/layouts/slack.json --screenshot "sim/build/screens/slack_$scene.png" >/dev/null
+    echo "  slack_$scene (two Slack buttons: all workspaces on the left, one on the right)"
+done
 
 step "Simulator: touch tests"
 # The actions the UI sends during a simulator run, space separated
@@ -261,6 +265,7 @@ expect "two GitHub buttons: both work" 'github.open github.open widget="github-2
 expect "two Slack buttons: each says which one it was" \
     'slack.open widget="slack-2" slack.open widget="slack"' $COPIES --tap 500,640 --tap 220,640
 expect "drag off a Slack button cancels" "" $COPIES --swipe 220,640,220,540
+expect "tap on a Slack button's badge" 'slack.open widget="slack"' $COPIES --tap 258,602
 PLAYERS="--layout sim/layouts/players.json" # they need a screen of their own
 PLAYERS_SWAPPED="--layout sim/layouts/players-swapped.json"
 expect "two players: the buttons of both work" \
@@ -337,8 +342,12 @@ expect_same "two of the same widget show the same" \
 # The other way around: these two have different settings, so it shows when they trade places
 BADGES="--layout sim/layouts/badges.json"
 BADGES_SWAPPED="--layout sim/layouts/badges-swapped.json"
+SLACKS="--layout sim/layouts/slack.json"
+SLACKS_SWAPPED="--layout sim/layouts/slack-swapped.json"
 expect_different "two GitHub buttons: each has its own badges" \
     "$BADGES --wait 400 $BADGES_SWAPPED --wait 400" "$BADGES --wait 400 $BADGES --wait 400"
+expect_different "two Slack buttons: each has its own badge" \
+    "$SLACKS --wait 400 $SLACKS_SWAPPED --wait 400" "$SLACKS --wait 400 $SLACKS --wait 400"
 # Both the same again, while a new track is sliding in and its art fades in
 expect_same "two players show the same" \
     "--scene ending $PLAYERS --wait 432 $PLAYERS_SWAPPED --wait 32" \

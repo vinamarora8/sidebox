@@ -99,7 +99,7 @@ They stay on the Mac. The helper gives them to the provider that the widget belo
 | `type` | Setting | |
 |---|---|---|
 | `github` | `show_unread`, `show_read` | `false` turns the badge off (see [`github.notifications`](#githubnotifications)) |
-| `slack` | `workspace` | The id of the Slack workspace that the button opens: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, the button just brings Slack to the front |
+| `slack` | `workspace` | The id of the Slack workspace that the button opens: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, the button just brings Slack to the front. Its badge counts this workspace, or all of them without it (see [`slack.unread`](#slackunread)) |
 
 ### `clock`
 
@@ -199,6 +199,20 @@ What's in the GitHub inbox, for the badges. Each GitHub button gets its own, on 
 - `unread`: how many are unread.
 - `read`: how many are read, but not done.
 - Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the button's [settings](#layout). The board shows no badge then, like for 0.
+
+### `slack.unread`
+
+How many mentions and direct messages are unread in Slack, for the badge: what Slack shows on its Dock icon. Each Slack button gets its own, on every change of what it should show.
+
+```json
+{"topic": "slack.unread", "widget": "slack-2", "count": 2}
+```
+
+- `widget`: the name of the button.
+- `count`: how many are unread in the workspace from the button's [settings](#layout). Without one, in all workspaces that you're signed in to.
+- It's `null` when the Mac doesn't know: Slack isn't running, the button's workspace isn't one that you're signed in to, or the helper can't find the numbers. The board shows no badge then, like for 0.
+
+The numbers are from a file that the Slack app keeps for itself, which isn't documented. The helper looks every second if it changed.
 
 ## Actions (board → Mac)
 

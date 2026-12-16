@@ -1,0 +1,6 @@
+{
+  "widgets": [
+    {"type": "slack", "name": "slack-2", "x": 164, "y": 304, "w": 112, "h": 112, "settings": {"workspace": "T0SAMPLE1"}},
+    {"type": "slack", "name": "slack", "x": 444, "y": 304, "w": 112, "h": 112}
+  ]
+}

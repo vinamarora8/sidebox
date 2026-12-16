@@ -25,7 +25,7 @@ A widget's other states (muted, nothing playing, ...) are in its own view. To op
 ## Files
 
 - **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, all its states (`CATALOG`), what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
-- **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
+- **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, badges, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
 - **`index.html`, `app.js`:** the catalog, with the list of actions at the bottom.
 - **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 

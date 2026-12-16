@@ -160,9 +160,9 @@ uv run --project host sidebox-host
 
 **GitHub:** the helper asks GitHub for your notification counts once a minute, through its command line tool. It needs `gh` (`brew install gh`), logged in with `gh auth login`. The helper never sees your credentials.
 
-**Slack:** the button opens Slack, in the workspace that you choose for it. It isn't in the default layout: drag it onto the screen in the Mac app, then click it to choose one of the workspaces that you're signed in to. There can be a button for each one.
+**Slack:** the button opens Slack, in the workspace that you choose for it. It isn't in the default layout: drag it onto the screen in the Mac app, then click it to choose one of the workspaces that you're signed in to. There can be a button for each one. The badge is how many mentions and direct messages are unread there. On a button without a workspace it counts all of them, like Slack's icon in the Dock.
 
-The helper gets the list from a file that the Slack app keeps for itself, so there's no login. That file isn't documented, so an update of Slack can break this: the menu then has no workspaces, and the helper's log says why. The buttons still open the ones they are set to. A workspace can also be set by hand, with its id as `workspace` in [the layout file](docs/protocol.md#layout). To find the id, open the workspace in the browser: it's the part of the address that starts with a `T` (`app.slack.com/client/T0123ABCD/...`).
+The helper gets the list and the numbers from a file that the Slack app keeps for itself, so there's no login. That file isn't documented, so an update of Slack can break this: the menu then has no workspaces, or the buttons have no badges, and the helper's log says why. The buttons still open the ones they are set to. A workspace can also be set by hand, with its id as `workspace` in [the layout file](docs/protocol.md#layout). To find the id, open the workspace in the browser: it's the part of the address that starts with a `T` (`app.slack.com/client/T0123ABCD/...`).
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
