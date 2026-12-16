@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run before every commit (and before opening a PR). Everything must pass.
+# Run before pushing, unless only .md files changed. Everything must pass.
 #
 #   tools/check.sh          lint + format, helper, editor and Mac app tests, simulator scenes +
 #                           touch tests, firmware build

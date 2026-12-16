@@ -85,7 +85,8 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 ## Workflow
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
-- Run `tools/check.sh` before every commit; it must pass (`--fix` applies formatting). Add touch tests there for new interactive UI, also with the widget somewhere else (`--layout`). Tests for the editor are in `configurator/tests/`.
+- Subagents, delegated tasks and threads that implement something run on Claude Opus at high effort, unless the user says otherwise. Set the model and effort explicitly: by default they may inherit the orchestrator's.
+- Run `tools/check.sh` once before you push, not for every commit; it must pass (`--fix` applies formatting). Skip it if only `.md` files changed: it doesn't check those. While working, run just the tests for what you're changing. Add touch tests to `check.sh` for new interactive UI, also with the widget somewhere else (`--layout`). Tests for the editor are in `configurator/tests/`.
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against `configurator/index.html`. The first is for how a widget behaves and which states it has, the second for how it looks among the others, on the grid and with its settings. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
@@ -94,7 +95,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 ## Commands
 
 ```bash
-tools/check.sh                                      # before every commit
+tools/check.sh                                      # before pushing code
 . ~/esp/esp-idf/export.sh                           # once per shell, for idf.py
 idf.py -C firmware build
 uv run --project host sidebox-otg-update            # put that build on the board, over OTG (~25s)
