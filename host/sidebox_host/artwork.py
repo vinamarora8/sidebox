@@ -1,16 +1,25 @@
 """The images the board shows: for an album cover the art and the blurred backdrop, and the icon of
 a Slack workspace.
 
-All are RGB565, little-endian, at exactly the size the board shows them.
+All are RGB565, little-endian, at exactly the size the board shows them. After the pixels of an icon
+comes the alpha of each, in a byte.
 """
 
 import io
+from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops
 
 ART_SIDE = 252  # px; must match ART_SIDE in ui/widgets/player.c
 ICON_SIDE = 68  # px; must match ICON_SIDE in ui/widgets/slack.c
+
+# The small Slack logo on an icon, from `.slack-mark` and `.workspace-icon` in
+# design/widgets/slack.css
+_MARK = Path(__file__).with_name("slack_mark.png")
+_MARK_CORNER = (1, 41)  # px, its top left one in the icon
+_MARK_CENTER = (14, 54)
+_MARK_GAP = 16  # px from its center to the icon around it
 
 # The backdrop's look, from `.screen` and `.backdrop` in design/theme.css
 BACKDROP_SIDE = 720  # px, the whole screen
@@ -36,13 +45,25 @@ def art(cover: Image.Image) -> bytes:
 
 
 def icon(image_bytes: bytes) -> bytes:
-    """An icon as it is, with its corners: the board rounds them. Where it's see-through, it gets
-    white. ValueError if it has another size."""
+    """An icon with the small Slack logo on it. Its corners stay, since the board rounds them.
+    ValueError if it has another size."""
     img = Image.open(io.BytesIO(image_bytes))
     if img.size != (ICON_SIDE, ICON_SIDE):  # before decoding it
         raise ValueError(f"not {ICON_SIDE}x{ICON_SIDE}")
-    white = Image.new("RGBA", img.size, "white")
-    return art(Image.alpha_composite(white, img.convert("RGBA")).convert("RGB"))
+    img = img.convert("RGBA")
+    _add_slack_mark(img)
+    rgba = np.asarray(img)
+    return _pack(rgba[..., :3] >> (3, 2, 3)) + rgba[..., 3].tobytes()
+
+
+def _add_slack_mark(img: Image.Image) -> None:
+    """Put the small logo on an icon, with a round gap around it."""
+    middles = np.indices(img.size)[::-1] + 0.5  # x and y of every pixel
+    distance = np.hypot(*(middles - np.reshape(_MARK_CENTER, (2, 1, 1))))
+    outside = 255 * np.clip(distance - _MARK_GAP + 0.5, 0, 1)  # with a smooth edge
+    gap = Image.fromarray(outside.astype(np.uint8))
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), gap))
+    img.alpha_composite(Image.open(_MARK).convert("RGBA"), _MARK_CORNER)
 
 
 def backdrop(cover: Image.Image) -> bytes:

@@ -55,30 +55,41 @@ def server(monkeypatch) -> Server:
 
 
 def pixels(icon: bytes) -> np.ndarray:
-    return np.frombuffer(icon, "<u2").reshape(68, 68)
+    return np.frombuffer(icon[: 68 * 68 * 2], "<u2").reshape(68, 68)
+
+
+def alphas(icon: bytes) -> np.ndarray:
+    return np.frombuffer(icon[68 * 68 * 2 :], np.uint8).reshape(68, 68)
 
 
 @pytest.mark.parametrize("link", [LINK, OTHER])
-def test_icon_is_taken_as_it_is(server, link):
+def test_icon_with_the_small_slack_logo(server, link):
     icon = Image.new("RGB", (68, 68), "red")
     icon.putpixel((0, 0), (255, 255, 255))  # a corner, which is for the board to round
     file = io.BytesIO()
     icon.save(file, "PNG")
     server.put(link, file.getvalue())
-    got = pixels(fetch_icon(link))
-    assert got[0, 0] == WHITE
-    assert np.all(got.flat[1:] == RED)
+    got = fetch_icon(link)
+    distance = np.hypot(*(np.indices((68, 68)) + 0.5 - [[[54]], [[14]]]))  # from its middle
+    icon, gap = distance > 17, (distance > 13.5) & (distance < 15)
+    assert pixels(got)[0, 0] == WHITE
+    assert np.all(pixels(got)[icon].flat[1:] == RED)
+    assert np.all(alphas(got)[icon] == 255)
+    assert np.all(alphas(got)[gap] == 0)
+    logo = (distance < 13) & (alphas(got) == 255)
+    assert logo.sum() > 100
+    assert np.all(pixels(got)[logo] == WHITE)
 
 
 @pytest.mark.parametrize("format", ["PNG", "JPEG", "GIF"])
 def test_kinds_of_images(server, format):
     server.put(LINK, image(format=format))
-    assert len(fetch_icon(LINK)) == 68 * 68 * 2
+    assert len(fetch_icon(LINK)) == 68 * 68 * 3
 
 
-def test_see_through_is_white(server):
+def test_see_through_stays_like_that(server):
     server.put(LINK, image(color=(0, 0, 0, 0), mode="RGBA"))
-    assert np.all(pixels(fetch_icon(LINK)) == WHITE)
+    assert np.all(alphas(fetch_icon(LINK))[:38] == 0)  # above the logo
 
 
 @pytest.mark.parametrize(

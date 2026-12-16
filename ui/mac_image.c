@@ -21,13 +21,15 @@ void mac_image_clear(mac_image_t *image)
     }
 }
 
-bool mac_image_update(mac_image_t *image, int32_t side, const cJSON *header, const uint8_t *data,
-                      size_t len)
+bool mac_image_update(mac_image_t *image, int32_t side, lv_color_format_t format,
+                      const cJSON *header, const uint8_t *data, size_t len)
 {
+    const bool has_alpha = format == LV_COLOR_FORMAT_RGB565A8; // a byte each, after all the pixels
+    const char *want_format = has_alpha ? "rgb565a8" : "rgb565";
     int32_t w = ui_json_int(header, "w", 0);
     int32_t h = ui_json_int(header, "h", 0);
-    const size_t want_len = (size_t)side * side * 2;
-    if (strcmp(ui_json_str(header, "format", ""), "rgb565") != 0 || w != side || h != side ||
+    const size_t want_len = (size_t)side * side * (has_alpha ? 3 : 2);
+    if (strcmp(ui_json_str(header, "format", ""), want_format) != 0 || w != side || h != side ||
         len != want_len) {
         LV_LOG_WARN("ignoring bad %s (%dx%d, %u bytes)", ui_json_str(header, "topic", ""), (int)w,
                     (int)h, (unsigned)len);
@@ -49,10 +51,10 @@ bool mac_image_update(mac_image_t *image, int32_t side, const cJSON *header, con
     lv_image_dsc_t *dsc = &image->dsc[image->idx];
     *dsc = (lv_image_dsc_t){ .data_size = (uint32_t)len, .data = image->buf };
     dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
-    dsc->header.cf = LV_COLOR_FORMAT_RGB565;
+    dsc->header.cf = format;
     dsc->header.w = w;
     dsc->header.h = h;
-    dsc->header.stride = w * 2;
+    dsc->header.stride = w * 2; // of the pixels. LVGL takes half of it for the alpha
     lv_subject_set_pointer(image->subject, dsc);
     return true;
 }

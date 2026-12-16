@@ -37,7 +37,7 @@ static void on_blob(void *state, const char *topic, const cJSON *header, const u
 {
     slack_t *slack = state;
     if (strcmp(topic, "slack.icon") == 0) {
-        mac_image_update(&slack->icon, ICON_SIDE, header, data, len);
+        mac_image_update(&slack->icon, ICON_SIDE, LV_COLOR_FORMAT_RGB565A8, header, data, len);
     }
 }
 
@@ -58,8 +58,8 @@ static void build_icon(lv_obj_t *btn, slack_t *slack)
 
     lv_obj_t *image = lv_image_create(btn);
     lv_obj_center(image);
-    // LVGL rounds an image while it copies it, which is cheaper than blending see-through pixels,
-    // and than the layers that clip_corner needs
+    // LVGL rounds an image while it draws it, which is cheaper than the layers that clip_corner
+    // needs
     lv_obj_set_style_radius(image, ICON_RADIUS, 0);
     lv_image_bind_src(image, slack->icon.subject);
 }
