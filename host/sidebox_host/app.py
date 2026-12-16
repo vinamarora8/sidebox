@@ -50,6 +50,14 @@ def give_settings(layout: Layout, providers: list[Provider]) -> None:
         p.on_settings(layout.widgets(p.widgets))
 
 
+def resend_for_added(layout: Layout, providers: list[Provider], board: Link) -> None:
+    """A widget that's new on the screen needs something to show, and some topics are otherwise only
+    sent when they change."""
+    for p in providers:
+        if layout.has_added(p.widgets):
+            p.on_connect(board)
+
+
 def run(port: str | None) -> None:
     providers = [cls() for cls in ALL]
     layout = Layout()
@@ -67,6 +75,7 @@ def run(port: str | None) -> None:
             if layout.poll(now):
                 give_settings(layout, providers)
                 layout.send(board)
+                resend_for_added(layout, providers, board)
             if not board.connected and now >= next_connect:
                 next_connect = now + 1.0
                 if board.connect():

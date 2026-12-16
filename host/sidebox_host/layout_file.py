@@ -101,7 +101,7 @@ def check(layout: dict) -> None:
     for widget in widgets:
         check_widget(widget)
     for a, b in itertools.combinations(widgets, 2):
-        if (a["type"], a.get("id")) == (b["type"], b.get("id")):
+        if identity(a) == identity(b):
             raise LayoutError(f"{label(a)} is in it twice")
         if overlap(a, b):
             raise LayoutError(f"{label(a)} and {label(b)} overlap")
@@ -128,6 +128,11 @@ def check_widget(widget: object) -> None:
     x, y, w, h = widget["x"], widget["y"], widget["w"], widget["h"]
     if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > SCREEN or y + h > SCREEN:
         raise LayoutError(f"{label(widget)} isn't completely on the screen")
+
+
+def identity(widget: dict) -> tuple:
+    """Two widgets with the same one are the same widget, wherever they are."""
+    return widget["type"], widget.get("id")
 
 
 def label(widget: dict) -> str:

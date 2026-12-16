@@ -45,6 +45,7 @@ def parse_settings(out: str) -> dict:
 
 class Volume(Provider):
     name = "volume"
+    widgets = ("rail", "mute")
 
     def __init__(self) -> None:
         self.read_script = compile_script(READ_SCRIPT)

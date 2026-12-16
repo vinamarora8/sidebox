@@ -139,6 +139,14 @@ def test_art_is_sent_again_after_nothing_was_loaded(mac: Mac):
     assert mac.board.images == ["spotify.art", "spotify.backdrop"] * 2
 
 
+def test_art_is_sent_again_when_the_player_is_added(mac: Mac):
+    mac.player = "playing"
+    mac.wait(3)
+    mac.provider.on_connect(mac.board)
+    mac.wait(3)
+    assert mac.board.images == ["spotify.art", "spotify.backdrop"] * 2
+
+
 def test_denied(monkeypatch: pytest.MonkeyPatch):
     board = Board()
     provider = Spotify()

@@ -42,6 +42,7 @@ def lock_screen() -> None:
 
 class Macro(Provider):
     name = "macro"
+    widgets = ("macro",)
 
     def __init__(self) -> None:
         self.caffeinate: subprocess.Popen | None = None  # runs while the Mac is kept awake

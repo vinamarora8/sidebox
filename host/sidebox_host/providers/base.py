@@ -11,7 +11,7 @@ class Provider:
     """
 
     name: str = ""
-    widgets: tuple[str, ...] = ()  # the widgets whose settings it wants, by `type` in the layout
+    widgets: tuple[str, ...] = ()  # the widgets that show its topics, by `type` in the layout
 
     def on_settings(self, widgets: list[dict]) -> None:
         """Your widgets in the layout, each with its `settings` if it has any. Called at startup
@@ -19,7 +19,11 @@ class Provider:
         only what you send."""
 
     def on_connect(self, board: Link) -> None:
-        """The board (re)connected: send your full current state."""
+        """Send your full current state, also what didn't change since the last time.
+
+        Called when the board (re)connected, and when one of your `widgets` was added to the layout:
+        right after the board got that layout, and after `on_settings()`. Not when one only moved.
+        """
 
     def tick(self, board: Link, now: float) -> None:
         """Called every ~20ms (`now` is time.monotonic()). Send what changed, on your own
