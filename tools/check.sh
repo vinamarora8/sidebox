@@ -256,6 +256,14 @@ expect "two microphone buttons: each knows what the other did" \
     $COPIES --tap 80,80 --tap 640,640 --tap 80,80
 expect "two GitHub buttons: both work" "github.open github.open" \
     $COPIES --tap 640,220 --tap 640,360
+PLAYERS="--layout sim/layouts/players.json" # they need a screen of their own
+PLAYERS_SWAPPED="--layout sim/layouts/players-swapped.json"
+expect "two players: the buttons of both work" \
+    "spotify.prev spotify.play_pause spotify.next spotify.prev spotify.play_pause spotify.next" \
+    $PLAYERS --tap 316,228 --tap 416,228 --tap 516,228 --tap 316,578 --tap 416,578 --tap 516,578
+expect "two players: tap and swipe on the art of both" \
+    "spotify.play_pause spotify.next spotify.play_pause spotify.prev" \
+    $PLAYERS --tap 150,150 --swipe 250,150,100,150 --tap 150,500 --swipe 100,500,250,500
 # Goes away with the SHIM in ui.c
 expect "a second mute button is skipped: it can't have copies yet" "volume.mute muted=true" \
     $COPIES --tap 640,80 --tap 500,80
@@ -305,11 +313,22 @@ expect_same "two microphone buttons stay in step" \
 expect_same "two of the same widget show the same" \
     "--time 2026-12-14T15:34:58 $COPIES --wait 1500 $SWAPPED --wait 32" \
     "--time 2026-12-14T15:34:58 $COPIES --wait 1500 $COPIES --wait 32"
+# The same, while a new track is sliding in and its art fades in
+expect_same "two players show the same" \
+    "--scene ending $PLAYERS --wait 432 $PLAYERS_SWAPPED --wait 32" \
+    "--scene ending $PLAYERS --wait 432 $PLAYERS --wait 32"
+expect_same "two players stay in step" \
+    "$PLAYERS --tap 416,228 --wait 2000" "$PLAYERS --tap 416,578 --wait 2000"
+# The Mac sends the art again, to both. With the second one gone, only the first can look different
+expect_same "a new player doesn't make the other one fade its art in again" \
+    "--scene paused $FEW --wait 400 $PLAYERS --wait 48 $FEW --wait 32" \
+    "--scene paused $FEW --wait 400 $FEW --wait 48 $FEW --wait 32"
 # In between two of the updates that the Mac sends every second, so those can't be what helps. But
-# long enough for the clock's digits to roll in
+# long enough for the clock's digits to roll in. The music is paused, because a new player moves its
+# seek bar at other moments than the old one
 expect_same "widgets that are removed and added again are up to date" \
-    "--scene macros_on --wait 400 $EMPTY $DEFAULT --wait 700" \
-    "--scene macros_on --wait 400 $DEFAULT $DEFAULT --wait 700"
+    "--scene macros_on --tap 556,438 --wait 1080 $EMPTY $DEFAULT --wait 700" \
+    "--scene macros_on --tap 556,438 --wait 1080 $DEFAULT $DEFAULT --wait 700"
 # A new one would still be changing color
 expect_same "a button that only moves isn't built again" \
     "--scene macros_on $FLIPPED $DEFAULT --wait 32" "--scene macros_on $DEFAULT $DEFAULT --wait 32"
@@ -319,9 +338,6 @@ expect_same "new widgets are behind the waiting screen" \
 # The widgets that are still hidden instead of deleted (the SHIM in ui.c). The Mac resends
 # everything when they come back, but one that didn't follow along would still be moving
 SINGLE="--layout sim/layouts/single.json" # only those: a new clock would still be moving too
-expect_same "hidden widgets follow along: new track" \
-    "--scene ending $EMPTY --wait 2000 $SINGLE --wait 100" \
-    "--scene ending $SINGLE --wait 2000 $SINGLE --wait 100"
 expect_same "hidden widgets follow along: volume" \
     "--scene volume_keys $EMPTY --wait 2000 $SINGLE --wait 48" \
     "--scene volume_keys $SINGLE --wait 2000 $SINGLE --wait 48"
@@ -331,20 +347,26 @@ expect_same "a dropped drag doesn't leave the rail held" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $FLIPPED --wait 1000 $DEFAULT --wait 1000" \
     "--scene volume_keys --drag 80,400,80,267,0,200,0 $DEFAULT --wait 1000 $DEFAULT --wait 1000"
 
-# LVGL's memory after adding and removing every widget in copies.json $1 times
+# LVGL's memory after adding and removing every widget in the layout $1 (--layout ...) $2 times
 memory_after() {
     local rounds=() i
-    for ((i = 0; i < $1; i++)); do
-        rounds+=($COPIES $EMPTY)
+    for ((i = 0; i < $2; i++)); do
+        rounds+=($1 $EMPTY)
     done
     $SIM "${rounds[@]}" --wait 1000 --screenshot sim/build/screens/memory.png |
         sed -n 's/^memory: //p'
 }
-once=$(memory_after 1)
-often=$(memory_after 300)
-[[ -n "$once" && "$once" == "$often" ]] ||
-    fail "removed widgets leave something behind: $once bytes after 1 round, $often after 300"
-echo "  ok: adding and removing widgets 300 times takes no memory ($often bytes)"
+# expect_no_leak "<name>" "<layout args>"
+expect_no_leak() {
+    local once often
+    once=$(memory_after "$2" 1)
+    often=$(memory_after "$2" 300)
+    [[ -n "$once" && "$once" == "$often" ]] ||
+        fail "removed $1 leave something behind: $once bytes after 1 round, $often after 300"
+    echo "  ok: adding and removing $1 300 times takes no memory ($often bytes)"
+}
+expect_no_leak "widgets" "$COPIES"
+expect_no_leak "players" "$PLAYERS"
 
 step "Firmware: build"
 if ! command -v idf.py >/dev/null; then

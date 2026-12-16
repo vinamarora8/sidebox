@@ -7,6 +7,12 @@ void mac_image_init(mac_image_t *image)
     image->subject = lv_subject_create(LV_SUBJECT_TYPE_POINTER);
 }
 
+void mac_image_free(mac_image_t *image)
+{
+    lv_subject_delete(image->subject);
+    lv_free(image->buf);
+}
+
 void mac_image_clear(mac_image_t *image)
 {
     if (image->dsc[image->idx].data) {

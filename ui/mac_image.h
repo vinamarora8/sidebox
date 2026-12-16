@@ -13,6 +13,9 @@ typedef struct {
 
 void mac_image_init(mac_image_t *image);
 
+// Give back its memory. The image objects that show it have to be gone already
+void mac_image_free(mac_image_t *image);
+
 // Show nothing, until the next mac_image_update()
 void mac_image_clear(mac_image_t *image);
 

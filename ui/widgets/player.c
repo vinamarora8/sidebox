@@ -38,9 +38,6 @@
 // the styles further down instead.
 #define SLIDE_PX 44
 
-static lv_obj_t *art_image;
-static lv_obj_t *track_text; // title and artist
-
 static void slide_cb(void *obj, int32_t x)
 {
     lv_obj_set_style_translate_x(obj, x, 0);
@@ -48,7 +45,7 @@ static void slide_cb(void *obj, int32_t x)
 }
 
 // A new track comes in from the right (`direction` +1, next) or the left (-1, previous)
-static void slide_track_in(int32_t direction)
+static void slide_track_in(lv_obj_t *track_text, int32_t direction)
 {
     theme_animate(track_text, slide_cb, direction * SLIDE_PX, 0, 300, theme_path_out);
 }
@@ -58,7 +55,7 @@ static void fade_cb(void *image, int32_t opa)
     lv_obj_set_style_image_opa(image, (lv_opa_t)opa, 0);
 }
 
-static void fade_art_in(void)
+static void fade_art_in(lv_obj_t *art_image)
 {
     theme_animate(art_image, fade_cb, LV_OPA_TRANSP, LV_OPA_COVER, 180, theme_path_ease);
 }
@@ -67,150 +64,182 @@ static void fade_art_in(void)
 
 #define TEXT_LEN 256
 
-static lv_subject_t *s_active;   // bool: Spotify has something loaded
-static lv_subject_t *s_denied;   // bool: macOS doesn't let the helper control Spotify
-static lv_subject_t *s_playing;  // bool. With nothing loaded: the Mac is opening Spotify to play
-static lv_subject_t *s_progress; // 0..1000
-static lv_subject_t *s_title, *s_artist, *s_pos_text, *s_dur_text;
+typedef struct {
+    lv_subject_t *subject;
+    char now[TEXT_LEN], before[TEXT_LEN]; // where the subject keeps its text, and the last one
+} text_t;
 
-// Playback position, interpolated between messages
-static uint32_t pos_ms, dur_ms, pos_tick;
-static uint32_t guess_tick; // when play/pause was last tapped
-static bool guessed;        // play/pause was tapped at all (guess_tick is valid)
+typedef struct {
+    lv_subject_t *active;   // bool: Spotify has something loaded
+    lv_subject_t *denied;   // bool: macOS doesn't let the helper control Spotify
+    lv_subject_t *playing;  // bool. With nothing loaded: the Mac is opening Spotify to play
+    lv_subject_t *progress; // 0..1000
+    text_t title, artist, pos_text, dur_text;
+    mac_image_t art;
 
-static int32_t skip_direction = 1; // the last skip on the board: +1 next, -1 previous
-static uint32_t skip_tick;         // when that was
+    // Playback position, interpolated between messages
+    uint32_t pos_ms, dur_ms, pos_tick;
+    lv_timer_t *progress_timer;
 
-static mac_image_t art;
+    uint32_t guess_tick; // when play/pause was last tapped
+    bool guessed;        // play/pause was tapped at all (guess_tick is valid)
 
-static lv_subject_t *string_subject(void)
+    int32_t skip_direction; // the last skip on this player: +1 next, -1 previous
+    uint32_t skip_tick;     // when that was
+
+    int32_t press_x; // where the finger landed on the art
+
+    lv_obj_t *art_image;
+    lv_obj_t *track_text; // title and artist
+} player_t;
+
+static void text_init(text_t *text)
 {
-    lv_subject_t *s = lv_subject_create(LV_SUBJECT_TYPE_STRING);
-    lv_subject_set_string_buffer_static(s, lv_malloc(TEXT_LEN), lv_malloc(TEXT_LEN), TEXT_LEN);
-    return s;
+    text->subject = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+    lv_subject_set_string_buffer_static(text->subject, text->now, text->before, TEXT_LEN);
 }
 
-static void model_init(void)
+static void model_init(player_t *player)
 {
-    s_active = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    s_denied = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    s_playing = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    s_progress = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    mac_image_init(&art);
-    s_title = string_subject();
-    s_artist = string_subject();
-    s_pos_text = string_subject();
-    s_dur_text = string_subject();
+    player->active = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    player->denied = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    player->playing = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    player->progress = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    mac_image_init(&player->art);
+    text_init(&player->title);
+    text_init(&player->artist);
+    text_init(&player->pos_text);
+    text_init(&player->dur_text);
+    player->skip_direction = 1;
 }
 
-static void set_time_text(lv_subject_t *subject, uint32_t ms)
+static void destroy(void *state)
+{
+    player_t *player = state;
+    lv_timer_delete(player->progress_timer);
+    lv_subject_delete(player->active);
+    lv_subject_delete(player->denied);
+    lv_subject_delete(player->playing);
+    lv_subject_delete(player->progress);
+    mac_image_free(&player->art);
+    lv_subject_delete(player->title.subject);
+    lv_subject_delete(player->artist.subject);
+    lv_subject_delete(player->pos_text.subject);
+    lv_subject_delete(player->dur_text.subject);
+}
+
+static void set_time_text(text_t *text, uint32_t ms)
 {
     char buf[16];
     uint32_t s = ms / 1000;
     snprintf(buf, sizeof(buf), "%u:%02u", (unsigned)(s / 60), (unsigned)(s % 60));
-    lv_subject_set_string(subject, buf); // only notifies when the text changes
+    lv_subject_set_string(text->subject, buf); // only notifies when the text changes
 }
 
-static void refresh_progress(void)
+static void refresh_progress(player_t *player)
 {
-    uint32_t pos = pos_ms + (lv_subject_get_int(s_playing) ? lv_tick_elaps(pos_tick) : 0);
-    if (dur_ms > 0 && pos > dur_ms) {
-        pos = dur_ms;
+    uint32_t pos = player->pos_ms +
+                   (lv_subject_get_int(player->playing) ? lv_tick_elaps(player->pos_tick) : 0);
+    if (player->dur_ms > 0 && pos > player->dur_ms) {
+        pos = player->dur_ms;
     }
-    lv_subject_set_int(s_progress, dur_ms ? (int32_t)((uint64_t)pos * 1000 / dur_ms) : 0);
-    set_time_text(s_pos_text, pos);
+    lv_subject_set_int(player->progress,
+                       player->dur_ms ? (int32_t)((uint64_t)pos * 1000 / player->dur_ms) : 0);
+    set_time_text(&player->pos_text, pos);
 }
 
 static void progress_tick_cb(lv_timer_t *t)
 {
-    if (lv_subject_get_int(s_active)) {
-        refresh_progress();
+    player_t *player = lv_timer_get_user_data(t);
+    if (lv_subject_get_int(player->active)) {
+        refresh_progress(player);
     }
 }
 
 // Flip play/pause on tap instead of waiting ~300ms for the helper to report it. Its next
 // spotify.state confirms the guess, or corrects it once GUESS_MS has passed.
-static void guess_play_pause(void)
+static void guess_play_pause(player_t *player)
 {
-    if (lv_subject_get_int(s_playing)) {
-        pos_ms += lv_tick_elaps(pos_tick); // freeze the bar where it is
+    if (lv_subject_get_int(player->playing)) {
+        player->pos_ms += lv_tick_elaps(player->pos_tick); // freeze the bar where it is
     }
-    pos_tick = lv_tick_get();
-    lv_subject_set_int(s_playing, !lv_subject_get_int(s_playing));
-    guess_tick = lv_tick_get();
-    guessed = true;
+    player->pos_tick = lv_tick_get();
+    lv_subject_set_int(player->playing, !lv_subject_get_int(player->playing));
+    player->guess_tick = lv_tick_get();
+    player->guessed = true;
 }
 
-static bool guessing(void)
+static bool guessing(const player_t *player)
 {
-    return guessed && lv_tick_elaps(guess_tick) < GUESS_MS;
+    return player->guessed && lv_tick_elaps(player->guess_tick) < GUESS_MS;
 }
 
 // Changes on the Mac and tracks ending on their own count as next
-static int32_t track_change_direction(void)
+static int32_t track_change_direction(const player_t *player)
 {
-    return lv_tick_elaps(skip_tick) < SKIP_MS ? skip_direction : 1;
+    return lv_tick_elaps(player->skip_tick) < SKIP_MS ? player->skip_direction : 1;
 }
 
 // Returns whether the text is a new one
-static bool set_text(lv_subject_t *subject, const char *text)
+static bool set_text(text_t *text, const char *value)
 {
-    lv_subject_set_string(subject, text);
-    return strcmp(lv_subject_get_string(subject), lv_subject_get_previous_string(subject)) != 0;
+    lv_subject_set_string(text->subject, value);
+    return strcmp(text->now, text->before) != 0;
 }
 
 // Nothing of the last track stays: an empty player, with at most a reason for it
-static void show_no_track(bool denied)
+static void show_no_track(player_t *player, bool denied)
 {
-    lv_subject_set_int(s_denied, denied);
-    mac_image_clear(&art);
-    lv_subject_set_int(s_progress, 0);
-    lv_subject_set_string(s_title, denied ? "No access to Spotify" : "");
-    lv_subject_set_string(s_artist, denied ? "Allow it on the Mac" : "");
-    lv_subject_set_string(s_pos_text, "");
-    lv_subject_set_string(s_dur_text, "");
+    lv_subject_set_int(player->denied, denied);
+    mac_image_clear(&player->art);
+    lv_subject_set_int(player->progress, 0);
+    lv_subject_set_string(player->title.subject, denied ? "No access to Spotify" : "");
+    lv_subject_set_string(player->artist.subject, denied ? "Allow it on the Mac" : "");
+    lv_subject_set_string(player->pos_text.subject, "");
+    lv_subject_set_string(player->dur_text.subject, "");
 }
 
-static void on_state(const cJSON *msg)
+static void on_state(player_t *player, const cJSON *msg)
 {
     bool active = ui_json_bool(msg, "active", false);
-    lv_subject_set_int(s_active, active);
-    if (!guessing()) {
-        lv_subject_set_int(s_playing, ui_json_bool(msg, active ? "playing" : "opening", false));
+    lv_subject_set_int(player->active, active);
+    if (!guessing(player)) {
+        lv_subject_set_int(player->playing,
+                           ui_json_bool(msg, active ? "playing" : "opening", false));
     }
     if (!active) {
-        show_no_track(ui_json_bool(msg, "denied", false));
+        show_no_track(player, ui_json_bool(msg, "denied", false));
         return;
     }
 
-    lv_subject_set_int(s_denied, false);
-    bool new_title = set_text(s_title, ui_json_str(msg, "title", ""));
-    bool new_artist = set_text(s_artist, ui_json_str(msg, "artist", ""));
+    lv_subject_set_int(player->denied, false);
+    bool new_title = set_text(&player->title, ui_json_str(msg, "title", ""));
+    bool new_artist = set_text(&player->artist, ui_json_str(msg, "artist", ""));
     if (new_title || new_artist) {
-        slide_track_in(track_change_direction());
+        slide_track_in(player->track_text, track_change_direction(player));
     }
 
-    pos_ms = ui_json_int(msg, "position_ms", 0);
-    dur_ms = ui_json_int(msg, "duration_ms", 0);
-    pos_tick = lv_tick_get();
-    set_time_text(s_dur_text, dur_ms);
-    refresh_progress();
+    player->pos_ms = ui_json_int(msg, "position_ms", 0);
+    player->dur_ms = ui_json_int(msg, "duration_ms", 0);
+    player->pos_tick = lv_tick_get();
+    set_time_text(&player->dur_text, player->dur_ms);
+    refresh_progress(player);
 }
 
 static void on_message(void *state, const char *topic, const cJSON *msg)
 {
-    (void)state;
     if (strcmp(topic, "spotify.state") == 0) {
-        on_state(msg);
+        on_state(state, msg);
     }
 }
 
 static void on_blob(void *state, const char *topic, const cJSON *header, const uint8_t *data,
                     size_t len)
 {
-    (void)state;
-    if (strcmp(topic, "spotify.art") == 0 && mac_image_update(&art, ART_SIDE, header, data, len)) {
-        fade_art_in();
+    player_t *player = state;
+    if (strcmp(topic, "spotify.art") == 0 &&
+        mac_image_update(&player->art, ART_SIDE, header, data, len)) {
+        fade_art_in(player->art_image);
     }
 }
 
@@ -254,6 +283,13 @@ static void play_icon_styles_init(void)
 
 static void styles_init(void)
 {
+    static bool done;
+    if (done) { // by another copy
+        return;
+    }
+    done = true;
+    play_icon_styles_init();
+
     lv_style_init(&st_art);
     lv_style_set_radius(&st_art, 22);
     lv_style_set_clip_corner(&st_art, true);
@@ -322,71 +358,72 @@ static void update_paused(lv_obj_t *obj, bool playing)
     lv_obj_set_state(obj, STATE_PAUSED, !playing);
 }
 
-static void play_pause(void)
+static void play_pause(player_t *player)
 {
-    guess_play_pause();
+    guess_play_pause(player);
     ui_send_action("spotify.play_pause", NULL);
 }
 
 static void play_pause_clicked_cb(lv_event_t *e)
 {
-    play_pause();
+    play_pause(lv_event_get_user_data(e));
 }
 
 // `direction`: +1 next, -1 previous. "Previous" may only restart the track: then nothing slides,
 // because the next spotify.state still has the same one.
-static void skip(int32_t direction)
+static void skip(player_t *player, int32_t direction)
 {
-    if (!lv_subject_get_int(s_active)) {
+    if (!lv_subject_get_int(player->active)) {
         return; // a swipe on the empty art box
     }
-    skip_direction = direction;
-    skip_tick = lv_tick_get();
+    player->skip_direction = direction;
+    player->skip_tick = lv_tick_get();
     ui_send_action(direction > 0 ? "spotify.next" : "spotify.prev", NULL);
 }
 
 static void prev_clicked_cb(lv_event_t *e)
 {
-    skip(-1);
+    skip(lv_event_get_user_data(e), -1);
 }
 
 static void next_clicked_cb(lv_event_t *e)
 {
-    skip(+1);
+    skip(lv_event_get_user_data(e), +1);
 }
 
-static void skip_button(lv_obj_t *parent, const char *icon, lv_event_cb_t clicked_cb)
+static void skip_button(lv_obj_t *parent, player_t *player, const char *icon,
+                        lv_event_cb_t clicked_cb)
 {
     lv_obj_t *btn = theme_button(parent, 76, icon);
     lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
     lv_obj_add_style(btn, &st_button_off, LV_STATE_DISABLED);
-    lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_bind_bool(btn, s_active, set_enabled);
+    lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, player);
+    lv_obj_bind_bool(btn, player->active, set_enabled);
 }
 
-static lv_obj_t *play_button_icon(lv_obj_t *btn, const char *symbol)
+static lv_obj_t *play_button_icon(lv_obj_t *btn, player_t *player, const char *symbol)
 {
     lv_obj_t *icon = theme_label(btn, &st_icon_pop, symbol);
     lv_obj_add_style(icon, &st_icon_fade, 0);
     lv_obj_center(icon);
-    lv_obj_bind_bool(icon, s_playing, update_paused);
+    lv_obj_bind_bool(icon, player->playing, update_paused);
     return icon;
 }
 
-static void play_button(lv_obj_t *parent)
+static void play_button(lv_obj_t *parent, player_t *player)
 {
     lv_obj_t *btn = theme_button(parent, 96, NULL);
     lv_obj_add_style(btn, &st_play, 0);
     lv_obj_add_style(btn, &st_button_off, LV_STATE_DISABLED);
     lv_obj_add_style(btn, &st_play_off, LV_STATE_DISABLED);
-    lv_obj_add_event_cb(btn, play_pause_clicked_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_bind_bool(btn, s_denied, lv_obj_set_disabled);
+    lv_obj_add_event_cb(btn, play_pause_clicked_cb, LV_EVENT_CLICKED, player);
+    lv_obj_bind_bool(btn, player->denied, lv_obj_set_disabled);
 
-    lv_obj_t *pause = play_button_icon(btn, LV_SYMBOL_PAUSE);
+    lv_obj_t *pause = play_button_icon(btn, player, LV_SYMBOL_PAUSE);
     lv_obj_add_style(pause, &st_icon_shown, 0);
     lv_obj_add_style(pause, &st_icon_hidden, STATE_PAUSED);
 
-    lv_obj_t *play = play_button_icon(btn, LV_SYMBOL_PLAY);
+    lv_obj_t *play = play_button_icon(btn, player, LV_SYMBOL_PLAY);
     lv_obj_set_x(play, 4); // a triangle's weight is on its left, so centered it looks off
     lv_obj_add_style(play, &st_icon_hidden, 0);
     lv_obj_add_style(play, &st_icon_shown, STATE_PAUSED);
@@ -397,20 +434,20 @@ static void play_button(lv_obj_t *parent)
 // end off the art, a tap may not.
 static void art_touch_cb(lv_event_t *e)
 {
-    static int32_t press_x;
+    player_t *player = lv_event_get_user_data(e);
     lv_point_t finger;
     lv_indev_get_point(lv_event_get_indev(e), &finger);
     if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-        press_x = finger.x;
+        player->press_x = finger.x;
         return;
     }
-    int32_t moved = finger.x - press_x;
+    int32_t moved = finger.x - player->press_x;
     if (moved < -SWIPE_PX) {
-        skip(+1);
+        skip(player, +1);
     } else if (moved > SWIPE_PX) {
-        skip(-1);
+        skip(player, -1);
     } else if (theme_finger_on(e)) {
-        play_pause();
+        play_pause(player);
     }
 }
 
@@ -421,23 +458,24 @@ static lv_obj_t *place(lv_obj_t *obj, int32_t x, int32_t y, int32_t w, int32_t h
     return obj;
 }
 
-static void build_art(lv_obj_t *parent)
+static void build_art(lv_obj_t *parent, player_t *player)
 {
     lv_obj_t *box = place(theme_cont(parent), 0, 0, ART_SIDE, ART_SIDE);
     lv_obj_add_style(box, &st_art, 0);
-    lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, NULL);
-    lv_obj_bind_bool(box, s_denied, lv_obj_set_disabled);
+    lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, player);
+    lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, player);
+    lv_obj_bind_bool(box, player->denied, lv_obj_set_disabled);
 
     lv_obj_t *note = theme_label(box, &st_note, LV_SYMBOL_AUDIO);
     lv_obj_center(note);
-    lv_obj_bind_bool(note, s_active, lv_obj_set_hidden);
+    lv_obj_bind_bool(note, player->active, lv_obj_set_hidden);
 
-    art_image = lv_image_create(box);
-    lv_obj_add_style(art_image, &st_art_image, 0);
-    lv_obj_add_style(art_image, &st_art_paused, STATE_PAUSED);
-    lv_image_bind_src(art_image, art.subject);
-    lv_obj_bind_bool(art_image, s_playing, update_paused);
+    lv_obj_t *image = lv_image_create(box);
+    lv_obj_add_style(image, &st_art_image, 0);
+    lv_obj_add_style(image, &st_art_paused, STATE_PAUSED);
+    lv_image_bind_src(image, player->art.subject);
+    lv_obj_bind_bool(image, player->playing, update_paused);
+    player->art_image = image;
 }
 
 static lv_point_t title_size(lv_obj_t *title, const char *text, int32_t max_width)
@@ -486,75 +524,77 @@ static void balance_title_cb(lv_observer_t *observer, lv_subject_t *subject)
 }
 
 // Title and artist. The title starts at the same height with one line or two.
-static void build_track(lv_obj_t *parent)
+static void build_track(lv_obj_t *parent, player_t *player)
 {
-    track_text = place(theme_cont(parent), TRACK_X, 4, TRACK_W, 127);
-    lv_obj_set_clickable(track_text, false); // from the left it slides in over the art's edge
-    lv_obj_set_flex_flow(track_text, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_top(track_text, 5, 0); // puts the baselines where the browser has them
+    lv_obj_t *text = place(theme_cont(parent), TRACK_X, 4, TRACK_W, 127);
+    lv_obj_set_clickable(text, false); // from the left it slides in over the art's edge
+    lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_top(text, 5, 0); // puts the baselines where the browser has them
 
-    lv_obj_t *title = theme_label(track_text, &theme_text_40, "");
+    lv_obj_t *title = theme_label(text, &theme_text_40, "");
     lv_obj_add_style(title, &st_title, 0);
     lv_label_set_max_lines(title, TITLE_LINES);
     lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_DOTS);
-    lv_label_bind_text(title, s_title, NULL);
-    lv_subject_add_observer_obj(s_title, balance_title_cb, title, NULL);
+    lv_label_bind_text(title, player->title.subject, NULL);
+    lv_subject_add_observer_obj(player->title.subject, balance_title_cb, title, NULL);
 
-    lv_obj_t *artist = theme_label(track_text, &theme_text_24_dim, "");
+    lv_obj_t *artist = theme_label(text, &theme_text_24_dim, "");
     lv_obj_add_style(artist, &st_artist, 0);
     lv_label_set_max_lines(artist, 1);
     lv_label_set_long_mode(artist, LV_LABEL_LONG_MODE_DOTS);
-    lv_label_bind_text(artist, s_artist, NULL);
+    lv_label_bind_text(artist, player->artist.subject, NULL);
+    player->track_text = text;
 }
 
 // The bar, with the elapsed and total time under its ends
-static void build_seek(lv_obj_t *parent)
+static void build_seek(lv_obj_t *parent, player_t *player)
 {
     lv_obj_t *bar = place(lv_bar_create(parent), 0, 284, PLAYER_W, 6);
     lv_obj_add_style(bar, &st_seek, LV_PART_MAIN);
     lv_obj_add_style(bar, &st_seek_fill, LV_PART_INDICATOR);
     lv_bar_set_range(bar, 0, 1000);
-    lv_bar_bind_value(bar, s_progress);
+    lv_bar_bind_value(bar, player->progress);
 
     const int32_t y = 299; // 298 in the design, plus 1 to have the browser's baseline
     lv_obj_t *pos = theme_label(parent, &theme_text_20_dim, "");
     lv_obj_set_pos(pos, 0, y);
-    lv_label_bind_text(pos, s_pos_text, NULL);
+    lv_label_bind_text(pos, player->pos_text.subject, NULL);
 
     lv_obj_t *dur = theme_label(parent, &theme_text_20_dim, "");
     lv_obj_align(dur, LV_ALIGN_TOP_RIGHT, 0, y);
-    lv_label_bind_text(dur, s_dur_text, NULL);
+    lv_label_bind_text(dur, player->dur_text.subject, NULL);
 }
 
 // prev | play/pause | next, on the art's bottom edge
-static void build_transport(lv_obj_t *parent)
+static void build_transport(lv_obj_t *parent, player_t *player)
 {
     lv_obj_t *row = theme_box(parent, TRANSPORT_X, 156, TRANSPORT_W, 96);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
-    skip_button(row, LV_SYMBOL_PREV, prev_clicked_cb);
-    play_button(row);
-    skip_button(row, LV_SYMBOL_NEXT, next_clicked_cb);
+    skip_button(row, player, LV_SYMBOL_PREV, prev_clicked_cb);
+    play_button(row, player);
+    skip_button(row, player, LV_SYMBOL_NEXT, next_clicked_cb);
 }
 
 static void create(lv_obj_t *root, void *state)
 {
-    (void)state;
-    model_init();
+    player_t *player = state;
+    model_init(player);
     styles_init();
-    play_icon_styles_init();
-    build_art(root);
-    build_track(root);
-    build_seek(root);
-    build_transport(root);
-    lv_timer_create(progress_tick_cb, TICK_MS, NULL);
+    build_art(root, player);
+    build_track(root, player);
+    build_seek(root, player);
+    build_transport(root, player);
+    player->progress_timer = lv_timer_create(progress_tick_cb, TICK_MS, player);
 }
 
 const ui_widget_t player_widget = {
     .name = "player",
+    .state_size = sizeof(player_t),
     .create = create,
+    .destroy = destroy,
     .on_message = on_message,
     .on_blob = on_blob,
 };
