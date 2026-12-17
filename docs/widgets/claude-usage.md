@@ -1,3 +1,5 @@
+<!-- Not claude.md: macOS ignores case in file names, so agents would read that as a CLAUDE.md -->
+
 # Claude usage
 
 How much of your Claude plan is left, with a bar for each limit: the session, the week, and the week for Fable. The white mark on a bar is the pace: what would be left if you spread your usage evenly over the limit's window (5 hours for the session, 7 days for the others).

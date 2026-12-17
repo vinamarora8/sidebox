@@ -151,7 +151,7 @@ uv run --project host sidebox-host
 
 ### Choosing the widgets and moving them around
 
-The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left are the ones that aren't on the screen: drag them in, or drag others out. Click a widget to see its settings on the right, e.g. which badges the GitHub button shows. Build it once, and then open it from Spotlight:
+The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left is every widget there is: drag one in, or drag others out. Click a widget to see its settings on the right, e.g. which badges the GitHub button shows. Build it once, and then open it from Spotlight:
 
 ```bash
 configurator/mac/build.sh   # puts it into ~/Applications

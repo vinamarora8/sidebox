@@ -75,7 +75,7 @@ There can be any number of the same widget, each with its own state. The comment
 - A button acts when the finger lifts, and only if it is still on the button (or within `SLOP_PX` of it). Dragging off cancels, dragging back presses it again.
 - What has an on and an off flips at once, without waiting for the Mac, e.g. play/pause.
 
-Some widgets have more that's easy to miss, e.g. the volume rail is a *relative* drag. That's in [`docs/widgets/`](../docs/widgets/).
+Some widgets have more that's easy to miss, e.g. the volume rail is a *relative* drag. The comments in their scripts say so.
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
