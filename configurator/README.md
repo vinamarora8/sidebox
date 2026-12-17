@@ -61,7 +61,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`editor.js`:** what the user does (dragging, keyboard, the app's commands), and showing the screen.
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
-- **`widgets.js`:** which widgets there are: their names, what they do, their settings, and how to show one.
+- **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are, with their names and settings, is in [`design/`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).

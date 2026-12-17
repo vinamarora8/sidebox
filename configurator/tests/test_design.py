@@ -47,6 +47,13 @@ def catalog(page: Page):
     assert catalog.errors == []
 
 
+def test_every_file_is_in_the_list(page: Page, catalog) -> None:
+    folder = Path(__file__).parents[2] / "design/widgets"
+    listed = sorted(page.evaluate("WIDGET_FILES"))
+    assert sorted(file.stem for file in folder.glob("*.js")) == listed
+    assert sorted(file.stem for file in folder.glob("*.css")) == listed
+
+
 def test_first_page_has_one_of_each_widget(page: Page, catalog) -> None:
     widgets, _ = page.evaluate(WIDGETS)
     expect(page.locator(".widget")).to_have_count(len(widgets))

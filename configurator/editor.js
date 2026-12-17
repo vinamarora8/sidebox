@@ -316,7 +316,7 @@ function endDrag() {
 
 /* --- The screen ----------------------------------------------------------------------------- */
 
-const shown = new Map(); // the widgets on the screen, by keyOf(): { widget, place, refresh }
+const shown = new Map(); // the widgets on the screen, by keyOf(): { widget, place, corner, refresh }
 
 function describe(widget) {
   const { x, y } = toCells(widget);
@@ -331,11 +331,12 @@ function makePlace(widget) {
   place.tabIndex = 0;
   place.setAttribute('role', 'button');
   place.setAttribute('aria-roledescription', 'movable widget');
-  place.style.setProperty('--corner', `${cornerOf(widget)}px`);
   place.style.setProperty('--small', previewScale(widget));
   place.append(face);
   board.append(place);
-  return { widget, place, refresh };
+  const corner = `${cornerOf(face)}px`;
+  place.style.setProperty('--corner', corner);
+  return { widget, place, corner, refresh };
 }
 
 function moveTo(element, x, y) {
@@ -383,7 +384,7 @@ function renderSlot(landing) {
   moveTo(slot, landing.x, landing.y);
   slot.style.width = `${landing.w}px`;
   slot.style.height = `${landing.h}px`;
-  slot.style.setProperty('--corner', `${cornerOf(landing)}px`);
+  slot.style.setProperty('--corner', shown.get(drag.key).corner);
 }
 
 /* --- The whole page ------------------------------------------------------------------------- */

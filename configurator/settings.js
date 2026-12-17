@@ -46,7 +46,7 @@ function makeSettings(widget, { onChange, onTakeOff }) {
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
   if (!isKnown(widget)) return [title, makeHint('This one has no settings.')];
-  const groups = (KNOWN[widget.type].settings ?? [])
+  const groups = settingsOf(widget)
     .map((group) => makeControls(group, (name, value) => onChange(widget, name, value)));
   return [
     title,

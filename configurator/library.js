@@ -15,7 +15,7 @@ const libraryRows = new Map(); // a row for each kind of widget, by kindOf(): { 
 const previewScale = ({ w, h }) => Math.min(PREVIEW_W / w, PREVIEW_H / h);
 
 function makeLibrary() {
-  for (const [type, { each }] of Object.entries(KNOWN)) {
+  for (const [type, { each }] of Object.entries(EDITOR)) {
     if (each) for (const id of Object.keys(each)) makeRow({ type, id });
     else makeRow({ type });
   }

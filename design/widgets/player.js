@@ -33,6 +33,8 @@ CATALOG.player = {
   },
 };
 
+EDITOR.player = { name: 'Player', about: 'Controls Spotify' };
+
 // Also for the backdrop
 function coverUrl({ bg, sun, band, dot }) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 304"><rect width="304" height="304" fill="${bg}"/>` +

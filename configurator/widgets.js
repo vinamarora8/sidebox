@@ -1,78 +1,7 @@
-// Which widgets there are: what they are called, their settings, and how to show one. How they look is
-// in design/.
+// The widgets in a layout: telling them apart, what they're called, what's set, and how to show one. Which
+// ones there are is up to design/, and so is what each has to say here (EDITOR in theme.js there).
 
 'use strict';
-
-// The widgets that the design has: what to call them, what they do in a few words, and how round their
-// corners are. The library has the same order, so related ones are next to each other.
-//
-// The name and `about` have to fit on one line there. Macros have them per button, in `each`.
-//
-// `settings` is a list of groups, from top to bottom. Each has switches, a menu or an image, and an
-// optional `title`. Each of those is a field of the widget's `settings` in the layout, and the feature's
-// page in docs/widgets/ lists them. If they change how the widget looks, stateOf() is what it
-// shows with them. It also gets the choices (see below).
-//
-// A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
-// that's about something with that color in the widget. `details` go below it, for what the label can't say.
-//
-// A menu offers what the Mac says there is to choose from (`choices` in README.md). Before that comes
-// `unset`: what it's called to have no such field.
-//
-// An image is one of the user's own (see images.js).
-const KNOWN = {
-  player: { name: 'Player', about: 'Controls Spotify', corner: 22 },
-  rail: { name: 'Volume rail', about: 'Drag to set volume', corner: 56 },
-  mute: { name: 'Mute', about: 'Turns the sound off', corner: 56 },
-  clock: { name: 'Clock', about: 'Time and date', corner: 28 },
-  claude: {
-    name: 'Claude usage', about: 'What’s left to use', corner: 28,
-    settings: [{
-      switches: [{
-        name: 'show_used', label: 'Show usage consumed', offByDefault: true,
-        details: 'Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.',
-      }],
-    }],
-    stateOf: (widget) => ({ ...(isOn(widget, 'show_used') ? USAGE.used : USAGE.left) }),
-  },
-  github: {
-    name: 'GitHub', about: 'Your notifications', corner: 56,
-    settings: [{
-      title: 'Show a badge for',
-      switches: [
-        { name: 'show_unread', label: 'Unread', color: '--unread' },
-        { name: 'show_read', label: 'Read, but not done', color: '--read' },
-      ],
-    }],
-    // No number for a badge that's off, like the helper does it
-    stateOf: (widget) => ({
-      unread: isOn(widget, 'show_unread') ? NOTIFICATIONS.unread : null,
-      read: isOn(widget, 'show_read') ? NOTIFICATIONS.read : null,
-    }),
-  },
-  slack: {
-    name: 'Slack', about: 'Opens a workspace', corner: 56,
-    settings: [
-      { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
-      { title: 'Icon', image: { name: 'image' } },
-    ],
-    // Without a workspace, the badge counts all of them
-    stateOf: (widget, choices) => ({
-      count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all,
-      image: imageUrl(widget.settings?.image) ?? workspaceIcon(widget.settings?.workspace, choices),
-    }),
-  },
-  macro: {
-    corner: 56,
-    each: {
-      mic: { name: 'Mute mic', about: 'Turns the mic off' },
-      awake: { name: 'Keep awake', about: 'Prevents sleep' },
-      screenshot: { name: 'Screenshot', about: 'Like Cmd-Shift-5' },
-      lock: { name: 'Lock', about: 'Locks the Mac' },
-    },
-  },
-};
-const UNKNOWN_CORNER = 28;
 
 // Which kind of widget it is. The library has a row for each, and a layout can have several of one.
 const kindOf = ({ type, id }) => JSON.stringify([type, id]);
@@ -96,37 +25,65 @@ function withFreeName({ name: _, ...widget }, others) {
   return { ...widget, name: `${kindName}-${number}` };
 }
 
-const isKnown = ({ type, id }) => Object.hasOwn(KNOWN, type) &&
-  (KNOWN[type].each ? Object.hasOwn(KNOWN[type].each, id) : id === undefined);
+// Whether the design has it
+const isKnown = ({ type, id }) => Object.hasOwn(EDITOR, type) &&
+  (EDITOR[type].each ? Object.hasOwn(EDITOR[type].each, id) : id === undefined);
 
-const textsOf = ({ type, id }) => KNOWN[type].each?.[id] ?? KNOWN[type];
+const textsOf = ({ type, id }) => EDITOR[type].each?.[id] ?? EDITOR[type];
 const nameOf = (widget) => (isKnown(widget) ? textsOf(widget).name : `${widget.type} ${widget.id ?? ''}`.trim());
-const aboutOf = (widget) => textsOf(widget).about; // only for known ones
+
+// These are only for known ones
+const aboutOf = (widget) => textsOf(widget).about;
+const settingsOf = (widget) => EDITOR[widget.type].settings ?? []; // the groups
 
 // Whether one of its switches is on. Anything else than true and false is the default, like in the helper.
 function isOn(widget, name) {
-  const switches = KNOWN[widget.type].settings.flatMap((group) => group.switches ?? []);
+  const switches = settingsOf(widget).flatMap((group) => group.switches ?? []);
   const { offByDefault } = switches.find((each) => each.name === name);
   const value = widget.settings?.[name];
   return offByDefault ? value === true : value !== false;
 }
 
-// Undefined without a workspace, and if the Mac doesn't have its icon
-const workspaceIcon = (workspace, choices) => choices.slack?.workspace.find(({ value }) => value === workspace)?.icon;
+// The option that was chosen in one of its menus. One that the Mac doesn't offer only has its `value`.
+function chosenOf(widget, name, choices) {
+  const value = widget.settings?.[name];
+  if (!value) return null;
+  return choices[widget.type]?.[name]?.find((option) => option.value === value) ?? { value };
+}
 
-const cornerOf = (widget) => (isKnown(widget) ? KNOWN[widget.type].corner : UNKNOWN_CORNER);
+// What stateOf() in the design gets: all its settings by name, also the ones that aren't in the layout
+function valuesOf(widget, choices) {
+  const values = {};
+  for (const { switches = [], menu, image } of settingsOf(widget)) {
+    for (const { name } of switches) values[name] = isOn(widget, name);
+    if (menu) values[menu.name] = chosenOf(widget, menu.name, choices);
+    if (image) values[image.name] = imageUrl(widget.settings?.[image.name]);
+  }
+  return values;
+}
+
+// How round a face is, in board pixels. Its box is the first thing in it with round corners: a tile, a
+// button, or the player's art. The face has to be in the page already, or it has no styles.
+function cornerOf(face) {
+  for (const element of [face, ...face.querySelectorAll('*')]) {
+    const radius = getComputedStyle(element).borderTopLeftRadius;
+    const number = parseFloat(radius);
+    if (number) return radius.endsWith('%') ? (number / 100) * element.offsetWidth : number;
+  }
+  return 0;
+}
 
 // The widget itself, only to look at. One that the design doesn't have is a box with its name.
 // refresh(widget, choices) shows its settings of now, and what changes by itself: the time. `choices` is
 // what the Mac says there is to choose from, for all widgets.
 function makeFace(widget, choices) {
   if (isKnown(widget)) {
-    const { stateOf } = KNOWN[widget.type];
-    const state = stateOf?.(widget, choices); // without one, it shows its sample data
+    const { stateOf } = EDITOR[widget.type];
+    const state = stateOf && { ...stateOf(valuesOf(widget, choices)) }; // without one, it shows its sample data
     const { element, render } = createWidget(widget.type, { id: widget.id, state });
     element.inert = true;
     const refresh = (now, nowChoices) => {
-      if (stateOf) Object.assign(state, stateOf(now, nowChoices));
+      if (stateOf) Object.assign(state, stateOf(valuesOf(now, nowChoices)));
       render();
     };
     return { face: element, refresh };

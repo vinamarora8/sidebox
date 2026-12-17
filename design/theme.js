@@ -1,7 +1,7 @@
 // sidebox design: what the widgets share. How a widget is made, and how buttons and badges work.
 //
-// Plain scripts, so that a page with them opens without a server: first this file, then the ones
-// in widgets/. Look and motion are in the stylesheets with the same names.
+// Plain scripts, so that a page with them opens without a server: first this file, then list.js, which
+// loads the ones in widgets/. Look and motion are in the stylesheets with the same names.
 
 'use strict';
 
@@ -21,6 +21,31 @@ const WIDGETS = {};
 // that belong together get the same `state`. The first state of a widget is its normal one: that's on
 // the first page, and the others are in the widget's own view.
 const CATALOG = {};
+
+// What the editor (configurator/) says about each type of widget, and what can be set there. Each file in
+// widgets/ adds its own:
+//
+//   EDITOR.mute = { name: 'Mute', about: 'Turns the sound off' };
+//
+//   name, about         what it's called, and what it does in a few words. Each has to fit on one line in
+//                       the library. Macros have them per button, in `each`
+//   settings            a list of groups, from top to bottom. Each has `switches`, a `menu` or an `image`,
+//                       and an optional `title`
+//   stateOf(settings)   the `state` that shows these settings, if they change how the widget looks. It gets
+//                       them by name: true or false for a switch, the chosen option for a menu, and a URL
+//                       for an image. The last two are null if there is none
+//
+// The `name` of a switch, menu or image is its field in the widget's `settings` in the layout.
+// The feature's page in docs/widgets/ lists those.
+//
+// A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
+// that's about something with that color in the widget. `details` go below it, for what the label can't say.
+//
+// A menu offers what the Mac says there is to choose from (`choices` in configurator/README.md). Before that
+// comes `unset`: what it's called to have no such field.
+//
+// An image is one of the user's own.
+const EDITOR = {};
 
 // Make a widget. It's a box of its own (`element`) that can go anywhere: the page only has to
 // place it. There can be any number of the same type.

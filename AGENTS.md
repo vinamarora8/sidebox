@@ -33,16 +33,19 @@ host/             Mac helper (uv project). Always running, as a login item (logi
 sim/              Desktop simulator for ui/, with a fake helper and scripted touches. layouts/ has
                   layouts for its tests
 design/           The widgets as a working web page: a catalog with one of each, and a view per widget
-                  with all its states. Source of truth for how they look and move
+                  with all its states. Source of truth for how they look and move. Also has what the
+                  editor says about each: its name and its settings
   theme.css/.js     What the widgets share: grid, colors, type, buttons, motion
-  widgets/          One script and stylesheet per feature, with its sample data and its states
+  list.js           The list of widgets, which the catalog and the editor load them from
+  widgets/          One script and stylesheet per feature, with its sample data, its states, and its
+                    name and settings in the editor
 configurator/     The editor: a page to choose the widgets, move them around and change their settings,
                   and the Mac app that shows it
   look.js           The page's part of the window: the Mac's colors, and room for the title bar
   editor.js         The page: dragging, keyboard, commands, showing the screen
   library.js        The sidebar with all the widgets, on the screen or not
   settings.js       The sidebar with the settings of the widget that was clicked
-  widgets.js        Which widgets there are: names, descriptions, settings, how to show one
+  widgets.js        The widgets in a layout: telling them apart, what's set, how to show one
   images.js         The user's own images: making them small, showing them
   store.js          The layout: changing it, undo, saving. No page code
   room.js           Where widgets land, and how the others make room. The only code that knows the grid
@@ -68,7 +71,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
   2. The options, e.g. a shim vs. rearchitecting, each with a rough effort estimate (files touched, hours/sessions) and what the shim costs long-term.
   3. Your recommendation.
   Never silently shim. If the user picks a shim, mark it with a `// SHIM:` / `# SHIM:` comment saying why, so it's easy to find and undo later.
-- **`design/` is the source of truth for how the UI looks and moves:** `theme.css` and `theme.js` for what the widgets share, and the files in `widgets/` for each widget. Every state that a widget's script can show is in its `CATALOG`, so that it can be looked at in the widget's own view (`design/index.html#player`). A UI change starts there, in the same PR as the `ui/` change. Copy its numbers (board pixels, colors, durations) instead of eyeballing them. If the board can't do what it says, change the design with the user's OK; never let `ui/` and `design/` drift. See `design/README.md`.
+- **`design/` is the source of truth for how the UI looks and moves:** `theme.css` and `theme.js` for what the widgets share, and the files in `widgets/` for each widget. Every state that a widget's script can show is in its `CATALOG`, so that it can be looked at in the widget's own view (`design/index.html#player`). A UI change starts there, in the same PR as the `ui/` change. Copy its numbers (board pixels, colors, durations) instead of eyeballing them. If the board can't do what it says, change the design with the user's OK; never let `ui/` and `design/` drift. Not everything there is about looks: a widget's script also has its name, a few words on what it does and its settings, for the editor (`EDITOR`). See `design/README.md`.
 - **Where the widgets go isn't design, it's data.** `host/sidebox_host/default_layout.json` is only a place to start from, so a new widget doesn't need a place in it to be designed or used.
 - `ui/` stays platform-free: no ESP-IDF, FreeRTOS or SDL includes. Anything platform-specific goes through `ui_platform_t`.
 - Widgets and providers don't know about each other; they only talk through topics and actions.
@@ -78,7 +81,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - **A widget is built when it enters the layout and deleted when it leaves**, and there can be several of the same kind, which are told apart by their `name` (see "Names" in `docs/protocol.md`). So each copy keeps everything about itself in its `state` (see `ui/widget.h`), never in a `static`, and `destroy` gives back what LVGL doesn't delete along with its objects. Add it to `sim/layouts/copies.json`, which is what the memory test in `tools/check.sh` adds and removes (the player and the volume rail don't fit, so they have `players.json` and `rails.json`).
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.
-- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a few words on what it does in `KNOWN` in `widgets.js` (next to related widgets, since the library has the same order). If it has settings, they go there too, and into the table on the feature's page in `docs/widgets/`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`), also what its toolbar and menu show and do, and the system's colors. A new color goes into `Look.swift`, `look.js` and the fake Mac.
+- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. So do a new widget, its name and its settings, once it's in `design/list.js` (next to related widgets, since the library has the same order). Its settings also go into the table on the feature's page in `docs/widgets/`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`), also what its toolbar and menu show and do, and the system's colors. A new color goes into `Look.swift`, `look.js` and the fake Mac.
 - The Mac app reads and writes the layout file. It also adds the user's own images to `images/`, next to it (`Images.swift`): a setting only has an image's name, and no image is ever changed or deleted. Besides that, it only looks at two files from the helper, which it never changes: `connected.lock`, and `choices.json` with what a setting can be set to, where only the Mac knows (e.g. the workspaces in Slack). A provider offers those with `choices` (`providers/base.py`). The app never looks into another app's files itself, and never talks to the board or the helper. A new file that the page or `layout_file.py` needs also has to be packed by `configurator/mac/build.sh`.
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
 - A protocol change updates the feature's page in `docs/widgets/` (or `docs/protocol.md`, for what all features share), the widget and the provider in the same PR.

@@ -4,6 +4,8 @@
 
 CATALOG.clock = { title: 'Clock', states: { now: [{ type: 'clock' }] } };
 
+EDITOR.clock = { name: 'Clock', about: 'Time and date' };
+
 WIDGETS.clock = (element) => {
   element.innerHTML = `
     <section class="tile" aria-label="Clock">

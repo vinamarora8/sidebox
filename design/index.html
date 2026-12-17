@@ -5,16 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>sidebox: widgets</title>
 
-<!-- The design. Every page that shows widgets needs these, and the scripts at the end except
-     app.js. The scripts have the order of the widgets on this page. -->
+<!-- The design. Every page that shows widgets needs these three: list.js loads the widgets. -->
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="widgets/volume.css">
-<link rel="stylesheet" href="widgets/clock.css">
-<link rel="stylesheet" href="widgets/claude.css">
-<link rel="stylesheet" href="widgets/player.css">
-<link rel="stylesheet" href="widgets/macro.css">
-<link rel="stylesheet" href="widgets/github.css">
-<link rel="stylesheet" href="widgets/slack.css">
+<script src="theme.js"></script>
+<script src="list.js"></script>
 
 <!-- Only this page, around the widgets: not part of the design -->
 <style>
@@ -70,14 +64,6 @@ footer { position: sticky; bottom: 0; padding: 12px 24px; background: #29292c; }
   </div>
 </footer>
 
-<script src="theme.js"></script>
-<script src="widgets/volume.js"></script>
-<script src="widgets/clock.js"></script>
-<script src="widgets/claude.js"></script>
-<script src="widgets/player.js"></script>
-<script src="widgets/macro.js"></script>
-<script src="widgets/github.js"></script>
-<script src="widgets/slack.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
