@@ -28,7 +28,7 @@ from sidebox_host.layout_file import LayoutError, parse
 WINDOW = {"width": 1258, "height": 878}  # as in configurator/mac/EditorWindow.swift
 TIME = "2026-12-14T15:34:00"  # DEFAULT_TIME in sim/main.c
 
-# The workspaces that have an icon in the simulator (sim/main.c), and are in sim/layouts/
+# The workspaces that have an icon in the simulator (sim/fakes/slack.c), and are in sim/layouts/
 CHOICES = {
     "slack": {
         "workspace": [
