@@ -244,6 +244,9 @@ static void on_action(const char *action, const cJSON *msg)
     pos_start = now_ms();
     if (strcmp(action, "spotify.play_pause") == 0) {
         playing = !playing;
+    } else if (strcmp(action, "spotify.seek") == 0) {
+        pos_base =
+            (uint32_t)cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(msg, "position_ms"));
     } else if (strcmp(action, "spotify.next") == 0) {
         change_track(+1);
         pos_base = 0;

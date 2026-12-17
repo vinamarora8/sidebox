@@ -1,4 +1,4 @@
-"""The Spotify provider with nothing loaded: what the board is told, and how play opens Spotify."""
+"""The Spotify provider: playback controls, opening Spotify and what the board is told."""
 
 import pytest
 from sidebox_host.applescript import compile_script
@@ -126,6 +126,33 @@ def test_play_pause_with_a_song_does_not_open_anything(mac: Mac):
     mac.player = "playing"
     mac.wait(1.1)
     mac.tap_play()
+    assert mac.opened == 0
+
+
+@pytest.mark.parametrize("player", ["playing", "paused"])
+def test_seek_sets_seconds_and_polls_right_away(mac: Mac, monkeypatch, player):
+    mac.player = player
+    mac.wait(1.1)
+    commands = []
+    monkeypatch.setattr(mac.provider, "tell", lambda script: commands.append(script.source()))
+    mac.board.state = {}
+    mac.provider.on_action(mac.board, "spotify.seek", {"position_ms": 110500})
+    assert len(commands) == 1
+    assert "set player position to (110500 / 1000)" in commands[0]
+    assert mac.board.state["playing"] == (player == "playing")
+
+
+@pytest.mark.parametrize("position", [None, True, "1", 1.5, -1, 221001])
+def test_ignore_invalid_seeks(mac: Mac, monkeypatch, position):
+    mac.player = "playing"
+    mac.wait(1.1)
+    monkeypatch.setattr(mac.provider, "tell", lambda script: pytest.fail("unexpected command"))
+    mac.provider.on_action(mac.board, "spotify.seek", {"position_ms": position})
+
+
+def test_ignore_seek_without_a_song(mac: Mac, monkeypatch):
+    monkeypatch.setattr(mac.provider, "tell", lambda script: pytest.fail("unexpected command"))
+    mac.provider.on_action(mac.board, "spotify.seek", {"position_ms": 0})
     assert mac.opened == 0
 
 
