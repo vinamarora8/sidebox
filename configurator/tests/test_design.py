@@ -48,10 +48,10 @@ def catalog(page: Page):
 
 
 def test_every_file_is_in_the_list(page: Page, catalog) -> None:
-    folder = Path(__file__).parents[2] / "design/widgets"
-    listed = sorted(page.evaluate("WIDGET_FILES"))
-    assert sorted(file.stem for file in folder.glob("*.js")) == listed
-    assert sorted(file.stem for file in folder.glob("*.css")) == listed
+    widgets = Path(__file__).parents[2] / "widgets"
+    listed = sorted(page.evaluate("WIDGET_FOLDERS"))
+    assert sorted(file.parent.name for file in widgets.glob("*/design.js")) == listed
+    assert sorted(file.parent.name for file in widgets.glob("*/design.css")) == listed
 
 
 def test_first_page_has_one_of_each_widget(page: Page, catalog) -> None:
@@ -94,7 +94,7 @@ def test_touch_only_changes_its_own_state(catalog) -> None:
 @pytest.mark.parametrize("view", ["", "volume"])
 @pytest.mark.parametrize(("x", "y"), [(-23, 300), (124, 300), (50, -23), (50, 544)])
 def test_rail_can_be_touched_around_it(page: Page, catalog, view: str, x: int, y: int) -> None:
-    """As far as on the board (.rail-zone in volume.css), which is further than its background."""
+    """As far as on the board (.rail-zone in design.css), which is further than its background."""
     page.set_viewport_size({"width": 1280, "height": 1300})  # so that everything is in view
     catalog.open(view)
     rail = page.locator(".rail").first

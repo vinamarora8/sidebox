@@ -4,8 +4,8 @@
 
 'use strict';
 
-// Each is the name of two files in widgets/: a script and a stylesheet
-const WIDGET_FILES = [
+// Each is the name of a folder in widgets/, with a script and a stylesheet: design.js and design.css
+const WIDGET_FOLDERS = [
   'player',
   'volume',
   'clock',
@@ -19,8 +19,8 @@ const WIDGET_FILES = [
 // them itself: in this order, and before everything below. Scripts that are added in any other way would
 // only run after the page's own.
 {
-  const folder = new URL('widgets/', document.currentScript.src);
-  for (const name of WIDGET_FILES) {
-    document.write(`<link rel="stylesheet" href="${folder}${name}.css"><script src="${folder}${name}.js"></script>`);
+  const widgets = new URL('../widgets/', document.currentScript.src);
+  for (const name of WIDGET_FOLDERS) {
+    document.write(`<link rel="stylesheet" href="${widgets}${name}/design.css"><script src="${widgets}${name}/design.js"></script>`);
   }
 }

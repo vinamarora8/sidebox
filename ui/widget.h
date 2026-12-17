@@ -22,7 +22,7 @@ typedef struct {
     const char *type;
     const char *id;
 
-    // The size it's built for, in board pixels (from its stylesheet in design/widgets/)
+    // The size it's built for, in board pixels (from its design.css)
     int32_t w, h;
 
     // The size of a copy's state, which is whatever struct the widget wants. The shell allocates

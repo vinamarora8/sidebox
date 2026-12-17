@@ -8,7 +8,7 @@
 
 #define KEY_MS 100 // between two steps of the volume keys
 
-static int level = 62; // design/widgets/volume.js
+static int level = 62; // sampleVolume() in design.js
 static bool muted;
 static bool no_control;
 static bool keys_held;

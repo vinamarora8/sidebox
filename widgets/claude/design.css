@@ -9,8 +9,8 @@
 .usage-row { position: relative; }
 .usage-head { display: flex; justify-content: space-between; align-items: baseline; line-height: 22px; }
 .usage-bar { height: 8px; margin-top: 6px; overflow: hidden; }
-.usage-fill { height: 8px; } /* width = the percent, set by claude.js */
-.usage-pace { position: absolute; bottom: -3px; width: 3px; height: 14px; } /* left = pace, set by claude.js */
+.usage-fill { height: 8px; } /* width = the percent, set by design.js */
+.usage-pace { position: absolute; bottom: -3px; width: 3px; height: 14px; } /* left = pace, set by design.js */
 
 /* ---- Look ----------------------------------------------------------------------------- */
 

@@ -17,7 +17,7 @@
 #define RESTART_AFTER_MS 3000  // "previous" restarts the track once it is this far in
 #define POSITION_MS      84000 // as in samplePlayer()
 
-// The tracks are the design's sample data (TRACKS and samplePlayer() in design/widgets/player.js),
+// The tracks are the design's sample data (TRACKS and samplePlayer() in design.js),
 // so a screenshot can be held against design/index.html, or the whole screen against one from
 // configurator/tests/screenshot.py
 typedef struct {
@@ -123,7 +123,7 @@ static int track_index(void)
     return track == &long_track ? 0 : (int)(track - tracks);
 }
 
-// The stand-in for album art: coverUrl() in design/widgets/player.js
+// The stand-in for album art: coverUrl() in design.js
 static lv_color_t cover_pixel(const track_t *track, int px, int py)
 {
     float x = (px + 0.5f) * 304 / ART_SIDE, y = (py + 0.5f) * 304 / ART_SIDE;

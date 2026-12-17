@@ -9,7 +9,7 @@
 
 #define ICON_SIDE 68 // what the real helper sends (ICON_SIDE in widget.c)
 
-// The workspaces that have an icon: WORKSPACE_ICONS in design/widgets/slack.js, with the ids from
+// The workspaces that have an icon: WORKSPACE_ICONS in design.js, with the ids from
 // configurator/tests/screenshot.py
 typedef struct {
     const char *workspace;
@@ -23,7 +23,7 @@ static const icon_t icons[] = {
 };
 #define ICON_COUNT (sizeof(icons) / sizeof(icons[0]))
 
-static int in_all = 5, in_one = 2; // SLACK_UNREAD in design/widgets/slack.js
+static int in_all = 5, in_one = 2; // SLACK_UNREAD in design.js
 
 static void fill_inbox(void)
 {
@@ -58,7 +58,7 @@ static const icon_t *find_icon(const cJSON *settings)
 static void draw_icon(const icon_t *icon, uint16_t *out)
 {
     uint8_t *alpha = (uint8_t *)(out + ICON_SIDE * ICON_SIDE); // after all the pixels
-    static const circle_t gap = { 14, 54, 16, 0 }; // .workspace-icon in design/widgets/slack.css
+    static const circle_t gap = { 14, 54, 16, 0 };             // .workspace-icon in design.css
     for (int y = 0; y < ICON_SIDE; y++) {
         for (int x = 0; x < ICON_SIDE; x++) {
             lv_color_t c =

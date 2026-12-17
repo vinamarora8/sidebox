@@ -1,18 +1,19 @@
 // sidebox design: what the widgets share. How a widget is made, and how buttons and badges work.
 //
 // Plain scripts, so that a page with them opens without a server: first this file, then list.js, which
-// loads the ones in widgets/. Look and motion are in the stylesheets with the same names.
+// loads each widget's own (widgets/*/design.js). Look and motion are in the stylesheets with the same
+// names.
 
 'use strict';
 
 const SLOP_PX = 20; // a finger this far outside a button still counts as on it
 const BADGE_MAX = 99; // what a badge has room for. Above that it says "99+"
 
-// How to build each type of widget. The files in widgets/ add theirs: a function that fills in
+// How to build each type of widget. Each design.js adds its own: a function that fills in
 // `element`, and returns the function that shows `state` in it.
 const WIDGETS = {};
 
-// Every state that a widget can show, for the catalog (index.html). Each file in widgets/ adds its own,
+// Every state that a widget can show, for the catalog (index.html). Each design.js adds its own,
 // next to its sample data:
 //
 //   CATALOG.volume = { title: 'Volume', states: { muted: [{ type: 'rail', state }, { type: 'mute', state }] } }
@@ -22,8 +23,8 @@ const WIDGETS = {};
 // the first page, and the others are in the widget's own view.
 const CATALOG = {};
 
-// What the editor (configurator/) says about each type of widget, and what can be set there. Each file in
-// widgets/ adds its own:
+// What the editor (configurator/) says about each type of widget, and what can be set there. Each
+// design.js adds its own:
 //
 //   EDITOR.mute = { name: 'Mute', about: 'Turns the sound off' };
 //

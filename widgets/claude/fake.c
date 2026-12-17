@@ -5,7 +5,7 @@
 static void send_usage(void)
 {
     cJSON *msg = new_message("claude.usage", NULL);
-    cJSON_AddNumberToObject(msg, "session", 58); // USAGE.left in design/widgets/claude.js
+    cJSON_AddNumberToObject(msg, "session", 58); // USAGE.left in design.js
     cJSON_AddNumberToObject(msg, "weekly", 39);
     cJSON_AddNumberToObject(msg, "fable", 72);
     cJSON *pace = cJSON_AddObjectToObject(msg, "pace");

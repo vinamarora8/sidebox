@@ -1,7 +1,7 @@
 """The sidebar with the settings of the widget that was clicked.
 
 The controls that are more than a switch have their own files: test_menu.py and
-test_image_picker.py. What a widget shows with its settings is in test_widget_settings.py.
+test_image_picker.py. What a widget shows with its settings is in its own widgets/*/test_editor.py.
 """
 
 import json
