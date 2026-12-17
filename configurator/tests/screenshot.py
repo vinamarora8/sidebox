@@ -32,8 +32,16 @@ TIME = "2026-12-14T15:34:00"  # DEFAULT_TIME in sim/main.c
 # simulator (widgets/slack/fake.c) and are in the layouts for the tests
 CHOICES = {
     "github": {
-        "top_shows": [{"value": "all", "label": "All"}, {"value": "read", "label": "Read"}],
-        "bottom_shows": [{"value": "all", "label": "All"}, {"value": "unread", "label": "Unread"}],
+        "top_shows": [
+            {"value": "all", "label": "All"},
+            {"value": "read", "label": "Read"},
+            {"value": "off", "label": "Off"},
+        ],
+        "bottom_shows": [
+            {"value": "all", "label": "All"},
+            {"value": "unread", "label": "Unread"},
+            {"value": "off", "label": "Off"},
+        ],
     },
     "slack": {
         "workspace": [

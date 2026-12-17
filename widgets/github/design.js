@@ -1,14 +1,20 @@
 // GitHub: how many notifications are in the inbox, as two badges on a button that opens it. What
-// each one counts and its color are in the settings: the unread ones, the ones that are read but not done, or
-// both. At first, the top one is red for unread, and the bottom one yellow for read.
+// each one counts and its color are in the settings: the unread ones, the ones that are read but not done,
+// both, or nothing, and then it's gone. At first, the top one is red for unread, and the bottom one yellow
+// for read.
 
 'use strict';
 
-const NOTIFICATIONS = { unread: 2, read: 6, all: 8 };
+const NOTIFICATIONS = { unread: 2, read: 6, all: 8, off: null };
 const GITHUB_BADGES = { top: NOTIFICATIONS.unread, top_color: 'red', bottom: NOTIFICATIONS.read, bottom_color: 'yellow' };
 const BADGE_COLORS = {
   red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink',
 };
+
+// How many a badge shows with this option of its menu. One that there isn't is the default, like in the helper.
+function notificationsIn(option, byDefault) {
+  return NOTIFICATIONS[Object.hasOwn(NOTIFICATIONS, option?.value) ? option.value : byDefault];
+}
 
 CATALOG.github = {
   title: 'GitHub',
@@ -41,9 +47,9 @@ EDITOR.github = {
     },
   ],
   stateOf: ({ top_shows, top_color, bottom_shows, bottom_color }) => ({
-    top: NOTIFICATIONS[top_shows?.value] ?? NOTIFICATIONS.unread,
+    top: notificationsIn(top_shows, 'unread'),
     top_color,
-    bottom: NOTIFICATIONS[bottom_shows?.value] ?? NOTIFICATIONS.read,
+    bottom: notificationsIn(bottom_shows, 'read'),
     bottom_color,
   }),
 };

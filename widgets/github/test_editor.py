@@ -14,8 +14,8 @@ def test_what_the_badges_count(open_editor):
     assert badges(editor) == ["2", "6"]
     editor.click(GITHUB_NAME)
     top, bottom = editor.settings.get_by_role("combobox", name="Show").all()
-    expect(top.locator("option")).to_have_text(["Unread", "All", "Read"])
-    expect(bottom.locator("option")).to_have_text(["Read", "All", "Unread"])
+    expect(top.locator("option")).to_have_text(["Unread", "All", "Read", "Off"])
+    expect(bottom.locator("option")).to_have_text(["Read", "All", "Unread", "Off"])
     top.select_option("All")
     assert badges(editor) == ["8", "6"]
     bottom.select_option("Unread")
@@ -23,8 +23,16 @@ def test_what_the_badges_count(open_editor):
     assert editor.file == with_settings(top_shows="all", bottom_shows="unread")
     top.select_option("Read")
     assert badges(editor) == ["6", "2"]
+    top.select_option("Off")
+    assert badges(editor) == ["2"]
     top.select_option("Unread")  # the default
     assert editor.file == with_settings(bottom_shows="unread")
+
+
+def test_count_that_there_isnt(open_editor):
+    """Set by hand. It's the default one, like on the board."""
+    editor = open_editor(with_settings(top_shows="done"))
+    assert badges(editor) == ["2", "6"]
 
 
 def test_colors_of_the_badges(open_editor):

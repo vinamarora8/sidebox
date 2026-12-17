@@ -69,6 +69,8 @@ def button(name: str, **settings) -> dict:
         ({"bottom_shows": "all"}, (2, 8)),
         ({"bottom_shows": "unread"}, (2, 2)),
         ({"top_shows": "read", "bottom_shows": "unread"}, (6, 2)),
+        ({"top_shows": "off"}, (None, 6)),
+        ({"top_shows": "off", "bottom_shows": "off"}, (None, None)),
         ({"top_shows": "done", "bottom_shows": ["all"]}, (2, 6)),  # by hand
     ],
 )
@@ -109,7 +111,10 @@ def test_choices_have_all_but_the_default():
         name: [each["label"] for each in offered]
         for name, offered in GitHub().choices["github"].items()
     }
-    assert labels == {"top_shows": ["All", "Read"], "bottom_shows": ["All", "Unread"]}
+    assert labels == {
+        "top_shows": ["All", "Read", "Off"],
+        "bottom_shows": ["All", "Unread", "Off"],
+    }
 
 
 def test_button_without_settings():

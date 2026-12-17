@@ -35,7 +35,7 @@ INBOX = "notifications?all=true&is_done=false&"  # without is_done, the done one
 WEB_PAGE = "https://github.com/notifications"
 
 # What a badge can count, and what that's called in the Mac app
-SHOWS = {"all": "All", "read": "Read", "unread": "Unread"}
+SHOWS = {"all": "All", "read": "Read", "unread": "Unread", "off": "Off"}
 COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
 # These have no setting, and the Mac app has them from design.js
 DEFAULTS = {
@@ -56,7 +56,9 @@ class Notifications:
     read: int | None = None
 
     def count(self, shows: str) -> int | None:
-        """The number for a badge that `shows` one of SHOWS."""
+        """The number for a badge that `shows` one of SHOWS. None: there is no badge."""
+        if shows == "off":
+            return None
         if shows != "all":
             return getattr(self, shows)
         return None if self.unread is None or self.read is None else self.unread + self.read

@@ -23,6 +23,9 @@ static int count_of(const char *shows)
     if (strcmp(shows, "all") == 0) {
         return unread_count + read_count;
     }
+    if (strcmp(shows, "off") == 0) {
+        return 0; // the helper says null, which is the same for the board
+    }
     return strcmp(shows, "read") == 0 ? read_count : unread_count;
 }
 

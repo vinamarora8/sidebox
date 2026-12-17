@@ -12,7 +12,7 @@ The helper asks GitHub for the numbers once a minute (for all GitHub buttons), t
 
 | In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
 |---|---|---|---|
-| **Top right:** Show | `top_shows` | `"unread"` | What the badge counts: `"all"`, `"read"` or `"unread"` |
+| **Top right:** Show | `top_shows` | `"unread"` | What the badge counts: `"all"`, `"read"` or `"unread"`. `"off"` turns it off |
 | **Top right:** Color | `top_color` | `"red"` | `"red"`, `"orange"`, `"yellow"`, `"green"`, `"teal"`, `"blue"`, `"purple"` or `"pink"` |
 | **Bottom right:** Show | `bottom_shows` | `"read"` | Like for the top one |
 | **Bottom right:** Color | `bottom_color` | `"yellow"` | Like for the top one |
@@ -46,5 +46,5 @@ The two badges. Each GitHub button gets its own, on every change of what it shou
 ```
 
 - `widget`: the name of the button.
-- `top`, `bottom`: the numbers on the badges in the top right and the bottom right corner. Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). The board shows no badge then, like for 0.
+- `top`, `bottom`: the numbers on the badges in the top right and the bottom right corner. Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off. The board shows no badge then, like for 0.
 - `top_color`, `bottom_color`: their colors, by the names in the [settings](#settings). The board knows what they look like.
