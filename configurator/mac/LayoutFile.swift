@@ -5,11 +5,15 @@ import Foundation
 final class LayoutFile: Sendable {
     private let url: URL
     private let root: URL  // has host/, like the repo
+    private let pythonURL: URL
     private let queue = DispatchQueue(label: "layout file")  // one thing at a time, in order
 
-    init(_ url: URL, root: URL) {
+    init(_ url: URL, root: URL, forDevelopment: Bool) {
         self.url = url
         self.root = root
+        pythonURL =
+            forDevelopment
+            ? URL(filePath: "/usr/bin/python3") : root.appending(path: "python/bin/python3")
     }
 
     /// The layout and the default one as JSON, or what's wrong with the file.
@@ -42,9 +46,9 @@ final class LayoutFile: Sendable {
 
     private func runPython(_ command: String, input: String) throws -> String {
         let python = Process()
-        // The one from Apple's developer tools. Only our own code, whatever else is installed for it
+        // Only our own code, whatever else is installed for it
         // (-E -s -S), and no .pyc files (-B): they would break the app's signature.
-        python.executableURL = URL(filePath: "/usr/bin/python3")
+        python.executableURL = pythonURL
         python.arguments =
             ["-E", "-s", "-S", "-B", "-m", "sidebox_host.layout_file", command, url.path]
         python.currentDirectoryURL = root.appending(path: "host")

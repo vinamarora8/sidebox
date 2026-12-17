@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 /// The Mac app: the editor page in a window.
 ///
@@ -14,8 +15,28 @@ final class App: NSObject, NSApplicationDelegate {
     private var editor: Editor!
     private var window: EditorWindow!
 
+    private lazy var login = LoginItem(
+        root: repo.map { URL(filePath: $0) } ?? Bundle.main.resourceURL!,
+        forDevelopment: repo != nil)
+    private var busy = false
+    private var quitting = false
+
     static func main() {
         let app = App()
+        if CommandLine.arguments.dropFirst() == ["--start-helper"], app.repo == nil {
+            let login = app.login
+            Task.detached {
+                do {
+                    try await login.start()
+                    exit(0)
+                } catch {
+                    FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+                    if case HelperError.approval = error { exit(EX_NOPERM) }
+                    exit(1)
+                }
+            }
+            dispatchMain()
+        }
         NSApplication.shared.delegate = app
         NSApplication.shared.run()
     }
@@ -26,7 +47,7 @@ final class App: NSObject, NSApplicationDelegate {
             UserDefaults.standard.string(forKey: "layout").map { URL(filePath: $0) }
             ?? Self.support.appending(path: repo == nil ? "layout.json" : "layout-dev.json")
         editor = Editor(
-            root: repo.map { URL(filePath: $0) } ?? Bundle.main.resourceURL!,
+            root: login.root,
             layout: layout,
             connectedLock: Self.support.appending(path: "connected.lock"),
             choices: Self.support.appending(path: "choices.json"),
@@ -40,6 +61,81 @@ final class App: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = makeMenu()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        editor.startHelper = { [weak self] in await self?.manage(.start) }
+        Task {
+            await manage(.launch)
+            while true {
+                try? await Task.sleep(for: .seconds(1))
+                await refreshHelper()
+            }
+        }
+    }
+
+    private func refreshHelper() async {
+        editor.helper = await login.current
+    }
+
+    private enum Operation { case launch, start, uninstall }
+
+    private func manage(_ operation: Operation) async {
+        guard !busy else { return }
+        busy = true
+        let defaults = UserDefaults.standard
+        let warned = "showedHelperApproval"
+        do {
+            switch operation {
+            case .launch: try await login.launch()
+            case .start: try await login.start()
+            case .uninstall: try await login.uninstall()
+            }
+            defaults.removeObject(forKey: warned)
+            if operation == .uninstall { quitting = true }
+        } catch HelperError.approval {
+            if operation != .launch || !defaults.bool(forKey: warned) {
+                defaults.set(true, forKey: warned)
+                showApproval()
+            }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText =
+                operation == .uninstall
+                ? "Couldn’t uninstall the helper" : "Couldn’t start the helper"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+        }
+        await refreshHelper()
+        busy = false
+        if quitting { NSApp.terminate(nil) }
+    }
+
+    private func showApproval() {
+        let alert = NSAlert()
+        alert.messageText = "Sidebox’s helper is turned off"
+        alert.informativeText = HelperError.approval.localizedDescription
+        alert.addButton(withTitle: "Open Login Items")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn {
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
+    @objc private func uninstall() {
+        let alert = NSAlert()
+        alert.messageText = "Uninstall Sidebox’s helper?"
+        alert.informativeText =
+            "Sidebox will quit. Opening Sidebox again installs the helper again."
+        alert.addButton(withTitle: "Uninstall").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn {
+            Task { await manage(.uninstall) }
+        }
+    }
+
+    func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        // Don't quit between unregister and register.
+        if !busy { return .terminateNow }
+        quitting = true
+        return .terminateCancel
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
@@ -55,6 +151,11 @@ final class App: NSObject, NSApplicationDelegate {
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(self.window.commands.preferencesItem)
+        if repo == nil {
+            app.addItem(
+                withTitle: "Uninstall Helper…", action: #selector(uninstall), keyEquivalent: ""
+            ).target = self
+        }
         app.addItem(.separator())
         app.addItem(
             withTitle: "Hide \(name)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"

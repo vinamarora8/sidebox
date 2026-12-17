@@ -177,3 +177,52 @@ def test_changed_while_the_page_reads_the_file(open_dialog, control, changed):
     assert editor.saves == [BY_HAND | changed]  # neither of the two is lost
     editor.run("undo")
     assert editor.file == BY_HAND
+
+
+def test_sidebox_helper(open_dialog):
+    editor = open_dialog()
+    expect(editor.preferences.get_by_text("Helper", exact=True)).to_be_hidden()
+    editor.expect_status("Connected")
+
+
+def test_dev_helper(open_dialog):
+    checkout = "/Users/me/Sidebox worktrees/" + "a" * 70
+    editor = open_dialog(helper={"kind": "dev", "checkout": checkout})
+    editor.expect_status("Connected · Dev helper")
+    expect(editor.preferences.get_by_text(checkout)).to_be_visible()
+    editor.page.set_viewport_size(SMALLEST)
+    button = editor.preferences.get_by_role("button", name="Use Sidebox\u2019s helper")
+    expect(button).to_be_in_viewport()
+    editor.mac("mac.state.connected = false")
+    editor.expect_status("Not connected · Dev helper")
+    button.click()
+    editor.expect_status("Not connected")
+    expect(button).to_be_hidden()
+    expect(editor.preferences).to_be_visible()
+    assert editor.saves == []
+
+
+def test_stopped_helper(open_dialog):
+    editor = open_dialog(helper={"kind": "stopped"}, connected=False)
+    editor.expect_status("Helper stopped")
+    start = editor.preferences.get_by_role("button", name="Start")
+    expect(start).to_be_visible()
+    editor.mac("mac.state.connected = true")  # one in a terminal
+    editor.expect_status("Connected")
+    expect(start).to_be_hidden()
+    editor.mac("mac.state.connected = false")
+    start.click()
+    editor.expect_status("Not connected")
+    expect(start).to_be_hidden()
+    assert editor.saves == []
+
+
+def test_saving_takes_priority(open_dialog):
+    editor = open_dialog(helper={"kind": "dev", "checkout": "/code"})
+    editor.page.evaluate("mac.fail = 'disk full'")
+    fps_counter(editor).click()
+    editor.expect_status("Updating…")
+    editor.expect_status("Not saved")
+    editor.mac("mac.state.connected = false; mac.state.helper = { kind: 'stopped' }")
+    expect(editor.preferences.get_by_role("button", name="Start")).to_be_visible()
+    editor.expect_status("Not saved")

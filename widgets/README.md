@@ -35,6 +35,7 @@ Nothing is registered, except for the folder's name in [`design/list.js`](../des
 | `widget.c` | Firmware and simulator | `ui/widgets.cmake` looks for new ones in every build. `tools/make-widget-list.py` then takes every line that starts with `const ui_widget_t <name> = {` | Without such a line, both builds fail. Without the file, the board leaves the widget's place empty, and the tests of the helper and the editor fail |
 | An icon in `widget.c` | Firmware and simulator | `tools/make-icon-list.py` takes every `THEME_ICON(46, "\uF198")`, and `tools/make-fonts.py` puts them into the fonts. See [below](#an-icon-from-font-awesome) | Both builds fail, and say which icon it is |
 | `provider.py` | Helper | `find()` in `host/sidebox_host/providers/__init__.py`, when it starts | Without one, the widget stays empty, and the helper's tests fail. One that can't be imported stops the whole helper, so *no* widget works |
+| | Mac app | `configurator/mac/pack.py` packs each folder's `.py` files except `test_*.py`, and its `.png` files | The app's tests import every provider with the packed Python. Add any new kind of file the helper needs to `pack.py` |
 | `fake.c` | Simulator | `sim/CMakeLists.txt` looks for new ones in every build, and expects a `fake_<folder>` in each | With another name, the simulator doesn't link. If no fake is for one of the widgets, the simulator's tests don't start, and say which one |
 | `test_board.py` | `pytest sim/tests` | By its name | See the next row |
 | `test_editor.py` | `pytest configurator/tests` | By its name | See the next row |
@@ -89,7 +90,7 @@ Copy the folder that's the most like it, and rename everything in there. Then go
 2. **Protocol:** the README, with its topics, actions and settings. Both sides follow it.
 3. **Board:** `widget.c`, with the numbers from the design, `fake.c` and `test_board.py`. [Compare it with its design](#comparing-it-with-its-design) in the simulator.
 4. **Mac:** `provider.py` and `test_provider.py`. The settings are applied here, and what they change in the editor is in `test_editor.py`. If the widget shows an image, `rgb565()` in [`pixels.py`](../host/sidebox_host/pixels.py) makes the pixels for the board.
-5. **The real thing:** [put the firmware on the board](../README.md#after-that-over-otg), restart the helper (`host/login-item.sh restart`), and [build the Mac app](../configurator/README.md) again. Then drag the widget onto the screen.
+5. **The real thing:** [put the firmware on the board](../README.md#after-that-over-otg), then [build and open Sidebox](../configurator/README.md) again. It updates the helper. Then drag the widget onto the screen. To try further changes to a provider, use `host/login-item.sh dev` once, then `host/login-item.sh restart` after each change. Switch back with `host/login-item.sh start`.
 
 A PR for a widget stays in its folder, plus its line in `design/list.js`. If it changes anything else, the PR says why. The usual reasons are:
 

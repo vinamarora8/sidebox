@@ -3,9 +3,11 @@
 A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board. It needs macOS 26 or newer.
 
 ```bash
-configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~5 seconds
-open -a Sidebox
+configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~10 seconds
+open ~/Applications/Sidebox.app
 ```
+
+Opening Sidebox also installs the [Mac helper](../README.md#the-mac-helper).
 
 The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are drawn by their [design](../design/README.md), so this folder has to stay next to `design/` and `widgets/`.
 
@@ -19,10 +21,11 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu. Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
-- Under the window's title is the **status**: "Connected", "Not connected", "Updating…" or "Not saved".
-- **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Like everything else, a change is saved right away, and can be undone. Enter or Esc closes it.
+- Under the window's title is the **status**. "Connected" or "Not connected" has " · Dev helper" after it when a checkout's helper is running. "Helper stopped" means there's no background helper and the board isn't connected either. "Updating…" and "Not saved" take precedence.
+- **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation and the FPS counter are saved right away and can be undone. Enter or Esc closes it.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
+  - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise the row is hidden. Switching helpers doesn't change the layout.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
@@ -47,6 +50,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 | For | Every day | Working on the page |
 | Build it with | `configurator/mac/build.sh` | `configurator/mac/build.sh dev` |
 | The page | Packed inside, so it doesn't need the repo | Read from the checkout that it was built in |
+| Helper | Installed and updated on launch | No installation. Shows the same status and controls as Sidebox |
 | After a change to the page | Build it again | Press Cmd-R |
 | Layout file | `layout.json`, the real one | `layout-dev.json`, next to it. The helper doesn't read that one, so the board stays as it is |
 | Extras | | "Inspect Element" in the context menu. Cmd-click the window's title to see where the layout file is |
@@ -54,7 +58,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - The About window shows the commit that the app was built from.
 - A change to the Swift code needs a new build for both.
 - To use another layout file: `open -a "Sidebox Dev" --args -layout FILE` (quit it first, if it's open).
-- Building needs Apple's developer tools (`xcode-select --install`). So does running the app, since it checks the layout file with the Python that comes with them.
+- Building needs Apple's developer tools (`xcode-select --install`), and [uv](https://docs.astral.sh/uv/) for Sidebox. Sidebox runs on its own. Sidebox Dev needs the developer tools at runtime too.
 
 ## Files
 
@@ -70,6 +74,8 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
 - **`mac/`:** the app, in Swift.
   - `App.swift` starts it, and has the menu bar.
+  - `pack.py` puts the helper and Python in Sidebox and writes the agent's plist.
+  - `Helper.swift` installs, updates and uninstalls the agent. `Job.h` asks launchd which jobs are loaded.
   - `EditorWindow.swift` is the window, with the status under its title.
   - `TitleBar.swift` moves the window, where the page is under the title bar. It also keeps the title and the toolbar between the sidebars.
   - `Look.swift` is what the page has to know about the window to look like a part of it: colors and sizes.
@@ -86,26 +92,28 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 
 | | |
 |---|---|
-| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected }` |
+| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected, helper }` |
+| `startHelper()` | Starts Sidebox's helper, replacing a checkout's if needed. The app shows any error. Returns a promise that resolves when done |
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
 | `saveImage(png)` | Keeps an image, a PNG as base64. Returns a promise for its name, which goes into the settings. If that didn't work, it rejects like `save()` |
 | `image(name)` | Returns a promise for the image with that name, as base64, or `null` if there's none |
 | `look` | How the window around the page looks: `{ titleBar, left, right, active, colors }` |
 | `onlook()` | Set by the page. Call it after `look` was replaced by another one |
 | `show({ status, commands })` | Called by the page, to have something shown around it. Often with the same things as before |
-| `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out. The page then calls `get()` again |
+| `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out, or a helper started or stopped. The page then calls `get()` again |
 | `oncommand(name)` | Set by the page. Call it to run one of the commands |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
 - `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. Some have more, e.g. a Slack workspace can have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
+- `helper` is `{ kind: "sidebox" }`, `{ kind: "dev", checkout: "/path/to/repo" }` or `{ kind: "stopped" }`. A helper running in a terminal can have `connected` true while the background one is stopped.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
 - `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
 - `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
-- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
+- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
@@ -116,7 +124,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **Cmd-Z** is only in the app's menu. The page sees the keys first if it has the focus, so it must not undo by itself: that would be twice. While the panel to choose an image is in front, the Edit menu does nothing.
 
-**The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. It runs that with `/usr/bin/python3`, which takes ~0.1s each time. This Python is older than the helper's (3.9), so that file can't use anything newer, or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
+**The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. Sidebox runs that with its own Python. Sidebox Dev runs it with `/usr/bin/python3` (3.9), so that file can't use anything newer or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
 
 **Images:** the page makes an image 256px wide or tall, and the app saves it in `images/`, next to the layout file. It's named after its contents, and is never changed or deleted: undo and a copied widget can still need it, and they are ~100KB at most. The helper makes it the right size for the board (`widgets/slack/icons.py`).
 
@@ -124,7 +132,15 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **Changes from outside:** the app looks at the layout file's date and at `choices.json` twice a second.
 
-**`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The app only asks who holds it. While the firmware is being updated, the helper is stopped, so the app says "Not connected".
+**`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The app only asks who holds it. While the firmware is being updated, the helper is stopped, so the app says "Helper stopped".
+
+## The login item
+
+Sidebox's agent (`local.sidebox.host`) runs the bundled Python. `pack.py` includes the packages from `host/uv.lock` and hashes the files the helper gets, including local changes. That hash is the last argument in the agent's plist. The running job still has the old argument after you replace the app. When they differ, Sidebox unregisters the agent and registers it again. Changing only the page or Swift code leaves the helper running.
+
+`SMAppService` knows whether the agent is registered. Both apps also ask launchd once a second, off the main thread, which job is loaded. A registered agent can be stopped for this login with `launchctl bootout`. Opening Sidebox then leaves it stopped. The same goes while `local.sidebox.host.dev` is loaded. Its arguments say which checkout it uses.
+
+`host/login-item.sh start` runs Sidebox's executable with `--start-helper`. Only the app can register a plist with a bundle-relative program. A fresh registration picks up a new build even after a stop. The app doesn't open a window for this.
 
 ## Making room
 
@@ -144,7 +160,7 @@ configurator/tests/screenshot.py out.png --scene not_saved
 ```
 
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the Helper row) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 
@@ -163,5 +179,7 @@ configurator/tests/mac.sh   # the Mac app
 The ones for the page include each widget's own (`widgets/*/test_editor.py`). To run only those of one widget, add e.g. `-k slack`.
 
 The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). To run them in Chrome instead, leave out the settings in `pytest.ini`: `pytest -o addopts= --browser chromium --browser-channel chrome configurator/tests`.
+
+`mac.sh` also imports the providers and updater with the bundled Python in an empty environment and checks the app's signature afterwards. It never opens Sidebox or registers an agent.
 
 The tests for the Mac app are in `configurator/tests/mac.swift`. They use the app's own window, with a temporary layout file. It's open, but invisible, and the mouse goes through it. They also click the buttons in the toolbar, press Cmd-Z, and press the mouse button in the title bar. Those clicks are only made up inside the test, so they don't move the mouse.
