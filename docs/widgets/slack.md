@@ -16,7 +16,7 @@ That file isn't documented, so an update of Slack can break this: the menu then 
 
 | In the Mac app | In the [layout file](../protocol.md#layout) | Default | What it does |
 |---|---|---|---|
-| **Workspace to open** | `workspace` | None ("Whichever is open") | The workspace that the button is for, by its id: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, a tap just brings Slack to the front, with whichever workspace is open there |
+| **Workspace** | `workspace` | None ("All workspaces") | The workspace that the badge counts and a tap opens, by its id: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, the badge counts all workspaces, and a tap just brings Slack to the front, with whichever workspace is open there. If it isn't an id, a tap does the same, but there's no badge |
 | **Icon** | `image` | None | An image of your own, which takes the place of the workspace's icon or Slack's logo, by its name in `images/`, next to the layout file. If it can't be shown, the button looks like it would without it |
 
 - To find a workspace's id, open the workspace in the browser: it's the part of the address that starts with a `T` (`app.slack.com/client/T0123ABCD/...`).

@@ -4,6 +4,7 @@ Only the Slack button has one, for its workspace.
 """
 
 import json
+import re
 
 import pytest
 from editor import ANY, BAKERY, CLUB, SLACK_NAME, choices, click_at, on_button, only, slack
@@ -15,6 +16,7 @@ def test_choose_a_workspace(open_editor):
     editor.click(SLACK_NAME)
     assert editor.offered() == [ANY, "Robot Club", "Night  Bakery"]
     expect(editor.menu).to_have_value("")
+    expect(editor.menu).to_have_accessible_description(re.compile("Choose one to count only its"))
     editor.menu.select_option("Robot Club")
     assert editor.file == only(slack(settings={"workspace": "T2"}))
     editor.menu.select_option("T1")
@@ -66,7 +68,7 @@ def test_workspace_from_the_keyboard(open_editor):
     assert editor.file == only(slack(settings={"workspace": "T2"}))
     expect(editor.menu).to_be_focused()
     editor.page.keyboard.press("Tab")
-    expect(editor.button("Choose image…")).to_be_focused()
+    expect(editor.button("Choose…")).to_be_focused()
     editor.page.keyboard.press("Shift+Tab")
     expect(editor.menu).to_be_focused()
     editor.page.keyboard.press("Escape")
@@ -115,6 +117,6 @@ def test_no_menu_while_the_file_has_a_mistake(open_editor):
     editor.click(SLACK_NAME)
     editor.mac("mac.state.error = 'not valid JSON'")
     expect(editor.menu).to_be_disabled()
-    expect(editor.button("Choose image…")).to_be_disabled()
+    expect(editor.button("Choose…")).to_be_disabled()
     editor.mac("delete mac.state.error")
     expect(editor.menu).to_be_enabled()

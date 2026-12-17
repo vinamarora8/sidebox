@@ -29,17 +29,18 @@ const CATALOG = {};
 //
 //   name, about         what it's called, and what it does in a few words. Each has to fit on one line in
 //                       the library. Macros have them per button, in `each`
-//   settings            a list of groups, from top to bottom. Each has `switches`, a `menu` or an `image`,
-//                       and an optional `title`
+//   settings            a list of groups, from top to bottom. Each is a box with `rows`, one per setting, and
+//                       can have a `title` above it
 //   stateOf(settings)   the `state` that shows these settings, if they change how the widget looks. It gets
 //                       them by name: true or false for a switch, the chosen option for a menu, and a URL
 //                       for an image. The last two are null if there is none
 //
-// The `name` of a switch, menu or image is its field in the widget's `settings` in the layout.
-// The feature's page in docs/widgets/ lists those.
+// A row's `kind` is 'switch', 'menu' or 'image'. Its `name` is the field in the widget's `settings` in the
+// layout, which the feature's page in docs/widgets/ lists. `details` go below it, for what its `label` can't
+// say.
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
-// that's about something with that color in the widget. `details` go below it, for what the label can't say.
+// that's about something with that color in the widget.
 //
 // A menu offers what the Mac says there is to choose from (`choices` in configurator/README.md). Before that
 // comes `unset`: what it's called to have no such field.

@@ -33,20 +33,20 @@ def test_choose_an_image(open_editor):
     editor = open_editor(only(slack(settings={"workspace": "T2"})), choices=choices(CLUB))
     editor.click(SLACK_NAME)
     expect(on_button(editor)).to_be_hidden()
-    expect(editor.button("Remove image")).to_be_hidden()
-    choose(editor, "Choose image…", picture(editor, 1000, 500))
+    expect(editor.button("Remove")).to_be_hidden()
+    choose(editor, "Choose…", picture(editor, 1000, 500))
     expect(on_button(editor)).to_be_visible()
     assert editor.file == only(slack(settings={"workspace": "T2", "image": "1.png"}))
     assert size_of_saved(editor, "1.png") == (256, 128)
-    choose(editor, "Change image…", picture(editor, 40, 30))
+    choose(editor, "Change…", picture(editor, 40, 30))
     expect(on_button(editor)).to_have_css("background-image", re.compile("data:image/png"))
     assert editor.file == only(slack(settings={"workspace": "T2", "image": "2.png"}))
     assert size_of_saved(editor, "2.png") == (256, 192)
     editor.run("undo")
     assert editor.file == only(slack(settings={"workspace": "T2", "image": "1.png"}))
-    editor.button("Remove image").click()
+    editor.button("Remove").click()
     expect(on_button(editor)).to_be_hidden()
-    expect(editor.button("Choose image…")).to_be_focused()
+    expect(editor.button("Choose…")).to_be_focused()
     assert editor.file == only(slack(settings={"workspace": "T2"}))
 
 
@@ -61,17 +61,17 @@ def test_image_from_before(open_editor):
     expect(on_button(editor).nth(0)).to_be_visible()
     expect(on_button(editor).nth(1)).to_be_hidden()
     click_at(editor, missing)
-    editor.button("Remove image").click()
+    editor.button("Remove").click()
     assert editor.file == only(there, missing | {"settings": {}})
 
 
 def test_not_an_image(open_editor):
     editor = open_editor(only(slack()))
     editor.click(SLACK_NAME)
-    choose(editor, "Choose image…", b"Not an image")
+    choose(editor, "Choose…", b"Not an image")
     expect(editor.settings).to_contain_text("an image that can be shown")
     assert editor.saves == []
-    choose(editor, "Choose image…", picture(editor, 10, 10))
+    choose(editor, "Choose…", picture(editor, 10, 10))
     expect(on_button(editor)).to_be_visible()
     expect(editor.settings).not_to_contain_text("an image that can be shown")
 
@@ -80,9 +80,9 @@ def test_image_that_cannot_be_saved(open_editor):
     editor = open_editor(only(slack()))
     editor.click(SLACK_NAME)
     editor.page.evaluate("mac.fail = 'The disk is full'")
-    choose(editor, "Choose image…", picture(editor, 10, 10))
+    choose(editor, "Choose…", picture(editor, 10, 10))
     expect(editor.settings).to_contain_text("The disk is full")
-    expect(editor.button("Choose image…")).to_be_visible()
+    expect(editor.button("Choose…")).to_be_visible()
     assert editor.saves == []
 
 
@@ -92,7 +92,7 @@ def test_image_goes_to_the_button_it_was_chosen_for(open_editor):
     editor = open_editor(only(first, second))
     click_at(editor, first)
     editor.mac("mac.hold = new Promise((done) => { mac.release = done; })")
-    choose(editor, "Choose image…", picture(editor, 10, 10))
+    choose(editor, "Choose…", picture(editor, 10, 10))
     click_at(editor, second)
     expect(on_button(editor).nth(0)).to_be_hidden()
     editor.page.evaluate("mac.release()")

@@ -66,7 +66,7 @@ class Editor:
     @property
     def menu(self):
         """The one for the workspace of a Slack button."""
-        return self.settings.get_by_role("combobox", name="Workspace to open")
+        return self.settings.get_by_role("combobox", name="Workspace")
 
     def offered(self) -> list[str]:
         return self.menu.locator("option").all_text_contents()
@@ -215,7 +215,7 @@ def badges(editor: Editor) -> list[str]:
 
 
 CLUB, BAKERY = {"value": "T2", "label": "Robot Club"}, {"value": "T1", "label": "Night  Bakery"}
-ANY = "Whichever is open"
+ANY = "All workspaces"
 
 
 def choices(*workspaces: dict) -> dict:

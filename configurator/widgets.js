@@ -35,11 +35,11 @@ const nameOf = (widget) => (isKnown(widget) ? textsOf(widget).name : `${widget.t
 // These are only for known ones
 const aboutOf = (widget) => textsOf(widget).about;
 const settingsOf = (widget) => EDITOR[widget.type].settings ?? []; // the groups
+const rowsOf = (widget) => settingsOf(widget).flatMap((group) => group.rows);
 
 // Whether one of its switches is on. Anything else than true and false is the default, like in the helper.
 function isOn(widget, name) {
-  const switches = settingsOf(widget).flatMap((group) => group.switches ?? []);
-  const { offByDefault } = switches.find((each) => each.name === name);
+  const { offByDefault } = rowsOf(widget).find((each) => each.name === name);
   const value = widget.settings?.[name];
   return offByDefault ? value === true : value !== false;
 }
@@ -53,13 +53,12 @@ function chosenOf(widget, name, choices) {
 
 // What stateOf() in the design gets: all its settings by name, also the ones that aren't in the layout
 function valuesOf(widget, choices) {
-  const values = {};
-  for (const { switches = [], menu, image } of settingsOf(widget)) {
-    for (const { name } of switches) values[name] = isOn(widget, name);
-    if (menu) values[menu.name] = chosenOf(widget, menu.name, choices);
-    if (image) values[image.name] = imageUrl(widget.settings?.[image.name]);
-  }
-  return values;
+  const valueOf = {
+    switch: (name) => isOn(widget, name),
+    menu: (name) => chosenOf(widget, name, choices),
+    image: (name) => imageUrl(widget.settings?.[name]),
+  };
+  return Object.fromEntries(rowsOf(widget).map(({ kind, name }) => [name, valueOf[kind](name)]));
 }
 
 // How round a face is, in board pixels. Its box is the first thing in it with round corners: a tile, a
