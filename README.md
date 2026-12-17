@@ -10,7 +10,7 @@ A desk companion for the Mac.
 
 <img src="assets/hero.jpg" width="800" alt="The sidebox on a desk, next to a keyboard">
 
-<sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
+<sub>With sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
 
 </div>
 
