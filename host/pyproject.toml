@@ -17,13 +17,13 @@ sidebox-otg-update = "sidebox_host.update:main"
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-xdist>=3",
     "ruff>=0.8",
 ]
-# For the tests of configurator/, which run in a real browser
+# For the page tests of configurator/, which run in a real browser
 browser = [
     "playwright>=1.65",
     "pytest-playwright>=0.7",
-    "pytest-xdist>=3",
 ]
 
 [build-system]

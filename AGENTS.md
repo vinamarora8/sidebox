@@ -36,8 +36,9 @@ sim/              Desktop simulator for ui/, with a fake helper and scripted tou
   fake.h          The interface of a feature's fake, and what it can use
   fakes/<name>.c  One fake per provider in the helper, with the same name: its sample data and scenes,
                   topics out, actions in
-  tests/<feature>.sh  A feature's scenes, touch tests and tests with several copies. tools/check.sh
-                  runs all of them, and has the helpers they use and the tests for the shell
+  tests/          pytest, on the simulator: test_<feature>.py has a feature's scenes, touch tests and
+                  tests with several copies. test_screen.py is for the shell, test_copies.py for what
+                  goes for every widget, and simulator.py is what they share
   layouts/        Layouts for the tests
 design/           The widgets as a working web page: a catalog with one of each, and a view per widget
                   with all its states. Source of truth for how they look and move. Also has what the
@@ -61,13 +62,13 @@ configurator/     The editor: a page to choose the widgets, move them around and
                     native (Commands.swift), but what they do is up to the page. The page is the
                     background of the whole window, so it draws the sidebars
   tests/            room.js runs in osascript, test_*.py in WebKit, mac.swift in a window that can't be
-                    seen. The page has one test file per area, and editor.py is what they share.
-                    test_design.py is for the catalog in design/. screenshot.py takes a picture of the
-                    page, with the fake Mac that the page tests use (fake_mac.py)
+                    seen (mac.sh runs it). The page has one test file per area, and editor.py is what
+                    they share. test_design.py is for the catalog in design/. screenshot.py takes a
+                    picture of the page, with the fake Mac that the page tests use (fake_mac.py)
 docs/protocol.md  The part of the protocol that all features share: framing, layout, firmware updates
 docs/widgets/     One page per feature: what it does, what it needs on the Mac, its settings, and its
                   part of the protocol (widgets, actions, topics). The single source of truth for those
-tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, firmware build
+tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has no tests of its own
 ```
 
 **A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + `docs/widgets/<feature>.md`, and `sim/fakes/<feature>.c`, which stands in for the provider in the simulator. None of them is registered anywhere: the build finds the widget by itself, from its `const ui_widget_t <name> = {`, which also has its type and size, and the fake by its file's name, and the helper finds the provider. Its design is `design/widgets/<feature>.js` and `.css`. Its docs page says what it does and needs, and has its part of the protocol: copy any of them for a new one. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
@@ -86,7 +87,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - A widget doesn't know where it is either: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
 - **Settings are applied on the Mac.** They are in a widget's `settings` in the layout file. The helper gives them to the provider that the widget belongs to (`widgets` and `on_settings()` in `providers/base.py`), and that sends the board what to show. Where settings can make two copies show something else, each gets its own topic, with its name in `widget` (see `providers/github.py`). The board never gets the settings, and a provider never reads the layout file.
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`.
-- **A widget is built when it enters the layout and deleted when it leaves**, and there can be several of the same kind, which are told apart by their `name` (see "Names" in `docs/protocol.md`). So each copy keeps everything about itself in its `state` (see `ui/widget.h`), never in a `static`, and `destroy` gives back what LVGL doesn't delete along with its objects. The memory test in `tools/check.sh` adds and removes two of every widget in `ui_widgets`, so a new one is in it by itself. If it only shows everything with certain `settings`, put those in its fake in `sim/fakes/`.
+- **A widget is built when it enters the layout and deleted when it leaves**, and there can be several of the same kind, which are told apart by their `name` (see "Names" in `docs/protocol.md`). So each copy keeps everything about itself in its `state` (see `ui/widget.h`), never in a `static`, and `destroy` gives back what LVGL doesn't delete along with its objects. The memory test in `sim/tests/test_copies.py` adds and removes two of every widget in `ui_widgets`, so a new one is in it by itself. If it only shows everything with certain `settings`, put those in its fake in `sim/fakes/`.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.
 - `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. So do a new widget, its name and its settings, once it's in `design/list.js` (next to related widgets, since the library has the same order). Its settings also go into the table on the feature's page in `docs/widgets/`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`), also what its toolbar and menu show and do, and the system's colors. A new color goes into `Look.swift`, `look.js` and the fake Mac.
@@ -105,7 +106,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
 - Subagents, delegated tasks and threads that implement something run on Claude Opus at high effort, unless the user says otherwise. Set the model and effort explicitly: by default they may inherit the orchestrator's.
-- Run `tools/check.sh` once before you push, not for every commit; it must pass (`--fix` applies formatting). Skip it if only `.md` files changed: it doesn't check those. While working, run just the tests for what you're changing. Add touch tests to `sim/tests/<feature>.sh` for new interactive UI, also with the widget somewhere else (`--layout`), and with two of it (`$PAIRS`). Use layouts of its own for that, not another feature's. Tests for the editor are in `configurator/tests/`.
+- Run `tools/check.sh` once before you push, not for every commit; it must pass (`--fix` applies formatting). Skip it if only `.md` files changed: it doesn't check those. While working, run just the tests for what you're changing (see "Commands"). A new kind of test gets its own command, and `tools/check.sh` only calls that. Add touch tests to `sim/tests/test_<feature>.py` for new interactive UI, also with the widget somewhere else (`FLIPPED`), and with two of it (`pair()`). Use layouts of its own for that, not another feature's. Tests for the editor are in `configurator/tests/`.
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against the editor (`configurator/tests/screenshot.py`). The first is for how a widget behaves and which states it has, the second for how it looks among the others, on the grid and with its settings. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
@@ -114,7 +115,13 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 ## Commands
 
 ```bash
-tools/check.sh                                      # before pushing code
+tools/check.sh                                      # before pushing code (~1 min)
+uv run --project host pytest host/tests             # the helper
+uv run --project host pytest sim/tests              # ui/, in the simulator. Builds it first (~20s)
+uv run --project host pytest sim/tests/test_player.py      # one feature (~4s). Or by name: -k "drag and rail"
+uv run --project host --group browser pytest configurator/tests   # the editor's page (~25s)
+osascript -l JavaScript configurator/tests/room.js  # how widgets make room
+configurator/tests/mac.sh                           # the Mac app (~15s)
 . ~/esp/esp-idf/export.sh                           # once per shell, for idf.py
 idf.py -C firmware build
 uv run --project host sidebox-otg-update            # put that build on the board, over OTG (~25s)

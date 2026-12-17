@@ -2,8 +2,8 @@
 // window is open, since it gets no clicks otherwise, but can't be seen. Everything is in a temporary
 // folder, not where the helper looks.
 //
-// tools/check.sh compiles this together with configurator/mac/, and runs it with a built Sidebox.app
-// as its argument. The page and the helper's code come from in there.
+// mac.sh compiles this together with configurator/mac/, and runs it with a built Sidebox.app as its
+// argument. The page and the helper's code come from in there.
 
 import WebKit
 

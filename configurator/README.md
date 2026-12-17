@@ -149,13 +149,14 @@ Like the tests, it needs Playwright's WebKit, and downloads it the first time (~
 
 ## Tests
 
-`tools/check.sh` runs all of them side by side, in ~10 seconds:
+`tools/check.sh` runs all of them side by side, in ~25 seconds:
 
 ```bash
 osascript -l JavaScript configurator/tests/room.js   # making room
-uv run --project host --group browser pytest -n 4 --browser webkit configurator/tests   # the page
+uv run --project host --group browser pytest configurator/tests   # the page
+configurator/tests/mac.sh   # the Mac app
 ```
 
-The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). `--browser chromium --browser-channel chrome` runs them in Chrome instead.
+The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). To run them in Chrome instead, leave out the settings in `pytest.ini`: `pytest -o addopts= --browser chromium --browser-channel chrome configurator/tests`.
 
-The tests for the Mac app are in `configurator/tests/mac.swift`. They use the app's own window, with a temporary layout file. It's open, but invisible, and the mouse goes through it. They also click the buttons in the toolbar, press Cmd-Z, and press the mouse button in the title bar. Those clicks are only made up inside the test, so they don't move the mouse. `tools/check.sh` has the commands for them.
+The tests for the Mac app are in `configurator/tests/mac.swift`. They use the app's own window, with a temporary layout file. It's open, but invisible, and the mouse goes through it. They also click the buttons in the toolbar, press Cmd-Z, and press the mouse button in the title bar. Those clicks are only made up inside the test, so they don't move the mouse.

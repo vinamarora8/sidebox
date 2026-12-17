@@ -50,7 +50,7 @@ Each feature has two halves:
 | `sim/` | Desktop simulator for `ui/` |
 | `configurator/` | The Mac app to choose the widgets and move them around, and the page that it shows |
 | `docs/` | What each widget does and needs, protocol spec, troubleshooting |
-| `tools/check.sh` | Lint, format, helper, editor, Mac app and simulator tests, firmware build |
+| `tools/check.sh` | Runs everything: lint, format, all tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 | `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
@@ -225,8 +225,27 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 ## Development
 
 - Every change goes through a branch and a PR.
-- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It lints the Python and Swift code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
+- While working, run the tests for what you're changing (see below).
+- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It checks the formatting, runs all the tests and builds the firmware. Takes ~1 minute. ~20 seconds of that are the firmware, which is configured again after every commit, since its version changes.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
+
+### Tests
+
+Each part has its own:
+
+```bash
+uv run --project host pytest host/tests                    # the helper, ~5s
+uv run --project host pytest sim/tests                     # the board's UI, in the simulator, ~20s
+uv run --project host pytest sim/tests/test_player.py      # only the player, ~4s
+uv run --project host pytest sim/tests -k "drag and rail"  # only tests with these words in their name
+uv run --project host pytest sim/tests -n 8                # 8 at a time instead of 4: ~10s, but a busy Mac
+```
+
+The ones for the editor and the Mac app are in [its README](configurator/README.md#tests).
+
+The simulator's tests build it first, so they never run an old one. Most of them play scripted touches and check which actions the UI sends, or that two runs end on the same screen. If those don't, the test says where both screenshots are. They also render every scene to `sim/build/screens/`. Nothing checks those: they are for looking at.
+
+**Note:** Warnings in our own code are errors in the simulator's build.
 
 ## Changing the logo
 
