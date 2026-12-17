@@ -49,7 +49,7 @@ function makeSettings(widget, onChange) {
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
   const groups = isKnown(widget) ? settingsOf(widget) : [];
-  if (!groups.length) return [title, makeHint('This one has no settings.')];
+  if (!groups.length) return [title, makeHint('This widget has no settings.')];
   return [title, ...groups.map((group) => makeGroup(group, (name, value) => onChange(widget, name, value)))];
 }
 
