@@ -18,6 +18,10 @@ final class Editor: NSObject {
     let view: WKWebView
     private(set) var shown = Shown()
     var onShow: ((Shown) -> Void)?  // only called when something is different
+    /// What the page draws its part of the window with.
+    var look = Look() {
+        didSet { if look != oldValue { passOnLook() } }
+    }
 
     private static let pollSeconds = 0.5
 
@@ -57,9 +61,6 @@ final class Editor: NSObject {
         self.choices = choices
 
         let configuration = WKWebViewConfiguration()
-        configuration.userContentController.addUserScript(
-            WKUserScript(
-                source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if forDevelopment {
             // "Inspect Element" in the context menu. There is no official setting for it
             configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
@@ -68,7 +69,7 @@ final class Editor: NSObject {
             view = PlainWebView(frame: .zero, configuration: configuration)
         }
         super.init()
-        seen = look()
+        seen = current()
 
         for name in ["get", "save", "saveImage", "image"] {
             configuration.userContentController.addScriptMessageHandler(
@@ -77,6 +78,7 @@ final class Editor: NSObject {
         configuration.userContentController.add(self, name: "show")
         view.navigationDelegate = self
         view.uiDelegate = self
+        passOnLook()
         load()
         // Polling, since it catches everything: a file can be replaced, deleted, or in a folder that
         // doesn't exist yet. It costs next to nothing: the layout file is only read if its date is
@@ -89,6 +91,7 @@ final class Editor: NSObject {
     }
 
     func load() {
+        view.alphaValue = 0  // until it's drawn. WebKit shows a white page first, also in dark mode
         view.loadFileURL(page, allowingReadAccessTo: root)
     }
 
@@ -96,12 +99,25 @@ final class Editor: NSObject {
         view.evaluateJavaScript("window.sidebox?.oncommand?.('\(command.rawValue)')")
     }
 
+    /// To the page as it is now, and to the next one: it's there before that one is drawn.
+    private func passOnLook() {
+        let json = String(decoding: try! JSONEncoder().encode(look), as: UTF8.self)
+        let scripts = view.configuration.userContentController
+        scripts.removeAllUserScripts()
+        scripts.addUserScript(
+            WKUserScript(
+                source: "\(Self.bridge)\nwindow.sidebox.look = \(json);",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        view.evaluateJavaScript(
+            "if (window.sidebox) { sidebox.look = \(json); sidebox.onlook?.(); }")
+    }
+
     /// Wait for saves that are still on their way.
     func finish() {
         file.finish()
     }
 
-    private func look() -> (version: [Int], choices: NSDictionary, connected: Bool) {
+    private func current() -> (version: [Int], choices: NSDictionary, connected: Bool) {
         // There is none until the helper has run
         let content = (try? Data(contentsOf: choices)) ?? Data()
         let offered = try? JSONSerialization.jsonObject(with: content) as? NSDictionary
@@ -109,7 +125,7 @@ final class Editor: NSObject {
     }
 
     private func poll() {
-        let now = look()
+        let now = current()
         guard now != seen else { return }
         seen = now
         view.evaluateJavaScript("window.sidebox?.onchange?.()")
@@ -179,6 +195,15 @@ extension Editor: WKNavigationDelegate {
         _: WKWebView, decidePolicyFor action: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
         action.request.url == page ? .allow : .cancel
+    }
+
+    /// Show the page once it's drawn: the second frame only starts when the first one is done.
+    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+        let frame = "await new Promise((done) => requestAnimationFrame(done));"
+        Task {
+            _ = try? await view.callAsyncJavaScript(frame + frame, contentWorld: .page)
+            view.alphaValue = 1
+        }
     }
 
     func webView(

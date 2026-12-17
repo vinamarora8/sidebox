@@ -10,12 +10,13 @@ import re
 import struct
 
 import pytest
-from fake_mac import DEFAULT_LAYOUT, PAGE, open_page
+from fake_mac import DEFAULT_LAYOUT, LOOK, PAGE, open_page
 from playwright.sync_api import Page, expect
 from sidebox_host.layout_file import check
 
 expect.set_options(timeout=2000)
 
+SMALLEST = {"width": 860, "height": 466}  # as in configurator/mac/EditorWindow.swift
 SETTLE_MS = 300  # more than the page waits before the other widgets move
 
 
@@ -91,6 +92,17 @@ class Editor:
         """The ones that can be clicked."""
         self.settle()
         return self.page.evaluate("mac.shown.commands")
+
+    # How the app's window looks
+
+    def look(self, **changes) -> None:
+        """Tell the page that something about it is different now."""
+        self.page.evaluate("(look) => { sidebox.look = look; sidebox.onlook(); }", LOOK | changes)
+
+    def style(self, selector: str, name: str) -> str:
+        return self.page.locator(selector).evaluate(
+            "(element, name) => getComputedStyle(element)[name]", name
+        )
 
     # What was saved
 
@@ -359,10 +371,109 @@ def test_no_room(open_editor):
 def test_smaller_window(open_editor):
     editor = open_editor()
     before = editor.page.evaluate("board.style.transform")
-    editor.page.set_viewport_size({"width": 852, "height": 414})
+    editor.page.set_viewport_size(SMALLEST)
     editor.page.wait_for_function("(before) => board.style.transform !== before", arg=before)
     editor.drop(MIC_NAME, 590, 570)
     assert editor.saves == [SWAPPED]
+
+
+# --- The window around it -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("size", [{"width": 1258, "height": 878}, SMALLEST])
+@pytest.mark.parametrize("title_bar", [52, 0])  # it's gone in fullscreen
+def test_sidebars_and_the_title_bar(open_editor, size, title_bar):
+    """They are as wide as the app says, and what scrolls in them starts below the title bar."""
+    editor = open_editor()
+    editor.page.set_viewport_size(size)
+    editor.look(titleBar=title_bar, left=250, right=220)
+    editor.settle()
+    library = editor.page.locator(".library").bounding_box()
+    settings = editor.page.locator(".settings").bounding_box()
+    device = editor.page.locator("#device").bounding_box()
+    assert library["x"] + library["width"] == 250
+    assert (settings["x"], settings["y"]) == (size["width"] - 220, 0)
+    assert library["y"] == size["height"] - library["y"] - library["height"] > 0
+    for scroller in editor.page.locator(".scroller").all():
+        box = scroller.bounding_box()
+        assert title_bar <= box["y"] <= title_bar + 16
+        assert box["y"] + box["height"] <= size["height"]
+    assert title_bar < device["y"] < title_bar + 24
+    assert device["x"] > 250 and device["x"] + device["width"] < settings["x"]
+
+
+def test_scrolled_up_to_the_title_bar(open_editor):
+    """Rows end below the title bar, and the one with the focus is never in the part that fades."""
+    editor = open_editor()
+    editor.page.set_viewport_size(SMALLEST)
+    editor.row(LOCK_NAME).scroll_into_view_if_needed()
+    visible = """([x, y]) => document.elementFromPoint(x, y)?.closest('.row') !== null"""
+    assert not editor.page.evaluate(visible, [60, 50])
+    assert editor.page.evaluate(visible, [60, 80])
+    for name in reversed(editor.rows()):
+        editor.row(name).focus()
+        assert editor.row(name).bounding_box()["y"] >= 52 + 7  # it fades over 8px
+
+
+@pytest.mark.parametrize(("scheme", "red"), [("light", 255), ("dark", 100)])
+def test_colors_of_the_system(open_editor, scheme, red):
+    editor = open_editor(with_settings(github={"read": False}))
+    editor.page.emulate_media(color_scheme=scheme)
+    editor.click(GITHUB_NAME)
+    names = ["window", "sidebar", "accent", "separator"]
+    editor.look(
+        colors={name: f"light-dark(rgb(255 {i} 0), rgb(100 {i} 0))" for i, name in enumerate(names)}
+    )
+    expect(editor.page.locator("body")).to_have_css("background-color", f"rgb({red}, 0, 0)")
+    for sidebar in (".library", ".settings"):
+        expect(editor.page.locator(sidebar)).to_have_css("background-color", f"rgb({red}, 1, 0)")
+    expect(editor.switch("Unread")).to_have_css("background-color", f"rgb({red}, 2, 0)")
+    assert f"rgb({red}, 3, 0)" in editor.style(".settings", "boxShadow")
+
+
+def test_window_behind_another_one(open_editor):
+    """The sidebars are dimmed until it's in front again."""
+    editor = open_editor()
+    editor.click(GITHUB_NAME)
+
+    def looks() -> list[str]:
+        return [
+            editor.style(".library", "backgroundColor"),
+            editor.style(".settings", "backgroundColor"),
+            editor.style(".library", "color"),
+            editor.style(".settings [role=switch] >> nth=0", "backgroundColor"),
+            editor.style(".library", "boxShadow"),
+        ]
+
+    in_front = looks()
+    editor.look(active=False)
+    behind = looks()
+    assert behind[:2] == ["rgb(243, 243, 243)"] * 2
+    assert all(a != b for a, b in zip(in_front, behind, strict=True))
+    editor.look(active=True)
+    assert looks() == in_front
+
+
+def test_more_contrast(open_editor):
+    """The sidebars get a clear edge, also behind another window."""
+    editor = open_editor()
+    edge = """getComputedStyle(document.querySelector('.library'), '::after').boxShadow"""
+    before = editor.page.evaluate(edge)
+    editor.page.emulate_media(contrast="more")
+    with_contrast = editor.page.evaluate(edge)
+    assert with_contrast != before
+    editor.look(active=False)
+    assert editor.page.evaluate(edge) == with_contrast
+
+
+def test_library_is_like_a_list_on_the_mac(open_editor):
+    """No highlight under the pointer, and it stays an arrow."""
+    editor = open_editor()
+    row = f'.row[aria-label^="{LOCK_NAME}:"]'
+    before = editor.style(row, "backgroundColor")
+    editor.row(LOCK_NAME).hover()
+    assert editor.style(row, "backgroundColor") == before
+    assert editor.style(row, "cursor") == "default"
 
 
 # --- Keyboard -----------------------------------------------------------------------------------
@@ -478,7 +589,7 @@ def test_library_previews_fit(open_editor):
 def test_library_in_a_small_window(open_editor):
     """It scrolls to the row that a widget will go to."""
     editor = open_editor()
-    editor.page.set_viewport_size({"width": 852, "height": 414})
+    editor.page.set_viewport_size(SMALLEST)
     row = editor.row("Screenshot")
     expect(row).not_to_be_in_viewport()
     editor.drag_to_library("Screenshot")
