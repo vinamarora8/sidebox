@@ -65,15 +65,9 @@ def test_workspace_from_the_keyboard(open_editor):
     editor.page.keyboard.type("Robot")
     assert editor.file == only(slack(settings={"workspace": "T2"}))
     expect(editor.menu).to_be_focused()
-    others = [
-        editor.button("Choose image…"),
-        editor.button("Take off the screen"),
-    ]
-    for control in others:
-        editor.page.keyboard.press("Tab")
-        expect(control).to_be_focused()
-    for _ in others:
-        editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("Tab")
+    expect(editor.button("Choose image…")).to_be_focused()
+    editor.page.keyboard.press("Shift+Tab")
     expect(editor.menu).to_be_focused()
     editor.page.keyboard.press("Escape")
     expect(editor.place(SLACK_NAME)).to_be_focused()
@@ -121,5 +115,6 @@ def test_no_menu_while_the_file_has_a_mistake(open_editor):
     editor.click(SLACK_NAME)
     editor.mac("mac.state.error = 'not valid JSON'")
     expect(editor.menu).to_be_disabled()
+    expect(editor.button("Choose image…")).to_be_disabled()
     editor.mac("delete mac.state.error")
     expect(editor.menu).to_be_enabled()

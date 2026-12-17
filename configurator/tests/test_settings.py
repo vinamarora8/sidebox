@@ -45,32 +45,17 @@ def test_which_widget_the_panel_is_for(open_editor):
     expect(editor.page.locator(".selected")).to_have_count(0)
 
 
-def test_take_off_button(open_editor):
+def test_delete_works_for_the_selected_widget(open_editor):
+    """Wherever the focus is, since the message under the screen says so."""
     editor = open_editor(with_settings(show_read=False))
-    button = editor.settings.get_by_role("button", name="Take off the screen")
-    expect(button).to_have_count(0)
     editor.click(GITHUB_NAME)
     expect(editor.message).to_contain_text("Press Delete")
-    button.click()
-    assert editor.file == without(DEFAULT_LAYOUT, GITHUB)
-    expect(editor.settings).to_have_text("Click a widget to see its settings.")
-    expect(editor.row(GITHUB_NAME)).to_be_focused()
-    editor.run("undo")
-    assert editor.file == with_settings(show_read=False)  # with what was set
-    editor.click("Clock")  # also without settings
-    button.focus()
-    editor.page.keyboard.press("Enter")
-    assert "Clock" not in editor.shown()
-
-
-def test_delete_works_for_the_selected_widget(open_editor):
-    """Wherever the focus is, since the button in the settings says so."""
-    editor = open_editor()
-    editor.click(GITHUB_NAME)
     editor.switch("Unread").focus()
     editor.page.keyboard.press("Backspace")
-    assert GITHUB_NAME not in editor.shown()
+    assert editor.file == without(DEFAULT_LAYOUT, GITHUB)
+    expect(editor.settings).to_have_text("Click a widget to see its settings.")
     editor.run("undo")
+    assert editor.file == with_settings(show_read=False)  # with what was set
     expect(editor.row(GITHUB_NAME)).to_be_focused()
     editor.page.keyboard.press("Delete")
     assert GITHUB_NAME not in editor.shown()
@@ -98,7 +83,6 @@ def test_no_settings_while_the_file_has_a_mistake(open_editor):
     editor.click(GITHUB_NAME)
     editor.mac("mac.state.error = 'not valid JSON'")
     expect(editor.switch("Unread")).to_be_disabled()
-    expect(editor.settings.get_by_role("button")).to_be_disabled()
     editor.page.keyboard.press("Delete")
     assert editor.saves == []
     editor.mac("delete mac.state.error")

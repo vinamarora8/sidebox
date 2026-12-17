@@ -107,12 +107,8 @@ def test_each_copy_can_be_taken_off(open_editor, gone, stays):
         click_at(editor, gone)
         editor.page.keyboard.press("Delete")
 
-    def press_the_button(editor: Editor) -> None:
-        click_at(editor, gone)
-        editor.settings.get_by_role("button", name="Take off the screen").click()
-
     editor = open_editor(TWO)
-    for take_off in (drag_it_off, press_delete, press_the_button):
+    for take_off in (drag_it_off, press_delete):
         take_off(editor)
         assert editor.file == with_githubs(stays)
         expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("On the screen")

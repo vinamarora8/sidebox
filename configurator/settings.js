@@ -9,12 +9,11 @@ const settings = document.getElementById('settings');
 let madeFor = null;
 
 // Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
-// all widgets. `actions` is what the user can do:
-//   onChange(widget, name, value)   change a setting. Without a value, it goes back to not being set
-//   onTakeOff(widget)               take the widget off the screen
-function renderSettings(widget, choices, canChange, actions) {
+// all widgets. `onChange(widget, name, value)` changes a setting. Without a value, it goes back to not
+// being set.
+function renderSettings(widget, choices, canChange, onChange) {
   const key = widget ? keyOf(widget) : '';
-  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, actions));
+  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange));
   madeFor = key;
   for (const input of settings.querySelectorAll('[role=switch]')) input.checked = isOn(widget, input.name);
   for (const select of settings.querySelectorAll('select')) {
@@ -41,18 +40,13 @@ function focusSettings() {
   settings.querySelector('input, select')?.focus();
 }
 
-function makeSettings(widget, { onChange, onTakeOff }) {
+function makeSettings(widget, onChange) {
   if (!widget) return [makeHint('Click a widget to see its settings.')];
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
-  if (!isKnown(widget)) return [title, makeHint('This one has no settings.')];
-  const groups = settingsOf(widget)
-    .map((group) => makeControls(group, (name, value) => onChange(widget, name, value)));
-  return [
-    title,
-    ...(groups.length ? groups : [makeHint('This one has no settings.')]),
-    makeTakeOff(() => onTakeOff(widget)),
-  ];
+  const groups = isKnown(widget) ? settingsOf(widget) : [];
+  if (!groups.length) return [title, makeHint('This one has no settings.')];
+  return [title, ...groups.map((group) => makeControls(group, (name, value) => onChange(widget, name, value)))];
 }
 
 function makeControls(group, onChange) {
@@ -133,16 +127,6 @@ function makeButton(label, onClick) {
   button.tabIndex = 0; // like the switches
   button.append(label);
   button.addEventListener('click', onClick);
-  return button;
-}
-
-function makeTakeOff(onClick) {
-  const button = makeButton('Take off the screen', onClick);
-  button.classList.add('take-off');
-  const key = document.createElement('span');
-  key.textContent = '⌫'; // it does the same
-  key.setAttribute('aria-hidden', 'true');
-  button.append(key);
   return button;
 }
 

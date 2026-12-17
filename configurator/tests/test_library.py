@@ -230,7 +230,7 @@ def test_unknown_widgets_stay_on_the_screen(open_editor):
     """They aren't in the library, so there would be no way to put them back."""
     editor = open_editor(BY_HAND)
     editor.click("made-up")
-    expect(editor.settings.get_by_role("button")).to_have_count(0)
+    expect(editor.settings).to_contain_text("no settings")
     for x, y in ((-200, 300), (300, -60)):
         editor.drop("made-up", x, y)
         expect(editor.message).to_contain_text("can only be removed in the layout file")
