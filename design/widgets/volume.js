@@ -17,6 +17,9 @@ CATALOG.volume = {
   },
 };
 
+EDITOR.rail = { name: 'Volume rail', about: 'Drag to set volume' };
+EDITOR.mute = { name: 'Mute', about: 'Turns the sound off' };
+
 /* --- Rail ----------------------------------------------------------------------------------- */
 
 // The drag is relative: the level moves by how far the finger moved, wherever on the rail it

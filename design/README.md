@@ -7,6 +7,8 @@ The design is two things:
 - **What the widgets share:** the grid, colors, type, buttons and motion, in `theme.css` and `theme.js`.
 - **Each widget:** its script and stylesheet in `widgets/`.
 
+A widget's script also has what the [editor](../configurator/README.md) says about it: its name, what it does in a few words, and its settings. That isn't about how it looks, but this way everything that the two pages need to know about a widget is in one place.
+
 Where the widgets go on the screen is *not* design. It's data, in a layout file that the user changes with the [Mac app](../configurator/README.md). The default layout (`host/sidebox_host/default_layout.json`) is only a place to start from.
 
 ## Viewing
@@ -24,17 +26,18 @@ A widget's other states (muted, nothing playing, ...) are in its own view. To op
 
 ## Files
 
-- **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, all its states (`CATALOG`), what each touch does, and which action it sends to the Mac. The `.css` has its layout, look and motion.
+- **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, all its states (`CATALOG`), what each touch does, and which action it sends to the Mac. It also has the widget's name and settings in the editor (`EDITOR`). The `.css` has its layout, look and motion.
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, badges, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
+- **`list.js`:** the list of widgets. The catalog and the editor load their files from it, and show them in its order.
 - **`index.html`, `app.js`:** the catalog, with the list of actions at the bottom.
 - **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
 ## Adding a widget
 
-1. Make its two files in `widgets/`. The `.js` adds the widget to `WIDGETS` and its states to `CATALOG`. The comments in `theme.js` say what goes into them.
-2. Add the two tags for them to `index.html`. The widgets on the page have the order of the scripts.
+1. Make its two files in `widgets/`. The `.js` adds the widget to `WIDGETS`, its states to `CATALOG`, and its name and settings to `EDITOR`. The comments in `theme.js` say what goes into them.
+2. Add their name to `list.js`, next to related widgets.
 
-The editor needs a bit more: see `AGENTS.md`.
+Then it's in the catalog and in the editor's library. The outline around it in the editor is as round as the first thing in it with round corners.
 
 ## Using a widget somewhere else
 
@@ -54,7 +57,7 @@ There can be any number of the same widget, each with its own state. The comment
 2. **Copy the numbers.** Positions, sizes, colors, durations and curves are all written out in the stylesheets, and touch thresholds in the scripts. Take them from there; don't measure a screenshot or eyeball it. This README points to them instead of repeating them, so there is only one copy to keep right.
 3. **Never let the two drift.** If the board can't do what the design says (too slow, no such font, ...), change the design here with the user's OK. Don't quietly do something else in `ui/`.
 4. **Keep it plain.** No framework, no build step, sample data only. It must keep opening with a double click.
-5. **No options.** There is one design for each widget: no switches, variants or alternative modes. A state that a widget can be in (muted, nothing playing, ...) is not an option: it goes into the widget's own view.
+5. **No options.** There is one design for each widget: no switches, variants or alternative modes. A state that a widget can be in (muted, nothing playing, ...) is not an option: it goes into the widget's own view. The settings in the editor only change which state a widget shows.
 6. **Every state can be looked at.** A state that a widget's script can show is in its `CATALOG`, also if a touch gets there. The first one is its normal state, which is the one on the first page. `ui/` shouldn't have looks that can't be seen here.
 
 ## Reading the design
