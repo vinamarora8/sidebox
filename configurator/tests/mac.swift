@@ -1,5 +1,6 @@
 // The Mac app's side of the page: its window, Editor and what's behind it, with the real page. The
-// window never shows up on the screen. Everything is in a temporary folder, not where the helper looks.
+// window is open, since it gets no clicks otherwise, but can't be seen. Everything is in a temporary
+// folder, not where the helper looks.
 //
 // tools/check.sh compiles this together with configurator/mac/, and runs it with a built Sidebox.app
 // as its argument. The page and the helper's code come from in there.
@@ -25,6 +26,9 @@ enum Test {
             root: app.resourceURL!, layout: layout, connectedLock: lock, choices: choices,
             forDevelopment: false)
         window = EditorWindow(editor, title: "Sidebox")
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true  // the user's: those from here don't come from the screen
+        window.orderBack(nil)
         NSApp.mainMenu = NSMenu()
         NSApp.mainMenu!.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu =
             window.commands.menu
@@ -39,6 +43,10 @@ enum Test {
         try await commandsFollowThePage()
         try await undoWithTheKeyboard()
         try await connection()
+        try await titleBarStaysOffTheSidebars()
+        try await clicksInTheTitleBarMoveTheWindow()
+        try await lookFollowsTheWindow()
+        try await lookFollowsTheSystem()
         print("mac: all passed")
     }
 
@@ -194,15 +202,158 @@ enum Test {
         await expect("not anymore, after the helper crashed", { window.subtitle }, "Not connected")
     }
 
+    /// The title and the buttons are over the middle of the page, whatever else is in the title bar.
+    static func titleBarStaysOffTheSidebars() async throws {
+        let big = window.frame.size
+        let title = find(NSTextField.self) { $0.stringValue == "Sidebox" }
+        let windowButtons = [.closeButton, .miniaturizeButton, .zoomButton].map {
+            window.standardWindowButton($0)!
+        }
+        for (name, size, isHidden) in [
+            ("a big window", big, false), ("the smallest window", window.contentMinSize, false),
+            // Like in fullscreen, where the title bar starts further left
+            ("without the window's buttons", window.contentMinSize, true),
+            ("a big window without them", big, true), ("with them again", big, false),
+        ] {
+            for button in windowButtons { button.isHidden = isHidden }
+            window.setContentSize(size)
+            // Also under the title bar: WebKit would like to start below it
+            await expect(
+                "\(name): the page is as big", "`${innerWidth}x${innerHeight}`",
+                "\(Int(size.width))x\(Int(size.height))")
+            let left = Double(
+                await page("document.querySelector('.library').getBoundingClientRect().right"))!
+            let right = Double(
+                await page("document.querySelector('.settings').getBoundingClientRect().left"))!
+            await expect(
+                "\(name): the title is next to the left sidebar",
+                { String((16...24).contains(inWindow(title).minX - left)) }, "true")
+            let buttons = ["Rotate Counterclockwise", "Rotate Clockwise", "Undo", "Reset"].map {
+                inWindow(button($0))
+            }
+            check("\(name): all buttons are there", window.toolbar!.visibleItems?.count == 5)
+            check(
+                "\(name): they are between the title and the right sidebar",
+                buttons.allSatisfy { $0.minX > inWindow(title).maxX && $0.maxX < right },
+                "\(inWindow(title)) \(buttons) \(right)")
+        }
+    }
+
+    /// Where the page is under the title bar, the clicks aren't for the page.
+    static func clicksInTheTitleBarMoveTheWindow() async throws {
+        try await run(
+            "window.pressed = 0; addEventListener('pointerdown', () => { pressed += 1; }, true);")
+        // As if the window was in front, which it never is here. The page doesn't take the first click on
+        // a window behind another one, and AppKit moves the window with that one
+        replace(
+            WKWebView.self, #selector(NSView.acceptsFirstMouse), #selector(NSView.yes(to:)))
+        let done = Recorder()
+        defer { done.stop() }
+        let (right, top) = (window.frame.width, window.frame.height)
+        // Not right at the edges of the window, which resize it
+        for (name, x, y) in [
+            ("above the window's buttons", 50.0, 12.0), ("below them", 50, 46),
+            ("next to them", 150, 26),
+            ("over the right sidebar", right - 100, 26),
+        ] {
+            press(x, top - y)
+            check("\(name): moves the window", done.take() == ["drag"])
+        }
+        for (setting, wanted) in [
+            (nil, ["drag", "zoom"]), ("Minimize", ["drag", "minimize"]), ("None", ["drag"]),
+        ] {
+            let settings = setting.map { ["AppleActionOnDoubleClick": $0] } ?? [:]
+            UserDefaults.standard.setVolatileDomain(settings, forName: UserDefaults.argumentDomain)
+            press(150, top - 26)
+            press(150, top - 26, clicks: 2)
+            let got = done.take()
+            check("double-click, set to \(setting ?? "nothing")", got == wanted, "\(got)")
+        }
+        press(150, top - 54)
+        press(right - 100, top - 54)
+        // Once these are there, the others would be too
+        await expect("only the clicks below are for the page", "pressed", "2")
+        check("and they don't move the window", done.take() == [])
+    }
+
+    static func lookFollowsTheWindow() async throws {
+        let isDimmed = "document.documentElement.classList.contains('inactive')"
+        await expect("not in front", isDimmed)
+        window.becomeMain()
+        await expect("in front", isDimmed, "false")
+        let bar = Int(window.frame.height - window.contentLayoutRect.height)
+        check("there is a title bar", bar > 20)
+        await expect("how high it is", style("--title-bar"), "\(bar)px")
+        window.toolbar!.isVisible = false
+        await expect("the title bar got smaller", "parseFloat(\(style("--title-bar"))) < \(bar)")
+        window.toolbar!.isVisible = true
+        await expect("and bigger", style("--title-bar"), "\(bar)px")
+
+        try await run("window.isOld = true")
+        editor.load()
+        check("not shown while it's loading", editor.view.alphaValue == 0)
+        await expect("loaded again", "window.isOld === undefined && !!store.layout")
+        await expect("shown again", { "\(editor.view.alphaValue)" }, "1.0")
+        await expect("still in front", isDimmed, "false")
+        await expect("still as high", style("--title-bar"), "\(bar)px")
+        window.resignMain()
+        await expect("another window is in front", isDimmed)
+    }
+
+    /// Without changing the user's settings: as if macOS gave other answers.
+    static func lookFollowsTheSystem() async throws {
+        for (name, wanted) in [(NSAppearance.Name.darkAqua, "30"), (.aqua, "255")] {
+            window.appearance = NSAppearance(named: name)
+            await expect(
+                "\(name.rawValue): the background",
+                "getComputedStyle(document.body).backgroundColor.match(/\\d+/)[0]", wanted)
+        }
+
+        replace(
+            NSColor.self, #selector(getter: NSColor.controlAccentColor), #selector(NSColor.other))
+        NotificationCenter.default.post(
+            name: NSColor.systemColorsDidChangeNotification, object: nil)
+        await expect(
+            "another accent color", style("--accent"),
+            "light-dark(rgb(255 0 0 / 1.0), rgb(255 0 0 / 1.0))")
+
+        let line = await page(style("--separator"))
+        replace(
+            NSWorkspace.self,
+            #selector(getter: NSWorkspace.accessibilityDisplayShouldIncreaseContrast),
+            #selector(NSWorkspace.yes))
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        await expect("stronger lines with more contrast", "\(style("--separator")) !== '\(line)'")
+    }
+
     // What to do with the window
+
+    /// Press the mouse button, with (0, 0) at the bottom left of the window. Only this process hears it.
+    static func press(_ x: Double, _ y: Double, clicks: Int = 1) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            NSApp.sendEvent(
+                NSEvent.mouseEvent(
+                    with: type, location: NSPoint(x: x, y: y), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                    clickCount: clicks, pressure: 1)!)
+        }
+    }
+
+    /// Something that macOS put into the window.
+    static func find<T: NSView>(_: T.Type, where isIt: (T) -> Bool) -> T {
+        func all(in view: NSView) -> [T] {
+            [view as? T].compactMap { $0 } + view.subviews.flatMap(all)
+        }
+        return all(in: window.contentView!.superview!).first(where: isIt)!
+    }
+
+    static func inWindow(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
 
     /// A button in the toolbar, by its word or by what its symbol is for.
     static func button(_ name: String) -> NSButton {
-        func buttons(in view: NSView) -> [NSButton] {
-            [view as? NSButton].compactMap { $0 } + view.subviews.flatMap(buttons)
-        }
-        let all = buttons(in: window.contentView!.superview!)
-        return all.first { $0.title == name || $0.image?.accessibilityDescription == name }!
+        find(NSButton.self) { $0.title == name || $0.image?.accessibilityDescription == name }
     }
 
     /// The way it goes in the app: first to the window, if it has the focus, and then to the menu.
@@ -251,15 +402,21 @@ enum Test {
         _ = try await editor.view.callAsyncJavaScript(script, contentWorld: .page)
     }
 
+    static func page(_ expression: String) async -> String {
+        let value = try? await editor.view.callAsyncJavaScript(
+            "return String(\(expression))", contentWorld: .page)
+        return value as? String ?? "nothing"
+    }
+
+    static func style(_ variable: String) -> String {
+        "document.documentElement.style.getPropertyValue('\(variable)')"
+    }
+
     // Checks
 
     /// Wait until an expression on the page has this value.
     static func expect(_ name: String, _ expression: String, _ wanted: String = "true") async {
-        let value = {
-            try? await editor.view.callAsyncJavaScript(
-                "return String(\(expression))", contentWorld: .page) as? String
-        }
-        await expect(name, { await value() ?? "nothing" }, wanted)
+        await expect(name, { await page(expression) }, wanted)
     }
 
     /// The same for something in the app, or in the file.
@@ -296,4 +453,58 @@ enum Test {
         try? FileManager.default.removeItem(at: folder)
         exit(1)
     }
+}
+
+/// What the window was told to do. It doesn't do it: there's no mouse that could move it.
+@MainActor
+private final class Recorder {
+    fileprivate static var told: [String] = []
+    private static let methods = [
+        (#selector(NSWindow.performDrag), #selector(NSWindow.noteDrag)),
+        (#selector(NSWindow.performZoom), #selector(NSWindow.noteZoom)),
+        (#selector(NSWindow.performMiniaturize), #selector(NSWindow.noteMinimize)),
+    ]
+
+    init() { Self.exchange() }
+
+    func stop() { Self.exchange() }
+
+    func take() -> [String] {
+        defer { Self.told = [] }
+        return Self.told
+    }
+
+    private static func exchange() {
+        for (real, fake) in methods {
+            method_exchangeImplementations(
+                class_getInstanceMethod(NSWindow.self, real)!,
+                class_getInstanceMethod(NSWindow.self, fake)!)
+        }
+    }
+}
+
+extension NSWindow {
+    @objc fileprivate func noteDrag(_: NSEvent) { Recorder.told.append("drag") }
+    @objc fileprivate func noteZoom(_: Any?) { Recorder.told.append("zoom") }
+    @objc fileprivate func noteMinimize(_: Any?) { Recorder.told.append("minimize") }
+}
+
+extension NSColor {
+    @objc fileprivate class func other() -> NSColor {
+        NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+    }
+}
+
+extension NSView {
+    @objc fileprivate func yes(to _: NSEvent?) -> Bool { true }
+}
+
+extension NSWorkspace {
+    @objc fileprivate func yes() -> Bool { true }
+}
+
+/// Make a method of macOS give another answer, from now on.
+private func replace(_ owner: AnyClass, _ real: Selector, _ fake: Selector) {
+    let find = { class_getInstanceMethod(owner, $0) ?? class_getClassMethod(owner, $0)! }
+    method_setImplementation(find(real), method_getImplementation(find(fake)))
 }

@@ -16,14 +16,17 @@
 <link rel="stylesheet" href="../design/widgets/slack.css">
 
 <link rel="stylesheet" href="style.css">
+<script src="look.js"></script>
 </head>
 <body>
 
 <main class="main" id="main">
   <!-- All the widgets, on the screen or not. library.js adds them. -->
   <aside class="library" id="library" aria-labelledby="library-title">
-    <h2 id="library-title">Widgets</h2>
-    <div id="library-list"></div>
+    <div class="scroller">
+      <h2 id="library-title">Widgets</h2>
+      <div id="library-list"></div>
+    </div>
   </aside>
 
   <div class="pane">
@@ -44,7 +47,9 @@
   </div>
 
   <!-- The settings of the widget that was clicked. settings.js fills it in. -->
-  <aside class="settings" id="settings" aria-label="Settings"></aside>
+  <aside class="settings" aria-label="Settings">
+    <div class="scroller" id="settings"></div>
+  </aside>
 </main>
 
 <script src="../design/theme.js"></script>

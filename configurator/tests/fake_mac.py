@@ -19,6 +19,7 @@ DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
 FAKE_MAC = """
 window.mac = { saves: [], shown: null, fail: null, hold: null, images: {}, state: %s };
 window.sidebox = {
+  look: %s,
   get: async () => structuredClone(mac.state),
   save: async (layout) => {
     const copy = structuredClone(layout);
@@ -40,11 +41,28 @@ window.sidebox = {
 };
 """
 
+# What configurator/mac/Look.swift gives for the app's window, with macOS's default settings
+LOOK = {
+    "titleBar": 52,
+    "left": 240,
+    "right": 232,
+    "active": True,
+    "colors": {
+        "window": "light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))",
+        "separator": "light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1))",
+        "accent": "light-dark(rgb(0 122 255 / 1.0), rgb(0 122 255 / 1.0))",
+        "sidebar": "light-dark(rgb(248 248 248 / 1.0), rgb(48 48 48 / 1.0))",
+        "sidebarInactive": "light-dark(rgb(243 243 243 / 1.0), rgb(41 41 41 / 1.0))",
+    },
+}
+
 
 def open_page(page: Page, layout: dict | None, **state) -> None:
     """Open the editor with a layout. `state` is for the other things that its get() returns."""
     fine = {"defaultLayout": DEFAULT_LAYOUT, "connected": True, "choices": {}}
-    page.add_init_script(FAKE_MAC % json.dumps(fine | {"layout": layout} | state))
+    page.add_init_script(
+        FAKE_MAC % (json.dumps(fine | {"layout": layout} | state), json.dumps(LOOK))
+    )
     page.goto(PAGE)
     page.emulate_media(reduced_motion="reduce")  # so that everything is where it ends up
     # It has its size, and has heard back from the Mac. Takes a while on a busy Mac

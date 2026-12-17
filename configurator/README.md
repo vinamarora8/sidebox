@@ -19,6 +19,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - A Slack button shows the icon of its workspace. After the helper starts, it can take a few seconds until it's there.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Rotate, Undo and Reset, and so does the Edit menu. They're greyed out when there's nothing to do for them. Cmd-Z is Undo. The others have no shortcut, so that they don't happen by accident.
+- The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
 - Under the window's title is the **status**: "Connected", "Not connected", "Updating…" or "Not saved".
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The rotation and the settings of the others stay.
@@ -57,6 +58,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 ## Files
 
 - **`index.html`, `style.css`:** the page.
+- **`look.js`:** gives the page the colors of the Mac, and makes room for the title bar. The page is the background of the whole window, so it also draws both sidebars.
 - **`editor.js`:** what the user does (dragging, keyboard, the app's commands), and showing the screen.
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
@@ -67,6 +69,8 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`mac/`:** the app, in Swift.
   - `App.swift` starts it, and has the menu bar.
   - `EditorWindow.swift` is the window, with the status under its title.
+  - `TitleBar.swift` moves the window, where the page is under the title bar. It also keeps the title and the toolbar between the sidebars.
+  - `Look.swift` is what the page has to know about the window to look like a part of it: colors and sizes.
   - `Commands.swift` has the toolbar and the Edit menu.
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
@@ -84,6 +88,8 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
 | `saveImage(png)` | Keeps an image, a PNG as base64. Returns a promise for its name, which goes into the settings. If that didn't work, it rejects like `save()` |
 | `image(name)` | Returns a promise for the image with that name, as base64, or `null` if there's none |
+| `look` | How the window around the page looks: `{ titleBar, left, right, active, colors }` |
+| `onlook()` | Set by the page. Call it after `look` was replaced by another one |
 | `show({ status, commands })` | Called by the page, to have something shown around it. Often with the same things as before |
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out. The page then calls `get()` again |
 | `oncommand(name)` | Set by the page. Call it to run one of the commands |
@@ -91,12 +97,20 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
 - `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. A Slack workspace can also have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
+- `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
+- `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
+- `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.
+- `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
 - `commands` are the names of the ones that are possible right now, out of `rotateCounterclockwise`, `rotateClockwise`, `undo` and `reset`. So `["rotateCounterclockwise", "rotateClockwise"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
 - If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
+
+**What macOS doesn't tell:** there's no way to ask for the shape of a sidebar (the gap around it, its corners, its edge and its shadow), so those are copied from macOS 26. They are at the top of `style.css`. The width of the window's buttons isn't copied: the app measures where they end.
+
+**Increase Contrast** makes the colors in `look` stronger. The page adds clear edges, which it finds out about with `prefers-contrast`. Nothing has to be done for Reduce Transparency: the page is never see-through.
 
 **Cmd-Z** is only in the app's menu. The page sees the keys first if it has the focus, so it must not undo by itself: that would be twice. While the panel to choose an image is in front, the Edit menu does nothing.
 
@@ -128,9 +142,9 @@ configurator/tests/screenshot.py out.png --scene not_saved
 ```
 
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
-The picture is as big as the page in a new window of the app. The toolbar and the status aren't in it, since those are the app's. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
+The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 
 Like the tests, it needs Playwright's WebKit, and downloads it the first time (~300MB of disk).
 
@@ -145,4 +159,4 @@ uv run --project host --group browser pytest -n 4 --browser webkit configurator/
 
 The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). `--browser chromium --browser-channel chrome` runs them in Chrome instead.
 
-The tests for the Mac app are in `configurator/tests/mac.swift`. They use the app's own window, with a temporary layout file, but never show it on the screen. They also click the buttons in the toolbar and press Cmd-Z. `tools/check.sh` has the commands for them.
+The tests for the Mac app are in `configurator/tests/mac.swift`. They use the app's own window, with a temporary layout file. It's open, but invisible, and the mouse goes through it. They also click the buttons in the toolbar, press Cmd-Z, and press the mouse button in the title bar. Those clicks are only made up inside the test, so they don't move the mouse. `tools/check.sh` has the commands for them.
