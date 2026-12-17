@@ -6,6 +6,7 @@
 //                         [--screenshot out.png] [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]
 //                         [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]
 //                         [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]] [--layout layout.json] ...
+//   sim/build/sidebox-sim --write-pairs DIR
 //
 // Scenes: playing (default), paused, long, idle, waiting, fonts (a specimen, not the UI), muted,
 // no_volume, volume_keys, ending (the next track starts on its own, 300ms in), macros_on, no_mic,
@@ -29,6 +30,9 @@
 // and Slack buttons are applied, and two sample workspaces have an icon. They have the
 // gap for the small Slack logo, but not the logo. Unlike the real helper, names that are missing
 // stay that way.
+// --write-pairs only writes layouts: for every kind of widget that the board has, one with two of
+// it (DIR/player.json, DIR/macro-mic.json), and one where those have traded places (DIR/swapped/).
+// tools/check.sh tests every widget with them.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 
@@ -47,6 +51,7 @@
 #include "src/libs/lodepng/lodepng.h"
 #include "theme.h"
 #include "ui.h"
+#include "widget.h"
 
 #define SCREEN    720
 #define ART_SIDE  252                // what the real helper sends (ART_SIDE in ui/widgets/player.c)
@@ -658,17 +663,21 @@ static void send_spotify_with_images(void)
 }
 
 // Like the helper's providers (`widgets` and on_connect() in providers/base.py)
-static const struct {
+typedef struct {
     const char *widgets[2]; // the ones that show its topics, by `type` in the layout
     void (*send)(void);     // all of its topics
-} features[] = {
+    const char *settings; // JSON: what --write-pairs gives its widgets, so that they show all they
+                          // can. NULL: they don't need any
+} feature_t;
+
+static const feature_t features[] = {
     { { "clock" }, send_clock },
     { { "claude" }, send_claude_usage },
     { { "player" }, send_spotify_with_images },
     { { "rail", "mute" }, send_volume_state },
     { { "macro" }, send_macro_state },
     { { "github" }, send_github_notifications },
-    { { "slack" }, send_slack },
+    { { "slack" }, send_slack, "{\"workspace\": \"T0SAMPLE1\"}" }, // for its icon
 };
 #define FEATURE_COUNT (sizeof(features) / sizeof(features[0]))
 
@@ -816,6 +825,80 @@ static void on_action(const cJSON *msg)
     state_changed = true;
 }
 
+/* --- Layouts with two of a kind ---------------------------------------------------------- */
+
+#define MARGIN 24 // around the widgets, like in the default layout
+
+static const feature_t *feature_of(const ui_widget_t *widget)
+{
+    for (size_t i = 0; i < FEATURE_COUNT; i++) {
+        for (size_t j = 0; j < 2 && features[i].widgets[j]; j++) {
+            if (strcmp(features[i].widgets[j], widget->type) == 0) {
+                return &features[i];
+            }
+        }
+    }
+    if (widget->on_message || widget->on_blob) { // or the tests would be about an empty widget
+        fprintf(stderr, "the fake Mac sends nothing to `%s`: add it to `features`\n", widget->type);
+        exit(1);
+    }
+    return NULL;
+}
+
+// `name`: NULL for none. `at_end`: in the bottom right corner, instead of the top left one
+static void add_place(cJSON *places, const ui_widget_t *widget, const char *name, bool at_end)
+{
+    cJSON *place = cJSON_CreateObject();
+    cJSON_AddStringToObject(place, "type", widget->type);
+    if (widget->id) {
+        cJSON_AddStringToObject(place, "id", widget->id);
+    }
+    if (name) {
+        cJSON_AddStringToObject(place, "name", name);
+    }
+    cJSON_AddNumberToObject(place, "x", at_end ? SCREEN - MARGIN - widget->w : MARGIN);
+    cJSON_AddNumberToObject(place, "y", at_end ? SCREEN - MARGIN - widget->h : MARGIN);
+    cJSON_AddNumberToObject(place, "w", widget->w);
+    cJSON_AddNumberToObject(place, "h", widget->h);
+    const feature_t *feature = feature_of(widget);
+    if (feature && feature->settings) {
+        cJSON_AddItemToObject(place, "settings", cJSON_Parse(feature->settings));
+    }
+    cJSON_AddItemToArray(places, place);
+}
+
+static void write_pair(const char *path, const ui_widget_t *widget, bool swapped)
+{
+    char second[64];
+    snprintf(second, sizeof(second), "%s-2", widget->id ? widget->id : widget->type);
+    cJSON *pair = cJSON_CreateObject();
+    cJSON *places = cJSON_AddArrayToObject(pair, "widgets");
+    add_place(places, widget, NULL, swapped);
+    add_place(places, widget, second, !swapped);
+
+    char *text = cJSON_Print(pair);
+    FILE *f = fopen(path, "w");
+    if (!f || fprintf(f, "%s\n", text) < 0 || fclose(f) != 0) {
+        fprintf(stderr, "can't write %s\n", path);
+        exit(1);
+    }
+    cJSON_free(text);
+    cJSON_Delete(pair);
+}
+
+static void write_pairs(const char *dir)
+{
+    for (const ui_widget_t *const *it = ui_widgets; *it; it++) {
+        const char *id = (*it)->id;
+        char kind[64], path[512];
+        snprintf(kind, sizeof(kind), "%s%s%s", (*it)->type, id ? "-" : "", id ? id : "");
+        snprintf(path, sizeof(path), "%s/%s.json", dir, kind);
+        write_pair(path, *it, false);
+        snprintf(path, sizeof(path), "%s/swapped/%s.json", dir, kind);
+        write_pair(path, *it, true);
+    }
+}
+
 /* --- Font specimen ----------------------------------------------------------------------- */
 
 // Every font of the design, to hold against the same text in a browser
@@ -928,6 +1011,7 @@ static void usage(void)
             "                   [--tap X,Y] [--swipe X1,Y1,X2,Y2] [--touch X,Y,DOWN_MS,UP_MS]\n"
             "                   [--drag X1,Y1,X2,Y2,MS[,HOLD_MS[,UP_MS]]]\n"
             "                   [--layout layout.json] ...\n"
+            "       sidebox-sim --write-pairs DIR\n"
             "scenes:");
     for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         fprintf(stderr, " %s", scenes[i].name);
@@ -972,6 +1056,9 @@ int main(int argc, char **argv)
             script_drag(x1, y1, x2, y2, ms, hold_ms, up_ms);
         } else if (i + 1 < argc && strcmp(argv[i], "--layout") == 0) {
             script_layout(argv[++i]);
+        } else if (i + 1 < argc && strcmp(argv[i], "--write-pairs") == 0) {
+            write_pairs(argv[++i]);
+            return 0;
         } else {
             usage();
         }
