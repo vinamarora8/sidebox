@@ -1,0 +1,6 @@
+{
+  "widgets": [
+    {"type": "timer", "name": "timer", "x": 164, "y": 304, "w": 112, "h": 112},
+    {"type": "timer", "name": "timer-2", "x": 444, "y": 304, "w": 112, "h": 112, "settings": {"minutes": "45"}}
+  ]
+}

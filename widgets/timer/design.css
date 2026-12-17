@@ -1,0 +1,15 @@
+/* Focus timer: a glass button (in theme.css). While it runs, the minutes that are left take the place
+ * of its icon, with a ring around them that runs down. */
+
+/* ---- Layout --------------------------------------------------------------------------- */
+
+.timer { width: 112px; height: 112px; }
+.timer-ring { position: absolute; inset: 0; transform: rotate(-90deg); } /* an SVG circle starts on the right */
+
+/* ---- Look ----------------------------------------------------------------------------- */
+
+.timer-minutes { font-size: 24px; }
+/* As wide as the player's seek bar, with its colors */
+.timer-ring { fill: none; stroke: var(--track); stroke-width: 6px; }
+.timer-left { stroke: var(--text); stroke-linecap: round; } /* its length is set by design.js */
+.timer.running .timer-icon, .timer:not(.running) :is(.timer-minutes, .timer-ring) { display: none; }
