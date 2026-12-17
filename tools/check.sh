@@ -34,7 +34,7 @@ build() {
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
 PY_FILES="host tools configurator"
 SWIFT_FILES=$(git ls-files -co --exclude-standard 'configurator/*.swift')
-C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c' 'sim/memory.[ch]')
+C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c' 'sim/fake.h' 'sim/image.[ch]' 'sim/memory.[ch]' 'sim/fakes/*.c')
 
 step "Python: ruff"
 if ((FIX)); then
