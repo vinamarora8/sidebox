@@ -32,6 +32,7 @@ Nothing is registered, except for the folder's name in [`design/list.js`](../des
 | `design.js`, `design.css` | Catalog and editor | By the folder's name in `design/list.js` | The editor's tests fail if one of the files or the name in the list is missing, or if a widget isn't in all of `WIDGETS`, `CATALOG` and `EDITOR` |
 | | Mac app | `configurator/mac/build.sh` packs these two files from every folder | The app's tests fail if they aren't the ones in the list |
 | `widget.c` | Firmware and simulator | `ui/widgets.cmake` looks for new ones in every build. `tools/make-widget-list.py` then takes every line that starts with `const ui_widget_t <name> = {` | Without such a line, both builds fail. Without the file, the board leaves the widget's place empty, and the helper's tests fail |
+| An icon in `widget.c` | Firmware and simulator | `tools/make-icon-list.py` takes every `THEME_ICON(46, "\uF198")`, and `tools/make-fonts.py` puts them into the fonts. See [below](#an-icon-from-font-awesome) | Both builds fail, and say which icon it is |
 | `provider.py` | Helper | `find()` in `host/sidebox_host/providers/__init__.py`, when it starts | Without one, the widget stays empty, and the helper's tests fail. One that can't be imported stops the whole helper, so *no* widget works |
 | `fake.c` | Simulator | `sim/CMakeLists.txt` looks for new ones in every build, and expects a `fake_<folder>` in each | With another name, the simulator doesn't link. If no fake is for one of the widgets, the simulator's tests don't start, and say which one |
 | `test_board.py` | `pytest sim/tests` | By its name | See the next row |
@@ -84,8 +85,30 @@ Copy the folder that's the most like it, and rename everything in there. Then go
 
 A PR for a widget stays in its folder, plus its line in `design/list.js`. If it changes anything else, the PR says why. The usual reasons are:
 
-- **A new icon:** one from Font Awesome goes into `tools/make-fonts.py`, or the board shows an empty box. If LVGL has no name for it, it also goes into `ui/theme.h`. One that's drawn in the design goes into `tools/make-images.py` and `ui/images.cmake`.
+- **A new size for icons from Font Awesome:** it goes into `ICON_SIZES` in `tools/make-fonts.py`, `ui/fonts.cmake` and `ui/theme.h`. A new icon in one of the sizes that are there [stays in the folder](#an-icon-from-font-awesome).
+- **A new icon:** One that's drawn in the design goes into `tools/make-images.py` and `ui/images.cmake`.
 - **A place on the screen from the start:** that's in `host/sidebox_host/default_layout.json`. A widget works without one.
+
+## An icon from Font Awesome
+
+A widget names its icons at the top of its `widget.c`, each with its size and its codepoint:
+
+```c
+#define LOGO THEME_ICON(46, "\uF198")
+```
+
+Then `theme_button()`, `theme_glass_button()` or `theme_icon()` shows it. There's nothing else to do: the builds find it, and add it to the font of that size.
+
+- The sizes are 36, 46 and 72px.
+- The codepoint is on the icon's page on [fontawesome.com/v5](https://fontawesome.com/v5/search?m=free). We have the free icons of version 5.9.
+- The build only finds icons that are written exactly like this. With anything else that would be an empty box on the board, it fails: another size, a codepoint that Font Awesome doesn't have, or one of LVGL's names (`LV_SYMBOL_PLAY`).
+- Two widgets can have the same icon. Each names it on its own.
+
+In `design.js`, the same icon is an `<svg>`. This prints it, from the same font as on the board:
+
+```bash
+tools/icon-svg.py F198 46
+```
 
 ## Testing one widget
 

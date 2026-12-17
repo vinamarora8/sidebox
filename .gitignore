@@ -4,7 +4,6 @@ firmware/sdkconfig
 firmware/sdkconfig.old
 .DS_Store
 sim/build*/
-ui/fonts/
 ui/images/
 __pycache__/
 .pytest_cache/

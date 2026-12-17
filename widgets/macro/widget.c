@@ -10,6 +10,11 @@
 #include "theme.h"
 #include "widget.h"
 
+#define ICON_MIC_SLASH THEME_ICON(46, "\uF131")
+#define ICON_COFFEE    THEME_ICON(46, "\uF0F4")
+#define ICON_CROP      THEME_ICON(46, "\uF565")
+#define ICON_LOCK      THEME_ICON(46, "\uF023")
+
 #define SETTLE_MS 300 // after a tap, until the Mac has caught up with what we sent
 
 /* --- Macros with an on and an off ---------------------------------------------------------- */
@@ -57,19 +62,12 @@ static void set_enabled(lv_obj_t *obj, bool enabled)
 
 /* --- Objects ----------------------------------------------------------------------------- */
 
-static lv_obj_t *build_button(lv_obj_t *root, const char *icon)
-{
-    lv_obj_t *btn = theme_glass_button(root, 112, icon);
-    lv_obj_set_style_text_font(btn, THEME_FONT_ICONS_46, 0);
-    return btn;
-}
-
-static void build_toggle(lv_obj_t *root, const char *icon, const char *id, toggle_t *toggle)
+static void build_toggle(lv_obj_t *root, const theme_icon_t *icon, const char *id, toggle_t *toggle)
 {
     toggle->id = id;
     toggle->available = lv_subject_create(LV_SUBJECT_TYPE_INT);
     toggle->on = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    lv_obj_t *btn = build_button(root, icon);
+    lv_obj_t *btn = theme_glass_button(root, 112, icon);
     lv_obj_add_event_cb(btn, toggle_clicked_cb, LV_EVENT_CLICKED, toggle);
     lv_obj_bind_checked(btn, toggle->on);
     lv_obj_bind_bool(btn, toggle->available, set_enabled);
@@ -89,33 +87,34 @@ static void run_clicked_cb(lv_event_t *e)
     ui_send_action(lv_event_get_target_obj(e), "macro.run", params);
 }
 
-static void build_run_button(lv_obj_t *root, const char *icon, const char *id)
+static void build_run_button(lv_obj_t *root, const theme_icon_t *icon, const char *id)
 {
-    lv_obj_add_event_cb(build_button(root, icon), run_clicked_cb, LV_EVENT_CLICKED, (void *)id);
+    lv_obj_t *btn = theme_glass_button(root, 112, icon);
+    lv_obj_add_event_cb(btn, run_clicked_cb, LV_EVENT_CLICKED, (void *)id);
 }
 
 /* --- Widgets ------------------------------------------------------------------------------- */
 
 static void mic_create(lv_obj_t *root, void *state)
 {
-    build_toggle(root, THEME_SYMBOL_MIC_SLASH, "mic", state);
+    build_toggle(root, ICON_MIC_SLASH, "mic", state);
 }
 
 static void awake_create(lv_obj_t *root, void *state)
 {
-    build_toggle(root, THEME_SYMBOL_COFFEE, "awake", state);
+    build_toggle(root, ICON_COFFEE, "awake", state);
 }
 
 static void screenshot_create(lv_obj_t *root, void *state)
 {
     (void)state;
-    build_run_button(root, THEME_SYMBOL_CROP, "screenshot");
+    build_run_button(root, ICON_CROP, "screenshot");
 }
 
 static void lock_create(lv_obj_t *root, void *state)
 {
     (void)state;
-    build_run_button(root, THEME_SYMBOL_LOCK, "lock");
+    build_run_button(root, ICON_LOCK, "lock");
 }
 
 const ui_widget_t macro_mic_widget = {
