@@ -3,9 +3,11 @@
 
 'use strict';
 
-// `fixed`: the Mac's output has no volume control, so both can't be touched. The rail is empty, since
-// there's no level to show. But the sound is on, so the speaker has all its waves.
+// `fixed`: the Mac's output has no volume control, so both can't be touched
 const sampleVolume = () => ({ level: 62, muted: false, fixed: false });
+
+// An output without a volume control is always as loud as it gets
+const shownVolume = (state) => (state.fixed ? { level: 100, muted: false } : state);
 
 const bothWith = (state) => [{ type: 'rail', state }, { type: 'mute', state }];
 CATALOG.volume = {
@@ -63,10 +65,11 @@ WIDGETS.rail = (element, { state = sampleVolume(), send, changed }) => {
   zone.addEventListener('pointercancel', release);
 
   function render() {
+    const { level, muted } = shownVolume(state);
     zone.disabled = state.fixed;
-    element.classList.toggle('muted', state.muted);
+    element.classList.toggle('muted', muted);
     element.classList.toggle('dragging', lastY !== null);
-    fill.style.height = `${state.fixed ? 0 : state.level}%`;
+    fill.style.height = `${level}%`;
   }
   return render;
 };
@@ -98,8 +101,7 @@ WIDGETS.mute = (element, { state = sampleVolume(), send, changed }) => {
   });
 
   return function render() {
-    const muted = state.muted && !state.fixed;
-    const level = state.fixed ? 100 : state.level;
+    const { level, muted } = shownVolume(state);
     const heard = muted ? 0 : level;
     button.disabled = state.fixed;
     button.classList.toggle('on', muted);
