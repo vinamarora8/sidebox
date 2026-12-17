@@ -50,21 +50,21 @@ LV_FONT_DECLARE(font_clock)
 #define THEME_FONT_40    (&font_40)    // San Francisco, semibold
 #define THEME_FONT_CLOCK (&font_clock) // Bebas Neue at 120px, only "0-9" and ":"
 
-// Icons (LV_SYMBOL_*), from Font Awesome. Each font has only the ones used at its size: to use
-// another, add it to tools/make-fonts.py.
-LV_FONT_DECLARE(font_icons_72)
-LV_FONT_DECLARE(font_icons_46)
+// An icon from Font Awesome, at 36, 46 or 72px. Each widget names its own:
+//
+//   #define ICON THEME_ICON(46, "\uF198") // with its codepoint from fontawesome.com/v5
+//
+// The build looks for these in the code (tools/make-icon-list.py), and the font of each size gets
+// only the ones used at that size. So it has to be written like this, and not put together by
+// another macro. LVGL's names (LV_SYMBOL_*) don't work: they'd be an empty box.
+typedef struct {
+    const char *text;
+    const lv_font_t *font;
+} theme_icon_t;
+#define THEME_ICON(px, text) (&(const theme_icon_t){ text, &font_icons_##px })
 LV_FONT_DECLARE(font_icons_36)
-#define THEME_FONT_ICONS_72 (&font_icons_72) // where the art goes
-#define THEME_FONT_ICONS_46 (&font_icons_46) // macros, GitHub, Slack
-#define THEME_FONT_L        (&font_icons_36)
-// Icons that LVGL has no name for, as UTF-8
-#define THEME_SYMBOL_MIC_SLASH "\xEF\x84\xB1" // U+F131
-#define THEME_SYMBOL_COFFEE    "\xEF\x83\xB4" // U+F0F4
-#define THEME_SYMBOL_CROP      "\xEF\x95\xA5" // U+F565
-#define THEME_SYMBOL_LOCK      "\xEF\x80\xA3" // U+F023
-#define THEME_SYMBOL_GITHUB    "\xEF\x82\x9B" // U+F09B
-#define THEME_SYMBOL_SLACK     "\xEF\x86\x98" // U+F198
+LV_FONT_DECLARE(font_icons_46)
+LV_FONT_DECLARE(font_icons_72)
 
 // Text styles (font + color only, so widgets can add their own layout styles on top)
 extern lv_style_t theme_text_20;
@@ -93,23 +93,26 @@ lv_obj_t *theme_column(lv_obj_t *parent, lv_flex_align_t main_place);
 
 lv_obj_t *theme_label(lv_obj_t *parent, const lv_style_t *style, const char *text);
 
+// `icon` (a THEME_ICON), centered in its parent
+lv_obj_t *theme_icon(lv_obj_t *parent, const theme_icon_t *icon);
+
 // Rounded, see-through box for a widget (clock, usage). The padding is up to the widget.
 lv_obj_t *theme_tile(lv_obj_t *parent);
 
 // Whether the finger is on the object that got this touch event, or close enough to count
 bool theme_finger_on(lv_event_t *e);
 
-// Round button showing `icon` (an LV_SYMBOL_*, the button's first child), or nothing yet if it's
+// Round button showing `icon` (a THEME_ICON, the button's first child), or nothing yet if it's
 // NULL: for widgets that draw their own icon. Grows while pressed and springs back. Like on a
 // phone, dragging off it cancels: LV_EVENT_CLICKED only arrives if the finger lifts on the button.
 // It's a white icon on nothing: add styles for a background or another icon color, also per state.
 // Changes to those colors are animated too. Pressed, it reaches up to 6% of `size` past each
 // edge: leave that much room in the parent, which clips it.
-lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon);
+lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const theme_icon_t *icon);
 
 // A theme_button() on a see-through circle. White with a dark icon while it's LV_STATE_CHECKED
 // (on).
-lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const char *icon);
+lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const theme_icon_t *icon);
 
 // How many there are of something: a badge in a `corner` (LV_ALIGN_*) of a glass button's square,
 // which puts it on the circle's edge. It follows `count`, and is hidden while that's 0. Above what

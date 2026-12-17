@@ -86,7 +86,6 @@ static void button_styles_init(void)
     lv_style_set_radius(&st_btn, LV_RADIUS_CIRCLE);
     lv_style_set_bg_color(&st_btn, lv_color_white());
     lv_style_set_bg_opa(&st_btn, LV_OPA_TRANSP);
-    lv_style_set_text_font(&st_btn, THEME_FONT_L);
     lv_style_set_text_color(&st_btn, lv_color_hex(THEME_TEXT));
     lv_style_set_transform_pivot_x(&st_btn, LV_PCT(50));
     lv_style_set_transform_pivot_y(&st_btn, LV_PCT(50));
@@ -191,6 +190,15 @@ lv_obj_t *theme_label(lv_obj_t *parent, const lv_style_t *style, const char *tex
     return l;
 }
 
+lv_obj_t *theme_icon(lv_obj_t *parent, const theme_icon_t *icon)
+{
+    lv_obj_t *label = lv_label_create(parent);
+    lv_obj_set_style_text_font(label, icon->font, 0);
+    lv_label_set_text(label, icon->text);
+    lv_obj_center(label);
+    return label;
+}
+
 lv_obj_t *theme_tile(lv_obj_t *parent)
 {
     lv_obj_t *t = theme_cont(parent);
@@ -224,7 +232,7 @@ static void button_clicked_cb(lv_event_t *e)
     }
 }
 
-lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon)
+lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const theme_icon_t *icon)
 {
     lv_obj_t *btn = lv_button_create(parent);
     lv_obj_remove_style_all(btn); // drop LVGL's look, keep the button behavior
@@ -237,14 +245,12 @@ lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const char *icon)
     lv_obj_add_event_cb(btn, button_clicked_cb, LV_EVENT_CLICKED, NULL);
 
     if (icon) {
-        lv_obj_t *label = lv_label_create(btn);
-        lv_label_set_text(label, icon);
-        lv_obj_center(label);
+        theme_icon(btn, icon);
     }
     return btn;
 }
 
-lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const char *icon)
+lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const theme_icon_t *icon)
 {
     lv_obj_t *btn = theme_button(parent, size, icon);
     lv_obj_add_style(btn, &st_glass_btn, 0);

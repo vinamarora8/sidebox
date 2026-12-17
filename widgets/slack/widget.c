@@ -13,6 +13,8 @@
 #include "theme.h"
 #include "widget.h"
 
+#define LOGO THEME_ICON(46, "\uF198")
+
 // Numbers from design.css
 #define ICON_SIDE   68 // px; the helper sends it at this size
 #define ICON_RADIUS 15
@@ -70,8 +72,7 @@ static void create(lv_obj_t *root, void *state)
     slack->unread = lv_subject_create(LV_SUBJECT_TYPE_INT);
     mac_image_init(&slack->icon);
 
-    lv_obj_t *btn = theme_glass_button(root, 112, THEME_SYMBOL_SLACK);
-    lv_obj_set_style_text_font(btn, THEME_FONT_ICONS_46, 0);
+    lv_obj_t *btn = theme_glass_button(root, 112, LOGO);
     lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, NULL);
     build_icon(btn, slack);
     theme_badge(btn, LV_ALIGN_TOP_RIGHT, THEME_UNREAD, THEME_TEXT, slack->unread);

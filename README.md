@@ -78,7 +78,7 @@ cd esp-idf && ./install.sh esp32p4
 
 This takes ~10 minutes and ~2GB of disk. No serial driver is needed on macOS: the board shows up as `/dev/cu.usbmodem*`.
 
-**Note:** A fresh clone only builds on a Mac. The UI's text font is the Mac's own (San Francisco), which we can't commit, so the first build converts it into `ui/fonts/` (takes a few seconds). That step runs [`tools/make-fonts.py`](tools/make-fonts.py) with `uv` and `node`, and downloads its two dependencies the first time.
+**Note:** A fresh clone only builds on a Mac. The UI's text font is the Mac's own (San Francisco), which we can't commit, so the first build converts it (takes a few seconds). That step runs [`tools/make-fonts.py`](tools/make-fonts.py) with `uv` and `node`, and downloads its two dependencies the first time.
 
 ## Build and flash
 

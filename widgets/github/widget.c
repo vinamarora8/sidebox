@@ -8,6 +8,8 @@
 #include "theme.h"
 #include "widget.h"
 
+#define LOGO THEME_ICON(46, "\uF09B")
+
 /* --- Model ------------------------------------------------------------------------------- */
 
 typedef struct {
@@ -37,8 +39,7 @@ static void create(lv_obj_t *root, void *state)
     inbox->unread = lv_subject_create(LV_SUBJECT_TYPE_INT);
     inbox->read = lv_subject_create(LV_SUBJECT_TYPE_INT);
 
-    lv_obj_t *btn = theme_glass_button(root, 112, THEME_SYMBOL_GITHUB);
-    lv_obj_set_style_text_font(btn, THEME_FONT_ICONS_46, 0);
+    lv_obj_t *btn = theme_glass_button(root, 112, LOGO);
     lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, NULL);
     theme_badge(btn, LV_ALIGN_TOP_RIGHT, THEME_UNREAD, THEME_TEXT, inbox->unread);
     theme_badge(btn, LV_ALIGN_BOTTOM_RIGHT, THEME_READ, THEME_ON_WHITE, inbox->read);

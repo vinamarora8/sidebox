@@ -70,7 +70,7 @@ There can be any number of the same widget, each with its own state. The comment
 
 **Type.** On the board every size and weight is its own bitmap font, so the design uses only four. They are listed with the type tokens in `theme.css`.
 
-**Fonts on the board.** `tools/make-fonts.py` converts the four fonts for LVGL, into `ui/fonts/`. The builds run it on their own.
+**Fonts on the board.** `tools/make-fonts.py` converts the four fonts for LVGL. The builds run it on their own, and keep the result in their own folders.
 
 - Text is San Francisco, the Mac's system font. Apple licenses it for Apple platforms only, so a converted copy can't be committed: it is converted from the local Mac at build time and stays out of git.
 - What the browser does with San Francisco on its own is baked into the fonts: the optical size and tracking of each size, digits of equal width, and the raised colon in times (20px only).
@@ -86,7 +86,7 @@ Some widgets have more that's easy to miss, e.g. the volume rail is a *relative*
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
-- Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones that the board uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The ones without a name in LVGL have theirs in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
+- Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones that the board uses. Each widget's code names its own, by size and codepoint ([how](../widgets/README.md#an-icon-from-font-awesome)). The pixels are the same as in LVGL's built-in fonts.
 - Others are drawn for this design, e.g. the speaker in `widgets/volume/design.js`. `tools/make-images.py` converts them, one image per path, into `ui/images/`.
 
 An image that the Mac sends is neither, e.g. a workspace's icon on a Slack button. `host/sidebox_host/artwork.py` makes those, with the numbers from the stylesheets, so a change there has to be copied over.

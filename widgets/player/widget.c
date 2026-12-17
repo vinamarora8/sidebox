@@ -15,6 +15,12 @@
 #include "theme.h"
 #include "widget.h"
 
+#define ICON_PREV  THEME_ICON(36, "\uF048")
+#define ICON_PLAY  THEME_ICON(36, "\uF04B")
+#define ICON_PAUSE THEME_ICON(36, "\uF04C")
+#define ICON_NEXT  THEME_ICON(36, "\uF051")
+#define ICON_NOTE  THEME_ICON(72, "\uF001") // where the art goes
+
 // Numbers from design.css ("Layout" and "Look") and design.js
 #define ART_SIDE    252 // px; the helper sends art at this size
 #define PLAYER_W    532 // px
@@ -342,7 +348,6 @@ static void styles_init(void)
     lv_style_set_bg_opa(&st_play_off, THEME_OPA_SURFACE);
 
     lv_style_init(&st_note);
-    lv_style_set_text_font(&st_note, THEME_FONT_ICONS_72);
     lv_style_set_text_color(&st_note, lv_color_hex(THEME_TEXT));
     lv_style_set_text_opa(&st_note, THEME_OPA_TEXT_OFF);
 }
@@ -392,7 +397,7 @@ static void next_clicked_cb(lv_event_t *e)
     skip(lv_event_get_user_data(e), +1);
 }
 
-static void skip_button(lv_obj_t *parent, player_t *player, const char *icon,
+static void skip_button(lv_obj_t *parent, player_t *player, const theme_icon_t *icon,
                         lv_event_cb_t clicked_cb)
 {
     lv_obj_t *btn = theme_button(parent, 76, icon);
@@ -402,13 +407,13 @@ static void skip_button(lv_obj_t *parent, player_t *player, const char *icon,
     lv_obj_bind_bool(btn, player->active, set_enabled);
 }
 
-static lv_obj_t *play_button_icon(lv_obj_t *btn, player_t *player, const char *symbol)
+static lv_obj_t *play_button_icon(lv_obj_t *btn, player_t *player, const theme_icon_t *icon)
 {
-    lv_obj_t *icon = theme_label(btn, &st_icon_pop, symbol);
-    lv_obj_add_style(icon, &st_icon_fade, 0);
-    lv_obj_center(icon);
-    lv_obj_bind_bool(icon, player->playing, update_paused);
-    return icon;
+    lv_obj_t *label = theme_icon(btn, icon);
+    lv_obj_add_style(label, &st_icon_pop, 0);
+    lv_obj_add_style(label, &st_icon_fade, 0);
+    lv_obj_bind_bool(label, player->playing, update_paused);
+    return label;
 }
 
 static void play_button(lv_obj_t *parent, player_t *player)
@@ -420,11 +425,11 @@ static void play_button(lv_obj_t *parent, player_t *player)
     lv_obj_add_event_cb(btn, play_pause_clicked_cb, LV_EVENT_CLICKED, player);
     lv_obj_bind_bool(btn, player->denied, lv_obj_set_disabled);
 
-    lv_obj_t *pause = play_button_icon(btn, player, LV_SYMBOL_PAUSE);
+    lv_obj_t *pause = play_button_icon(btn, player, ICON_PAUSE);
     lv_obj_add_style(pause, &st_icon_shown, 0);
     lv_obj_add_style(pause, &st_icon_hidden, STATE_PAUSED);
 
-    lv_obj_t *play = play_button_icon(btn, player, LV_SYMBOL_PLAY);
+    lv_obj_t *play = play_button_icon(btn, player, ICON_PLAY);
     lv_obj_set_x(play, 4); // a triangle's weight is on its left, so centered it looks off
     lv_obj_add_style(play, &st_icon_hidden, 0);
     lv_obj_add_style(play, &st_icon_shown, STATE_PAUSED);
@@ -467,8 +472,8 @@ static void build_art(lv_obj_t *parent, player_t *player)
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, player);
     lv_obj_bind_bool(box, player->denied, lv_obj_set_disabled);
 
-    lv_obj_t *note = theme_label(box, &st_note, LV_SYMBOL_AUDIO);
-    lv_obj_center(note);
+    lv_obj_t *note = theme_icon(box, ICON_NOTE);
+    lv_obj_add_style(note, &st_note, 0);
     lv_obj_bind_bool(note, player->active, lv_obj_set_hidden);
 
     lv_obj_t *image = lv_image_create(box);
@@ -574,9 +579,9 @@ static void build_transport(lv_obj_t *parent, player_t *player)
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
-    skip_button(row, player, LV_SYMBOL_PREV, prev_clicked_cb);
+    skip_button(row, player, ICON_PREV, prev_clicked_cb);
     play_button(row, player);
-    skip_button(row, player, LV_SYMBOL_NEXT, next_clicked_cb);
+    skip_button(row, player, ICON_NEXT, next_clicked_cb);
 }
 
 static void create(lv_obj_t *root, void *state)
