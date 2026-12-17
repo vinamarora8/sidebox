@@ -211,16 +211,6 @@ def badges(editor: Editor) -> list[str]:
     return editor.page.locator(".place .github .badge:visible").all_text_contents()
 
 
-# The second one took the place of the mic button. Each shows another badge, to tell them apart.
-FIRST = {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": False}}
-SECOND = FIRST | {"name": "github-2", "x": 164, "settings": {"show_unread": False}}
-NO_GITHUB = without(DEFAULT_LAYOUT, MIC, GITHUB)
-
-
-def with_githubs(*githubs: dict) -> dict:
-    return NO_GITHUB | {"widgets": [*NO_GITHUB["widgets"], *githubs]}
-
-
 # --- Slack buttons ------------------------------------------------------------------------------
 
 
