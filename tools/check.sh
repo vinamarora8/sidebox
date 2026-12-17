@@ -19,9 +19,9 @@ LOGS=$(mktemp -d)
 trap 'rm -rf "${LOGS:?}"' EXIT
 
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
-PY_FILES="host tools configurator sim"
+PY_FILES="host tools configurator sim widgets"
 SWIFT_FILES=$(git ls-files -co --exclude-standard 'configurator/*.swift')
-C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'ui/widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c' 'sim/fake.h' 'sim/image.[ch]' 'sim/memory.[ch]' 'sim/fakes/*.c')
+C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c' 'sim/fake.h' 'sim/image.[ch]' 'sim/memory.[ch]')
 
 step "Lint and format"
 if ((FIX)); then
@@ -65,7 +65,8 @@ if ! idf.py -C firmware build >"$LOGS/firmware" 2>&1; then
     grep -E 'error' "$LOGS/firmware" | head -20
     fail "the firmware doesn't build"
 fi
-if grep -E 'warning: ' "$LOGS/firmware" | grep -E '(^|/)(ui|firmware/main)/'; then
+# LVGL has a widgets/ folder too
+if grep -E 'warning: ' "$LOGS/firmware" | grep -v managed_components/ | grep -E '(^|/)(ui|widgets|firmware/main)/'; then
     fail "warnings in our code"
 fi
 grep 'binary size' "$LOGS/firmware" | sed 's/^/  /'

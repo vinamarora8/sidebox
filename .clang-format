@@ -1,4 +1,4 @@
-# C style for ui/, sim/ and firmware/main/ (ESP-IDF-like). Checked by tools/check.sh.
+# C style for ui/, widgets/, sim/ and firmware/main/ (ESP-IDF-like). Checked by tools/check.sh.
 BasedOnStyle: LLVM
 IndentWidth: 4
 ColumnLimit: 100

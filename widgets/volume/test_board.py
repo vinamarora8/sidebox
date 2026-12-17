@@ -7,7 +7,7 @@ import pytest
 from simulator import DEFAULT, EMPTY, FLIPPED, pair, swapped_pair
 
 MUTES = pair("mute")
-RAIL = "--layout sim/layouts/rail.json"
+RAIL = "--layout widgets/volume/layouts/rail.json"
 RAILS = pair("rail")  # the same one, and another
 RAILS_SWAPPED = swapped_pair("rail")
 

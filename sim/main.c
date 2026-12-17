@@ -1,8 +1,8 @@
 // sidebox desktop simulator: runs the board's UI (ui/) in a 720x720 SDL window, or renders one
 // frame to a PNG. A fake Mac helper feeds it the same messages the real one sends
 // (docs/protocol.md) and reacts to its actions the way Spotify and the Mac would. Each feature has
-// its part of that in fakes/ (see fake.h). This file has the rest: the display, the layout, the
-// scripted touches and the main loop.
+// its part of that in widgets/<feature>/fake.c (see fake.h). This file has the rest: the display,
+// the layout, the scripted touches and the main loop.
 //
 //   sim/build/sidebox-sim [--scene NAME] [--art cover.png] [--backdrop backdrop.png]
 //                         [--screenshot out.png] [--time YYYY-MM-DDTHH:MM:SS] [--wait MS]
@@ -11,8 +11,8 @@
 //   sim/build/sidebox-sim --write-pairs DIR
 //
 // Scenes: playing (default), waiting (the helper isn't running), no_layout (the Mac sends
-// everything but the layout), fonts (a specimen, not the UI), and the ones in fakes/, which say
-// what theirs are. So do the ones with other options (--art, --backdrop).
+// everything but the layout), fonts (a specimen, not the UI), and the ones in widgets/*/fake.c,
+// which say what theirs are. So do the ones with other options (--art, --backdrop).
 // --tap / --swipe / --touch / --drag play scripted touches (in order) before the screenshot, and
 // every action the UI sends is printed (`action: volume.set level=40`), so touch handling can be
 // tested without a window. --touch is a tap with its own timing, to catch an animation midway:
@@ -23,12 +23,12 @@
 // the clock 250ms into a new minute, start it at :59 and wait 550.
 // --layout rearranges the widgets like the real helper does when its layout file changes, also in
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
-// first one, it's the helper's default layout. sim/layouts/ has a few. A `rotation` in it is only
-// printed (`rotation: 90`): the picture stays upright. Unlike the real helper, names that are
-// missing stay that way.
+// first one, it's the helper's default layout. sim/layouts/ has a few, and so does
+// widgets/*/layouts/. A `rotation` in it is only printed (`rotation: 90`): the picture stays
+// upright. Unlike the real helper, names that are missing stay that way.
 // --write-pairs only writes layouts: for every kind of widget that the board has, one with two of
 // it (DIR/player.json, DIR/macro-mic.json), and one where those have traded places (DIR/swapped/).
-// sim/tests/ tests every widget with them.
+// sim/tests/test_copies.py tests every widget with them.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 
@@ -375,7 +375,7 @@ static const fake_t *fake_for(const ui_widget_t *widget)
         }
     }
     if (widget->on_message || widget->on_blob) { // or the tests would be about an empty widget
-        fprintf(stderr, "the fake Mac sends nothing to `%s`: it needs a fake in sim/fakes/\n",
+        fprintf(stderr, "the fake Mac sends nothing to `%s`: it needs a fake.c in its folder\n",
                 widget->type);
         exit(1);
     }

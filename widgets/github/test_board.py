@@ -4,8 +4,8 @@ import pytest
 from simulator import FLIPPED
 
 # These two have different settings
-BADGES = "--layout sim/layouts/badges.json"
-BADGES_SWAPPED = "--layout sim/layouts/badges-swapped.json"
+BADGES = "--layout widgets/github/layouts/badges.json"
+BADGES_SWAPPED = "--layout widgets/github/layouts/badges-swapped.json"
 
 SCENES = {
     "inbox_full": "--scene inbox_full",

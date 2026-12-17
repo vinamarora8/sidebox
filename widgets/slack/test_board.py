@@ -3,10 +3,11 @@
 import pytest
 
 # These two have different settings
-SLACKS = "--layout sim/layouts/slack.json"
-SLACKS_SWAPPED = "--layout sim/layouts/slack-swapped.json"
-ICONS = "--layout sim/layouts/icons.json"
-ICONS_CHANGED = "--layout sim/layouts/icons-changed.json"  # each has another one's workspace
+SLACKS = "--layout widgets/slack/layouts/slack.json"
+SLACKS_SWAPPED = "--layout widgets/slack/layouts/slack-swapped.json"
+ICONS = "--layout widgets/slack/layouts/icons.json"
+# Each has another one's workspace
+ICONS_CHANGED = "--layout widgets/slack/layouts/icons-changed.json"
 
 SCENES = {
     # Two Slack buttons: all workspaces on the left, one on the right

@@ -50,17 +50,19 @@ set(LV_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)    # use Homebrew's SDL2
 set(CONFIG_LV_USE_THORVG OFF CACHE BOOL "" FORCE)
 add_subdirectory(${lvgl_SOURCE_DIR} lvgl)
 
-# The board's UI, as-is. New widgets are picked up automatically.
-file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c ../ui/widgets/*.c)
+# The board's UI, as-is. Its widgets are added below, by add_widgets().
+file(GLOB UI_SOURCES CONFIGURE_DEPENDS ../ui/*.c)
 
-# The fake Mac's features, and the list of them (`fakes` in fake.h): fakes/slack.c has `fake_slack`.
+# The fake Mac's features, and the list of them (`fakes` in fake.h): widgets/slack/fake.c has
+# `fake_slack`.
 # CONFIGURE_DEPENDS: every build checks if there are files that came or went
-file(GLOB FAKES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS fakes/*.c)
+file(GLOB FAKES CONFIGURE_DEPENDS ../widgets/*/fake.c)
 set(FAKE_LIST ${CMAKE_CURRENT_BINARY_DIR}/fake_list.c)
 set(declarations "")
 set(entries "")
 foreach(fake ${FAKES})
-    get_filename_component(name ${fake} NAME_WE)
+    get_filename_component(folder ${fake} DIRECTORY)
+    get_filename_component(name ${folder} NAME)
     string(APPEND declarations "extern const fake_t fake_${name};\n")
     string(APPEND entries "    &fake_${name},\n")
 endforeach()
@@ -80,7 +82,7 @@ add_design_fonts(sidebox-sim)
 include(../ui/images.cmake)
 add_design_images(sidebox-sim)
 include(../ui/widgets.cmake)
-add_widget_list(sidebox-sim)
+add_widgets(sidebox-sim)
 
 # The backdrops of the fake Spotify's tracks, rendered by the helper's own code. The simulator
 # only loads the PNGs.
