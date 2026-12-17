@@ -7,7 +7,7 @@
 #include <string.h>
 
 #include "theme.h"
-#include "widgets.h"
+#include "widget.h"
 
 #define PACE_OVERHANG 3 // how far the pace bar goes past the usage bar, above and below
 
@@ -191,7 +191,9 @@ static void create(lv_obj_t *root, void *state)
 }
 
 const ui_widget_t claude_widget = {
-    .name = "claude",
+    .type = "claude",
+    .w = 252,
+    .h = 182,
     .state_size = sizeof(usage_t),
     .create = create,
     .destroy = destroy,

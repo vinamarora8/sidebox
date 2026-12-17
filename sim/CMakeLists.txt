@@ -58,6 +58,8 @@ include(../ui/fonts.cmake)
 add_design_fonts(sidebox-sim)
 include(../ui/images.cmake)
 add_design_images(sidebox-sim)
+include(../ui/widgets.cmake)
+add_widget_list(sidebox-sim)
 
 # The backdrops of the fake Spotify's tracks, rendered by the helper's own code. The simulator
 # only loads the PNGs.

@@ -15,7 +15,7 @@
 #include <string.h>
 
 #include "theme.h"
-#include "widgets.h"
+#include "widget.h"
 
 #define RAIL_H    532 // px; dragging this far is 0 to 100
 #define ZONE_OUT  24  // px; the touch area starts this far above and left of the rail
@@ -438,14 +438,18 @@ static void mute_create(lv_obj_t *root, void *state)
 }
 
 const ui_widget_t volume_rail_widget = {
-    .name = "volume_rail",
+    .type = "rail",
+    .w = 112,
+    .h = RAIL_H,
     .state_size = sizeof(rail_t),
     .create = rail_create,
     .on_message = on_message,
 };
 
 const ui_widget_t volume_mute_widget = {
-    .name = "volume_mute",
+    .type = "mute",
+    .w = 112,
+    .h = 112,
     .create = mute_create,
     .on_message = on_message,
 };

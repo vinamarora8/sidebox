@@ -10,7 +10,8 @@ ui/               All UI. Plain LVGL, no platform code: builds for the board and
                     Mac" screen
   theme.c/.h        Shared colors, fonts, text styles, layout helpers
   backdrop.c/.h     The blurred album art behind the widgets. Not a widget: it's always there
-  widget.h          The widget interface (create, on_message, on_blob, ui_send_action)
+  widget.h          The widget interface (type, size, create, on_message, on_blob, ui_send_action)
+  widgets.cmake     Has the build list every widget in widgets/, with tools/make-widget-list.py
   widgets/*.c       One self-contained feature each (its model, styles, LVGL objects). One widget per
                     thing that has its own place on the screen: volume has two, the rail and mute.
                     LVGL's own "widgets" (labels, buttons, bars) are called objects here
@@ -59,7 +60,7 @@ docs/widgets/     One page per feature: what it does, what it needs on the Mac, 
 tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, firmware build
 ```
 
-**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + `docs/widgets/<feature>.md`, registered in `widgets/widgets.h` + `kinds` in `ui.c` (the helper finds the provider by itself). Its design is `design/widgets/<feature>.js` and `.css`. Its docs page says what it does and needs, and has its part of the protocol: copy any of them for a new one. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
+**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + `docs/widgets/<feature>.md`. Neither is registered anywhere: the build finds the widget by itself, from its `const ui_widget_t <name> = {`, which also has its type and size, and the helper finds the provider. Its design is `design/widgets/<feature>.js` and `.css`. Its docs page says what it does and needs, and has its part of the protocol: copy any of them for a new one. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
 
 ## Rules
 
