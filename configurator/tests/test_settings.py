@@ -50,7 +50,7 @@ def test_which_widget_the_panel_is_for(open_editor):
     expect(editor.settings).to_have_text("Click a widget to see its settings.")
     editor.click("Clock")
     expect(editor.settings).to_contain_text("Clock")
-    expect(editor.settings).to_contain_text("no settings")
+    expect(editor.settings).to_contain_text("This widget has no settings.")
     editor.click(GITHUB_NAME)
     editor.drop(MIC_NAME, 304, 570)  # a drag doesn't select
     expect(editor.settings).to_contain_text(GITHUB_NAME)
