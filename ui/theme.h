@@ -45,9 +45,9 @@ LV_FONT_DECLARE(font_20)
 LV_FONT_DECLARE(font_24)
 LV_FONT_DECLARE(font_40)
 LV_FONT_DECLARE(font_clock)
-#define THEME_FONT_20    (&font_20)    // San Francisco, regular
-#define THEME_FONT_24    (&font_24)    // San Francisco, regular
-#define THEME_FONT_40    (&font_40)    // San Francisco, semibold
+#define THEME_FONT_20    (&font_20)    // Inter Display, regular
+#define THEME_FONT_24    (&font_24)    // Inter Display, regular
+#define THEME_FONT_40    (&font_40)    // Inter Display, semibold
 #define THEME_FONT_CLOCK (&font_clock) // Bebas Neue at 120px, only "0-9" and ":"
 
 // An icon from Font Awesome, at 36, 46 or 72px. Each widget names its own:

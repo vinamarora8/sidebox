@@ -29,7 +29,7 @@ A widget's other states (muted, nothing playing, ...) are in its own view. To op
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, badges, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
 - **`list.js`:** the list of widgets, by the names of their folders. The catalog and the editor load their files from it, and show them in its order.
 - **`index.html`, `app.js`:** the catalog, with the list of actions at the bottom.
-- **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
+- **`fonts/`:** Inter Display, used for all text, Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
 In a widget's folder:
 
@@ -72,8 +72,9 @@ There can be any number of the same widget, each with its own state. The comment
 
 **Fonts on the board.** `tools/make-fonts.py` converts the four fonts for LVGL. The builds run it on their own, and keep the result in their own folders.
 
-- Text is San Francisco, the Mac's system font. Apple licenses it for Apple platforms only, so a converted copy can't be committed: it is converted from the local Mac at build time and stays out of git.
-- What the browser does with San Francisco on its own is baked into the fonts: the optical size and tracking of each size, digits of equal width, and the raised colon in times (20px only).
+- Text is Inter Display, which is close to San Francisco, the Mac's system font. Apple licenses that one for Apple platforms only, so it can't be in the repo or on the board.
+- `fonts/InterDisplay.ttf` isn't the original: `tools/make-inter.py` makes it from [Inter](https://rsms.me/inter/). It leaves out what the board can't do, so that the browser doesn't do it either (arrows for `->`, characters that aren't ASCII, ...).
+- What the browser does with it on its own is baked into the board's fonts: digits of equal width, and the raised colon in times (20px only).
 - The title's `letter-spacing` is not baked in: it is part of its text style in `ui/theme.c`. LVGL only takes whole pixels.
 - `sim/build/sidebox-sim --scene fonts` shows the four text fonts, to compare with a browser. Text in the browser looks a little heavier, because macOS thickens it when it draws it.
 

@@ -8,6 +8,12 @@
  * layout, look, motion. Motion is always at the end, so it's easy to find every duration and curve.
  */
 
+/* Regular to semibold. It only has what the board can show, see "Fonts on the board" in the README */
+@font-face {
+  font-family: "Inter Display";
+  src: url("fonts/InterDisplay.ttf") format("truetype");
+  font-weight: 400 600;
+}
 @font-face {
   font-family: "Bebas Neue";
   src: url("fonts/BebasNeue-Regular.ttf") format("truetype");
@@ -44,7 +50,7 @@
 
   /* Type. On the board every size and weight is its own bitmap font, so this is the whole
    * list: 20 regular, 24 regular, 40 semibold, and the clock digits at 120. */
-  --font-text: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-text: "Inter Display", sans-serif;
   --font-clock: "Bebas Neue", sans-serif; /* only the characters 0-9 and ":" */
 
   /* Curves */
