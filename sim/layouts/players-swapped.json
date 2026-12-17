@@ -1,6 +1,0 @@
-{
-  "widgets": [
-    {"type": "player", "name": "player-2", "x": 24, "y": 24, "w": 532, "h": 322},
-    {"type": "player", "x": 24, "y": 374, "w": 532, "h": 322}
-  ]
-}
