@@ -83,6 +83,24 @@ def strings_in(file: Path) -> set:
     return {node.value for node in nodes if isinstance(node, ast.Constant)}
 
 
+def assert_fonts_loaded(page: Page) -> None:
+    # A broken @font-face rule can leave the font out of document.fonts altogether.
+    fonts = page.evaluate("""async () => {
+      await document.fonts.ready;
+      return Object.fromEntries([...document.fonts].map(face => [face.family, face.status]));
+    }""")
+    for family in ("Inter Display", "Bebas Neue"):
+        assert fonts.get(family) == "loaded", family
+
+
+def test_catalog_loads_the_fonts(catalog) -> None:
+    assert_fonts_loaded(catalog.page)
+
+
+def test_editor_loads_the_fonts(open_editor) -> None:
+    assert_fonts_loaded(open_editor().page)
+
+
 def test_every_file_is_in_the_list(page: Page, catalog) -> None:
     listed = sorted(page.evaluate("WIDGET_FOLDERS"))
     # Only files: Git leaves a folder behind if there's still a __pycache__ in it
