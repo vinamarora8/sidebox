@@ -174,7 +174,7 @@ The Sidebox app shows the screen in a window. Drag a widget there, and it moves 
 configurator/mac/build.sh   # puts it into ~/Applications
 ```
 
-It needs Apple's developer tools (`xcode-select --install`). See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
+It needs macOS 26 and Apple's developer tools (`xcode-select --install`). See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
 
 **If the sidebox stands another way round,** use the two rotate buttons at the top of the app until the picture is upright. Each click turns it by 90 degrees, clockwise or counterclockwise. The sidebox restarts to do that, a second after the last click. If the screen ever freezes while it's turned, see [Troubleshooting](docs/troubleshooting.md#the-screen-freezes-while-its-turned).
 

@@ -64,10 +64,6 @@ class Editor:
         return self.page.locator("#message")
 
     @property
-    def status(self):
-        return self.page.locator("#status")
-
-    @property
     def settings(self):
         return self.page.locator("#settings")
 
@@ -84,6 +80,17 @@ class Editor:
 
     def offered(self) -> list[str]:
         return self.menu.locator("option").all_text_contents()
+
+    # What the app shows around it
+
+    def expect_status(self, status: str) -> None:
+        self.page.wait_for_function("(status) => mac.shown.status === status", arg=status)
+
+    @property
+    def commands(self) -> list[str]:
+        """The ones that can be clicked."""
+        self.settle()
+        return self.page.evaluate("mac.shown.commands")
 
     # What was saved
 
@@ -133,6 +140,10 @@ class Editor:
     def drag_to_library(self, name: str) -> None:
         self.press(name)
         self.page.mouse.move(100, 300, steps=5)
+
+    def run(self, command: str) -> None:
+        """Click one of the app's commands."""
+        self.page.evaluate("(command) => sidebox.oncommand(command)", command)
 
     # What happens on the Mac
 
@@ -188,7 +199,6 @@ def test_opened_without_the_app(page: Page):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(PAGE)
     expect(page.locator("body")).to_have_text(re.compile("only works in the Mac app"))
-    page.keyboard.press("Meta+z")
     page.keyboard.press("Delete")
     page.mouse.click(300, 300)
     page.wait_for_timeout(1100)  # the clocks tick once a second
@@ -199,7 +209,7 @@ def test_opening_it_saves_nothing(open_editor):
     editor = open_editor()
     editor.page.wait_for_timeout(SETTLE_MS)
     assert editor.saves == []
-    expect(editor.status).to_have_text("Connected")
+    editor.expect_status("Connected")
 
 
 def test_widgets_dont_react_to_touches(open_editor):
@@ -221,8 +231,8 @@ def test_drag_moves_the_others_and_saves(open_editor):
     editor.page.mouse.up()
     assert editor.saves == [SWAPPED]
     expect(editor.page.locator("#slot")).to_have_class("slot")
-    expect(editor.status).to_have_text("Updating…")
-    expect(editor.status).to_have_text("Connected")
+    editor.expect_status("Updating…")
+    editor.expect_status("Connected")
 
 
 def test_letting_go_very_quickly(open_editor):
@@ -250,7 +260,7 @@ def test_dropped_off_the_screen(open_editor, at):
     assert editor.shown() == others
     assert editor.file == without(DEFAULT_LAYOUT, MIC)
     expect(editor.message).not_to_contain_text("Let go")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == DEFAULT_LAYOUT
 
 
@@ -349,7 +359,7 @@ def test_no_room(open_editor):
 def test_smaller_window(open_editor):
     editor = open_editor()
     before = editor.page.evaluate("board.style.transform")
-    editor.page.set_viewport_size({"width": 852, "height": 460})
+    editor.page.set_viewport_size({"width": 852, "height": 414})
     editor.page.wait_for_function("(before) => board.style.transform !== before", arg=before)
     editor.drop(MIC_NAME, 590, 570)
     assert editor.saves == [SWAPPED]
@@ -392,7 +402,7 @@ def test_everything_can_be_reached_with_tab(open_editor):
     editor = open_editor(SWAPPED)
     seen = []
     names = editor.rows()
-    for _ in range(4 + len(names) + len(DEFAULT_LAYOUT["widgets"])):
+    for _ in range(len(names) + len(DEFAULT_LAYOUT["widgets"])):
         editor.page.keyboard.press("Tab")
         seen.append(
             editor.page.evaluate("""() => {
@@ -400,23 +410,10 @@ def test_everything_can_be_reached_with_tab(open_editor):
               const { outlineStyle } = getComputedStyle(element);
               const ring = getComputedStyle(element, '::after').borderTopColor;
               const visible = outlineStyle !== 'none' || ring === 'rgb(61, 155, 255)';
-              return [element.id || element.ariaLabel.split(/[:.]/)[0], visible];
+              return [element.ariaLabel.split(/[:.]/)[0], visible];
             }""")
         )
-    buttons = ["rotate-left", "rotate-right", "undo", "reset"]
-    assert seen == [[name, True] for name in [*buttons, *names, *editor.shown()]]
-
-
-def test_buttons_from_the_keyboard(open_editor):
-    editor = open_editor(SWAPPED)
-    editor.page.locator("#reset").focus()
-    editor.page.keyboard.press("Enter")
-    assert editor.file == DEFAULT_LAYOUT
-    editor.page.keyboard.press("Shift+Tab")
-    editor.page.keyboard.press("Space")
-    assert editor.file == SWAPPED
-    expect(editor.page.locator("#undo")).to_be_focused()  # even though there's nothing left to undo
-    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "true")
+    assert seen == [[name, True] for name in [*names, *editor.shown()]]
 
 
 # --- The library --------------------------------------------------------------------------------
@@ -481,7 +478,7 @@ def test_library_previews_fit(open_editor):
 def test_library_in_a_small_window(open_editor):
     """It scrolls to the row that a widget will go to."""
     editor = open_editor()
-    editor.page.set_viewport_size({"width": 852, "height": 460})
+    editor.page.set_viewport_size({"width": 852, "height": 414})
     row = editor.row("Screenshot")
     expect(row).not_to_be_in_viewport()
     editor.drag_to_library("Screenshot")
@@ -516,8 +513,8 @@ def test_take_off_and_put_back(open_editor):
         DEFAULT_LAYOUT["widgets"], key=lambda widget: json.dumps(widget, sort_keys=True)
     )
 
-    editor.page.keyboard.press("Meta+z")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
+    editor.run("undo")
     assert editor.file == DEFAULT_LAYOUT
     assert editor.off_screen == NOT_IN_DEFAULT
 
@@ -666,7 +663,7 @@ def test_github_badges(open_editor):
     assert editor.file == with_settings(show_read=False, show_unread=False)
     read.click()
     assert badges(editor) == ["6"]
-    editor.page.locator("#undo").click()
+    editor.run("undo")
     expect(read).not_to_be_checked()  # still selected
     assert badges(editor) == []
     assert editor.file == with_settings(show_read=False, show_unread=False)
@@ -715,7 +712,7 @@ def test_moving_and_reset_keep_the_settings(open_editor):
     editor = open_editor(with_settings(show_read=False))
     editor.drop(GITHUB_NAME, 164, 570)
     assert badges(editor) == ["2"]
-    editor.page.locator("#reset").click()
+    editor.run("reset")
     assert editor.file == with_settings(show_read=False)
 
 
@@ -744,7 +741,7 @@ def test_take_off_button(open_editor):
     assert editor.file == without(DEFAULT_LAYOUT, GITHUB)
     expect(editor.settings).to_have_text("Click a widget to see its settings.")
     expect(editor.row(GITHUB_NAME)).to_be_focused()
-    editor.page.locator("#undo").click()
+    editor.run("undo")
     assert editor.file == with_settings(show_read=False)  # with what was set
     editor.click("Clock")  # also without settings
     button.focus()
@@ -759,13 +756,11 @@ def test_delete_works_for_the_selected_widget(open_editor):
     editor.switch("Unread").focus()
     editor.page.keyboard.press("Backspace")
     assert GITHUB_NAME not in editor.shown()
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     expect(editor.row(GITHUB_NAME)).to_be_focused()
     editor.page.keyboard.press("Delete")
     assert GITHUB_NAME not in editor.shown()
     editor.page.keyboard.press("Delete")  # it's gone already
-    editor.page.locator("#undo").focus()
-    editor.page.keyboard.press("Delete")
     assert len(editor.saves) == 3
 
 
@@ -778,7 +773,7 @@ def test_settings_from_the_keyboard(open_editor):
     editor.page.keyboard.press("Space")
     assert editor.file == with_settings(show_read=False)
     expect(editor.switch("Read, but not done")).to_be_focused()
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == DEFAULT_LAYOUT
     editor.page.keyboard.press("Escape")
     expect(editor.place(GITHUB_NAME)).to_be_focused()
@@ -802,7 +797,7 @@ def test_settings_are_gone_once_its_off_the_screen(open_editor):
     editor.drag_to_library(GITHUB_NAME)
     editor.page.mouse.up()
     expect(editor.settings).to_have_text("Click a widget to see its settings.")
-    editor.page.locator("#undo").click()
+    editor.run("undo")
     assert editor.file == with_settings(show_read=False)
     expect(editor.switch("Read, but not done")).not_to_be_checked()
     editor.drag_to_library(GITHUB_NAME)
@@ -857,13 +852,13 @@ def test_choose_a_workspace(open_editor):
     assert editor.file == only(slack(settings={"workspace": "T2"}))
     editor.menu.select_option("T1")
     assert editor.file == only(slack(settings={"workspace": "T1"}))
-    editor.page.locator("#undo").click()
+    editor.run("undo")
     expect(editor.menu).to_have_value("T2")
     assert editor.file == only(slack(settings={"workspace": "T2"}))
     editor.menu.select_option(ANY)
     assert editor.file == only(slack(settings={}))
-    editor.page.keyboard.press("Meta+z")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
+    editor.run("undo")
     assert editor.file == only(slack())
     expect(editor.menu).to_have_value("")
 
@@ -956,7 +951,7 @@ def test_workspace_that_isnt_offered(open_editor, offered):
     assert editor.offered()[-1] == "T0123ABCD"
     assert editor.saves == []
     editor.menu.select_option(ANY)
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     expect(editor.menu).to_have_value("T0123ABCD")
     assert editor.file == layout
 
@@ -979,7 +974,7 @@ def test_open_menu_is_left_alone(open_editor):
     editor.click(SLACK_NAME)
     option = editor.menu.locator("option").last.element_handle()
     editor.mac("mac.state.connected = false")
-    expect(editor.status).to_have_text("Not connected")
+    editor.expect_status("Not connected")
     assert option.evaluate("(option) => option.isConnected")
 
 
@@ -1048,8 +1043,8 @@ def test_each_copy_has_its_own_settings(open_editor):
     assert selected_badges(editor) == ["2"]
     editor.switch("Read, but not done").click()
     assert editor.file == with_githubs(FIRST | {"settings": {"show_read": True}}, changed)
-    editor.page.keyboard.press("Meta+z")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
+    editor.run("undo")
     assert editor.file == TWO
 
 
@@ -1066,8 +1061,8 @@ def test_each_copy_moves_on_its_own(open_editor):
     first, second = (w for w in editor.file["widgets"] if w["type"] == "github")
     assert first["x"] < FIRST["x"]
     assert "name" not in first
-    editor.page.keyboard.press("Meta+z")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
+    editor.run("undo")
     assert editor.file == TWO
 
 
@@ -1093,7 +1088,7 @@ def test_each_copy_can_be_taken_off(open_editor, gone, stays):
         take_off(editor)
         assert editor.file == with_githubs(stays)
         expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("On the screen")
-        editor.page.keyboard.press("Meta+z")
+        editor.run("undo")
         assert editor.file == TWO
 
 
@@ -1106,7 +1101,7 @@ def test_delete_in_a_row_of_several(open_editor):
     editor.page.keyboard.press("Delete")
     assert editor.file == with_githubs(FIRST)
     expect(row).to_be_focused()
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     editor.page.mouse.click(*editor.point(150, 400))  # between two widgets
     row.focus()
     editor.page.keyboard.press("Delete")
@@ -1116,9 +1111,9 @@ def test_delete_in_a_row_of_several(open_editor):
 def test_reset_with_several_of_a_kind(open_editor):
     """The one with the name from the default layout stays, with its settings."""
     editor = open_editor(TWO)
-    editor.page.locator("#reset").click()
+    editor.run("reset")
     assert editor.file == with_settings(show_read=False)
-    editor.page.locator("#undo").click()
+    editor.run("undo")
     assert editor.file == TWO
 
 
@@ -1136,7 +1131,7 @@ def test_named_after_its_kind_in_the_file(open_editor):
     widgets = [w | {"name": "macro-mic"} if w.get("id") == "mic" else w for w in SWAPPED["widgets"]]
     editor = open_editor({"widgets": widgets})
     editor.click(MIC_NAME)
-    editor.page.locator("#reset").click()
+    editor.run("reset")
     assert editor.shown()[MIC_NAME] == [164, 584]
     expect(editor.page.locator(".place.selected")).to_have_count(1)
     mic = next(w for w in editor.file["widgets"] if w.get("id") == "mic")
@@ -1176,7 +1171,7 @@ def test_drag_out_another_one(open_editor):
     assert editor.file == with_githubs(FIRST, github(164, 584, name="github-2"))
     assert badges(editor) == ["2", "2", "6"]
     expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("2 on the screen")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == with_githubs(FIRST)
     expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("On the screen")
 
@@ -1196,7 +1191,7 @@ def test_enter_adds_another_one(open_editor):
     editor.switch("Read, but not done").click()
     assert editor.file["widgets"][-1]["settings"] == {"show_read": False}
     for _ in range(3):
-        editor.page.keyboard.press("Meta+z")
+        editor.run("undo")
     assert editor.file == with_githubs(FIRST)
 
 
@@ -1252,7 +1247,7 @@ def test_copy_that_didnt_make_it(open_editor):
     def nothing_happened() -> None:
         expect(editor.place(GITHUB_NAME)).to_have_count(1)
         expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("On the screen")
-        expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "true")
+        assert "undo" not in editor.commands
         assert editor.shown() == before
         assert editor.saves == []
 
@@ -1288,7 +1283,7 @@ def test_copy_takes_the_place_of_another_kind(open_editor):
         for widget in DEFAULT_LAYOUT["widgets"]
     ]
     assert editor.off_screen == [SLACK_NAME, MIC_NAME, LOCK_NAME]
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == DEFAULT_LAYOUT
 
 
@@ -1301,7 +1296,7 @@ def test_copy_takes_the_place_of_the_one_with_the_name(open_editor):
     assert editor.file == DEFAULT_LAYOUT
     assert editor.shown()[GITHUB_NAME] == [584, 584]
     assert badges(editor) == ["2", "6"]
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == with_settings(show_read=False)
 
     mine = [lock(584, 584) | {"name": "github"} if w["type"] == "github" else w
@@ -1321,11 +1316,11 @@ def test_undo(open_editor):
     editor.drop("Player", 164, 24)
     first, second = editor.saves
     assert first != second
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == first
-    editor.page.locator("#undo").click()
+    editor.run("undo")
     assert editor.file == DEFAULT_LAYOUT
-    editor.page.keyboard.press("Meta+z")  # nothing left
+    editor.run("undo")  # nothing left
     assert len(editor.saves) == 4
 
 
@@ -1333,7 +1328,7 @@ def test_undo_waits_for_the_end_of_a_drag(open_editor):
     editor = open_editor()
     editor.drop(MIC_NAME, 590, 570)
     editor.drag("Player", 164, 24)
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     editor.page.mouse.up()
     assert len(editor.saves) == 2
     assert editor.saves[1] != DEFAULT_LAYOUT
@@ -1345,41 +1340,37 @@ def test_hidden_widget_stays_hidden_until_reset(open_editor):
     assert "Clock" not in editor.shown()
     editor.drop(MIC_NAME, 590, 570)
     assert len(editor.file["widgets"]) == len(layout["widgets"])
-    editor.page.locator("#reset").click()
+    editor.run("reset")
     assert editor.file == DEFAULT_LAYOUT
     assert editor.shown()["Clock"] == [164, 24]
-    expect(editor.page.locator("#reset")).to_have_attribute("aria-disabled", "true")
+    assert "reset" not in editor.commands
 
 
 def test_rotate(open_editor):
     editor = open_editor()
     before = editor.shown()
-    left, right = (
-        editor.page.get_by_role("button", name=f"Rotate {way}", exact=True)
-        for way in ("counterclockwise", "clockwise")
-    )
     for _ in range(4):
-        right.click()
+        editor.run("rotateClockwise")
     assert editor.saves == [DEFAULT_LAYOUT | {"rotation": r} for r in (90, 180, 270, 0)]
     expect(editor.message).to_have_text("Not turned anymore. The sidebox restarts to show it.")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file["rotation"] == 270
-    left.click()
+    editor.run("rotateCounterclockwise")
     assert editor.file["rotation"] == 180
-    left.click()
+    editor.run("rotateCounterclockwise")
     expect(editor.message).to_have_text("Turned by 90°. The sidebox restarts to show it.")
-    left.click()
-    left.click()
+    editor.run("rotateCounterclockwise")
+    editor.run("rotateCounterclockwise")
     assert editor.file["rotation"] == 270
     assert editor.shown() == before  # here, everything stays upright
 
 
 def test_reset_and_moving_keep_the_rotation(open_editor):
     editor = open_editor(DEFAULT_LAYOUT | {"rotation": 90})
-    expect(editor.page.locator("#reset")).to_have_attribute("aria-disabled", "true")
+    assert "reset" not in editor.commands
     editor.drop(MIC_NAME, 590, 570)
     assert editor.file == SWAPPED | {"rotation": 90}
-    editor.page.locator("#reset").click()
+    editor.run("reset")
     assert editor.file == DEFAULT_LAYOUT | {"rotation": 90}
 
 
@@ -1416,7 +1407,7 @@ def test_moving_puts_everything_on_the_grid_and_loses_nothing(open_editor):
         return layout | {"widgets": [w | {"x": 0, "y": 0} for w in layout["widgets"]]}
 
     assert without_positions(file) == without_positions(BY_HAND)
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == BY_HAND
 
 
@@ -1428,7 +1419,7 @@ def test_unknown_widgets_are_boxes_with_their_name(open_editor):
 
 def test_reset_keeps_fields_it_doesnt_know(open_editor):
     editor = open_editor(BY_HAND)
-    editor.page.locator("#reset").click()
+    editor.run("reset")
     file = editor.file
     assert file["comment"] == "mine"
     github = next(w for w in with_settings(new=[1])["widgets"] if w["type"] == "github")
@@ -1443,7 +1434,7 @@ def test_failed_save_is_visible_and_loses_nothing(open_editor):
     editor.page.evaluate("mac.fail = 'the disk is full'")
     editor.drop(MIC_NAME, 590, 570)
     expect(editor.message).to_contain_text("the disk is full")
-    expect(editor.status).to_have_text("Not saved")
+    editor.expect_status("Not saved")
     assert editor.shown()[MIC_NAME] == [584, 584]
 
     # Plugging it out and in has nothing to do with the file, so the change has to survive that
@@ -1455,7 +1446,7 @@ def test_failed_save_is_visible_and_loses_nothing(open_editor):
     editor.page.evaluate("mac.fail = null")
     editor.page.get_by_role("button", name="Try again").click()
     assert editor.file == SWAPPED
-    expect(editor.status).to_have_text("Connected")
+    editor.expect_status("Connected")
     expect(editor.page.locator("#retry")).to_be_hidden()
 
 
@@ -1463,13 +1454,13 @@ def test_next_move_after_a_failed_save_saves_both(open_editor):
     editor = open_editor()
     editor.page.evaluate("mac.fail = 'the disk is full'")
     editor.drop(MIC_NAME, 590, 570)
-    expect(editor.status).to_have_text("Not saved")
+    editor.expect_status("Not saved")
     editor.page.evaluate("mac.fail = null")
     editor.drop("Player", 164, 24)
     file = editor.file
     assert [(w["x"], w["y"]) for w in file["widgets"] if w.get("id") == "mic"] == [(584, 584)]
     assert [(w["x"], w["y"]) for w in file["widgets"] if w["type"] == "player"] == [(164, 24)]
-    expect(editor.status).to_have_text("Connected")
+    editor.expect_status("Connected")
 
 
 def test_moving_on_while_a_save_takes_long(open_editor):
@@ -1485,7 +1476,7 @@ def test_moving_on_while_a_save_takes_long(open_editor):
     assert [(w["x"], w["y"]) for w in editor.file["widgets"] if w["type"] == "player"] == [
         (164, 24)
     ]
-    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "false")
+    assert "undo" in editor.commands
 
 
 # --- Changes from outside -----------------------------------------------------------------------
@@ -1493,12 +1484,12 @@ def test_moving_on_while_a_save_takes_long(open_editor):
 
 def test_connection(open_editor):
     editor = open_editor(connected=False)
-    expect(editor.status).to_have_text("Not connected")
+    editor.expect_status("Not connected")
     editor.drop(MIC_NAME, 590, 570)
     assert editor.saves == [SWAPPED]
     editor.mac("mac.state.connected = true")
-    expect(editor.status).to_have_text("Connected")
-    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "false")
+    editor.expect_status("Connected")
+    assert "undo" in editor.commands
 
 
 def test_file_edited_by_hand(open_editor):
@@ -1506,7 +1497,7 @@ def test_file_edited_by_hand(open_editor):
     editor.drop(MIC_NAME, 590, 570)
     editor.mac(f"mac.state.layout = {json.dumps(BY_HAND)}")
     assert editor.shown()["Clock"] == [5, 7]
-    editor.page.keyboard.press("Meta+z")  # would throw away what was done by hand
+    editor.run("undo")  # would throw away what was done by hand
     assert editor.file == BY_HAND
 
 
@@ -1526,10 +1517,10 @@ def test_file_edited_while_something_isnt_saved(open_editor):
     editor = open_editor()
     editor.page.evaluate("mac.fail = 'the disk is full'")
     editor.drop(MIC_NAME, 590, 570)
-    expect(editor.status).to_have_text("Not saved")
+    editor.expect_status("Not saved")
     editor.mac(f"mac.fail = null; mac.state.layout = {json.dumps(BY_HAND)}")
     assert editor.shown()["Clock"] == [5, 7]
-    editor.page.keyboard.press("Meta+z")  # what I did is still there
+    editor.run("undo")  # what I did is still there
     assert editor.file == SWAPPED
 
 
@@ -1542,9 +1533,9 @@ def test_mistake_in_the_file(open_editor):
     editor.drop(MIC_NAME, 590, 570)
     editor.place(MIC_NAME).focus()
     editor.page.keyboard.press("ArrowRight")
-    for button in ("#rotate-left", "#rotate-right"):
-        editor.page.locator(button).focus()
-        editor.page.keyboard.press("Enter")
+    assert editor.commands == ["reset"]
+    for command in ("rotateCounterclockwise", "rotateClockwise"):
+        editor.run(command)  # clicked just before the mistake was found
     assert editor.shown() == before
     assert editor.saves == []
     editor.mac(f"delete mac.state.error; mac.state.layout = {json.dumps(SWAPPED)}")
@@ -1556,9 +1547,9 @@ def test_mistake_in_the_file_that_was_taken_back(open_editor):
     editor = open_editor()
     editor.drop(MIC_NAME, 590, 570)
     editor.mac("mac.state.error = 'not valid JSON'")
-    expect(editor.page.locator("#undo")).to_have_attribute("aria-disabled", "true")
+    assert "undo" not in editor.commands
     editor.mac("delete mac.state.error")
-    editor.page.keyboard.press("Meta+z")
+    editor.run("undo")
     assert editor.file == DEFAULT_LAYOUT
 
 
@@ -1566,9 +1557,9 @@ def test_mistake_in_the_file_right_from_the_start(open_editor):
     editor = open_editor(error="not valid JSON", layout=None)
     assert editor.shown() == {}
     expect(editor.message).to_contain_text("not valid JSON")
-    editor.page.locator("#reset").click()
+    editor.run("reset")
     assert editor.file == DEFAULT_LAYOUT
-    expect(editor.status).to_have_text("Connected")
+    editor.expect_status("Connected")
     expect(editor.message).not_to_contain_text("not valid JSON")
 
 
@@ -1617,7 +1608,7 @@ def test_choose_an_image(open_editor):
     expect(on_button(editor)).to_have_css("background-image", re.compile("data:image/png"))
     assert editor.file == only(slack(settings={"workspace": "T2", "image": "2.png"}))
     assert size_of_saved(editor, "2.png") == (256, 192)
-    editor.page.locator("#undo").click()
+    editor.run("undo")
     assert editor.file == only(slack(settings={"workspace": "T2", "image": "1.png"}))
     editor.button("Remove image").click()
     expect(on_button(editor)).to_be_hidden()

@@ -1,6 +1,6 @@
 # Configurator
 
-A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board.
+A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board. It needs macOS 26 or newer.
 
 ```bash
 configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~5 seconds
@@ -14,10 +14,12 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go anywhere off the screen, and the widget is gone. Press Esc, and nothing changes.
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
-- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a new widget on the screen. Cmd-Z undoes.
+- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a new widget on the screen.
 - Click a widget on the screen, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Three widgets have settings for now: Claude usage (how much is left, or how much is used), the GitHub button (which of its two badges to show) and the Slack button (which workspace to open and an image of your own for it).
 - A Slack button shows the icon of its workspace. After the helper starts, it can take a few seconds until it's there.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
+- The **toolbar** has Rotate, Undo and Reset, and so does the Edit menu. They're greyed out when there's nothing to do for them. Cmd-Z is Undo. The others have no shortcut, so that they don't happen by accident.
+- Under the window's title is the **status**: "Connected", "Not connected", "Updating…" or "Not saved".
 - The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The rotation and the settings of the others stay.
 
@@ -45,7 +47,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 | The page | Packed inside, so it doesn't need the repo | Read from the checkout that it was built in |
 | After a change to the page | Build it again | Press Cmd-R |
 | Layout file | `layout.json`, the real one | `layout-dev.json`, next to it. The helper doesn't read that one, so the board stays as it is |
-| Extras | | "Inspect Element" in the context menu |
+| Extras | | "Inspect Element" in the context menu. Cmd-click the window's title to see where the layout file is |
 
 - The About window shows the commit that the app was built from.
 - A change to the Swift code needs a new build for both.
@@ -55,7 +57,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 ## Files
 
 - **`index.html`, `style.css`:** the page.
-- **`editor.js`:** what the user does (dragging, keyboard, buttons), and showing the screen.
+- **`editor.js`:** what the user does (dragging, keyboard, the app's commands), and showing the screen.
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
 - **`widgets.js`:** which widgets there are: their names, what they do, their settings, and how to show one.
@@ -63,7 +65,9 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
 - **`mac/`:** the app, in Swift.
-  - `App.swift` has the window and the menu.
+  - `App.swift` starts it, and has the menu bar.
+  - `EditorWindow.swift` is the window, with the status under its title.
+  - `Commands.swift` has the toolbar and the Edit menu.
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
   - `Images.swift` keeps your own images.
@@ -80,15 +84,21 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
 | `saveImage(png)` | Keeps an image, a PNG as base64. Returns a promise for its name, which goes into the settings. If that didn't work, it rejects like `save()` |
 | `image(name)` | Returns a promise for the image with that name, as base64, or `null` if there's none |
+| `show({ status, commands })` | Called by the page, to have something shown around it. Often with the same things as before |
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out. The page then calls `get()` again |
+| `oncommand(name)` | Set by the page. Call it to run one of the commands |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
 - `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. A Slack workspace can also have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
+- `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
+- `commands` are the names of the ones that are possible right now, out of `rotateCounterclockwise`, `rotateClockwise`, `undo` and `reset`. So `["rotateCounterclockwise", "rotateClockwise"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
 - If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
+
+**Cmd-Z** is only in the app's menu. The page sees the keys first if it has the focus, so it must not undo by itself: that would be twice. While the panel to choose an image is in front, the Edit menu does nothing.
 
 **The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. It runs that with `/usr/bin/python3`, which takes ~0.1s each time. This Python is older than the helper's (3.9), so that file can't use anything newer, or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
 
@@ -120,7 +130,7 @@ configurator/tests/screenshot.py out.png --scene not_saved
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
 - `--scene`: `not_connected`, `not_saved` (saving failed) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
-The window is as big as a new one in the app, and the time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
+The picture is as big as the page in a new window of the app. The toolbar and the status aren't in it, since those are the app's. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 
 Like the tests, it needs Playwright's WebKit, and downloads it the first time (~300MB of disk).
 
@@ -135,4 +145,4 @@ uv run --project host --group browser pytest -n 4 --browser webkit configurator/
 
 The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). `--browser chromium --browser-channel chrome` runs them in Chrome instead.
 
-The tests for the Mac app are in `configurator/tests/mac.swift`. They connect the page to a temporary layout file, the same way as the app does, but never open a window. `tools/check.sh` has the commands for them.
+The tests for the Mac app are in `configurator/tests/mac.swift`. They use the app's own window, with a temporary layout file, but never show it on the screen. They also click the buttons in the toolbar and press Cmd-Z. `tools/check.sh` has the commands for them.

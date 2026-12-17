@@ -63,6 +63,14 @@ function rotate(degrees) {
     `${rotation ? `Turned by ${rotation}°` : 'Not turned anymore'}. The sidebox restarts to show it.`);
 }
 
+// What the app's toolbar and menu offer: if it's possible right now, and doing it
+const COMMANDS = {
+  rotateCounterclockwise: { isPossible: () => store.canChange, run: () => rotate(-90) },
+  rotateClockwise: { isPossible: () => store.canChange, run: () => rotate(90) },
+  undo: { isPossible: () => store.canUndo, run: undo },
+  reset: { isPossible: () => store.canReset, run: reset },
+};
+
 const withWidgets = (widgets) => ({ ...store.layout, widgets });
 const without = (key) => withWidgets(store.layout.widgets.filter((widget) => keyOf(widget) !== key));
 
@@ -117,7 +125,6 @@ function select(key) {
   render();
 }
 
-// Not for the buttons at the top: Undo is also for settings
 function clickAway(event) {
   if (!event.target.closest('.place, .settings')) select(null);
 }
@@ -171,13 +178,8 @@ const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], Arrow
 
 function onKey(event) {
   if (event.key === 'Escape') return drag ? cancelDrag() : leaveSettings();
-  const command = event.metaKey || event.ctrlKey;
-  if (command && !event.shiftKey && event.key.toLowerCase() === 'z') {
-    event.preventDefault();
-    return undo();
-  }
+  if (event.metaKey || event.ctrlKey || event.altKey || drag || !store.canChange) return;
   const item = document.activeElement.closest('.place, .row');
-  if (command || event.altKey || drag || !store.canChange) return;
   if (item) {
     if (pressKey(item, event.key)) event.preventDefault();
   } else if (isDelete(event.key) && selectedWidget()) { // e.g. after changing one of its settings
@@ -411,13 +413,9 @@ function render() {
   document.body.classList.toggle('unplugged', !store.connected);
   document.body.classList.toggle('unsaved', Boolean(store.saveError));
   document.body.classList.toggle('locked', Boolean(store.fileError));
-  $('rotate-left').setAttribute('aria-disabled', !store.canChange);
-  $('rotate-right').setAttribute('aria-disabled', !store.canChange);
-  $('undo').setAttribute('aria-disabled', !store.canUndo);
-  $('reset').setAttribute('aria-disabled', !store.canReset);
   $('retry').hidden = !store.saveError;
   setText('message', message());
-  setText('status', status());
+  sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
@@ -433,10 +431,6 @@ $('main').addEventListener('pointercancel', cancelled);
 $('main').addEventListener('lostpointercapture', cancelled);
 addEventListener('keydown', onKey);
 
-$('rotate-left').addEventListener('click', () => rotate(-90));
-$('rotate-right').addEventListener('click', () => rotate(90));
-$('undo').addEventListener('click', undo);
-$('reset').addEventListener('click', reset);
 $('retry').addEventListener('click', () => store.save());
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
@@ -452,6 +446,7 @@ new ResizeObserver(([{ contentRect }]) => {
 onImage = render;
 if (window.sidebox) {
   sidebox.onchange = () => store.read();
+  sidebox.oncommand = (name) => COMMANDS[name].run();
   store.read();
 } else {
   document.body.textContent = 'This page only works in the Mac app: see configurator/README.md.';

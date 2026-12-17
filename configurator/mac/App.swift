@@ -12,7 +12,7 @@ final class App: NSObject, NSApplicationDelegate {
     private let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ""
     private let repo = Bundle.main.object(forInfoDictionaryKey: "SideboxRepo") as? String
     private var editor: Editor!
-    private var window: NSWindow!
+    private var window: EditorWindow!
 
     static func main() {
         let app = App()
@@ -31,11 +31,13 @@ final class App: NSObject, NSApplicationDelegate {
             connectedLock: Self.support.appending(path: "connected.lock"),
             choices: Self.support.appending(path: "choices.json"),
             forDevelopment: repo != nil)
-        NSApp.mainMenu = makeMenu()
-        window = makeWindow()
+        window = EditorWindow(editor, title: name)
+        window.center()
+        window.setFrameAutosaveName("editor")
         if repo != nil {
-            window.subtitle = (layout.path as NSString).abbreviatingWithTildeInPath
+            window.representedURL = layout  // Cmd-click the title to see where it is
         }
+        NSApp.mainMenu = makeMenu()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
@@ -46,22 +48,6 @@ final class App: NSObject, NSApplicationDelegate {
         editor.finish()
     }
 
-    private func makeWindow() -> NSWindow {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1250, height: 872),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.title = name
-        window.contentView = editor.view
-        window.initialFirstResponder = editor.view
-        window.contentMinSize = NSSize(width: 852, height: 460)
-        window.center()
-        window.setFrameAutosaveName("editor")
-        return window
-    }
-
-    // No Edit menu: undo is the page's own, and it handles Cmd-Z itself
     private func makeMenu() -> NSMenu {
         let app = NSMenu()
         app.addItem(
@@ -86,7 +72,7 @@ final class App: NSObject, NSApplicationDelegate {
             withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
 
         let bar = NSMenu()
-        for menu in repo == nil ? [app, window] : [app, view, window] {
+        for menu in [app, self.window.commands.menu] + (repo == nil ? [] : [view]) + [window] {
             bar.addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
         }
         return bar
