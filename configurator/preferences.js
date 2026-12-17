@@ -34,6 +34,6 @@ function renderPreferences(layout, canChange, helper, connected) {
   const dev = helper.kind === 'dev';
   helperRow.hidden = !dev && (helper.kind !== 'stopped' || connected);
   if (helperRow.hidden) return;
-  helperRow.querySelector('p').textContent = dev ? helper.checkout : 'It’s stopped, so the sidebox isn’t updated.';
+  helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';
 }
