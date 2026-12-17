@@ -52,7 +52,7 @@ function renderLibrary(widgets, drag) {
   const kinds = widgets?.map(kindOf) ?? [];
   const isGoing = drag?.target && !widgets.some((widget) => keyOf(widget) === drag.key);
   const dropKind = isGoing ? kindOf(drag.widget) : null; // letting go puts it here
-  library.classList.toggle('target', dropKind !== null);
+  library.classList.toggle('target', libraryRows.has(dropKind));
   for (const [kind, { widget, row, note }] of libraryRows) {
     const count = kinds.filter((each) => each === kind).length;
     row.classList.toggle('on', count > 0);
