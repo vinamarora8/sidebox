@@ -36,10 +36,15 @@ CATALOG.slack = {
 
 EDITOR.slack = {
   name: 'Slack', about: 'Opens a workspace',
-  settings: [
-    { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
-    { title: 'Icon', image: { name: 'image' } },
-  ],
+  settings: [{
+    rows: [
+      {
+        kind: 'menu', name: 'workspace', label: 'Workspace', unset: 'All workspaces',
+        details: 'Choose one to count only its notifications, and to open it with a tap.',
+      },
+      { kind: 'image', name: 'image', label: 'Icon' },
+    ],
+  }],
   // Without a workspace, the badge counts all of them. One has no `icon` if the Mac doesn't have it.
   stateOf: ({ workspace, image }) => ({
     count: workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all,

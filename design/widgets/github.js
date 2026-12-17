@@ -18,9 +18,9 @@ EDITOR.github = {
   name: 'GitHub', about: 'Your notifications',
   settings: [{
     title: 'Show a badge for',
-    switches: [
-      { name: 'show_unread', label: 'Unread', color: '--unread' },
-      { name: 'show_read', label: 'Read, but not done', color: '--read' },
+    rows: [
+      { kind: 'switch', name: 'show_unread', label: 'Unread', color: '--unread' },
+      { kind: 'switch', name: 'show_read', label: 'Read, but not done', color: '--read' },
     ],
   }],
   // No number for a badge that's off, like the helper does it

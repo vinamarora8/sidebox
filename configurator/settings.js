@@ -19,7 +19,7 @@ function renderSettings(widget, choices, canChange, onChange) {
   for (const select of settings.querySelectorAll('select')) {
     renderMenu(select, choices[widget.type]?.[select.name] ?? [], widget.settings?.[select.name]);
   }
-  for (const group of settings.querySelectorAll('.image')) renderImage(group, widget.settings?.[group.name]);
+  for (const group of settings.querySelectorAll('.image')) renderImage(group, widget.settings?.[group.dataset.name]);
   for (const control of settings.querySelectorAll('input, select, button')) control.disabled = !canChange;
 }
 
@@ -46,32 +46,74 @@ function makeSettings(widget, onChange) {
   title.textContent = nameOf(widget);
   const groups = isKnown(widget) ? settingsOf(widget) : [];
   if (!groups.length) return [title, makeHint('This one has no settings.')];
-  return [title, ...groups.map((group) => makeControls(group, (name, value) => onChange(widget, name, value)))];
+  return [title, ...groups.map((group) => makeGroup(group, (name, value) => onChange(widget, name, value)))];
 }
 
-function makeControls(group, onChange) {
-  if (group.menu) return makeMenu(group, onChange);
-  return group.image ? makeImage(group, onChange) : makeSwitches(group, onChange);
+// A box with a row per setting
+function makeGroup({ title, rows }, onChange) {
+  const group = document.createElement('fieldset');
+  if (title) {
+    const legend = document.createElement('legend');
+    legend.textContent = title;
+    group.append(legend);
+  }
+  const box = document.createElement('div');
+  box.className = 'box';
+  box.append(...rows.map((row) => makeSetting(row, (value) => onChange(row.name, value))));
+  group.append(box);
+  return group;
 }
 
-// renderMenu() adds what there is to choose from
-function makeMenu({ title, menu }, onChange) {
-  const row = document.createElement('label');
-  row.className = 'menu';
-  const select = document.createElement('select');
-  select.name = menu.name;
-  select.tabIndex = 0; // like the switches
-  select.append(new Option(menu.unset, ''));
-  select.addEventListener('change', () => onChange(menu.name, select.value || undefined));
-  row.append(title, select);
+const makeLine = { switch: makeSwitch, menu: makeMenu, image: makeImage };
+
+// The label with its control, and below that the details, if it has any
+function makeSetting(setting, onChange) {
+  const row = document.createElement('div');
+  row.className = 'setting';
+  row.append(...makeLine[setting.kind](setting, onChange));
+  if (setting.details) {
+    const text = makeHint(setting.details); // not in the label, or it would be part of the control's name
+    text.id = `${setting.name}-details`;
+    row.querySelector('input, select').setAttribute('aria-describedby', text.id);
+    row.append(text);
+  }
   return row;
 }
 
+function makeSwitch({ name, label, color }, onChange) {
+  const line = document.createElement('label');
+  line.className = 'line';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('role', 'switch');
+  input.name = name;
+  input.tabIndex = 0; // without it, WebKit skips it when tabbing
+  input.addEventListener('change', () => onChange(input.checked));
+  if (color) line.append(makeDot(color));
+  line.append(label, input);
+  return [line];
+}
+
+// renderMenu() adds what there is to choose from
+function makeMenu({ name, label, unset }, onChange) {
+  const line = document.createElement('label');
+  line.className = 'line menu';
+  const select = document.createElement('select');
+  select.name = name;
+  select.tabIndex = 0; // like the switches
+  select.append(new Option(unset, ''));
+  select.addEventListener('change', () => onChange(select.value || undefined));
+  line.append(label, select);
+  return [line];
+}
+
 // A button to choose one, and one to go back to having none. The widget itself shows which one it is.
-function makeImage({ title, image }, onChange) {
-  const group = makeGroup(title);
-  group.className = 'image';
-  group.name = image.name;
+function makeImage({ name, label }, onChange) {
+  const line = document.createElement('div');
+  line.className = 'line image';
+  line.dataset.name = name;
+  line.setAttribute('role', 'group');
+  line.setAttribute('aria-label', label);
   const problem = makeHint('');
   problem.setAttribute('role', 'status');
   const input = document.createElement('input');
@@ -83,42 +125,25 @@ function makeImage({ title, image }, onChange) {
     input.value = ''; // or choosing the same file again would do nothing
     problem.textContent = '';
     try {
-      onChange(image.name, await keepImage(file));
+      onChange(await keepImage(file));
     } catch (error) {
       problem.textContent = error.message;
     }
   });
-  const choose = makeButton('Choose image…', () => input.click());
+  const choose = makeButton('Choose…', () => input.click());
   choose.classList.add('choose');
-  const remove = makeButton('Remove image', () => {
+  const remove = makeButton('Remove', () => {
     choose.focus(); // the one with the focus is about to be gone
-    onChange(image.name);
+    onChange();
   });
   remove.classList.add('remove');
-  group.append(input, choose, remove, problem);
-  return group;
+  line.append(label, input, remove, choose);
+  return [line, problem];
 }
 
-function renderImage(group, name) {
-  group.querySelector('.choose').textContent = name ? 'Change image…' : 'Choose image…';
-  group.querySelector('.remove').hidden = !name;
-}
-
-// The title is optional: a single switch can say it all itself
-function makeGroup(title) {
-  const group = document.createElement('fieldset');
-  if (title) {
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    group.append(legend);
-  }
-  return group;
-}
-
-function makeSwitches({ title, switches }, onChange) {
-  const group = makeGroup(title);
-  group.append(...switches.flatMap((each) => makeSwitch(each, onChange)));
-  return group;
+function renderImage(line, name) {
+  line.querySelector('.choose').textContent = name ? 'Change…' : 'Choose…';
+  line.querySelector('.remove').hidden = !name;
 }
 
 function makeButton(label, onClick) {
@@ -128,24 +153,6 @@ function makeButton(label, onClick) {
   button.append(label);
   button.addEventListener('click', onClick);
   return button;
-}
-
-// The row with the switch, and its details if it has any
-function makeSwitch({ name, label, color, details }, onChange) {
-  const row = document.createElement('label');
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.setAttribute('role', 'switch');
-  input.name = name;
-  input.tabIndex = 0; // without it, WebKit skips it when tabbing
-  input.addEventListener('change', () => onChange(name, input.checked));
-  if (color) row.append(makeDot(color));
-  row.append(label, input);
-  if (!details) return [row];
-  const text = makeHint(details); // not in the row, or it would be part of the switch's name
-  text.id = `${name}-details`;
-  input.setAttribute('aria-describedby', text.id);
-  return [row, text];
 }
 
 function makeDot(color) {

@@ -22,8 +22,8 @@ CATALOG.claude = {
 EDITOR.claude = {
   name: 'Claude usage', about: 'What’s left to use',
   settings: [{
-    switches: [{
-      name: 'show_used', label: 'Show usage consumed', offByDefault: true,
+    rows: [{
+      kind: 'switch', name: 'show_used', label: 'Show usage consumed', offByDefault: true,
       details: 'Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.',
     }],
   }],
