@@ -1,6 +1,6 @@
 # GitHub
 
-A button with how many GitHub notifications you have, as two badges: unread (red), and read but not done (yellow). A tap opens them in the browser.
+A button with how many GitHub notifications you have, as two badges. You choose what each one counts, and its color. A tap opens them in the browser.
 
 ## What it needs
 
@@ -12,8 +12,12 @@ The helper asks GitHub for the numbers once a minute (for all GitHub buttons), t
 
 | In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
 |---|---|---|---|
-| **Show a badge for:** Unread | `show_unread` | `true` | `false` turns the red badge off |
-| **Show a badge for:** Read, but not done | `show_read` | `true` | `false` turns the yellow badge off |
+| **Top right:** Show | `top_shows` | `"unread"` | What the badge counts: `"all"`, `"unread"` or `"read"`. `"off"` turns it off |
+| **Top right:** Color | `top_color` | `"red"` | `"red"`, `"orange"`, `"yellow"`, `"green"`, `"teal"`, `"blue"`, `"purple"` or `"pink"` |
+| **Bottom right:** Show | `bottom_shows` | `"read"` | Like for the top one |
+| **Bottom right:** Color | `bottom_color` | `"yellow"` | Like for the top one |
+
+"Read" are the ones that you have read, but not marked as done. "All" are these and the unread ones together: everything in the inbox. A badge is only there if there's something to count.
 
 ## Protocol
 
@@ -35,13 +39,12 @@ This part is for working on the code. What the files in this folder are for is i
 
 #### `github.notifications`
 
-What's in the GitHub inbox, for the badges. Each GitHub button gets its own, on every change of what it should show.
+The two badges. Each GitHub button gets its own, on every change of what it should show.
 
 ```json
-{"topic": "github.notifications", "widget": "github-2", "unread": 2, "read": null}
+{"topic": "github.notifications", "widget": "github-2", "top": 2, "top_color": "red", "bottom": 6, "bottom_color": "yellow"}
 ```
 
 - `widget`: the name of the button.
-- `unread`: how many are unread.
-- `read`: how many are read, but not done.
-- Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off in the button's [settings](#settings). The board shows no badge then, like for 0.
+- `top`, `bottom`: the numbers on the badges in the top right and the bottom right corner. Both are `null` when the Mac doesn't know: not fetched yet, or 10 minutes of failed fetches (logged out, offline, ...). One is also `null` while its badge is turned off. The board shows no badge then, like for 0.
+- `top_color`, `bottom_color`: their colors, by the names in the [settings](#settings). The board knows what they look like.

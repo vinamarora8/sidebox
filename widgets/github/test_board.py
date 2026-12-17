@@ -12,7 +12,7 @@ SCENES = {
     "inbox_empty": "--scene inbox_empty",
     # The badges grow along with the button
     "github_pressed": "--touch 640,640,200,0",
-    # Two GitHub buttons: only unread on the left, only read on the right
+    # Two GitHub buttons: all (blue) and unread (green) on the left, only read (orange) on the right
     "badges": BADGES,
 }
 

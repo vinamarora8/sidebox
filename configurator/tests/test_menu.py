@@ -1,6 +1,7 @@
-"""A setting with a menu, where the Mac knows what can be chosen.
+"""A setting with a menu, where only the Mac knows what can be chosen.
 
-Only the Slack button has one, for its workspace.
+That's the workspace of a Slack button. A menu with its options from the design is in
+widgets/github/test_editor.py.
 """
 
 import json

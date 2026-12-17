@@ -87,7 +87,7 @@ What the board does with it:
 **Settings:** a widget can also have `settings`, an object with anything in it:
 
 ```json
-{"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": false}}
+{"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"top_color": "blue"}}
 ```
 
 They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `host/sidebox_host/providers/base.py`), and the provider then sends the board what to show. If two widgets of a kind can have to show something else, each gets its own topic, with its name in `widget`. Each feature's README has the settings of its widgets.

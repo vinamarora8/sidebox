@@ -45,8 +45,17 @@
   --session: #e8956d;
   --weekly: #7aa7f0;
   --fable: #6cc9a4;
-  --unread: #e5484d;
-  --read: #f2c14e;
+  --unread: var(--red);
+
+  /* What the user can choose from for a badge. White text on red, blue and purple, dark on the others. */
+  --red: #e5484d;
+  --orange: #f28b45;
+  --yellow: #f2c14e;
+  --green: #5fc27e;
+  --teal: #45c4c9;
+  --blue: #3f7fe8;
+  --purple: #9467e0;
+  --pink: #f08cba;
 
   /* Type. On the board every size and weight is its own bitmap font, so this is the whole
    * list: 20 regular, 24 regular, 40 semibold, and the clock digits at 120. */

@@ -17,13 +17,17 @@ function renderSettings(widget, choices, canChange, onChange) {
   madeFor = key;
   for (const input of settings.querySelectorAll('[role=switch]')) input.checked = isOn(widget, input.name);
   for (const select of settings.querySelectorAll('select')) {
-    renderMenu(select, choices[widget.type]?.[select.name] ?? [], widget.settings?.[select.name]);
+    if (rowOf(widget, select.name).options) select.value = optionOf(widget, select.name);
+    else renderMenu(select, choices[widget.type]?.[select.name] ?? [], widget.settings?.[select.name]);
   }
+  for (const input of settings.querySelectorAll('[type=radio]')) input.checked = input.value === optionOf(widget, input.name);
   for (const group of settings.querySelectorAll('.image')) renderImage(group, widget.settings?.[group.dataset.name]);
-  for (const control of settings.querySelectorAll('input, select, button')) control.disabled = !canChange;
+  for (const control of settings.querySelectorAll('input, select, button')) {
+    control.disabled = !canChange || isUseless(widget, control.name);
+  }
 }
 
-// The first option is always the one for no value
+// A menu with the Mac's options. The first one is always the one for no value.
 function renderMenu(select, offered, value) {
   const current = String(value ?? '');
   const options = [{ value: '', label: select.options[0].textContent }, ...offered.map(({ value, label }) => ({ value, label }))];
@@ -64,7 +68,7 @@ function makeGroup({ title, rows }, onChange) {
   return group;
 }
 
-const makeLine = { switch: makeSwitch, menu: makeMenu, image: makeImage };
+const makeLine = { switch: makeSwitch, menu: makeMenu, color: makeColors, image: makeImage };
 
 // The label with its control, and below that the details, if it has any
 function makeSetting(setting, onChange) {
@@ -80,7 +84,7 @@ function makeSetting(setting, onChange) {
   return row;
 }
 
-function makeSwitch({ name, label, color }, onChange) {
+function makeSwitch({ name, label }, onChange) {
   const line = document.createElement('label');
   line.className = 'line';
   const input = document.createElement('input');
@@ -89,21 +93,46 @@ function makeSwitch({ name, label, color }, onChange) {
   input.name = name;
   input.tabIndex = 0; // without it, WebKit skips it when tabbing
   input.addEventListener('change', () => onChange(input.checked));
-  if (color) line.append(makeDot(color));
   line.append(label, input);
   return [line];
 }
 
-// renderMenu() adds what there is to choose from
-function makeMenu({ name, label, unset }, onChange) {
+// Without `options`, renderMenu() adds what there is to choose from
+function makeMenu({ name, label, options, byDefault, unset }, onChange) {
   const line = document.createElement('label');
   line.className = 'line menu';
   const select = document.createElement('select');
   select.name = name;
   select.tabIndex = 0; // like the switches
-  select.append(new Option(unset, ''));
-  select.addEventListener('change', () => onChange(select.value || undefined));
+  if (options) select.append(...Object.entries(options).map(([value, title]) => new Option(title, value)));
+  else select.append(new Option(unset, ''));
+  select.addEventListener('change', () => onChange(withoutDefault(select.value, byDefault)));
   line.append(label, select);
+  return [line];
+}
+
+// Choosing the default is the same as having none set
+const withoutDefault = (value, byDefault = '') => (value === byDefault ? undefined : value);
+
+// A dot per color
+function makeColors({ name, label, options, byDefault }, onChange) {
+  const line = document.createElement('div');
+  line.className = 'line colors';
+  line.setAttribute('role', 'radiogroup');
+  line.setAttribute('aria-label', label);
+  line.append(label, ...Object.entries(options).map(([color, title]) => {
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.className = 'widget'; // the design's colors only exist in a widget
+    input.name = name;
+    input.value = color;
+    input.title = title;
+    input.ariaLabel = title;
+    input.tabIndex = 0; // like the switches
+    input.style.backgroundColor = `var(--${color})`;
+    input.addEventListener('change', () => onChange(withoutDefault(color, byDefault)));
+    return input;
+  }));
   return [line];
 }
 
@@ -153,13 +182,6 @@ function makeButton(label, onClick) {
   button.append(label);
   button.addEventListener('click', onClick);
   return button;
-}
-
-function makeDot(color) {
-  const dot = document.createElement('span');
-  dot.className = 'widget dot'; // the design's colors only exist in a widget
-  dot.style.backgroundColor = `var(${color})`;
-  return dot;
 }
 
 function makeHint(text) {

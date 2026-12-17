@@ -36,7 +36,7 @@ CHOICES = {
             {"value": "T0SAMPLE1", "label": "Robot Club"},
             {"value": "T0SAMPLE2", "label": "Night Bakery"},
         ]
-    }
+    },
 }
 
 # The same icons as in the simulator. Only the page can draw them, since they are from design/

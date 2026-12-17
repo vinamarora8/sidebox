@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from editor import GITHUB_NAME, LOCK_NAME, SETTLE_MS, SMALLEST, with_settings
+from editor import CLAUDE_NAME, LOCK_NAME, SETTLE_MS, SMALLEST
 from fake_mac import PAGE
 from playwright.sync_api import Page, expect
 
@@ -75,9 +75,11 @@ def test_scrolled_up_to_the_title_bar(open_editor):
 
 @pytest.mark.parametrize(("scheme", "red"), [("light", 255), ("dark", 100)])
 def test_colors_of_the_system(open_editor, scheme, red):
-    editor = open_editor(with_settings(github={"read": False}))
+    editor = open_editor()
     editor.page.emulate_media(color_scheme=scheme)
-    editor.click(GITHUB_NAME)
+    editor.click(CLAUDE_NAME)
+    switch = editor.switch("Show usage consumed")
+    switch.click()  # it has the accent color while it's on
     names = ["window", "sidebar", "accent", "separator"]
     editor.look(
         colors={name: f"light-dark(rgb(255 {i} 0), rgb(100 {i} 0))" for i, name in enumerate(names)}
@@ -85,14 +87,15 @@ def test_colors_of_the_system(open_editor, scheme, red):
     expect(editor.page.locator("body")).to_have_css("background-color", f"rgb({red}, 0, 0)")
     for sidebar in (".library", ".settings"):
         expect(editor.page.locator(sidebar)).to_have_css("background-color", f"rgb({red}, 1, 0)")
-    expect(editor.switch("Unread")).to_have_css("background-color", f"rgb({red}, 2, 0)")
+    expect(switch).to_have_css("background-color", f"rgb({red}, 2, 0)")
     assert f"rgb({red}, 3, 0)" in editor.style(".settings", "boxShadow")
 
 
 def test_window_behind_another_one(open_editor):
     """The sidebars are dimmed until it's in front again."""
     editor = open_editor()
-    editor.click(GITHUB_NAME)
+    editor.click(CLAUDE_NAME)
+    editor.switch("Show usage consumed").click()
 
     def looks() -> list[str]:
         return [
