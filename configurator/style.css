@@ -152,7 +152,8 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .preferences::backdrop { background: rgba(0, 0, 0, 0.2); }
 .preferences h2 { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
 .preferences .box { padding: 0 16px; border-radius: 12px; }
-.preferences .setting:not([hidden]) { min-height: 68px; box-sizing: border-box; padding: 12px 0; display: flex; align-items: center; gap: 8px; }
+.preferences .box + .box { margin-top: 16px; }
+.preferences .setting { min-height: 68px; box-sizing: border-box; padding: 12px 0; display: flex; align-items: center; gap: 8px; }
 .preferences #helper-details { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .preferences #helper .tool { height: 28px; border-radius: 14px; padding: 0 14px; font-size: 13px; }
 .preferences .text { flex: 1; margin-right: 16px; font-size: 14px; }

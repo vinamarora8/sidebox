@@ -7,8 +7,8 @@ const preferences = document.getElementById('preferences');
 const rotations = preferences.querySelectorAll('[name=rotation]');
 const showsFps = preferences.querySelector('[name=show_fps]');
 
-const helperRow = preferences.querySelector('#helper');
-const startHelper = helperRow.querySelector('button');
+const helperBox = preferences.querySelector('#helper');
+const startHelper = helperBox.querySelector('button');
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
 function makePreferences({ onRotation, onShowFps, onStart, onClose }) {
@@ -32,8 +32,8 @@ function renderPreferences(layout, canChange, helper, connected) {
 
   // A helper in a terminal can have the port even when the background one is stopped.
   const dev = helper.kind === 'dev';
-  helperRow.hidden = !dev && (helper.kind !== 'stopped' || connected);
-  if (helperRow.hidden) return;
-  helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
+  helperBox.hidden = !dev && (helper.kind !== 'stopped' || connected);
+  if (helperBox.hidden) return;
+  helperBox.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';
 }

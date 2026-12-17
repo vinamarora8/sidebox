@@ -25,7 +25,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation and the FPS counter are saved right away and can be undone. Enter or Esc closes it.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
-  - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise the row is hidden. Switching helpers doesn't change the layout.
+  - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
@@ -160,7 +160,7 @@ configurator/tests/screenshot.py out.png --scene not_saved
 ```
 
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the Helper row) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 
