@@ -50,7 +50,7 @@ def fetch_icon(link: str) -> bytes:
     try:
         return artwork.icon(content)
     except Exception as e:
-        raise IconError(f"it isn't a {artwork.ICON_SIDE}px image") from e
+        raise IconError("it isn't an image") from e
 
 
 class SlackIcons:

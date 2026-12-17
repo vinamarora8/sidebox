@@ -4,8 +4,10 @@ tools/check.sh runs these in WebKit, which is what the app uses. The page talks 
 Mac (fake_mac.py), so nothing here touches the real layout file.
 """
 
+import base64
 import json
 import re
+import struct
 
 import pytest
 from fake_mac import DEFAULT_LAYOUT, PAGE, open_page
@@ -71,6 +73,9 @@ class Editor:
 
     def switch(self, label: str):
         return self.settings.get_by_role("switch", name=label, exact=True)
+
+    def button(self, label: str):
+        return self.settings.get_by_role("button", name=label, exact=True)
 
     @property
     def menu(self):
@@ -899,9 +904,15 @@ def test_workspace_from_the_keyboard(open_editor):
     editor.page.keyboard.type("Robot")
     assert editor.file == only(slack(settings={"workspace": "T2"}))
     expect(editor.menu).to_be_focused()
-    editor.page.keyboard.press("Tab")
-    expect(editor.settings.get_by_role("button")).to_be_focused()
-    editor.page.keyboard.press("Shift+Tab")
+    others = [
+        editor.button("Choose image…"),
+        editor.button("Take off the screen"),
+    ]
+    for control in others:
+        editor.page.keyboard.press("Tab")
+        expect(control).to_be_focused()
+    for _ in others:
+        editor.page.keyboard.press("Shift+Tab")
     expect(editor.menu).to_be_focused()
     editor.page.keyboard.press("Escape")
     expect(editor.place(SLACK_NAME)).to_be_focused()
@@ -1531,3 +1542,106 @@ def test_mistake_in_the_file_right_from_the_start(open_editor):
     assert editor.file == DEFAULT_LAYOUT
     expect(editor.status).to_have_text("Connected")
     expect(editor.message).not_to_contain_text("not valid JSON")
+
+
+# --- An image of one's own on a Slack button ----------------------------------------------------
+
+
+def picture(editor: Editor, width: int, height: int) -> bytes:
+    """A PNG of one color."""
+    url = editor.page.evaluate(f"""() => {{
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, {{ width: {width}, height: {height} }});
+      const context = canvas.getContext('2d');
+      context.fillStyle = 'red';
+      context.fillRect(0, 0, {width}, {height});
+      return canvas.toDataURL();
+    }}""")
+    return base64.b64decode(url.split(",")[1])
+
+
+def choose(editor: Editor, label: str, content: bytes, type: str = "image/png") -> None:
+    with editor.page.expect_file_chooser() as chooser:
+        editor.button(label).click()
+    chooser.value.set_files({"name": "mine", "mimeType": type, "buffer": content})
+
+
+def on_button(editor: Editor):
+    return editor.page.locator(".place .slack .workspace-icon")
+
+
+def size_of_saved(editor: Editor, name: str) -> tuple[int, int]:
+    """From the PNG's header."""
+    png = base64.b64decode(editor.page.evaluate(f"mac.images['{name}']"))
+    return struct.unpack(">II", png[16:24])
+
+
+def test_choose_an_image(open_editor):
+    editor = open_editor(only(slack(settings={"workspace": "T2"})), choices=choices(CLUB))
+    editor.click(SLACK_NAME)
+    expect(on_button(editor)).to_be_hidden()
+    expect(editor.button("Remove image")).to_be_hidden()
+    choose(editor, "Choose image…", picture(editor, 1000, 500))
+    expect(on_button(editor)).to_be_visible()
+    assert editor.file == only(slack(settings={"workspace": "T2", "image": "1.png"}))
+    assert size_of_saved(editor, "1.png") == (256, 128)
+    choose(editor, "Change image…", picture(editor, 40, 30))
+    expect(on_button(editor)).to_have_css("background-image", re.compile("data:image/png"))
+    assert editor.file == only(slack(settings={"workspace": "T2", "image": "2.png"}))
+    assert size_of_saved(editor, "2.png") == (256, 192)
+    editor.page.locator("#undo").click()
+    assert editor.file == only(slack(settings={"workspace": "T2", "image": "1.png"}))
+    editor.button("Remove image").click()
+    expect(on_button(editor)).to_be_hidden()
+    expect(editor.button("Choose image…")).to_be_focused()
+    assert editor.file == only(slack(settings={"workspace": "T2"}))
+
+
+def test_image_from_before(open_editor):
+    """One that's in the layout already, and one that the Mac doesn't have."""
+    there = slack(settings={"image": "cat.png"})
+    missing = slack(name="slack-2", x=24, settings={"image": "dog.png"})
+    editor = open_editor(only())
+    editor.mac(f"""
+        mac.images['cat.png'] = '{base64.b64encode(picture(editor, 10, 10)).decode()}';
+        mac.state.layout = {json.dumps(only(there, missing))}""")
+    expect(on_button(editor).nth(0)).to_be_visible()
+    expect(on_button(editor).nth(1)).to_be_hidden()
+    click_at(editor, missing)
+    editor.button("Remove image").click()
+    assert editor.file == only(there, missing | {"settings": {}})
+
+
+def test_not_an_image(open_editor):
+    editor = open_editor(only(slack()))
+    editor.click(SLACK_NAME)
+    choose(editor, "Choose image…", b"Not an image")
+    expect(editor.settings).to_contain_text("an image that can be shown")
+    assert editor.saves == []
+    choose(editor, "Choose image…", picture(editor, 10, 10))
+    expect(on_button(editor)).to_be_visible()
+    expect(editor.settings).not_to_contain_text("an image that can be shown")
+
+
+def test_image_that_cannot_be_saved(open_editor):
+    editor = open_editor(only(slack()))
+    editor.click(SLACK_NAME)
+    editor.page.evaluate("mac.fail = 'The disk is full'")
+    choose(editor, "Choose image…", picture(editor, 10, 10))
+    expect(editor.settings).to_contain_text("The disk is full")
+    expect(editor.button("Choose image…")).to_be_visible()
+    assert editor.saves == []
+
+
+def test_image_goes_to_the_button_it_was_chosen_for(open_editor):
+    """Also if another one was clicked before it was saved."""
+    first, second = slack(), slack(name="slack-2", x=24)
+    editor = open_editor(only(first, second))
+    click_at(editor, first)
+    editor.mac("mac.hold = new Promise((done) => { mac.release = done; })")
+    choose(editor, "Choose image…", picture(editor, 10, 10))
+    click_at(editor, second)
+    expect(on_button(editor).nth(0)).to_be_hidden()
+    editor.page.evaluate("mac.release()")
+    expect(on_button(editor).nth(0)).to_be_visible()
+    assert editor.file == only(first | {"settings": {"image": "1.png"}}, second)

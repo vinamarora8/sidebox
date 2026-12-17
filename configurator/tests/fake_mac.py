@@ -13,9 +13,10 @@ PAGE = (Path(__file__).parents[1] / "index.html").as_uri()
 DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
 
 # What the Mac app provides (see README.md), with a layout file that's only a variable.
-# `saves` is every layout that got saved. `fail` makes saving fail, `hold` keeps saves waiting.
+# `saves` is every layout that got saved, and `images` has the saved images by name. `fail` makes
+# saving fail, `hold` keeps saves waiting.
 FAKE_MAC = """
-window.mac = { saves: [], fail: null, hold: null, state: %s };
+window.mac = { saves: [], fail: null, hold: null, images: {}, state: %s };
 window.sidebox = {
   get: async () => structuredClone(mac.state),
   save: async (layout) => {
@@ -26,6 +27,14 @@ window.sidebox = {
     delete mac.state.error;
     mac.saves.push(copy);
   },
+  saveImage: async (png) => {
+    if (mac.hold) await mac.hold;
+    if (mac.fail) throw new Error(mac.fail);
+    const name = `${Object.keys(mac.images).length + 1}.png`;
+    mac.images[name] = png;
+    return name;
+  },
+  image: async (name) => mac.images[name] ?? null,
 };
 """
 

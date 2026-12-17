@@ -8,14 +8,17 @@
 //
 // The name and `about` have to fit on one line there. Macros have them per button, in `each`.
 //
-// `settings` has either switches or a menu. Each is a field of the widget's `settings` in the layout, and
-// docs/protocol.md lists them. If they change how the widget looks, stateOf() is what it shows with them.
+// `settings` is a list of groups, from top to bottom. Each has switches, a menu or an image, and an
+// optional `title`. Each of those is a field of the widget's `settings` in the layout, and docs/protocol.md
+// lists them. If they change how the widget looks, stateOf() is what it shows with them.
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
 // that's about something with that color in the widget. `details` go below it, for what the label can't say.
 //
 // A menu offers what the Mac says there is to choose from (`choices` in README.md). Before that comes
 // `unset`: what it's called to have no such field.
+//
+// An image is one of the user's own (see images.js).
 const KNOWN = {
   player: { name: 'Player', about: 'Controls Spotify', corner: 22 },
   rail: { name: 'Volume rail', about: 'Drag to set volume', corner: 56 },
@@ -23,23 +26,23 @@ const KNOWN = {
   clock: { name: 'Clock', about: 'Time and date', corner: 28 },
   claude: {
     name: 'Claude usage', about: 'What’s left to use', corner: 28,
-    settings: {
+    settings: [{
       switches: [{
         name: 'show_used', label: 'Show usage consumed', offByDefault: true,
         details: 'Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.',
       }],
-    },
+    }],
     stateOf: (widget) => ({ ...(isOn(widget, 'show_used') ? USAGE.used : USAGE.left) }),
   },
   github: {
     name: 'GitHub', about: 'Your notifications', corner: 56,
-    settings: {
+    settings: [{
       title: 'Show a badge for',
       switches: [
         { name: 'show_unread', label: 'Unread', color: '--unread' },
         { name: 'show_read', label: 'Read, but not done', color: '--read' },
       ],
-    },
+    }],
     // No number for a badge that's off, like the helper does it
     stateOf: (widget) => ({
       unread: isOn(widget, 'show_unread') ? NOTIFICATIONS.unread : null,
@@ -48,9 +51,15 @@ const KNOWN = {
   },
   slack: {
     name: 'Slack', about: 'Opens a workspace', corner: 56,
-    settings: { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
+    settings: [
+      { title: 'Workspace to open', menu: { name: 'workspace', unset: 'Whichever is open' } },
+      { title: 'Icon', image: { name: 'image' } },
+    ],
     // Without a workspace, the badge counts all of them
-    stateOf: (widget) => ({ count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all }),
+    stateOf: (widget) => ({
+      count: widget.settings?.workspace ? SLACK_UNREAD.one : SLACK_UNREAD.all,
+      image: imageUrl(widget.settings?.image),
+    }),
   },
   macro: {
     corner: 56,
@@ -95,7 +104,8 @@ const aboutOf = (widget) => textsOf(widget).about; // only for known ones
 
 // Whether one of its switches is on. Anything else than true and false is the default, like in the helper.
 function isOn(widget, name) {
-  const { offByDefault } = KNOWN[widget.type].settings.switches.find((each) => each.name === name);
+  const switches = KNOWN[widget.type].settings.flatMap((group) => group.switches ?? []);
+  const { offByDefault } = switches.find((each) => each.name === name);
   const value = widget.settings?.[name];
   return offByDefault ? value === true : value !== false;
 }

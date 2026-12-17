@@ -33,6 +33,7 @@ enum Test {
         try await mistakeInTheFile()
         try await fileThatCantBeWritten()
         try await choicesFromTheHelper()
+        try await images()
         try await connection()
         print("mac: all passed")
     }
@@ -107,6 +108,21 @@ enum Test {
         try Data("[".utf8).write(to: choices)
         await expect("choices that can't be read", "JSON.stringify(store.choices)", "{}")
         await expect("the layout is still there", "!store.fileError")
+    }
+
+    static func images() async throws {
+        let images = layout.deletingLastPathComponent().appending(path: "images")
+        let png = Data("a picture".utf8)
+        try await run("window.name1 = await sidebox.saveImage('\(png.base64EncodedString())')")
+        try await run("window.name2 = await sidebox.saveImage('\(png.base64EncodedString())')")
+        await expect("the same image twice has one name", "name1 === name2")
+        await expect("its name is for a file", "/^[0-9a-f]{16}\\.png$/.test(name1)")
+        let files = try FileManager.default.contentsOfDirectory(
+            at: images, includingPropertiesForKeys: nil)
+        check("one file", files.count == 1)
+        check("with the image", try Data(contentsOf: files[0]) == png)
+        await expect("shown again", "await sidebox.image(name1)", png.base64EncodedString())
+        await expect("not there", "await sidebox.image('other.png')", "null")
     }
 
     static func connection() async throws {

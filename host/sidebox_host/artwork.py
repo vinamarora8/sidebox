@@ -1,5 +1,5 @@
 """The images the board shows: for an album cover the art and the blurred backdrop, and the icon of
-a Slack workspace.
+a Slack workspace or the user's own image for it.
 
 All are RGB565, little-endian, at exactly the size the board shows them. After the pixels of an icon
 comes the alpha of each, in a byte.
@@ -9,7 +9,7 @@ import io
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageOps
 
 ART_SIDE = 252  # px; must match ART_SIDE in ui/widgets/player.c
 ICON_SIDE = 68  # px; must match ICON_SIDE in ui/widgets/slack.c
@@ -45,12 +45,10 @@ def art(cover: Image.Image) -> bytes:
 
 
 def icon(image_bytes: bytes) -> bytes:
-    """An icon with the small Slack logo on it. Its corners stay, since the board rounds them.
-    ValueError if it has another size."""
-    img = Image.open(io.BytesIO(image_bytes))
-    if img.size != (ICON_SIDE, ICON_SIDE):  # before decoding it
-        raise ValueError(f"not {ICON_SIDE}x{ICON_SIDE}")
-    img = img.convert("RGBA")
+    """An icon or image as big as fits, with the small Slack logo on it. Its corners stay, since the
+    board rounds them."""
+    img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
+    img = ImageOps.pad(img, (ICON_SIDE, ICON_SIDE), Image.LANCZOS, "#0000")
     _add_slack_mark(img)
     rgba = np.asarray(img)
     return _pack(rgba[..., :3] >> (3, 2, 3)) + rgba[..., 3].tobytes()
