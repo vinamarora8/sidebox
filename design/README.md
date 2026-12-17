@@ -87,7 +87,7 @@ Some widgets have more that's easy to miss, e.g. the volume rail is a *relative*
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
 - Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones that the board uses. Each widget's code names its own, by size and codepoint ([how](../widgets/README.md#an-icon-from-font-awesome)). The pixels are the same as in LVGL's built-in fonts.
-- Others are drawn for this design, e.g. the speaker in `widgets/volume/design.js`. `tools/make-images.py` converts them, one image per path, into `ui/images/`.
+- Others are drawn for a widget, e.g. the speaker in `widgets/volume/design.js`. Every part of one has a `data-board-image` with its name on the board, and `tools/make-images.py` converts them into `ui/images/`. See [Drawn icons](../widgets/README.md#drawn-icons).
 
 An image that the Mac sends is neither, e.g. a workspace's icon on a Slack button. The widget's Python code makes it (`widgets/slack/icons.py`), with the numbers from the stylesheet, so a change there has to be copied over.
 
