@@ -28,7 +28,7 @@
 // missing stay that way.
 // --write-pairs only writes layouts: for every kind of widget that the board has, one with two of
 // it (DIR/player.json, DIR/macro-mic.json), and one where those have traded places (DIR/swapped/).
-// tools/check.sh tests every widget with them.
+// sim/tests/ tests every widget with them.
 // With --screenshot, time is simulated: nothing really waits, and the result is always the same.
 // How much memory LVGL uses at the end is printed too (`memory: 123456`, in bytes).
 

@@ -8,15 +8,21 @@ A desk companion for the Mac.
 
 [Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Widgets](docs/widgets/) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
 
-<img src="assets/screen.png" width="300" alt="The sidebox screen, with the default layout">
-
-<sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
+<img src="assets/hero.jpg" width="800" alt="The sidebox on a desk, next to a keyboard">
 
 </div>
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
 Its widgets show things from the Mac (e.g. what's playing), and control it when you touch them (e.g. to mute the microphone). You choose the ones you want and where they go in the [Mac app](configurator/README.md). What each of them does, needs and can be set to is in [`docs/widgets/`](docs/widgets/).
+
+<div align="center">
+
+<img src="assets/screen.png" width="300" alt="The sidebox screen, with the default layout">
+
+<sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
+
+</div>
 
 ## Quick start
 
@@ -50,11 +56,11 @@ Each feature has two halves:
 | `sim/` | Desktop simulator for `ui/` |
 | `configurator/` | The Mac app to choose the widgets and move them around, and the page that it shows |
 | `docs/` | What each widget does and needs, protocol spec, troubleshooting |
-| `tools/check.sh` | Lint, format, helper, editor, Mac app and simulator tests, firmware build |
+| `tools/check.sh` | Runs everything: lint, format, all tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 | `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
-| `tools/make-render.py` | Renders a product picture: the sidebox on a desk, with any picture on its screen |
+| [`tools/render/`](tools/render/README.md) | Renders the picture at the top of this page |
 
 ## Hardware
 
@@ -226,23 +232,27 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 ## Development
 
 - Every change goes through a branch and a PR.
-- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It lints the Python and Swift code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
+- While working, run the tests for what you're changing (see below).
+- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It checks the formatting, runs all the tests and builds the firmware. Takes ~1 minute. ~20 seconds of that are the firmware, which is configured again after every commit, since its version changes.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
-## Rendering a product picture
+### Tests
 
-`tools/make-render.py` renders the sidebox on a desk, next to a keyboard. You give it the picture for the screen, e.g. a screenshot from the simulator:
+Each part has its own:
 
 ```bash
-sim/build/sidebox-sim --layout host/sidebox_host/default_layout.json --time 2026-12-15T09:41:00 --screenshot screen.png
-tools/make-render.py screen.png out.png --width 1200 --samples 64   # a quick look, takes ~10 seconds
-tools/make-render.py screen.png out.png                             # the real one, in 4K. Takes ~3 minutes
-tools/make-render.py screen.png out.png --shot close                # from closer up
+uv run --project host pytest host/tests                    # the helper, ~5s
+uv run --project host pytest sim/tests                     # the board's UI, in the simulator, ~20s
+uv run --project host pytest sim/tests/test_player.py      # only the player, ~4s
+uv run --project host pytest sim/tests -k "drag and rail"  # only tests with these words in their name
+uv run --project host pytest sim/tests -n 8                # 8 at a time instead of 4: ~10s, but a busy Mac
 ```
 
-The picture has to be square. A bigger one than the real screen (720x720) looks sharper, mostly in the close shot.
+The ones for the editor and the Mac app are in [its README](configurator/README.md#tests).
 
-It runs Blender, but there's nothing to install: `uv` downloads it as a Python package the first time (~250MB). The wood, the light and the font on the keys (~50MB) are downloaded into `~/Library/Caches/sidebox/render`. All of them are free to use, also commercially: the first two are CC0, from [Poly Haven](https://polyhaven.com), and the font is Fira Sans (SIL OFL 1.1). To change something by hand, save the scene with `--blend scene.blend` and open it in Blender.
+The simulator's tests build it first, so they never run an old one. Most of them play scripted touches and check which actions the UI sends, or that two runs end on the same screen. If those don't, the test says where both screenshots are. They also render every scene to `sim/build/screens/`. Nothing checks those: they are for looking at.
+
+**Note:** Warnings in our own code are errors in the simulator's build.
 
 ## Changing the logo
 

@@ -99,7 +99,7 @@ target_sources(sidebox-sim PRIVATE ${BACKDROPS_DIR}/0.png)
 target_include_directories(sidebox-sim PRIVATE . ../ui ${cjson_SOURCE_DIR})
 find_package(SDL2 REQUIRED)  # for image.c: LVGL's private headers include SDL's
 target_link_libraries(sidebox-sim PRIVATE lvgl::lvgl SDL2::SDL2)
-target_compile_options(sidebox-sim PRIVATE -Wall)
+target_compile_options(sidebox-sim PRIVATE -Wall -Werror)
 target_compile_definitions(sidebox-sim PRIVATE
     SIDEBOX_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/.."
     BACKDROPS_DIR="${BACKDROPS_DIR}")

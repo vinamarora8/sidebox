@@ -5,14 +5,9 @@
 # ///
 """Render the sidebox on a desk, next to a mechanical keyboard, with any picture on its screen.
 
-    tools/make-render.py screen.png out.png                             # 4K, takes a few minutes
-    tools/make-render.py screen.png out.png --width 1200 --samples 64   # a quick look, in seconds
+    tools/render/make.py screen.png out.png
 
-screen.png is what's on the sidebox's screen, e.g. a screenshot from the simulator. It has to be
-square. One that's bigger than the real screen (720x720) looks sharper.
-
-This runs Blender as a Python package, so there's nothing to install. The first run downloads that,
-and ~50MB for the wood, the light and the font on the keys (into ~/Library/Caches/sidebox/render).
+See README.md for the options, and for where screen.png can come from.
 
 All the models are made in here. Lengths are in mm: X goes right, Y away from you and Z up. The
 sidebox is in the middle.
@@ -52,7 +47,7 @@ class Download:
             return path
         print(f"Downloading {path.name}", flush=True)
         # Poly Haven turns away Python's own user agent
-        request = urllib.request.Request(self.url, headers={"User-Agent": "make-render"})
+        request = urllib.request.Request(self.url, headers={"User-Agent": "sidebox-render"})
         with urllib.request.urlopen(request) as response:
             data = response.read()
         if hashlib.sha256(data).hexdigest() != self.sha256:
