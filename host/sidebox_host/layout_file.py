@@ -9,8 +9,9 @@ with the Mac's own Python, so this has to work with Python 3.9 and no packages:
 
 If it fails, the last line on stderr says why, for the user.
 
-Checked here: the positions, the names, the rotation, and that the board can take the message at
-all. Which widgets there are is up to the board: it skips the ones it doesn't know.
+Checked here: the positions, the names, the settings of the sidebox itself (the rotation and the FPS
+counter), and that the board can take the message at all. Which widgets there are is up to the
+board: it skips the ones it doesn't know.
 """
 
 import itertools
@@ -90,6 +91,7 @@ def message(layout: dict) -> dict:
     what to show."""
     return {
         "rotation": layout.get("rotation", 0),
+        "show_fps": layout.get("show_fps", False),
         "widgets": [without_settings(widget) for widget in layout["widgets"]],
     }
 
@@ -112,11 +114,14 @@ def to_text(layout: dict) -> str:
 
 
 def check(layout: dict) -> None:
-    """Raise LayoutError unless the board can be turned that way, every widget has its own name and
+    """Raise LayoutError unless the board can be set up that way, every widget has its own name and
     its own place on the screen, and it all fits in one message."""
     rotation, widgets = layout.get("rotation", 0), layout["widgets"]
     if type(rotation) is not int or rotation not in ROTATIONS:
         raise LayoutError(f"the rotation has to be 0, 90, 180 or 270, not {json.dumps(rotation)}")
+    if not isinstance(layout.get("show_fps", False), bool):
+        show_fps = json.dumps(layout["show_fps"], ensure_ascii=False)
+        raise LayoutError(f"show_fps has to be true or false, not {show_fps}")
     for widget in widgets:
         check_widget(widget)
     for a, b in itertools.combinations(widgets, 2):

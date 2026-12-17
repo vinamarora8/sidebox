@@ -5,6 +5,7 @@
 // see docs/protocol.md. Not thread-safe: call everything with the LVGL lock held.
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -16,6 +17,8 @@ typedef struct {
     void (*send)(const cJSON *msg);        // send a message ({"action": ...}) to the Mac helper
     void (*set_rotation)(int32_t degrees); // turn the screen clockwise: 0, 90, 180 or 270. Called
                                            // with every layout, so mostly nothing changes
+    void (*show_fps)(bool show);           // show the fps counter or hide it. Also called with
+                                           // every layout. It's hidden until then
 } ui_platform_t;
 
 // Build the UI on the active screen. `platform` must outlive the UI.

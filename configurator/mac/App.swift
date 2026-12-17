@@ -54,6 +54,8 @@ final class App: NSObject, NSApplicationDelegate {
             withTitle: "About \(name)",
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
+        app.addItem(self.window.commands.preferencesItem)
+        app.addItem(.separator())
         app.addItem(
             withTitle: "Hide \(name)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"
         )

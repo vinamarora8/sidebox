@@ -35,10 +35,10 @@ Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py`
 
 ## `layout`
 
-Where the widgets go, and how the screen is turned. It's the first thing the helper sends when it connects, and it's sent again whenever it changes. The board shows "Waiting for the Mac" until it has one, and forgets it when it restarts (except for `rotation`, see below).
+Where the widgets go, how the screen is turned, and if it shows the FPS counter. It's the first thing the helper sends when it connects, and it's sent again whenever it changes. The board shows "Waiting for the Mac" until it has one, and forgets it when it restarts (except for `rotation`, see below).
 
 ```json
-{"topic": "layout", "rotation": 0, "widgets": [
+{"topic": "layout", "rotation": 0, "show_fps": false, "widgets": [
   {"type": "rail", "name": "rail", "x": 24, "y": 24, "w": 112, "h": 532},
   {"type": "clock", "name": "clock", "x": 164, "y": 24, "w": 252, "h": 182},
   {"type": "macro", "id": "mic", "name": "macro-mic", "x": 164, "y": 584, "w": 112, "h": 112},
@@ -47,6 +47,7 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 ```
 
 - `rotation`: how far the picture is turned, in degrees: 0, 90, 180 or 270. Clockwise, and 0 is how the panel is built in. Positions don't depend on it.
+- `show_fps`: whether there's an FPS counter in the top right corner, over the widgets. It's off when the board starts, and without the field it stays as it is. In the file it can be left out, which is the same as `false`.
 - `type`: which widget. Each feature's README has its types, with their sizes. Only some have an `id`.
 - `name`: tells several of the same `type` and `id` apart. Any text, and no two widgets have the same one. The helper always sends it. The board takes a missing one as `""`, which is another name than the one that the helper would send.
 - `x`, `y`: its top left corner, in board pixels. The screen is 720x720.
@@ -70,7 +71,7 @@ What the board does with it:
 **The layout file:** the helper takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`, plus the widgets' settings. The Mac app in `configurator/` saves to it too. `host/sidebox_host/layout_file.py` has the rules for it. The helper checks the file 10 times a second, so the board follows right after a save.
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
-- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), two with the same `name`, and more than fits in a message (4 KiB, with all the names in it).
+- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), a `show_fps` other than `true` or `false`, two with the same `name`, and more than fits in a message (4 KiB, with all the names in it).
 - When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one. One with another `name` is, like for the board.
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
 

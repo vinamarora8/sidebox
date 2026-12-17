@@ -1,7 +1,9 @@
 """The screen as a whole: where the widgets are, and what happens when the layout changes."""
 
+import json
+
 import pytest
-from simulator import DEFAULT, EMPTY, FEW, FLIPPED
+from simulator import DEFAULT, EMPTY, FEW, FLIPPED, REPO
 
 TURNED = "--layout sim/layouts/turned.json"
 
@@ -101,6 +103,17 @@ def test_the_rotation_is_passed_on_once(sim):
     options = f"{DEFAULT} {TURNED} {DEFAULT} --tap 556,438"
     assert sim.printed("rotation", options) == ["90"]
     assert sim.actions(options) == ["spotify.play_pause"]
+
+
+def test_the_fps_counter_is_passed_on(sim, tmp_path):
+    """Also when nothing else is different. Without the field, it stays as it is."""
+    layout = json.loads((REPO / "host/sidebox_host/default_layout.json").read_text())
+    options = DEFAULT
+    for show in (True, False):
+        file = tmp_path / f"{show}.json"
+        file.write_text(json.dumps(layout | {"show_fps": show}))
+        options += f" --layout {file} {DEFAULT}"
+    assert sim.printed("show_fps", options) == ["true", "false"]
 
 
 # --- The layout changes while a finger is down --------------------------------------------------

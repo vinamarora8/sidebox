@@ -175,9 +175,19 @@ static void set_rotation(const cJSON *msg)
     platform->set_rotation(degrees);
 }
 
+// Only the platform knows how many frames reach the display, so the counter is its own
+static void show_fps(const cJSON *msg)
+{
+    const cJSON *show = cJSON_GetObjectItemCaseSensitive(msg, "show_fps");
+    if (cJSON_IsBool(show)) { // or it stays as it is
+        platform->show_fps(cJSON_IsTrue(show));
+    }
+}
+
 static void on_layout(const cJSON *msg)
 {
     set_rotation(msg);
+    show_fps(msg);
     const cJSON *places = cJSON_GetObjectItemCaseSensitive(msg, "widgets");
     if (!cJSON_IsArray(places)) {
         LV_LOG_WARN("ignoring a layout without widgets");

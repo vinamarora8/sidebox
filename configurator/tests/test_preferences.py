@@ -1,0 +1,179 @@
+"""The dialog with the settings of the sidebox itself: opening it, the rotation, the FPS counter."""
+
+import json
+
+import pytest
+from editor import BY_HAND, GITHUB_NAME, MIC_NAME, SMALLEST, SWAPPED, Editor
+from fake_mac import DEFAULT_LAYOUT
+from playwright.sync_api import expect
+
+# Where the cable is, for each rotation
+SIDES = {
+    0: "Cable on the right",
+    90: "Cable at the top",
+    180: "Cable on the left",
+    270: "Cable at the bottom",
+}
+
+
+@pytest.fixture
+def open_dialog(open_editor):
+    """The editor, with the dialog in front."""
+
+    def open_it(*args, **state) -> Editor:
+        editor = open_editor(*args, **state)
+        editor.settle()
+        editor.run("preferences")
+        expect(editor.preferences).to_be_visible()
+        return editor
+
+    return open_it
+
+
+def side(editor: Editor, rotation: int):
+    return editor.preferences.get_by_role("radio", name=SIDES[rotation])
+
+
+def fps_counter(editor: Editor):
+    return editor.preferences.get_by_role("switch", name="FPS counter")
+
+
+# --- Opening and closing it ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("key", ["Escape", "Enter"])
+def test_open_and_close(open_dialog, key):
+    editor = open_dialog()
+    assert "preferences" not in editor.commands  # it's open already
+    editor.run("preferences")
+    editor.page.keyboard.press(key)
+    expect(editor.preferences).to_be_hidden()
+    assert "preferences" in editor.commands
+    editor.run("preferences")
+    editor.preferences.get_by_role("button", name="Done").click()
+    expect(editor.preferences).to_be_hidden()
+    assert editor.saves == []
+
+
+def test_it_fits_into_the_smallest_window(open_dialog):
+    editor = open_dialog()
+    editor.page.set_viewport_size(SMALLEST)
+    box = editor.preferences.bounding_box()
+    assert box["y"] > 52  # the title bar
+    assert box["y"] + box["height"] < SMALLEST["height"]
+
+
+def test_not_while_dragging(open_editor):
+    editor = open_editor()
+    editor.drag(MIC_NAME, 590, 570)
+    editor.run("preferences")
+    expect(editor.preferences).to_be_hidden()
+    editor.page.mouse.up()
+    assert editor.saves == [SWAPPED]
+
+
+def test_keys_are_not_for_the_widget_behind_it(open_editor):
+    editor = open_editor()
+    editor.click(GITHUB_NAME)
+    editor.run("preferences")
+    for key in ("Delete", "ArrowUp"):
+        editor.page.keyboard.press(key)
+    assert editor.saves == []
+    editor.page.keyboard.press("Escape")
+    expect(editor.page.locator(".selected")).to_have_count(1)
+
+
+def test_with_the_keyboard(open_dialog):
+    """From Done, which has the focus at first, backwards through all of it."""
+    editor = open_dialog()
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("Space")
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("ArrowRight")
+    assert editor.file == DEFAULT_LAYOUT | {"show_fps": True, "rotation": 90}
+    expect(side(editor, 90)).to_be_focused()
+
+
+# --- The settings -------------------------------------------------------------------------------
+
+
+def test_rotation(open_dialog):
+    editor = open_dialog()
+    before = editor.shown()
+    expect(side(editor, 0)).to_be_checked()
+    for rotation in (90, 180, 270, 0):
+        side(editor, rotation).click()
+        expect(side(editor, rotation)).to_be_checked()
+    assert editor.saves == [DEFAULT_LAYOUT | {"rotation": r} for r in (90, 180, 270, 0)]
+    side(editor, 0).click()  # it's that one already
+    assert len(editor.saves) == 4
+    editor.run("undo")
+    expect(side(editor, 270)).to_be_checked()
+    assert editor.shown() == before  # here, everything stays upright
+
+
+def test_the_cable_is_drawn_where_it_is_said_to_be(open_dialog):
+    editor = open_dialog()
+    for rotation, (x, y) in {0: (1, 0), 90: (0, -1), 180: (-1, 0), 270: (0, 1)}.items():
+        button = editor.preferences.locator(f".side:has([value='{rotation}'])")
+        box, cable = button.bounding_box(), button.locator("path").bounding_box()
+        off = [
+            cable[at] + cable[size] / 2 - box[at] - box[size] / 2
+            for at, size in (("x", "width"), ("y", "height"))
+        ]
+        assert [round(distance / 8) for distance in off] == [x, y]
+
+
+def test_fps_counter(open_dialog):
+    editor = open_dialog()
+    expect(fps_counter(editor)).not_to_be_checked()
+    fps_counter(editor).click()
+    assert editor.file == DEFAULT_LAYOUT | {"show_fps": True}
+    fps_counter(editor).click()
+    assert editor.file == DEFAULT_LAYOUT | {"show_fps": False}
+    editor.run("undo")
+    expect(fps_counter(editor)).to_be_checked()
+
+
+def test_reset_and_moving_keep_them(open_editor):
+    ours = {"rotation": 90, "show_fps": True}
+    editor = open_editor(DEFAULT_LAYOUT | ours)
+    assert "reset" not in editor.commands
+    editor.drop(MIC_NAME, 590, 570)
+    assert editor.file == SWAPPED | ours
+    editor.run("reset")
+    assert editor.file == DEFAULT_LAYOUT | ours
+
+
+def test_the_file_changes_while_it_is_open(open_dialog):
+    editor = open_dialog()
+    editor.mac(f"mac.state.layout = {json.dumps(BY_HAND | {'rotation': 180, 'show_fps': True})}")
+    expect(side(editor, 180)).to_be_checked()
+    expect(fps_counter(editor)).to_be_checked()
+    editor.mac("mac.state.error = 'not valid JSON'")  # a change would overwrite what's in there
+    expect(fps_counter(editor)).to_be_disabled()
+    for rotation in SIDES:
+        expect(side(editor, rotation)).to_be_disabled()
+    expect(editor.preferences.get_by_role("button", name="Done")).to_be_enabled()
+
+
+@pytest.mark.parametrize(
+    ("control", "changed"),
+    [("[value='90']", {"rotation": 90}), ("[name=show_fps]", {"show_fps": True})],
+)
+def test_changed_while_the_page_reads_the_file(open_dialog, control, changed):
+    editor = open_dialog()
+    editor.page.evaluate(
+        """([byHand, control]) => {
+      const { get } = sidebox;
+      sidebox.get = () => new Promise((done) => setTimeout(() => done(get()), 100));
+      mac.state.layout = byHand;
+      sidebox.onchange();
+      preferences.querySelector(control).click();
+    }""",
+        [BY_HAND, control],
+    )
+    editor.page.wait_for_function("mac.saves.length")
+    assert editor.saves == [BY_HAND | changed]  # neither of the two is lost
+    editor.run("undo")
+    assert editor.file == BY_HAND

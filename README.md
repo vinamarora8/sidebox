@@ -157,7 +157,9 @@ configurator/mac/build.sh   # puts it into ~/Applications
 
 It needs macOS 26 and Apple's developer tools (`xcode-select --install`). See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
 
-**If the sidebox stands another way round,** use the two rotate buttons at the top of the app until the picture is upright. Each click turns it by 90 degrees, clockwise or counterclockwise. The sidebox restarts to do that, a second after the last click. If the screen ever freezes while it's turned, see [Troubleshooting](docs/troubleshooting.md#the-screen-freezes-while-its-turned).
+**If the sidebox stands another way round,** open the app's settings (the gear at the top, or Cmd-,) and choose the button that looks like it does from the front: its cable comes out on the right, at the top, on the left or at the bottom. The sidebox restarts to turn the picture, a second after the last click. If the screen ever freezes while it's turned, see [Troubleshooting](docs/troubleshooting.md#the-screen-freezes-while-its-turned).
+
+**To see how fast the screen draws,** turn on the FPS counter there. It's in the top right corner of the sidebox's screen, and only counts frames where something changed.
 
 **By hand:** where the widgets go is in a file on the Mac, which the app saves to. You can also edit it yourself. If there is none yet, start from a copy of the default layout:
 
@@ -169,7 +171,8 @@ Then edit the copy. The board follows as soon as you save it.
 
 - `x` and `y` are a widget's top left corner, in board pixels. The screen is 720x720.
 - Leave a widget out to hide it.
-- `"rotation": 90`, next to `"widgets"`, turns the picture by 90 degrees. 180 and 270 work too.
+- `"rotation": 90`, next to `"widgets"`, turns the picture by 90 degrees clockwise, for when the cable is at the top. 180 is for the left, and 270 for the bottom.
+- `"show_fps": true`, also next to `"widgets"`, shows the FPS counter.
 - Keep `w` and `h` as they are, since every widget has only one size for now.
 - If there's a mistake in the file (bad JSON, widgets that overlap or go off the screen), the board keeps the last good layout, and `host/login-item.sh logs` says what's wrong.
 - Delete the file to go back to the default.

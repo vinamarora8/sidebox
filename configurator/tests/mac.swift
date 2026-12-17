@@ -39,7 +39,11 @@ enum Test {
         window.alphaValue = 0
         window.ignoresMouseEvents = true  // the user's: those from here don't come from the screen
         window.orderBack(nil)
+        let appMenu = NSMenu()
+        appMenu.addItem(window.commands.preferencesItem)
         NSApp.mainMenu = NSMenu()
+        NSApp.mainMenu!.addItem(withTitle: "Sidebox", action: nil, keyEquivalent: "").submenu =
+            appMenu
         NSApp.mainMenu!.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu =
             window.commands.menu
 
@@ -165,25 +169,29 @@ enum Test {
 
     /// With clicks on the buttons that are really in the toolbar.
     static func commandsFollowThePage() async throws {
-        let rotate = ["Rotate Counterclockwise", "Rotate Clockwise"]
         try write(only(clock(x: 24)))
-        await expectPossible("nothing to undo", rotate + ["Reset"])
-        button("Rotate Clockwise").performClick(nil)
+        await expectPossible("nothing to undo", ["Settings…", "Reset"])
+        button("Settings…").performClick(nil)
+        await expect("the settings are open", "preferences.open")
+        await expectPossible("they can't be opened twice", ["Reset"])
+        try await rotate(90)
         await expect("rotated", rotation, "90")
-        await expectPossible("something to undo", rotate + ["Undo", "Reset"])
-        button("Rotate Counterclockwise").performClick(nil)
-        await expect("rotated back", rotation, "0")
+        try await run("preferences.querySelector('[name=show_fps]').click()")
+        await expect("with the fps counter", { inFile("show_fps") }, "1")
+        await expectPossible("something to undo", ["Undo", "Reset"])
+        try await run("preferences.querySelector('.done').click()")
+        await expectPossible("the settings are closed", ["Settings…", "Undo", "Reset"])
         button("Undo").performClick(nil)
-        await expect("undone", rotation, "90")
+        await expect("undone", { inFile("show_fps") }, "none")
         button("Undo").performClick(nil)
         await expect("undone again", rotation, "none")
-        await expectPossible("nothing left to undo", rotate + ["Reset"])
+        await expectPossible("nothing left to undo", ["Settings…", "Reset"])
 
         try write("not JSON")
         await expectPossible("a mistake in the file", ["Reset"])
         button("Reset").performClick(nil)
         await expect("reset", isDefault)
-        await expectPossible("nothing to reset", rotate + ["Undo"])
+        await expectPossible("nothing to reset", ["Settings…", "Undo"])
     }
 
     static func undoWithTheKeyboard() async throws {
@@ -191,9 +199,9 @@ enum Test {
         try write(only(clock(x: 24)))
         for isOnPage in [true, false] {
             let focus = isOnPage ? "the focus on the page" : "the focus somewhere else"
-            for wanted in ["90", "180"] {
-                button("Rotate Clockwise").performClick(nil)
-                await expect("rotated by \(wanted)", rotation, wanted)
+            for wanted in [90, 180] {
+                try await rotate(wanted)
+                await expect("rotated by \(wanted)", rotation, "\(wanted)")
             }
             window.makeFirstResponder(isOnPage ? editor.view : nil)
             pressCommandZ()
@@ -254,9 +262,7 @@ enum Test {
             await expect(
                 "\(name): the title is next to the left sidebar",
                 { String((16...24).contains(inWindow(title).minX - left)) }, "true")
-            let buttons = ["Rotate Counterclockwise", "Rotate Clockwise", "Undo", "Reset"].map {
-                inWindow(button($0))
-            }
+            let buttons = ["Settings…", "Undo", "Reset"].map { inWindow(button($0)) }
             check("\(name): all buttons are there", window.toolbar!.visibleItems?.count == 5)
             check(
                 "\(name): they are between the title and the right sidebar",
@@ -394,9 +400,16 @@ enum Test {
         }
     }
 
-    static func rotation() -> String {
+    /// A field of the layout file. `true` is 1.
+    static func inFile(_ field: String) -> String {
         let content = try? JSONSerialization.jsonObject(with: Data(contentsOf: layout))
-        return (content as? [String: Any])?["rotation"].map { "\($0)" } ?? "none"
+        return (content as? [String: Any])?[field].map { "\($0)" } ?? "none"
+    }
+
+    static func rotation() -> String { inFile("rotation") }
+
+    static func rotate(_ degrees: Int) async throws {
+        try await run("preferences.querySelector('[value=\"\(degrees)\"]').click()")
     }
 
     // What to do with the page and the file
@@ -466,19 +479,19 @@ enum Test {
         check(name, false, got)
     }
 
-    /// Wait until the toolbar and the Edit menu offer these commands, and no others.
+    /// Wait until the toolbar and the menus offer these commands, and no others.
     static func expectPossible(_ name: String, _ wanted: [String]) async {
-        let all = ["Rotate Counterclockwise", "Rotate Clockwise", "Undo", "Reset"]
+        let all = ["Settings…", "Undo", "Reset"]
         let wanted = wanted.joined(separator: ", ")
         await expect(
             "\(name), in the toolbar",
             { all.filter { button($0).isEnabled }.joined(separator: ", ") }, wanted)
-        let menu = window.commands.menu
-        menu.update()  // like when it's opened
+        let menus = NSApp.mainMenu!.items.map { $0.submenu! }
+        for menu in menus { menu.update() }  // like when it's opened
         let offered = all.filter { name in
-            menu.items.contains { $0.title.hasPrefix(name) && $0.isEnabled }
+            menus.flatMap(\.items).contains { $0.title.hasPrefix(name) && $0.isEnabled }
         }.joined(separator: ", ")
-        check("\(name), in the menu", offered == wanted, offered)
+        check("\(name), in the menus", offered == wanted, offered)
     }
 
     static func check(_ name: String, _ passed: Bool, _ got: String = "") {

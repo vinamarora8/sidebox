@@ -16,6 +16,7 @@
   --gap: 8px;
   --corner-of-window: 26px;
   --rim: inset 0 0 0 0.5px light-dark(#fff, rgb(255 255 255 / 0.1)), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.05));
+  --thumb: 15px; /* the knob of a switch, which is as big as that makes it */
   --faint: 0.5; /* the widgets in the library that are on the screen already */
   --float: 0 8px 32px light-dark(rgb(0 0 0 / 0.086), rgb(0 0 0 / 0.15));
   --ink: #1d1d1f;
@@ -48,7 +49,7 @@
 
 body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink); font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor: default; user-select: none; -webkit-user-select: none; }
 
-.tool:focus-visible, .settings select:focus-visible, .settings [role=switch]:focus-visible, .row:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
+.tool:focus-visible, .settings select:focus-visible, [role=switch]:focus-visible, .side input:focus-visible, .row:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
 
 .main { height: 100vh; display: flex; }
 
@@ -80,7 +81,7 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .inactive .library, .inactive .settings { --ink: color-mix(in srgb, CanvasText 60%, transparent); --ink-dim: color-mix(in srgb, CanvasText 45%, transparent); color: var(--ink); }
 .inactive .library { transition: none; } /* it would stop halfway if the window gets covered */
 .inactive .settings { box-shadow: none; }
-.inactive .settings [role=switch]:checked { background: color-mix(in srgb, CanvasText 30%, transparent); }
+.inactive [role=switch]:checked { background: color-mix(in srgb, CanvasText 30%, transparent); }
 
 /* ---- The library ---------------------------------------------------------------------- */
 
@@ -104,7 +105,7 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 /* ---- The settings --------------------------------------------------------------------- */
 
 .settings h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.settings p { margin: 0; color: var(--ink-dim); }
+.settings p, .setting p { margin: 0; color: var(--ink-dim); }
 
 /* Boxes with a row per setting, like in System Settings */
 .settings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -132,11 +133,36 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .image .remove[hidden] + .choose { margin-left: auto; }
 
 /* A switch like the ones in System Settings */
-.settings [role=switch] { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 19px; margin: 0 0 0 auto; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 24%, transparent); }
-.settings [role=switch]::before { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
-.settings [role=switch]:checked { background: var(--accent); }
-.settings [role=switch]:checked::before { transform: translateX(13px); }
-.settings [role=switch]:disabled { opacity: 0.45; }
+[role=switch] { appearance: none; -webkit-appearance: none; flex: none; width: calc(2 * var(--thumb) + 2px); height: calc(var(--thumb) + 4px); margin: 0 0 0 auto; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 24%, transparent); }
+[role=switch]::before { content: ""; display: block; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+[role=switch]:checked { background: var(--accent); }
+[role=switch]:checked::before { transform: translateX(calc(var(--thumb) - 2px)); }
+[role=switch]:disabled { opacity: 0.45; }
+
+/* ---- The settings of the sidebox itself ----------------------------------------------- */
+
+/* As big as a sheet in a Mac app, with bigger controls than in the sidebars */
+.preferences { --thumb: 18px; width: 540px; box-sizing: border-box; padding: 24px; border: 0; border-radius: var(--corner-of-window); background: var(--window); color: var(--ink); box-shadow: var(--rim), 0 0 0 0.5px var(--separator), 0 16px 48px rgba(0, 0, 0, 0.3); }
+.preferences::backdrop { background: rgba(0, 0, 0, 0.2); }
+.preferences h2 { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
+.preferences .box { padding: 0 16px; border-radius: 12px; }
+.preferences .setting { min-height: 68px; box-sizing: border-box; padding: 12px 0; display: flex; align-items: center; gap: 8px; }
+.preferences .text { flex: 1; margin-right: 16px; font-size: 14px; }
+.preferences .text p { margin: 2px 0 0; padding: 0; font-size: 12px; }
+/* Like a segmented control on the Mac */
+.sides { display: flex; padding: 2px; border-radius: 9px; background: var(--button); }
+.side { position: relative; width: 46px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--ink-dim); }
+.side input { appearance: none; -webkit-appearance: none; position: absolute; inset: 0; margin: 0; border-radius: inherit; } /* all of the button */
+.side svg { pointer-events: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
+.side .solid { fill: currentColor; stroke: none; opacity: 0.3; }
+.side [value="90"] + svg { rotate: -90deg; } /* the picture is turned clockwise for a sidebox that's turned the other way */
+.side [value="180"] + svg { rotate: 180deg; }
+.side [value="270"] + svg { rotate: 90deg; }
+.side:has(:checked) { background: light-dark(#fff, rgb(255 255 255 / 0.2)); color: var(--ink); box-shadow: 0 0 0 0.5px var(--control-line), 0 1px 2px rgba(0, 0, 0, 0.15); }
+.side:has(:disabled) { opacity: 0.45; }
+.preferences .done { display: block; height: 32px; margin: 20px 0 0 auto; padding: 0 22px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 14px; }
+.preferences .done:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
+.inactive .preferences .done { background: var(--button); color: inherit; }
 
 /* ---- The sidebox ---------------------------------------------------------------------- */
 
@@ -180,8 +206,8 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .place::after { transition: border-color 120ms; }
 .slot { transition: opacity 120ms; }
 .library, .row { transition: background-color 120ms; }
-.settings [role=switch] { transition: background-color 150ms; }
-.settings [role=switch]::before { transition: transform 150ms; }
+[role=switch] { transition: background-color 150ms; }
+[role=switch]::before { transition: transform 150ms; }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }

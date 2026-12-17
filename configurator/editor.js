@@ -1,5 +1,5 @@
 // The editor: shows the layout, and lets you move the widgets around, on and off the screen, and
-// change their settings.
+// change their settings and the sidebox's own.
 //
 // The layout itself is in store.js, and where things land is up to room.js.
 
@@ -37,8 +37,8 @@ let drag = null;
 
 /* --- Changing the layout -------------------------------------------------------------------- */
 
-function change(next, about = '') {
-  notice = about;
+function change(next) {
+  notice = '';
   store.change(next);
 }
 
@@ -54,19 +54,23 @@ function reset() {
   store.reset();
 }
 
-// Turn what the sidebox shows by 90 or -90 degrees (clockwise), for when it stands another way round.
-// Here everything stays upright.
-function rotate(degrees) {
-  if (!store.canChange || drag) return;
-  const rotation = ((store.layout.rotation ?? 0) + degrees + 360) % 360;
-  change({ ...store.layout, rotation },
-    `${rotation ? `Turned by ${rotation}°` : 'Not turned anymore'}. The sidebox restarts to show it.`);
+// A field that's about the sidebox itself. The page looks the same with any of them: it stays upright,
+// for example, however the picture is turned.
+function changePreference(name, value) {
+  if (store.canChange) change({ ...store.layout, [name]: value });
 }
+
+function openPreferences() {
+  if (!canOpenPreferences() || drag) return;
+  preferences.showModal();
+  render();
+}
+
+const canOpenPreferences = () => store.canChange && !preferences.open;
 
 // What the app's toolbar and menu offer: if it's possible right now, and doing it
 const COMMANDS = {
-  rotateCounterclockwise: { isPossible: () => store.canChange, run: () => rotate(-90) },
-  rotateClockwise: { isPossible: () => store.canChange, run: () => rotate(90) },
+  preferences: { isPossible: canOpenPreferences, run: openPreferences },
   undo: { isPossible: () => store.canUndo, run: undo },
   reset: { isPossible: () => store.canReset, run: reset },
 };
@@ -177,6 +181,7 @@ function step(index, dx, dy) {
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function onKey(event) {
+  if (preferences.open) return; // the keys are for what's in it
   if (event.key === 'Escape') return drag ? cancelDrag() : leaveSettings();
   if (event.metaKey || event.ctrlKey || event.altKey || drag || !store.canChange) return;
   const item = document.activeElement.closest('.place, .row');
@@ -421,6 +426,7 @@ function render() {
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
   renderSettings(selectedWidget(), store.choices, store.canChange, changeSetting);
+  renderPreferences(store.layout, store.canChange);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -433,6 +439,11 @@ $('main').addEventListener('lostpointercapture', cancelled);
 addEventListener('keydown', onKey);
 
 $('retry').addEventListener('click', () => store.save());
+makePreferences({
+  onRotation: (degrees) => store.afterReading(() => changePreference('rotation', degrees)),
+  onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
+  onClose: render,
+});
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
 makeLibrary();

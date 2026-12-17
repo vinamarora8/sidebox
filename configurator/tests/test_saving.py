@@ -45,34 +45,6 @@ def test_hidden_widget_stays_hidden_until_reset(open_editor):
     assert "reset" not in editor.commands
 
 
-def test_rotate(open_editor):
-    editor = open_editor()
-    before = editor.shown()
-    for _ in range(4):
-        editor.run("rotateClockwise")
-    assert editor.saves == [DEFAULT_LAYOUT | {"rotation": r} for r in (90, 180, 270, 0)]
-    expect(editor.message).to_have_text("Not turned anymore. The sidebox restarts to show it.")
-    editor.run("undo")
-    assert editor.file["rotation"] == 270
-    editor.run("rotateCounterclockwise")
-    assert editor.file["rotation"] == 180
-    editor.run("rotateCounterclockwise")
-    expect(editor.message).to_have_text("Turned by 90°. The sidebox restarts to show it.")
-    editor.run("rotateCounterclockwise")
-    editor.run("rotateCounterclockwise")
-    assert editor.file["rotation"] == 270
-    assert editor.shown() == before  # here, everything stays upright
-
-
-def test_reset_and_moving_keep_the_rotation(open_editor):
-    editor = open_editor(DEFAULT_LAYOUT | {"rotation": 90})
-    assert "reset" not in editor.commands
-    editor.drop(MIC_NAME, 590, 570)
-    assert editor.file == SWAPPED | {"rotation": 90}
-    editor.run("reset")
-    assert editor.file == DEFAULT_LAYOUT | {"rotation": 90}
-
-
 # --- What's in the file -------------------------------------------------------------------------
 
 
@@ -212,24 +184,6 @@ def test_file_edited_while_something_isnt_saved(open_editor):
     assert editor.file == SWAPPED
 
 
-def test_rotated_while_the_page_reads_the_file(open_editor):
-    editor = open_editor()
-    editor.page.evaluate(
-        """(byHand) => {
-      const { get } = sidebox;
-      sidebox.get = () => new Promise((done) => setTimeout(() => done(get()), 100));
-      mac.state.layout = byHand;
-      sidebox.onchange();
-      sidebox.oncommand('rotateClockwise');
-    }""",
-        BY_HAND,
-    )
-    editor.page.wait_for_function("mac.saves.length")
-    assert editor.saves == [BY_HAND | {"rotation": 90}]  # neither of the two is lost
-    editor.run("undo")
-    assert editor.file == BY_HAND
-
-
 def test_mistake_in_the_file(open_editor):
     """Moving something would overwrite what's being edited by hand, so only Reset does that."""
     editor = open_editor()
@@ -240,8 +194,8 @@ def test_mistake_in_the_file(open_editor):
     editor.place(MIC_NAME).focus()
     editor.page.keyboard.press("ArrowRight")
     assert editor.commands == ["reset"]
-    for command in ("rotateCounterclockwise", "rotateClockwise"):
-        editor.run(command)  # clicked just before the mistake was found
+    editor.run("preferences")  # clicked just before the mistake was found
+    expect(editor.preferences).to_be_hidden()
     assert editor.shown() == before
     assert editor.saves == []
     editor.mac(f"delete mac.state.error; mac.state.layout = {json.dumps(SWAPPED)}")

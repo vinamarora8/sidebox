@@ -4,7 +4,7 @@
 
 At 90 and 270 degrees, a bug in ESP-IDF (up to v6.1) can freeze the picture. The firmware works around it (see `round_area()` in [`firmware/main/display.c`](../firmware/main/display.c)), so this shouldn't happen. If it does, turn the picture back to upright:
 
-1. Press one of the rotate buttons in the Sidebox app until it says "Not turned anymore". This also works while the board is frozen or unplugged. Do this first: the angle is saved on the Mac too, and the helper would send it to the board again.
+1. Open the settings in the Sidebox app (the gear at the top) and choose the rotation with the cable on the right, which is 0 degrees. This also works while the board is frozen or unplugged. Do this first: the angle is saved on the Mac too, and the helper would send it to the board again.
 2. Unplug the board (both ports, if both are in use) and plug it into the **USB OTG** port again. If it runs for long enough to hear from the Mac, it restarts upright, and you're done.
 3. If it freezes again before that, erase the angle that's stored on the board. Plug in the **USB TO UART** port too, and run this with the [ESP-IDF tools](../README.md#setup-macos-one-time) installed:
    ```bash
