@@ -262,6 +262,8 @@ def test_dev_helper_can_update_and_retry(open_dialog):
     editor.expect_status("Connected · Dev helper")
     button = editor.preferences.get_by_role("button", name="Update")
     expect(button).to_be_in_viewport()
+    # Both about the Mac's side, so in one box
+    expect(editor.preferences.locator("#firmware + #helper")).to_be_visible()
     expect(editor.preferences.get_by_role("button", name="Done")).to_be_in_viewport()
     assert editor.preferences.bounding_box()["y"] > 52
     button.click()

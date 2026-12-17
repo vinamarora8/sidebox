@@ -7,10 +7,11 @@ const preferences = document.getElementById('preferences');
 const rotations = preferences.querySelectorAll('[name=rotation]');
 const showsFps = preferences.querySelector('[name=show_fps]');
 
-const firmwareBox = preferences.querySelector('#firmware');
-const updateFirmware = firmwareBox.querySelector('button');
-const helperBox = preferences.querySelector('#helper');
-const startHelper = helperBox.querySelector('button');
+// Both about the Mac's side, in one box
+const firmwareRow = preferences.querySelector('#firmware');
+const updateFirmware = firmwareRow.querySelector('button');
+const helperRow = preferences.querySelector('#helper');
+const startHelper = helperRow.querySelector('button');
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
 function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) {
@@ -34,17 +35,18 @@ function renderPreferences(layout, canChange, helper, connected, firmware) {
   showsFps.checked = layout?.show_fps ?? false;
   for (const input of [...rotations, showsFps]) input.disabled = !canChange;
 
-  firmwareBox.hidden = !firmware;
+  firmwareRow.hidden = !firmware;
   if (firmware) {
     updateFirmware.hidden = !firmware.available;
-    firmwareBox.querySelector('p').textContent = firmware.progress ??
+    firmwareRow.querySelector('p').textContent = firmware.progress ??
       (firmware.available ? 'Update available' : 'Up to date');
   }
 
   // A helper in a terminal can have the port even when the background one is stopped.
   const dev = helper.kind === 'dev';
-  helperBox.hidden = Boolean(firmware?.progress) || (!dev && (helper.kind !== 'stopped' || connected));
-  if (helperBox.hidden) return;
-  helperBox.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
+  helperRow.hidden = Boolean(firmware?.progress) || (!dev && (helper.kind !== 'stopped' || connected));
+  helperRow.parentElement.hidden = firmwareRow.hidden && helperRow.hidden;
+  if (helperRow.hidden) return;
+  helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';
 }
