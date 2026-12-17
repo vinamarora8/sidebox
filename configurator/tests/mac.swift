@@ -18,8 +18,18 @@ enum Test {
     static var editor: Editor!
     static var window: EditorWindow!
 
-    static func main() async throws {
+    /// With AppKit's event loop, like the app. An async main() has one that ends, and the process with
+    /// it, when macOS sends the window an event. That isn't even an error: the exit code is 0.
+    static func main() {
         NSApplication.shared.setActivationPolicy(.prohibited)  // not in the Dock
+        Task {
+            do { try await testAll() } catch { check("no error", false, "\(error)") }
+            exit(0)
+        }
+        NSApp.run()
+    }
+
+    static func testAll() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         editor = Editor(

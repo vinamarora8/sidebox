@@ -212,6 +212,24 @@ def test_file_edited_while_something_isnt_saved(open_editor):
     assert editor.file == SWAPPED
 
 
+def test_rotated_while_the_page_reads_the_file(open_editor):
+    editor = open_editor()
+    editor.page.evaluate(
+        """(byHand) => {
+      const { get } = sidebox;
+      sidebox.get = () => new Promise((done) => setTimeout(() => done(get()), 100));
+      mac.state.layout = byHand;
+      sidebox.onchange();
+      sidebox.oncommand('rotateClockwise');
+    }""",
+        BY_HAND,
+    )
+    editor.page.wait_for_function("mac.saves.length")
+    assert editor.saves == [BY_HAND | {"rotation": 90}]  # neither of the two is lost
+    editor.run("undo")
+    assert editor.file == BY_HAND
+
+
 def test_mistake_in_the_file(open_editor):
     """Moving something would overwrite what's being edited by hand, so only Reset does that."""
     editor = open_editor()

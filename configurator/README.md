@@ -33,7 +33,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - A widget that it doesn't know isn't in the library and can't be dragged there, since there would be no way to put it back. Only Reset removes it, and Undo brings it back.
 - If an image of your own isn't in its folder, the widget looks like it would without one.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
-- If the file changes while the page is open, the page shows the new layout and undo starts over.
+- If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.
 - While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
 
 ## Two apps
