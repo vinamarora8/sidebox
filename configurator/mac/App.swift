@@ -63,6 +63,7 @@ final class App: NSObject, NSApplicationDelegate {
         NSApp.activate()
         editor.startHelper = { [weak self] in await self?.manage(.start) }
         Task {
+            await refreshHelper()  // or the page says "stopped" until the launch is done
             await manage(.launch)
             while true {
                 try? await Task.sleep(for: .seconds(1))

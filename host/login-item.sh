@@ -19,6 +19,8 @@ if [[ "$ROOT" == */Contents/Resources ]]; then APP="$ROOT/../MacOS/Sidebox"; fi
 
 fail() { echo "$*" >&2; exit 1; }
 loaded() { launchctl print "$1" >/dev/null 2>&1; }
+# Without a pid, or with another exit code than 0, it's probably crashing
+process() { launchctl print "$1" | sed -nE 's/^[[:space:]]+((pid|last exit code) = )/  \1/p'; }
 
 # bootout returns while the helper may still have the board's port open.
 stop() {
@@ -74,7 +76,7 @@ stop)
     else
         fail "No helper running. Open Sidebox to install it, or run host/login-item.sh start."
     fi
-    if [[ "${2:-}" == --for-update ]]; then echo "$resume"; else echo "Stopped."; fi
+    if [[ "${2:-}" == --for-update ]]; then echo "$resume"; else echo "Stopped until the next login (or: start)."; fi
     ;;
 resume-dev)
     if loaded "$SERVICE" || loaded "$DEV"; then fail "Another helper is already running."; fi
@@ -92,8 +94,10 @@ restart)
 status)
     if loaded "$DEV"; then
         launchctl print "$DEV" | sed -n 's/^[[:space:]]*working directory = /Dev helper: /p'
+        process "$DEV"
     elif loaded "$SERVICE"; then
         echo "Sidebox’s helper."
+        process "$SERVICE"
     else
         echo "No helper running. Open Sidebox to install it, or run host/login-item.sh start."
     fi

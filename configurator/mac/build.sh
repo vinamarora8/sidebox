@@ -90,4 +90,8 @@ mkdir -p "$DEST"
 rm -rf "${DEST:?}/${NAME:?}.app"
 mv "$APP" "$DEST"
 echo "Built $DEST/$NAME.app ($COMMIT)"
-if pgrep -qf "^$DEST/$NAME.app/Contents/MacOS/$NAME"; then echo "It's still running: quit it and open it again."; fi
+if pgrep -qf "^$DEST/$NAME.app/Contents/MacOS/$NAME"; then
+    echo "It's still running: quit it and open it again."
+elif ((!DEV)); then
+    echo "Open it once: that installs the helper, or updates it."
+fi

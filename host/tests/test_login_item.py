@@ -18,7 +18,7 @@ case "$1" in
     bootstrap)
         test ! -f "$HOME/local.sidebox.host"
         root=$(plutil -extract WorkingDirectory raw "$3")
-        echo "  working directory = $root" > "$HOME/local.sidebox.host.dev"
+        printf '\tworking directory = %s\n\tpid = 42\n' "$root" > "$HOME/local.sidebox.host.dev"
         ;;
     kickstart) echo "$3" > "$HOME/restarted" ;;
     *) exit 2 ;;
@@ -68,7 +68,7 @@ def test_switch_checkout_and_back(login, tmp_path):
     login("restart")
     assert (tmp_path / "local.sidebox.host").read_text().count("started") == 2
     login("dev")
-    assert str(tmp_path / "one") in login("status")
+    assert login("status") == f"Dev helper: {tmp_path / 'one'}\n  pid = 42\n"
     login("dev", "two & three")
     assert str(tmp_path / "two & three") in login("status")
     plist = tmp_path / "Library/Application Support/sidebox/local.sidebox.host.dev.plist"
