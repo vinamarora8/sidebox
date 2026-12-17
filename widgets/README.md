@@ -29,10 +29,10 @@ Nothing is registered, except for the folder's name in [`design/list.js`](../des
 
 | File | Who uses it | How it's found | If it's missing or wrong |
 |---|---|---|---|
-| `design.js`, `design.css` | Catalog and editor | By the folder's name in `design/list.js` | The editor's tests fail if one of the files or the name in the list is missing, or if a widget isn't in all of `WIDGETS`, `CATALOG` and `EDITOR` |
+| `design.js`, `design.css` | Catalog and editor | By the folder's name in `design/list.js` | The editor's tests fail if one of the files or the name in the list is missing, if a widget isn't in all of `WIDGETS`, `CATALOG` and `EDITOR`, or if [the code doesn't agree](#what-has-to-match) |
 | | Mac app | `configurator/mac/build.sh` packs these two files from every folder | The app's tests fail if they aren't the ones in the list |
 | | Firmware and simulator, for its [drawn icons](#drawn-icons) | `ui/images.cmake` looks for new designs in every build. `tools/make-images.py` then takes every `<svg>` with a `data-board-image` in it | If one can't be converted, both builds fail, and say where it is. An icon without any `data-board-image` is left out, so a `widget.c` that uses it doesn't link |
-| `widget.c` | Firmware and simulator | `ui/widgets.cmake` looks for new ones in every build. `tools/make-widget-list.py` then takes every line that starts with `const ui_widget_t <name> = {` | Without such a line, both builds fail. Without the file, the board leaves the widget's place empty, and the helper's tests fail |
+| `widget.c` | Firmware and simulator | `ui/widgets.cmake` looks for new ones in every build. `tools/make-widget-list.py` then takes every line that starts with `const ui_widget_t <name> = {` | Without such a line, both builds fail. Without the file, the board leaves the widget's place empty, and the tests of the helper and the editor fail |
 | An icon in `widget.c` | Firmware and simulator | `tools/make-icon-list.py` takes every `THEME_ICON(46, "\uF198")`, and `tools/make-fonts.py` puts them into the fonts. See [below](#an-icon-from-font-awesome) | Both builds fail, and say which icon it is |
 | `provider.py` | Helper | `find()` in `host/sidebox_host/providers/__init__.py`, when it starts | Without one, the widget stays empty, and the helper's tests fail. One that can't be imported stops the whole helper, so *no* widget works |
 | `fake.c` | Simulator | `sim/CMakeLists.txt` looks for new ones in every build, and expects a `fake_<folder>` in each | With another name, the simulator doesn't link. If no fake is for one of the widgets, the simulator's tests don't start, and say which one |
@@ -50,9 +50,15 @@ A folder, its widgets and its provider each have a name, and these can all be di
 - **A widget's `type`** is the same in `widget.c`, `design.js` (`WIDGETS`, `CATALOG` and `EDITOR`), the class in `design.css`, `widgets` in `provider.py`, `.widgets` in `fake.c`, and every layout.
 - **The provider's `name`** is the same in `provider.py` and `fake.c`, and its topics and actions start with it. No other provider has it.
 
-Four more things to look out for:
+The design and the code also say two things twice. The editor's tests compare them for every widget, and say which one is different:
 
-- **Nothing compares the design with the code.** A widget's size has to be the same in `design.css` and `widget.c`, and a setting's name in `design.js` and `provider.py`. All tests can pass if they aren't.
+- **A widget's size** is the same in `design.css` and `widget.c`. The tests read `.w` and `.h` from the source, so each is a number, or a `#define` with one in the same file.
+- **A setting's `name`** in `design.js` is also a string in `provider.py`. The tests only look for the string, so they don't notice if it's only somewhere else in there. A menu's name, for example, is also in `choices`.
+
+Nothing else about how a widget looks is compared, so [do that yourself](#comparing-it-with-its-design).
+
+Three more things to look out for:
+
 - **The design of all widgets is loaded into the same page.** If two scripts have a `const` with the same name, the second script doesn't run, and nearly all of the editor's tests fail with "Can't create duplicate variable". The classes in the stylesheets are shared too.
 - **All widgets are linked into one program,** so each `ui_widget_t` and each image of a [drawn icon](#drawn-icons) needs a name of its own. Everything else in `widget.c` is `static`, except for what a copy keeps about itself: that's in its `state` (see `ui/widget.h`).
 - **The `now` in `tick()` stands still while the Mac sleeps.** That's right for how often to look something up. For time that goes on, like a countdown, use `time.clock_gettime(time.CLOCK_MONOTONIC)`.
