@@ -1,8 +1,8 @@
 """Opens the editor for a test.
 
-tools/check.sh runs the tests of the page in WebKit, which is what the app uses, with real mouse and
-keyboard input. The page talks to a fake Mac (fake_mac.py), so nothing here touches the real layout
-file.
+The tests of the page run in WebKit, which is what the app uses (see ../pytest.ini), with real mouse
+and keyboard input. The page talks to a fake Mac (fake_mac.py), so nothing here touches the real
+layout file.
 """
 
 import pytest
