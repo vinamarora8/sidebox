@@ -4,7 +4,20 @@ import WebKit
 /// ../README.md ("The connection to the Mac").
 @MainActor
 final class Editor: NSObject {
+    /// What the page can be told to do, by the names that it has for it.
+    enum Command: String, CaseIterable {
+        case rotateCounterclockwise, rotateClockwise, undo, reset
+    }
+
+    /// What the page wants to have shown around it.
+    struct Shown: Equatable {
+        var status = ""
+        var commands: Set<Command> = []  // the ones that are possible right now
+    }
+
     let view: WKWebView
+    private(set) var shown = Shown()
+    var onShow: ((Shown) -> Void)?  // only called when something is different
 
     private static let pollSeconds = 0.5
 
@@ -19,6 +32,7 @@ final class Editor: NSObject {
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
           saveImage: (png) => webkit.messageHandlers.saveImage.postMessage(png),
           image: (name) => webkit.messageHandlers.image.postMessage(name),
+          show: (state) => webkit.messageHandlers.show.postMessage(state),
         };
         """
 
@@ -60,6 +74,7 @@ final class Editor: NSObject {
             configuration.userContentController.addScriptMessageHandler(
                 self, contentWorld: .page, name: name)
         }
+        configuration.userContentController.add(self, name: "show")
         view.navigationDelegate = self
         view.uiDelegate = self
         load()
@@ -75,6 +90,10 @@ final class Editor: NSObject {
 
     func load() {
         view.loadFileURL(page, allowingReadAccessTo: root)
+    }
+
+    func run(_ command: Command) {
+        view.evaluateJavaScript("window.sidebox?.oncommand?.('\(command.rawValue)')")
     }
 
     /// Wait for saves that are still on their way.
@@ -137,6 +156,20 @@ extension Editor: WKUIDelegate {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
         return await panel.begin() == .OK ? panel.urls : nil
+    }
+}
+
+extension Editor: WKScriptMessageHandler {
+    func userContentController(
+        _: WKUserContentController, didReceive message: WKScriptMessage
+    ) {
+        guard let state = message.body as? [String: Any],
+            let status = state["status"] as? String, let commands = state["commands"] as? [String]
+        else { return }
+        let new = Shown(status: status, commands: Set(commands.compactMap(Command.init)))
+        guard new != shown else { return }
+        shown = new
+        onShow?(new)
     }
 }
 

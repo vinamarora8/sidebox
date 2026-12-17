@@ -57,8 +57,8 @@ step "Editor: making room, the Mac app, and page tests in WebKit"
 # Side by side, since each takes a few seconds
 mac_app() {
     configurator/mac/build.sh "$MAC_DIR" &&
-        xcrun swiftc -swift-version 6 -target "$(uname -m)-apple-macosx14.0" -o "$MAC_DIR/test" \
-            configurator/tests/mac.swift configurator/mac/{Editor,LayoutFile,Images,Connection}.swift &&
+        xcrun swiftc -swift-version 6 -target "$(uname -m)-apple-macosx26.0" -o "$MAC_DIR/test" \
+            configurator/tests/mac.swift configurator/mac/{Editor,EditorWindow,Commands,LayoutFile,Images,Connection}.swift &&
         "$MAC_DIR/test" "$MAC_DIR/Sidebox.app"
 }
 mac_app >"$MAC_LOG" 2>&1 &

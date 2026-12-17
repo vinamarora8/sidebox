@@ -19,19 +19,6 @@
 </head>
 <body>
 
-<header class="bar">
-  <span class="status" id="status" role="status"></span>
-  <!-- tabindex: without it, WebKit skips buttons when tabbing -->
-  <button class="tool icon" id="rotate-left" tabindex="0" title="Rotate counterclockwise" aria-label="Rotate counterclockwise">
-    <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#turn" transform="matrix(-1 0 0 1 16 0)"/></svg>
-  </button>
-  <button class="tool icon" id="rotate-right" tabindex="0" title="Rotate clockwise" aria-label="Rotate clockwise">
-    <svg viewBox="0 0 16 16" aria-hidden="true"><g id="turn"><rect x="1.5" y="6.5" width="8" height="8" rx="1.5"/><path d="M5.5 2.5H9A4 4 0 0 1 13 6.5V10M10.8 8 13 10.2 15.2 8"/></g></svg>
-  </button>
-  <button class="tool" id="undo" tabindex="0">Undo</button>
-  <button class="tool" id="reset" tabindex="0">Reset</button>
-</header>
-
 <main class="main" id="main">
   <!-- All the widgets, on the screen or not. library.js adds them. -->
   <aside class="library" id="library" aria-labelledby="library-title">
@@ -50,6 +37,7 @@
 
     <footer class="foot">
       <span id="message" role="status"></span>
+      <!-- tabindex: without it, WebKit skips buttons when tabbing -->
       <button class="tool" id="retry" tabindex="0" hidden>Try again</button>
       <span class="spoken" id="spoken" role="status"></span>
     </footer>

@@ -14,9 +14,10 @@ DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
 
 # What the Mac app provides (see README.md), with a layout file that's only a variable.
 # `saves` is every layout that got saved, and `images` has the saved images by name. `fail` makes
-# saving fail, `hold` keeps saves waiting.
+# saving fail, `hold` keeps saves waiting. `shown` is what the app would show right now: the status,
+# and the commands that can be clicked.
 FAKE_MAC = """
-window.mac = { saves: [], fail: null, hold: null, images: {}, state: %s };
+window.mac = { saves: [], shown: null, fail: null, hold: null, images: {}, state: %s };
 window.sidebox = {
   get: async () => structuredClone(mac.state),
   save: async (layout) => {
@@ -35,6 +36,7 @@ window.sidebox = {
     return name;
   },
   image: async (name) => mac.images[name] ?? null,
+  show: (state) => { mac.shown = structuredClone(state); },
 };
 """
 

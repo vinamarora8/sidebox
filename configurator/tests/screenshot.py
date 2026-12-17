@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --project host --group browser
-"""Take a screenshot of the editor, as big as the Mac app's window when it's new.
+"""Take a screenshot of the editor's page, as big as in a new window of the Mac app.
 
 Run it from the top of the repo:
 
@@ -7,9 +7,11 @@ Run it from the top of the repo:
     configurator/tests/screenshot.py out.png --dark --select github
     configurator/tests/screenshot.py out.png --layout sim/layouts/copies.json --scene not_saved
 
-It doesn't need the Mac app or the helper: the page talks to the fake Mac from the tests. The time
-is always the same, and one pixel of the sidebox's screen is one pixel in the PNG. Both are like in
-the simulator's screenshots, so the two can be held against each other.
+It doesn't need the Mac app or the helper: the page talks to the fake Mac from the tests. What the
+app shows around the page isn't in the picture: the toolbar, and the status under the title.
+
+The time is always the same, and one pixel of the sidebox's screen is one pixel in the PNG. Both are
+like in the simulator's screenshots, so the two can be held against each other.
 """
 
 import argparse
@@ -22,7 +24,7 @@ from fake_mac import DEFAULT_LAYOUT, open_page
 from playwright.sync_api import Page, Playwright, sync_playwright
 from sidebox_host.layout_file import LayoutError, parse
 
-WINDOW = {"width": 1250, "height": 872}  # as in configurator/mac/App.swift
+WINDOW = {"width": 1250, "height": 826}  # as in configurator/mac/EditorWindow.swift
 TIME = "2026-12-14T15:34:00"  # DEFAULT_TIME in sim/main.c
 
 # The workspaces that have an icon in the simulator (sim/main.c), and are in sim/layouts/

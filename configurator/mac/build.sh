@@ -48,12 +48,12 @@ cat >"$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key>
     <string>$(date +%Y.%m.%d)</string>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>26.0</string>
 </dict>
 </plist>
 PLIST
 
-xcrun swiftc -swift-version 6 -warnings-as-errors -target "$(uname -m)-apple-macosx14.0" \
+xcrun swiftc -swift-version 6 -warnings-as-errors -target "$(uname -m)-apple-macosx26.0" \
     -o "$APP/Contents/MacOS/$NAME" "$REPO"/configurator/mac/*.swift
 
 mkdir "$TMP/icon.iconset"
