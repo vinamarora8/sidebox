@@ -1,11 +1,16 @@
-"""The catalog in design/, in a real browser. It is here because the other browser tests are."""
+"""The catalog in design/, in a real browser, and whether each widget's design and code agree. It is
+here because the other browser tests are."""
 
+import ast
+import re
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
 
-PAGE = (Path(__file__).parents[2] / "design/index.html").as_uri()
+REPO = Path(__file__).parents[2]
+PAGE = (REPO / "design/index.html").as_uri()
+FOLDERS = REPO / "widgets"
 
 
 # The widgets there are, and the ones in CATALOG by the name of their view. A widget is "rail" or
@@ -47,11 +52,71 @@ def catalog(page: Page):
     assert catalog.errors == []
 
 
+def kind_of(widget: dict) -> str:
+    return " ".join(filter(None, [widget["type"], widget.get("id")]))
+
+
+def in_the_design(editor) -> dict[str, dict]:
+    """Every widget as the editor has it: its `w` and `h`, and the names of its `settings`."""
+    widgets = editor.page.evaluate("""() => [...libraryRows.values()].map(({ widget }) =>
+      ({ ...widget, settings: rowsOf(widget).map(({ name }) => name) }))""")
+    return {kind_of(widget): widget for widget in widgets}
+
+
+def on_the_board() -> dict[str, dict]:
+    """Every widget as its widget.c has it: its `w` and `h`, and the `folder` it's in."""
+    widgets = {}
+    for file in FOLDERS.glob("*/widget.c"):
+        source = file.read_text()
+        defines = dict(re.findall(r"^#define (\w+) +(\w+)", source, re.M))
+        for body in re.findall(r"^const ui_widget_t \w+ = \{$(.*?)^\};", source, re.M | re.S):
+            widget = {"w": "0", "h": "0"}  # what C makes of it if there is none
+            for field, value in re.findall(r'\.(type|id|w|h) = "?(.+?)"?,', body):
+                widget[field] = defines.get(value, value)
+            widgets[kind_of(widget)] = widget | {"folder": file.parent}
+    return widgets
+
+
+def strings_in(file: Path) -> set:
+    """Every string in a Python file. A docstring is a single one, so a name in it doesn't count."""
+    nodes = ast.walk(ast.parse(file.read_text()))
+    return {node.value for node in nodes if isinstance(node, ast.Constant)}
+
+
 def test_every_file_is_in_the_list(page: Page, catalog) -> None:
-    widgets = Path(__file__).parents[2] / "widgets"
     listed = sorted(page.evaluate("WIDGET_FOLDERS"))
-    assert sorted(file.parent.name for file in widgets.glob("*/design.js")) == listed
-    assert sorted(file.parent.name for file in widgets.glob("*/design.css")) == listed
+    # Only files: Git leaves a folder behind if there's still a __pycache__ in it
+    folders = {file.parent.name for file in FOLDERS.glob("*/[!.]*") if file.is_file()}
+    missing = [f"widgets/{name} isn't in design/list.js" for name in sorted(folders - {*listed})]
+    assert not missing, "\n".join(missing)
+    assert sorted(file.parent.name for file in FOLDERS.glob("*/design.js")) == listed
+    assert sorted(file.parent.name for file in FOLDERS.glob("*/design.css")) == listed
+
+
+def test_every_widget_is_as_big_on_the_board(open_editor) -> None:
+    def sizes(widgets: dict[str, dict]) -> dict[str, str]:
+        return {kind: f"{widget['w']}x{widget['h']}" for kind, widget in widgets.items()}
+
+    design, board = sizes(in_the_design(open_editor())), sizes(on_the_board())
+    wrong = [
+        f"{kind}: {design.get(kind, 'missing')} in the design, "
+        f"{board.get(kind, 'missing')} in widget.c"
+        for kind in sorted(design.keys() | board.keys())
+        if design.get(kind) != board.get(kind)
+    ]
+    assert not wrong, "\n".join(wrong)
+
+
+def test_every_setting_is_in_the_provider(open_editor) -> None:
+    """Or it would do nothing. One that only the provider knows is fine."""
+    board = on_the_board()
+    wrong = [
+        f'{kind}: the setting "{name}" is in design.js, but not in provider.py'
+        for kind, widget in in_the_design(open_editor()).items()
+        for name in widget["settings"]
+        if kind in board and name not in strings_in(board[kind]["folder"] / "provider.py")
+    ]
+    assert not wrong, "\n".join(wrong)
 
 
 def test_first_page_has_one_of_each_widget(page: Page, catalog) -> None:
