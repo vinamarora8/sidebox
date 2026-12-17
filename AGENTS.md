@@ -44,12 +44,11 @@ configurator/     The editor: a page to choose the widgets, move them around and
   widgets.js        Which widgets there are: names, descriptions, settings, how to show one
   store.js          The layout: changing it, undo, saving. No page code
   room.js           Where widgets land, and how the others make room. The only code that knows the grid
-  sample.js         Stands in for the Mac, so that the page also works in a browser. sample-layout.js
-                    has its default layout
   mac/              The app, in Swift. build.sh makes "Sidebox", with the page packed inside, and
                     "Sidebox Dev", which reads it from the repo
   tests/            room.js runs in osascript, test_page.py in WebKit, mac.swift without a window.
-                    test_design.py is for the catalog in design/
+                    test_design.py is for the catalog in design/. screenshot.py takes a picture of
+                    the page, with the fake Mac that the page tests use (fake_mac.py)
 docs/protocol.md  Framing + every topic and action. The single source of truth.
 tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, firmware build
 ```
@@ -91,7 +90,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - Run `tools/check.sh` once before you push, not for every commit; it must pass (`--fix` applies formatting). Skip it if only `.md` files changed: it doesn't check those. While working, run just the tests for what you're changing. Add touch tests to `check.sh` for new interactive UI, also with the widget somewhere else (`--layout`). Tests for the editor are in `configurator/tests/`.
 - Put firmware on the board with `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and starts it again. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
 - The helper runs in the background (`host/login-item.sh`). After changing helper code, `host/login-item.sh restart`. To run it in a terminal instead, `stop` it first: only one helper may talk to the board.
-- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against `configurator/index.html`. The first is for how a widget behaves and which states it has, the second for how it looks among the others, on the grid and with its settings. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
+- UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against the editor (`configurator/tests/screenshot.py`). The first is for how a widget behaves and which states it has, the second for how it looks among the others, on the grid and with its settings. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
 
 ## Commands
@@ -106,7 +105,8 @@ host/login-item.sh restart | stop | start | status | logs   # the background hel
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window
 open design/index.html                              # one of each widget. Their names open all states
-open configurator/index.html                        # the editor, with the whole screen. Sample data
+configurator/tests/screenshot.py out.png            # the editor, with the whole screen. Sample data
+configurator/tests/screenshot.py out.png --dark --select github --scene not_saved   # see --help
 configurator/mac/build.sh [dev]                     # the Mac app, into ~/Applications. Ask first
 sim/build/sidebox-sim --tap 556,438 --screenshot out.png   # scripted touch + screenshot
 sim/build/sidebox-sim --layout sim/layouts/flipped.json    # with the widgets somewhere else

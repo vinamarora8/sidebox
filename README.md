@@ -10,7 +10,7 @@ A desk companion for the Mac.
 
 <img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player, macro buttons and GitHub notifications">
 
-<sub>The default layout, with sample data. Open [`configurator/index.html`](configurator/index.html) in a browser to move things around, or [`design/index.html`](design/index.html) to try every widget.</sub>
+<sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
 
 </div>
 
