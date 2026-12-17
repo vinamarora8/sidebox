@@ -229,8 +229,6 @@ static void show_level(lv_observer_t *observer, lv_subject_t *subject)
 #define STATE_LIT    LV_STATE_USER_1 // a wave of the speaker icon that the level reaches
 #define STATE_HIDDEN LV_STATE_USER_2 // a part of the speaker icon that's not there right now
 
-#define OPA_FIXED_FILL THEME_OPA(0.50f) // volume fill without a volume control
-
 static lv_style_t st_rail, st_rail_held, st_fill, st_fill_muted, st_fill_fixed;
 static lv_style_t st_icon, st_icon_muted, st_icon_fixed, st_part, st_part_hidden, st_wave,
     st_wave_lit;
@@ -273,7 +271,7 @@ static void rail_styles_init(void)
     lv_style_set_bg_opa(&st_fill_muted, THEME_OPA_MUTED_FILL);
 
     lv_style_init(&st_fill_fixed);
-    lv_style_set_bg_opa(&st_fill_fixed, OPA_FIXED_FILL);
+    lv_style_set_bg_opa(&st_fill_fixed, THEME_OPA_TEXT_OFF);
 }
 
 static void icon_styles_init(void)
