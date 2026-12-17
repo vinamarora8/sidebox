@@ -1,18 +1,15 @@
-<div align="center">
-
-<img src="assets/icon.svg" width="96" height="96" alt="">
-
-# sidebox
+<!-- Nested, because each <h3> makes the text 1.25x larger. GitHub puts a line under an <h1>. -->
+<h3>
+<img src="assets/icon.svg" width="120" height="120" align="left" alt="">
+<div><h3><div><h3>sidebox</h3></div></h3></div>
+</h3>
 
 A desk companion for the Mac.
 
 [Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Widgets](docs/widgets/) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
 
-<img src="assets/hero.jpg" width="800" alt="The sidebox on a desk, next to a keyboard">
-
+<img src="assets/hero.jpg" width="100%" alt="The sidebox on a desk, next to a keyboard"><br>
 <sub>With sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
-
-</div>
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
