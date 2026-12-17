@@ -31,6 +31,7 @@ Nothing is registered, except for the folder's name in [`design/list.js`](../des
 |---|---|---|---|
 | `design.js`, `design.css` | Catalog and editor | By the folder's name in `design/list.js` | The editor's tests fail if one of the files or the name in the list is missing, or if a widget isn't in all of `WIDGETS`, `CATALOG` and `EDITOR` |
 | | Mac app | `configurator/mac/build.sh` packs these two files from every folder | The app's tests fail if they aren't the ones in the list |
+| | Firmware and simulator, for its [drawn icons](#drawn-icons) | `ui/images.cmake` looks for new designs in every build. `tools/make-images.py` then takes every `<svg>` with a `data-board-image` in it | If one can't be converted, both builds fail, and say where it is. An icon without any `data-board-image` is left out, so a `widget.c` that uses it doesn't link |
 | `widget.c` | Firmware and simulator | `ui/widgets.cmake` looks for new ones in every build. `tools/make-widget-list.py` then takes every line that starts with `const ui_widget_t <name> = {` | Without such a line, both builds fail. Without the file, the board leaves the widget's place empty, and the helper's tests fail |
 | An icon in `widget.c` | Firmware and simulator | `tools/make-icon-list.py` takes every `THEME_ICON(46, "\uF198")`, and `tools/make-fonts.py` puts them into the fonts. See [below](#an-icon-from-font-awesome) | Both builds fail, and say which icon it is |
 | `provider.py` | Helper | `find()` in `host/sidebox_host/providers/__init__.py`, when it starts | Without one, the widget stays empty, and the helper's tests fail. One that can't be imported stops the whole helper, so *no* widget works |
@@ -53,7 +54,7 @@ Four more things to look out for:
 
 - **Nothing compares the design with the code.** A widget's size has to be the same in `design.css` and `widget.c`, and a setting's name in `design.js` and `provider.py`. All tests can pass if they aren't.
 - **The design of all widgets is loaded into the same page.** If two scripts have a `const` with the same name, the second script doesn't run, and nearly all of the editor's tests fail with "Can't create duplicate variable". The classes in the stylesheets are shared too.
-- **All widgets are linked into one program,** so each `ui_widget_t` needs a name of its own. Everything else in `widget.c` is `static`, except for what a copy keeps about itself: that's in its `state` (see `ui/widget.h`).
+- **All widgets are linked into one program,** so each `ui_widget_t` and each image of a [drawn icon](#drawn-icons) needs a name of its own. Everything else in `widget.c` is `static`, except for what a copy keeps about itself: that's in its `state` (see `ui/widget.h`).
 - **The `now` in `tick()` stands still while the Mac sleeps.** That's right for how often to look something up. For time that goes on, like a countdown, use `time.clock_gettime(time.CLOCK_MONOTONIC)`.
 
 ## Settings
@@ -86,7 +87,6 @@ Copy the folder that's the most like it, and rename everything in there. Then go
 A PR for a widget stays in its folder, plus its line in `design/list.js`. If it changes anything else, the PR says why. The usual reasons are:
 
 - **A new size for icons from Font Awesome:** it goes into `ICON_SIZES` in `tools/make-fonts.py`, `ui/fonts.cmake` and `ui/theme.h`. A new icon in one of the sizes that are there [stays in the folder](#an-icon-from-font-awesome).
-- **A new icon:** One that's drawn in the design goes into `tools/make-images.py` and `ui/images.cmake`.
 - **A place on the screen from the start:** that's in `host/sidebox_host/default_layout.json`. A widget works without one.
 
 ## An icon from Font Awesome
@@ -109,6 +109,30 @@ In `design.js`, the same icon is an `<svg>`. This prints it, from the same font 
 ```bash
 tools/icon-svg.py F198 46
 ```
+
+## Drawn icons
+
+An icon that isn't from Font Awesome is drawn in `design.js`, as an `<svg>`. The builds convert it for the board, so it's only drawn once. Each part of it has the name of its image there in `data-board-image`:
+
+```html
+<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+  <path data-board-image="speaker_body" d="M3 9.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor"/>
+  <path data-board-image="speaker_cross" d="M15.5 9.25l5.5 5.5M21 9.25l-5.5 5.5"/>
+</svg>
+```
+
+`widget.c` uses the images by the same names:
+
+```c
+LV_IMAGE_DECLARE(speaker_body);
+LV_IMAGE_DECLARE(speaker_cross);
+```
+
+- All images of an icon are as big as the whole `<svg>`, so they make up the icon when they are on top of each other. Each can be shown, hidden or faded on its own.
+- They only have the shape. `widget.c` picks the color, and nothing from `design.css` is in them.
+- A part is whatever is directly in the `<svg>`, so a `<g>` is one image. Every part needs a name, or the build fails.
+- The `<svg>` is read from the script without running it, so it can't have a `${...}` in it.
+- An `<svg>` without any `data-board-image` isn't converted. That's right for an icon from Font Awesome, which is in a font on the board.
 
 ## Testing one widget
 

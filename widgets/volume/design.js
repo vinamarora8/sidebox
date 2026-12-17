@@ -72,15 +72,16 @@ WIDGETS.rail = (element, { state = sampleVolume(), send, changed }) => {
 // From which level each of the speaker's waves is lit, the same as in the Mac's menu bar
 const WAVES_FROM = [1, 34, 67];
 
+// The board gets an image of each part of the speaker, with the name in `data-board-image`
 WIDGETS.mute = (element, { state = sampleVolume(), send, changed }) => {
   element.innerHTML = `
     <button class="btn glass" aria-label="Mute">
       <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 9.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor"/>
-        <path class="wave wave-1" d="M13.2 9.8a4 4 0 0 1 0 4.5"/>
-        <path class="wave wave-2" d="M16.2 7.8a7.6 7.6 0 0 1 0 8.5"/>
-        <path class="wave wave-3" d="M19.2 5.7a11.2 11.2 0 0 1 0 12.5"/>
-        <path class="cross" d="M15.5 9.25l5.5 5.5M21 9.25l-5.5 5.5"/>
+        <path data-board-image="speaker_body" d="M3 9.5h3l4-3.5v12l-4-3.5h-3z" fill="currentColor"/>
+        <path data-board-image="speaker_wave_1" class="wave wave-1" d="M13.2 9.8a4 4 0 0 1 0 4.5"/>
+        <path data-board-image="speaker_wave_2" class="wave wave-2" d="M16.2 7.8a7.6 7.6 0 0 1 0 8.5"/>
+        <path data-board-image="speaker_wave_3" class="wave wave-3" d="M19.2 5.7a11.2 11.2 0 0 1 0 12.5"/>
+        <path data-board-image="speaker_cross" class="cross" d="M15.5 9.25l5.5 5.5M21 9.25l-5.5 5.5"/>
       </svg>
     </button>`;
   const button = element.querySelector('.btn');
