@@ -60,9 +60,10 @@ configurator/     The editor: a page to choose the widgets, move them around and
                     "Sidebox Dev", which reads it from the repo. The toolbar and the Edit menu are
                     native (Commands.swift), but what they do is up to the page. The page is the
                     background of the whole window, so it draws the sidebars
-  tests/            room.js runs in osascript, test_page.py in WebKit, mac.swift in a window that
-                    can't be seen. test_design.py is for the catalog in design/. screenshot.py takes a
-                    picture of the page, with the fake Mac that the page tests use (fake_mac.py)
+  tests/            room.js runs in osascript, test_*.py in WebKit, mac.swift in a window that can't be
+                    seen. The page has one test file per area, and editor.py is what they share.
+                    test_design.py is for the catalog in design/. screenshot.py takes a picture of the
+                    page, with the fake Mac that the page tests use (fake_mac.py)
 docs/protocol.md  The part of the protocol that all features share: framing, layout, firmware updates
 docs/widgets/     One page per feature: what it does, what it needs on the Mac, its settings, and its
                   part of the protocol (widgets, actions, topics). The single source of truth for those
