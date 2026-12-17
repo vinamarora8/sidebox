@@ -447,7 +447,7 @@ new ResizeObserver(([{ contentRect }]) => {
 onImage = render;
 if (window.sidebox) {
   sidebox.onchange = () => store.read();
-  sidebox.oncommand = (name) => COMMANDS[name].run();
+  sidebox.oncommand = (name) => store.afterReading(COMMANDS[name].run);
   store.read();
 } else {
   document.body.textContent = 'This page only works in the Mac app: see configurator/README.md.';

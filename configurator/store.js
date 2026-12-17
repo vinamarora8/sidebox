@@ -21,6 +21,7 @@ class Store {
   #unsaved = false;     // `layout` is still on its way to the file, or didn't get there
   #updatingTimer = null;
   #queue = Promise.resolve();
+  #reads = 0;           // how many answers from the Mac are still on their way
   #mac;
   #onReplaced;
   #onUpdate;
@@ -71,7 +72,14 @@ class Store {
 
   // Both wait for their turn, so that an answer is never older than what was saved last
   read() {
-    this.#enqueue(() => this.#read());
+    this.#reads += 1;
+    this.#enqueue(() => this.#read().finally(() => { this.#reads -= 1; }));
+  }
+
+  // Do something to the layout that's in the file now, not to one that an answer is about to replace
+  afterReading(action) {
+    if (this.#reads === 0) action();
+    else this.#enqueue(() => this.afterReading(action));
   }
 
   save() {
