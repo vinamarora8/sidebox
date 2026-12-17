@@ -1,6 +1,7 @@
 """Spotify: now playing + playback controls, through the desktop app's AppleScript interface.
 
-Topics: spotify.state, spotify.art, spotify.backdrop. Actions: spotify.play_pause / next / prev.
+Topics: spotify.state, spotify.art, spotify.backdrop.
+Actions: spotify.play_pause / next / prev / seek.
 
 State is polled once a second, and immediately whenever Spotify posts its
 "PlaybackStateChanged" notification, so play/pause and track changes show up right away.
@@ -151,6 +152,15 @@ class Spotify(Provider):
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         script = self.commands.get(action)
+        if action == "spotify.seek":
+            position = msg.get("position_ms")
+            if not self.active or type(position) is not int:
+                return
+            duration = self.track["duration_ms"]
+            if duration <= 0 or not 0 <= position <= duration:
+                return
+            # Spotify takes seconds. Divide in AppleScript so the decimal separator doesn't matter.
+            script = _compile_command(f"set player position to ({position} / 1000)")
         if script is None:
             log.warning("unknown action %s", action)
             return

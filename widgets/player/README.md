@@ -2,6 +2,7 @@
 
 What's playing in Spotify: the album art, title, artist and a progress bar, with buttons for play/pause and skipping tracks. You can also tap the art to play or pause, and swipe it sideways to skip. The art is also behind everything on the screen, blurred.
 
+- **Seek** by sliding anywhere along the bar, even while paused. The bar grows upwards and the elapsed time shows where you'll land. Lift to seek. A tap does nothing. If the song or layout changes under your finger, the drag is canceled.
 - **Previous** works like Spotify's own button: it restarts the track, unless you're in its first 3 seconds.
 - **Play** opens Spotify if nothing is loaded there, and goes on with the last song. The button shows pause until the song is there. It goes back to play if the song doesn't come within 10 seconds, or if you tap it again.
 
@@ -33,6 +34,7 @@ This part is for working on the code. What the files in this folder are for is i
 | `spotify.play_pause` | | Toggle playback in Spotify. With nothing loaded: open Spotify to play, or call that off if it's still opening |
 | `spotify.next` | | Next track |
 | `spotify.prev` | | Restart the track, or go to the previous one if this one has just started |
+| `spotify.seek` | `position_ms` | Set the position in the loaded track, in whole milliseconds from 0 through `duration_ms`. Sent once on release. Leaves play/pause alone |
 
 ### Topics
 

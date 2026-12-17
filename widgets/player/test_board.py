@@ -8,6 +8,7 @@ PLAYERS_SWAPPED = swapped_pair("player")
 
 SCENES = {
     "paused": "--scene paused",
+    "seeking": "--drag 366,521,509,521,240,300,0",
     "long": "--scene long",
     "idle": "--scene idle",
     "no_access": "--scene no_access",
@@ -123,6 +124,61 @@ def test_tap_on_the_edge_of_the_art_while_the_title_slides_in_over_it(sim):
 
 def test_tap_on_the_title_does_nothing(sim):
     assert sim.actions("--tap 500,250") == []
+
+
+# --- Seeking -----------------------------------------------------------------------------------
+
+
+def test_seek_only_on_release(sim):
+    held = "--drag 260,521,563,521,240,1200,0"
+    assert sim.actions(held) == []
+    assert sim.actions(f"{held} --drag 563,521,430,540,160") == ["spotify.seek position_ms=110500"]
+
+
+def test_seek_preview_stays_under_the_finger_across_polls(sim):
+    sim.assert_same("--drag 260,521,563,521,240,300,0", "--drag 260,521,563,521,240,2300,0")
+
+
+def test_seek_while_paused(sim):
+    seek = "--scene paused --swipe 600,547,297,521"
+    assert sim.actions(seek) == ["spotify.seek position_ms=55250"]
+    sim.assert_same(seek, f"{seek} --wait 2000")
+    sim.assert_different(seek, "--scene paused")
+
+
+def test_seek_ignores_taps_and_wobbles(sim):
+    assert sim.actions("--tap 260,521 --swipe 424,521,429,490") == []
+    assert sim.actions("--swipe 424,521,430,521") == ["spotify.seek position_ms=110500"]
+
+
+def test_seek_past_both_ends(sim):
+    assert sim.actions("--scene paused --swipe 300,521,5,521 --swipe 500,521,717,521") == [
+        "spotify.seek position_ms=0",
+        "spotify.seek position_ms=221000",
+    ]
+
+
+@pytest.mark.parametrize("scene", ["idle", "no_access", "ending"])
+def test_seek_needs_the_same_song_until_release(sim, scene):
+    assert sim.actions(f"--scene {scene} --drag 280,521,560,521,600") == []
+
+
+def test_moving_the_player_cancels_a_seek(sim):
+    moved = f"--scene paused --drag 280,521,560,521,200,240,0 {FLIPPED} --wait 500"
+    assert sim.actions(moved) == []
+    sim.assert_same(moved, f"--scene paused {FLIPPED} --wait 500")
+
+
+def test_flipped_seek(sim):
+    assert sim.actions(f"{FLIPPED} --swipe 500,451,290,451") == ["spotify.seek position_ms=110500"]
+
+
+def test_seek_on_either_player_moves_both(sim):
+    first = f"--scene paused {PLAYERS} --swipe 120,311,290,311"
+    second = f"--scene paused {PLAYERS} --swipe 500,661,430,661"
+    assert sim.actions(first) == ["spotify.seek position_ms=110500"]
+    assert sim.actions(second) == ['spotify.seek position_ms=110500 widget="player-2"']
+    sim.assert_same(first, second)
 
 
 # --- Nothing playing, or no access --------------------------------------------------------------

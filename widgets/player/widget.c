@@ -1,7 +1,7 @@
 // Player (Spotify): album art, track info, progress and playback controls.
 //
 // Topics: spotify.state, spotify.art.
-// Actions: spotify.play_pause / next / prev.
+// Actions: spotify.play_pause / next / prev / seek.
 // See README.md.
 //
 // Model: LVGL subjects (observable values) for everything on screen. Messages only update the
@@ -31,12 +31,15 @@
 #define TITLE_LINES 2   // at most; a longer title ends in "..."
 #define TICK_MS     250 // how often the seek bar is refreshed
 #define SWIPE_PX    30  // a sideways drag on the art longer than this is a skip, not a tap
+#define SEEK_PX     6   // ignore taps and small wobbles on the bar
 // After a play/pause tap, keep showing our guess for this long: a spotify.state already on its
 // way from before the tap would otherwise flip the icon back for a moment.
 #define GUESS_MS 1000
 // A track change this soon after a skip on the board is that skip, so it slides in from that side.
 // Spotify can take a moment to start the new track.
 #define SKIP_MS 2000
+
+#define STATE_SEEKING LV_STATE_USER_2 // on the bar and elapsed time during a drag
 
 /* --- Motion ------------------------------------------------------------------------------ */
 
@@ -79,13 +82,18 @@ typedef struct {
     lv_subject_t *active;   // bool: Spotify has something loaded
     lv_subject_t *denied;   // bool: macOS doesn't let the helper control Spotify
     lv_subject_t *playing;  // bool. With nothing loaded: the Mac is opening Spotify to play
-    lv_subject_t *progress; // 0..1000
+    lv_subject_t *progress; // pixels across the bar
     text_t title, artist, pos_text, dur_text;
     mac_image_t art;
 
     // Playback position, interpolated between messages
     uint32_t pos_ms, dur_ms, pos_tick;
     lv_timer_t *progress_timer;
+
+    lv_obj_t *seek_zone;
+    enum { SEEK_IDLE, SEEK_PRESSED, SEEK_DRAGGING } seek;
+    int32_t seek_x;
+    bool seek_pending; // the Mac may still send a position from before the release
 
     uint32_t guess_tick; // when play/pause was last tapped
     bool guessed;        // play/pause was tapped at all (guess_tick is valid)
@@ -143,16 +151,30 @@ static void set_time_text(text_t *text, uint32_t ms)
     lv_subject_set_string(text->subject, buf); // only notifies when the text changes
 }
 
+static void show_position(player_t *player, uint32_t pos)
+{
+    uint64_t scaled = (uint64_t)pos * PLAYER_W + player->dur_ms / 2;
+    lv_subject_set_int(player->progress, player->dur_ms ? (int32_t)(scaled / player->dur_ms) : 0);
+    set_time_text(&player->pos_text, pos);
+}
+
 static void refresh_progress(player_t *player)
 {
+    if (player->seek == SEEK_DRAGGING) {
+        return; // keep the preview while the song keeps going underneath
+    }
     uint32_t pos = player->pos_ms +
                    (lv_subject_get_int(player->playing) ? lv_tick_elaps(player->pos_tick) : 0);
     if (player->dur_ms > 0 && pos > player->dur_ms) {
         pos = player->dur_ms;
     }
-    lv_subject_set_int(player->progress,
-                       player->dur_ms ? (int32_t)((uint64_t)pos * 1000 / player->dur_ms) : 0);
-    set_time_text(&player->pos_text, pos);
+    show_position(player, pos);
+}
+
+static void end_seek(player_t *player)
+{
+    player->seek = SEEK_IDLE;
+    lv_obj_remove_state(player->seek_zone, STATE_SEEKING);
 }
 
 static void progress_tick_cb(lv_timer_t *t)
@@ -215,6 +237,8 @@ static void on_state(player_t *player, const cJSON *msg)
                            ui_json_bool(msg, active ? "playing" : "opening", false));
     }
     if (!active) {
+        end_seek(player);
+        player->seek_pending = false;
         show_no_track(player, ui_json_bool(msg, "denied", false));
         return;
     }
@@ -226,8 +250,17 @@ static void on_state(player_t *player, const cJSON *msg)
         slide_track_in(player->track_text, track_change_direction(player));
     }
 
-    player->pos_ms = ui_json_int(msg, "position_ms", 0);
-    player->dur_ms = ui_json_int(msg, "duration_ms", 0);
+    uint32_t duration = LV_MAX(0, ui_json_int(msg, "duration_ms", 0));
+    uint32_t position = LV_MAX(0, ui_json_int(msg, "position_ms", 0));
+    if (new_title || new_artist || duration != player->dur_ms) {
+        end_seek(player);
+    } else if (player->seek_pending && lv_tick_elaps(player->pos_tick) < GUESS_MS &&
+               LV_ABS((int32_t)position - (int32_t)player->pos_ms) > GUESS_MS) {
+        return; // a poll already on its way when the finger lifted
+    }
+    player->seek_pending = false;
+    player->pos_ms = position;
+    player->dur_ms = duration;
     player->pos_tick = lv_tick_get();
     set_time_text(&player->dur_text, player->dur_ms);
     refresh_progress(player);
@@ -255,7 +288,7 @@ static void on_blob(void *state, const char *topic, const cJSON *header, const u
 #define STATE_PAUSED LV_STATE_USER_1 // on everything that looks different while paused
 
 static lv_style_t st_art, st_art_image, st_art_paused, st_title, st_artist;
-static lv_style_t st_seek, st_seek_fill;
+static lv_style_t st_seek, st_seek_fill, st_expanded, st_straight, st_time_fade;
 static lv_style_t st_skip_pressed, st_play, st_button_off, st_play_off;
 // A style holds one transition, and the icons pop and fade at different speeds
 static lv_style_t st_icon_pop, st_icon_fade, st_icon_shown, st_icon_hidden;
@@ -288,6 +321,43 @@ static void play_icon_styles_init(void)
     lv_style_set_transform_scale(&st_icon_hidden, LV_SCALE_NONE * 6 / 10);
 }
 
+static void seek_styles_init(void)
+{
+    static const lv_style_prop_t height[] = { LV_STYLE_HEIGHT, 0 };
+    static const lv_style_prop_t radius[] = { LV_STYLE_RADIUS, 0 };
+    static const lv_style_prop_t opacity[] = { LV_STYLE_TEXT_OPA, 0 };
+    static lv_style_transition_dsc_t grow, shrink, straighten, round, fade;
+    lv_style_transition_dsc_init(&grow, height, theme_path_out, 180, 0, NULL);
+    lv_style_transition_dsc_init(&shrink, height, theme_path_out, 200, 0, NULL);
+    lv_style_transition_dsc_init(&straighten, radius, theme_path_out, 140, 0, NULL);
+    lv_style_transition_dsc_init(&round, radius, theme_path_out, 160, 0, NULL);
+    lv_style_transition_dsc_init(&fade, opacity, theme_path_ease, 160, 0, NULL);
+
+    lv_style_init(&st_seek);
+    lv_style_set_bg_color(&st_seek, lv_color_hex(THEME_GLASS));
+    lv_style_set_bg_opa(&st_seek, THEME_OPA_TRACK);
+    lv_style_set_radius(&st_seek, 13);
+    lv_style_set_height(&st_seek, 6);
+    lv_style_set_transition(&st_seek, &shrink);
+
+    lv_style_init(&st_expanded);
+    lv_style_set_height(&st_expanded, 26);
+    lv_style_set_transition(&st_expanded, &grow);
+
+    lv_style_init(&st_seek_fill);
+    lv_style_set_bg_color(&st_seek_fill, lv_color_hex(THEME_TEXT));
+    lv_style_set_bg_opa(&st_seek_fill, LV_OPA_COVER);
+    lv_style_set_radius(&st_seek_fill, 3);
+    lv_style_set_transition(&st_seek_fill, &round);
+
+    lv_style_init(&st_straight);
+    lv_style_set_radius(&st_straight, 0);
+    lv_style_set_transition(&st_straight, &straighten);
+
+    lv_style_init(&st_time_fade);
+    lv_style_set_transition(&st_time_fade, &fade);
+}
+
 static void styles_init(void)
 {
     static bool done;
@@ -296,6 +366,7 @@ static void styles_init(void)
     }
     done = true;
     play_icon_styles_init();
+    seek_styles_init();
 
     lv_style_init(&st_art);
     lv_style_set_radius(&st_art, 22);
@@ -321,16 +392,6 @@ static void styles_init(void)
     lv_style_init(&st_artist);
     lv_style_set_width(&st_artist, LV_PCT(100));
     lv_style_set_margin_top(&st_artist, 13);
-
-    lv_style_init(&st_seek);
-    lv_style_set_bg_color(&st_seek, lv_color_hex(THEME_GLASS));
-    lv_style_set_bg_opa(&st_seek, THEME_OPA_TRACK);
-    lv_style_set_radius(&st_seek, 3);
-
-    lv_style_init(&st_seek_fill);
-    lv_style_set_bg_color(&st_seek_fill, lv_color_hex(THEME_TEXT));
-    lv_style_set_bg_opa(&st_seek_fill, LV_OPA_COVER);
-    lv_style_set_radius(&st_seek_fill, 3);
 
     lv_style_init(&st_skip_pressed);
     lv_style_set_bg_opa(&st_skip_pressed, THEME_OPA(0.14f));
@@ -552,21 +613,96 @@ static void build_track(lv_obj_t *parent, player_t *player)
     player->track_text = text;
 }
 
+static void drag_seek(player_t *player, int32_t x, bool release)
+{
+    if (player->seek == SEEK_IDLE) {
+        return; // the track changed, or there was no duration
+    }
+    if (player->seek == SEEK_PRESSED) {
+        if (LV_ABS(x - player->seek_x) < SEEK_PX) {
+            return;
+        }
+        player->seek = SEEK_DRAGGING;
+        lv_obj_add_state(player->seek_zone, STATE_SEEKING);
+    }
+
+    lv_area_t zone;
+    lv_obj_get_coords(player->seek_zone, &zone);
+    x = LV_CLAMP(0, x - zone.x1, PLAYER_W);
+    uint32_t pos = ((uint64_t)x * player->dur_ms + PLAYER_W / 2) / PLAYER_W;
+    show_position(player, pos);
+    if (release) {
+        player->pos_ms = pos;
+        player->pos_tick = lv_tick_get();
+        player->seek_pending = true;
+        cJSON *params = cJSON_CreateObject();
+        cJSON_AddNumberToObject(params, "position_ms", pos);
+        ui_send_action(player->root, "spotify.seek", params);
+    }
+}
+
+static void seek_touch_cb(lv_event_t *e)
+{
+    player_t *player = lv_event_get_user_data(e);
+    lv_point_t finger;
+    switch (lv_event_get_code(e)) {
+    case LV_EVENT_PRESSED:
+        if (player->dur_ms) {
+            lv_indev_get_point(lv_event_get_indev(e), &finger);
+            player->seek = SEEK_PRESSED;
+            player->seek_x = finger.x;
+        }
+        break;
+    case LV_EVENT_PRESSING:
+    case LV_EVENT_RELEASED: {
+        bool release = lv_event_get_code(e) == LV_EVENT_RELEASED;
+        lv_indev_get_point(lv_event_get_indev(e), &finger);
+        drag_seek(player, finger.x, release);
+        if (release) {
+            end_seek(player);
+        }
+        break;
+    }
+    case LV_EVENT_PRESS_LOST:
+    case LV_EVENT_INDEV_RESET:
+        if (player->seek != SEEK_IDLE) {
+            end_seek(player);
+            refresh_progress(player);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 // The bar, with the elapsed and total time under its ends
 static void build_seek(lv_obj_t *parent, player_t *player)
 {
-    lv_obj_t *bar = place(lv_bar_create(parent), 0, 284, PLAYER_W, 6);
+    lv_obj_t *zone = place(theme_cont(parent), 0, ART_SIDE, PLAYER_W, 76);
+    player->seek_zone = zone;
+    lv_obj_set_state_trickle(zone, true);
+    lv_obj_bind_bool(zone, player->active, set_enabled);
+    lv_obj_add_event_cb(zone, seek_touch_cb, LV_EVENT_ALL, player);
+
+    lv_obj_t *bar = lv_bar_create(zone);
+    lv_obj_set_clickable(bar, false);
+    lv_obj_set_width(bar, PLAYER_W);
+    lv_obj_align(bar, LV_ALIGN_BOTTOM_LEFT, 0, -38);
     lv_obj_add_style(bar, &st_seek, LV_PART_MAIN);
+    lv_obj_add_style(bar, &st_expanded, STATE_SEEKING);
     lv_obj_add_style(bar, &st_seek_fill, LV_PART_INDICATOR);
-    lv_bar_set_range(bar, 0, 1000);
+    lv_obj_add_style(bar, &st_straight, LV_PART_INDICATOR | STATE_SEEKING);
+    lv_bar_set_range(bar, 0, PLAYER_W);
     lv_bar_bind_value(bar, player->progress);
 
-    const int32_t y = 299; // 298 in the design, plus 1 to have the browser's baseline
-    lv_obj_t *pos = theme_label(parent, &theme_text_20_dim, "");
+    const int32_t y = 299 - ART_SIDE; // 298 in the design, plus 1 for the browser's baseline
+    lv_obj_t *pos = theme_label(zone, &theme_text_20_dim, "");
+    lv_obj_add_style(pos, &theme_text_20, STATE_SEEKING);
+    lv_obj_add_style(pos, &st_time_fade, 0);
     lv_obj_set_pos(pos, 0, y);
     lv_label_bind_text(pos, player->pos_text.subject, NULL);
 
-    lv_obj_t *dur = theme_label(parent, &theme_text_20_dim, "");
+    lv_obj_t *dur = theme_label(zone, &theme_text_20_dim, "");
     lv_obj_align(dur, LV_ALIGN_TOP_RIGHT, 0, y);
     lv_label_bind_text(dur, player->dur_text.subject, NULL);
 }

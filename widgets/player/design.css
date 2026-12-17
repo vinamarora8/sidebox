@@ -5,7 +5,7 @@
  *   x:  0 ............... 252 | 280 .............. 532      (532 x 322)
  *       album art               title, artist               y   5..131
  *       (y 0..252)            prev  play/pause  next        y 156..252
- *       seek bar                                            y 284..290
+ *       seek bar (touch area y 252..328)                    y 284..290, 264..290 while dragging
  *       times                                               y 298..318
  */
 
@@ -19,8 +19,9 @@
 /* 2 lines at most, and a longer title ends in "...". A word wider than the column breaks. */
 .track-title { line-height: 1.08; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; text-wrap: balance; }
 .track-artist { line-height: 1.3; margin-top: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.seek { position: absolute; left: 0; top: 284px; width: 532px; height: 6px; overflow: hidden; }
-.seek-fill { height: 6px; } /* width = position / duration, set by design.js */
+.seek-zone { position: absolute; left: 0; top: 252px; width: 532px; height: 76px; }
+.seek { position: absolute; left: 0; bottom: 32px; width: 532px; height: 6px; overflow: hidden; }
+.seek-fill { height: 100%; } /* width = position / duration, set by design.js */
 .times { position: absolute; left: 0; top: 298px; width: 532px; line-height: 20px; display: flex; justify-content: space-between; }
 
 /* Transport: on the art's bottom edge, centered between the art and the seek bar's right end (x 252..532).
@@ -39,7 +40,9 @@
 .player:not(.playing, .idle) .art { filter: brightness(0.55); } /* paused: the art dims */
 .track-title { font-size: 40px; font-weight: 600; letter-spacing: -1px; } /* whole px: LVGL has no fractions */
 .track-artist { font-size: 24px; color: var(--text-dim); }
-.seek { border-radius: 3px; background: var(--track); }
+.seek-zone { touch-action: none; cursor: ew-resize; }
+.player.idle .seek-zone { display: none; }
+.seek { border-radius: 13px; background: var(--track); }
 .seek-fill { border-radius: 3px; background: var(--text); }
 .times { color: var(--text-dim); }
 
@@ -64,8 +67,14 @@
 /* play/pause: the new icon pops in place. No rotation. */
 .play svg { transition: opacity 140ms, transform 280ms var(--spring-soft); }
 
-/* Seek bar: glides between position updates (app.js ticks every 250ms) */
-.seek-fill { transition: width 250ms linear; }
+/* Grow upwards so both times stay put. The fill normally glides between ticks, but follows
+ * the finger directly with a straight edge while dragging. */
+.seek { transition: height 200ms var(--out); }
+.seek-fill { transition: width 250ms linear, border-radius 160ms var(--out); }
+.player .position { transition: color 160ms; }
+.player.seeking .seek { height: 26px; transition-duration: 180ms; }
+.player.seeking .seek-fill { border-radius: 0; transition: border-radius 140ms var(--out); }
+.player.seeking .position { color: var(--text); }
 
 /* Track change: title and artist slide in from the side the new track came from */
 @keyframes in-next { from { opacity: 0; transform: translateX(44px); } }

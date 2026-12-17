@@ -14,6 +14,7 @@ const TRACKS = [
 
 const RESTART_AFTER_MS = 3000; // "previous" restarts the track once it is this far in
 const SWIPE_PX = 30;         // a sideways drag on the art longer than this is a skip, not a tap
+const SEEK_PX = 6;           // ignore taps and small wobbles on the bar
 
 const OPEN_MS = 1000;        // about how long Spotify takes to open and start playing
 
@@ -26,6 +27,7 @@ CATALOG.player = {
   title: 'Player',
   states: {
     playing: [{ type: 'player', state: samplePlayer() }],
+    seeking: [{ type: 'player', state: { ...samplePlayer(), previewMs: 143000 } }],
     paused: [{ type: 'player', state: { ...samplePlayer(), playing: false } }],
     'nothing loaded': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null } }],
     'opening Spotify': [{ type: 'player', state: { ...samplePlayer(), track: null } }],
@@ -66,6 +68,7 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
     </div>
     <div class="seek" aria-hidden="true"><div class="seek-fill"></div></div>
     <div class="times"><span class="position"></span><span class="duration"></span></div>
+    <div class="seek-zone" role="slider" aria-label="Seek" tabindex="0" aria-valuemin="0"></div>
 
     <!-- Transport. Icons are Font Awesome 5 solid at 36px. -->
     <div class="transport">
@@ -133,6 +136,60 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   });
   art.addEventListener('pointercancel', () => { startX = null; });
 
+  // The song keeps going underneath the preview. Only lifting the finger moves playback.
+  const zone = find('.seek-zone');
+  let pointer = null;
+  let seekX;
+  let previewMs = state.previewMs ?? null;
+
+  function seekTo(positionMs) {
+    state.positionMs = positionMs;
+    send('spotify.seek', { position_ms: positionMs });
+  }
+
+  function drag(event) {
+    if (pointer !== event.pointerId) return;
+    const box = zone.getBoundingClientRect();
+    const moved = Math.abs(event.clientX - seekX) * zone.offsetWidth / box.width;
+    if (previewMs === null && moved < SEEK_PX) return;
+    const fraction = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
+    previewMs = Math.round(fraction * TRACKS[state.track].durationMs);
+    changed();
+  }
+
+  zone.addEventListener('pointerdown', (event) => {
+    if (pointer !== null || event.button !== 0) return;
+    pointer = event.pointerId;
+    seekX = event.clientX;
+    previewMs = null;
+    zone.setPointerCapture(pointer);
+  });
+  zone.addEventListener('pointermove', drag);
+  zone.addEventListener('pointerup', (event) => {
+    if (pointer !== event.pointerId) return;
+    drag(event);
+    if (previewMs !== null) seekTo(previewMs);
+    pointer = previewMs = null;
+    changed();
+  });
+  function cancelSeek(event) {
+    if (pointer !== event.pointerId) return;
+    pointer = previewMs = null;
+    changed();
+  }
+  zone.addEventListener('pointercancel', cancelSeek);
+  zone.addEventListener('lostpointercapture', cancelSeek);
+  zone.addEventListener('keydown', (event) => {
+    if (pointer !== null || state.track === null) return;
+    const end = TRACKS[state.track].durationMs;
+    const target = { ArrowLeft: state.positionMs - 5000, ArrowRight: state.positionMs + 5000, Home: 0, End: end };
+    if (!Object.hasOwn(target, event.key)) return;
+    event.preventDefault();
+    previewMs = null;
+    seekTo(Math.max(0, Math.min(end, target[event.key])));
+    changed();
+  });
+
   /* --- Rendering --- */
 
   const minutes = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -159,6 +216,7 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   return function render() {
     const track = state.track === null ? null : TRACKS[state.track];
     if (track !== shown) {
+      if (shown !== undefined) pointer = previewMs = null;
       if (track) showTrack(track);
       else showNoTrack();
       shown = track;
@@ -167,7 +225,12 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
     element.classList.toggle('idle', !track);
     find('.prev').disabled = find('.next').disabled = !track;
     find('.play').disabled = art.disabled = !track && state.denied;
-    find('.position').textContent = track ? minutes(state.positionMs) : '';
-    find('.seek-fill').style.width = track ? `${(state.positionMs / track.durationMs) * 100}%` : 0;
+    const position = previewMs ?? state.positionMs;
+    element.classList.toggle('seeking', previewMs !== null);
+    find('.position').textContent = track ? minutes(position) : '';
+    find('.seek-fill').style.width = track ? `${(position / track.durationMs) * 100}%` : 0;
+    zone.setAttribute('aria-valuemax', track ? track.durationMs / 1000 : 0);
+    zone.setAttribute('aria-valuenow', Math.floor(position / 1000));
+    zone.setAttribute('aria-valuetext', minutes(position));
   };
 };
