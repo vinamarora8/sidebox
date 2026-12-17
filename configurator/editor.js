@@ -54,15 +54,10 @@ function reset() {
   store.reset();
 }
 
-// Turn what the sidebox shows by 90 or -90 degrees (clockwise), for when it stands another way round.
-// Here everything stays upright.
-function rotate(degrees) {
-  if (!store.canChange) return;
-  change({ ...store.layout, rotation: ((store.layout.rotation ?? 0) + degrees + 360) % 360 });
-}
-
-function showFps(show) {
-  if (store.canChange) change({ ...store.layout, show_fps: show });
+// A field that's about the sidebox itself. The page looks the same with any of them: it stays upright,
+// for example, however the picture is turned.
+function changePreference(name, value) {
+  if (store.canChange) change({ ...store.layout, [name]: value });
 }
 
 function openPreferences() {
@@ -445,8 +440,8 @@ addEventListener('keydown', onKey);
 
 $('retry').addEventListener('click', () => store.save());
 makePreferences({
-  onRotate: (degrees) => store.afterReading(() => rotate(degrees)),
-  onShowFps: (show) => store.afterReading(() => showFps(show)),
+  onRotation: (degrees) => store.afterReading(() => changePreference('rotation', degrees)),
+  onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
   onClose: render,
 });
 

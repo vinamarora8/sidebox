@@ -7,7 +7,13 @@ from editor import BY_HAND, GITHUB_NAME, MIC_NAME, SMALLEST, SWAPPED, Editor
 from fake_mac import DEFAULT_LAYOUT
 from playwright.sync_api import expect
 
-CLOCKWISE, COUNTERCLOCKWISE = "Rotate Clockwise", "Rotate Counterclockwise"
+# Where the cable is, for each rotation
+SIDES = {
+    0: "Cable on the right",
+    90: "Cable at the top",
+    180: "Cable on the left",
+    270: "Cable at the bottom",
+}
 
 
 @pytest.fixture
@@ -24,8 +30,8 @@ def open_dialog(open_editor):
     return open_it
 
 
-def rotate(editor: Editor, label: str) -> None:
-    editor.preferences.get_by_role("button", name=label).click()
+def side(editor: Editor, rotation: int):
+    return editor.preferences.get_by_role("radio", name=SIDES[rotation])
 
 
 def fps_counter(editor: Editor):
@@ -80,32 +86,42 @@ def test_keys_are_not_for_the_widget_behind_it(open_editor):
 def test_with_the_keyboard(open_dialog):
     """From Done, which has the focus at first, backwards through all of it."""
     editor = open_dialog()
-    for _ in range(3):
-        editor.page.keyboard.press("Shift+Tab")
-        editor.page.keyboard.press("Space")
-    assert editor.file == DEFAULT_LAYOUT | {"show_fps": True, "rotation": 0}
-    assert [save.get("rotation") for save in editor.saves] == [None, 90, 0]
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("Space")
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("ArrowRight")
+    assert editor.file == DEFAULT_LAYOUT | {"show_fps": True, "rotation": 90}
+    expect(side(editor, 90)).to_be_focused()
 
 
 # --- The settings -------------------------------------------------------------------------------
 
 
-def test_rotate(open_dialog):
+def test_rotation(open_dialog):
     editor = open_dialog()
     before = editor.shown()
-    shown = editor.preferences.get_by_role("status")
-    expect(shown).to_have_text("0°")
-    for _ in range(4):
-        rotate(editor, CLOCKWISE)
+    expect(side(editor, 0)).to_be_checked()
+    for rotation in (90, 180, 270, 0):
+        side(editor, rotation).click()
+        expect(side(editor, rotation)).to_be_checked()
     assert editor.saves == [DEFAULT_LAYOUT | {"rotation": r} for r in (90, 180, 270, 0)]
+    side(editor, 0).click()  # it's that one already
+    assert len(editor.saves) == 4
     editor.run("undo")
-    expect(shown).to_have_text("270°")
-    rotate(editor, COUNTERCLOCKWISE)
-    assert editor.file["rotation"] == 180
-    for _ in range(3):
-        rotate(editor, COUNTERCLOCKWISE)
-    assert editor.file["rotation"] == 270
+    expect(side(editor, 270)).to_be_checked()
     assert editor.shown() == before  # here, everything stays upright
+
+
+def test_the_cable_is_drawn_where_it_is_said_to_be(open_dialog):
+    editor = open_dialog()
+    for rotation, (x, y) in {0: (1, 0), 90: (0, -1), 180: (-1, 0), 270: (0, 1)}.items():
+        button = editor.preferences.locator(f".side:has([value='{rotation}'])")
+        box, cable = button.bounding_box(), button.locator("path").bounding_box()
+        off = [
+            cable[at] + cable[size] / 2 - box[at] - box[size] / 2
+            for at, size in (("x", "width"), ("y", "height"))
+        ]
+        assert [round(distance / 8) for distance in off] == [x, y]
 
 
 def test_fps_counter(open_dialog):
@@ -132,18 +148,18 @@ def test_reset_and_moving_keep_them(open_editor):
 def test_the_file_changes_while_it_is_open(open_dialog):
     editor = open_dialog()
     editor.mac(f"mac.state.layout = {json.dumps(BY_HAND | {'rotation': 180, 'show_fps': True})}")
-    expect(editor.preferences.get_by_role("status")).to_have_text("180°")
+    expect(side(editor, 180)).to_be_checked()
     expect(fps_counter(editor)).to_be_checked()
     editor.mac("mac.state.error = 'not valid JSON'")  # a change would overwrite what's in there
     expect(fps_counter(editor)).to_be_disabled()
-    for label in (CLOCKWISE, COUNTERCLOCKWISE):
-        expect(editor.preferences.get_by_role("button", name=label)).to_be_disabled()
+    for rotation in SIDES:
+        expect(side(editor, rotation)).to_be_disabled()
     expect(editor.preferences.get_by_role("button", name="Done")).to_be_enabled()
 
 
 @pytest.mark.parametrize(
     ("control", "changed"),
-    [(f"[title='{CLOCKWISE}']", {"rotation": 90}), ("[name=show_fps]", {"show_fps": True})],
+    [("[value='90']", {"rotation": 90}), ("[name=show_fps]", {"show_fps": True})],
 )
 def test_changed_while_the_page_reads_the_file(open_dialog, control, changed):
     editor = open_dialog()

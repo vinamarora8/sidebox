@@ -174,7 +174,7 @@ enum Test {
         button("Settings…").performClick(nil)
         await expect("the settings are open", "preferences.open")
         await expectPossible("they can't be opened twice", ["Reset"])
-        try await rotate()
+        try await rotate(90)
         await expect("rotated", rotation, "90")
         try await run("preferences.querySelector('[name=show_fps]').click()")
         await expect("with the fps counter", { inFile("show_fps") }, "1")
@@ -199,9 +199,9 @@ enum Test {
         try write(only(clock(x: 24)))
         for isOnPage in [true, false] {
             let focus = isOnPage ? "the focus on the page" : "the focus somewhere else"
-            for wanted in ["90", "180"] {
-                try await rotate()
-                await expect("rotated by \(wanted)", rotation, wanted)
+            for wanted in [90, 180] {
+                try await rotate(wanted)
+                await expect("rotated by \(wanted)", rotation, "\(wanted)")
             }
             window.makeFirstResponder(isOnPage ? editor.view : nil)
             pressCommandZ()
@@ -408,8 +408,8 @@ enum Test {
 
     static func rotation() -> String { inFile("rotation") }
 
-    static func rotate() async throws {
-        try await run("preferences.querySelector('[data-degrees=\"90\"]').click()")
+    static func rotate(_ degrees: Int) async throws {
+        try await run("preferences.querySelector('[value=\"\(degrees)\"]').click()")
     }
 
     // What to do with the page and the file

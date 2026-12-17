@@ -52,18 +52,30 @@
   <form method="dialog">
     <h2 id="preferences-title">Settings</h2>
     <div class="box">
-      <div class="setting" role="group" aria-labelledby="rotation-label" aria-describedby="rotation-details">
+      <div class="setting">
         <div class="text">
           <span id="rotation-label">Rotation</span>
           <p id="rotation-details">Rotate the display on the device.</p>
         </div>
-        <output></output>
-        <button class="tool" type="button" tabindex="0" data-degrees="-90" title="Rotate Counterclockwise" aria-label="Rotate Counterclockwise">
-          <svg viewBox="0 0 16 16"><path d="M2.5 2.5v3.5h3.5M2.8 6A5.6 5.6 0 1 1 2.4 8.6"/></svg>
-        </button>
-        <button class="tool" type="button" tabindex="0" data-degrees="90" title="Rotate Clockwise" aria-label="Rotate Clockwise">
-          <svg viewBox="0 0 16 16"><path d="M13.5 2.5v3.5h-3.5M13.2 6A5.6 5.6 0 1 0 13.6 8.6"/></svg>
-        </button>
+        <!-- The sidebox from the front, with its cable on the side where it is when the picture is turned that far -->
+        <div class="sides" role="radiogroup" aria-labelledby="rotation-label" aria-describedby="rotation-details">
+          <label class="side" title="Cable on the right">
+            <input type="radio" name="rotation" value="0" tabindex="0" aria-label="Cable on the right">
+            <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="M16.5 12H22.5"/></svg>
+          </label>
+          <label class="side" title="Cable at the top">
+            <input type="radio" name="rotation" value="90" tabindex="0" aria-label="Cable at the top">
+            <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="M16.5 12H22.5"/></svg>
+          </label>
+          <label class="side" title="Cable on the left">
+            <input type="radio" name="rotation" value="180" tabindex="0" aria-label="Cable on the left">
+            <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="M16.5 12H22.5"/></svg>
+          </label>
+          <label class="side" title="Cable at the bottom">
+            <input type="radio" name="rotation" value="270" tabindex="0" aria-label="Cable at the bottom">
+            <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="M16.5 12H22.5"/></svg>
+          </label>
+        </div>
       </div>
       <div class="setting">
         <div class="text">

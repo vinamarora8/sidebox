@@ -21,7 +21,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
 - Under the window's title is the **status**: "Connected", "Not connected", "Updating…" or "Not saved".
 - **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Like everything else, a change is saved right away, and can be undone. Enter or Esc closes it.
-  - **Rotation:** the two buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
+  - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
