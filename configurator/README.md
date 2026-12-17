@@ -15,8 +15,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a new widget on the screen.
-- Click a widget on the screen, and the **settings** on the right are for that one. With the keyboard, Enter goes there and Esc goes back. Three widgets have settings for now: Claude usage (how much is left, or how much is used), the GitHub button (which of its two badges to show) and the Slack button (which workspace to open and an image of your own for it).
-- A Slack button shows the icon of its workspace. After the helper starts, it can take a few seconds until it's there.
+- Click a widget on the screen, and the **settings** on the right are for that one, e.g. which badges a GitHub button shows. With the keyboard, Enter goes there and Esc goes back. What each setting does is in [`docs/widgets/`](../docs/widgets/).
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Rotate, Undo and Reset, and so does the Edit menu. They're greyed out when there's nothing to do for them. Cmd-Z is Undo. The others have no shortcut, so that they don't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
@@ -29,10 +28,10 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
 - Several widgets of a kind are told apart by their [`name`](../docs/protocol.md#layout) in the file, and each has its own place and settings. The page gives a new one a name only if it needs one: the first that no other widget has, out of `github-2`, `github-3`, ... It never changes the names of the others.
 - The library has one row for all widgets of a kind. Delete on a row takes off the one that's selected, or else the first one in the file.
-- A Slack workspace that isn't in the menu, e.g. because you left it, is shown by its id. It stays until you choose another one.
+- A setting that isn't in its menu is shown as it is in the file, e.g. the id of a Slack workspace that you left. It stays until you choose another one.
 - Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others.
 - A widget that it doesn't know isn't in the library and can't be dragged there, since there would be no way to put it back. Only Reset removes it, and Undo brings it back.
-- If an image of your own isn't in its folder, the button looks like it would without one.
+- If an image of your own isn't in its folder, the widget looks like it would without one.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
 - If the file changes while the page is open, the page shows the new layout and undo starts over.
 - While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
@@ -95,7 +94,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `oncommand(name)` | Set by the page. Call it to run one of the commands |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
-- `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. A Slack workspace can also have its `icon`, as a URL. `choices` is `{}` if there are none.
+- `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. Some have more, e.g. a Slack workspace can have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
@@ -126,7 +125,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 ## Making room
 
-The grid has 10x10 cells of 42px, with 28px between them and 24px around them. All of today's widgets fit it exactly. They only start at every second column, so that they line up.
+The grid has 10x10 cells of 42px, with 28px between them and 24px around them. The widgets are made to fit it exactly. They only start at every second column, so that they line up.
 
 The widget you drop is fixed, and `room.js` looks for the cheapest way to place the others. Moving a widget costs something, and more the further it goes. So does every row that something starts in, which keeps things lined up. The widget may also land next to where you dropped it, if that's a lot tidier. The numbers are at the top of the file. This takes ~1ms for the default layout. Many round buttons have many more ways to fit, so with ~20 of them it takes ~0.1s while dragging, and ~0.4s to add one with Enter.
 

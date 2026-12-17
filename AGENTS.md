@@ -1,6 +1,6 @@
 # sidebox: notes for agents
 
-A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. Today it shows Spotify's now playing with touch controls. It's growing into a macropad plus small displays (volume slider, Claude plan usage, date/time, ...), all visible at once on one dashboard. Where each widget goes comes from a file on the Mac. Features are designed as we go, so expect requests the current structure didn't anticipate.
+A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. It's a macropad plus small displays (now playing, volume slider, date/time, ...), all visible at once on one dashboard. Where each widget goes comes from a file on the Mac. Features are designed as we go, so expect requests the current structure didn't anticipate.
 
 ## Architecture
 
@@ -54,10 +54,11 @@ configurator/     The editor: a page to choose the widgets, move them around and
                     can't be seen. test_design.py is for the catalog in design/. screenshot.py takes a
                     picture of the page, with the fake Mac that the page tests use (fake_mac.py)
 docs/protocol.md  Framing + every topic and action. The single source of truth.
+docs/widgets/     One page per feature, for the user: what it does, what it needs on the Mac, its settings
 tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, firmware build
 ```
 
-**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its section in `docs/protocol.md`, registered in `widgets/widgets.h` + `kinds` in `ui.c` and `providers/__init__.py`. Its design is `design/widgets/<feature>.js` and `.css`. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
+**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its section in `docs/protocol.md`, registered in `widgets/widgets.h` + `kinds` in `ui.c` and `providers/__init__.py`. Its design is `design/widgets/<feature>.js` and `.css`, and `docs/widgets/<feature>.md` says what it does and needs. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
 
 ## Rules
 
@@ -84,6 +85,7 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - `sim/lv_conf.h` mirrors `firmware/sdkconfig.defaults` for LVGL's color format and refresh period. All fonts come from `tools/make-fonts.py`, and so do the `LV_SYMBOL_*` icons: a new one gets added there.
 - Firmware settings go in `firmware/sdkconfig.defaults`, also to try one out. The build makes `firmware/sdkconfig` from it and replaces it all the time, so changes made there or with `idf.py menuconfig` don't last.
 - All worktrees share two build caches: `ccache`, and the simulator's LVGL in `~/Library/Caches/sidebox`. Never edit that LVGL: it would change every worktree's simulator, with no error. If a build acts weird, see "Build caches" in the README.
+- **Docs don't list or count the widgets**, except for `docs/widgets/` and a feature's part of `docs/protocol.md`. A list goes stale with every new widget. One of them as an example is fine.
 - No dead code, commented-out code or speculative abstractions. Delete instead.
 - Code should read well: short functions, comments that say *why*, names over comments.
 

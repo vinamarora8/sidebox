@@ -6,9 +6,9 @@
 
 A desk companion for the Mac.
 
-[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
+[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Widgets](docs/widgets/) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
 
-<img src="assets/screen.png" width="300" alt="The sidebox screen: volume rail, clock, Claude usage, Spotify player, macro buttons and GitHub notifications">
+<img src="assets/screen.png" width="300" alt="The sidebox screen, with the default layout">
 
 <sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
 
@@ -16,11 +16,11 @@ A desk companion for the Mac.
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
-You choose the widgets and where they go in the [Mac app](configurator/README.md). By default, it shows what's playing in Spotify (album art, title, artist and a progress bar), with touch controls for play/pause and skipping tracks. The art is also behind everything, blurred. Above the player are the time and how much of your Claude plan is left. Down the left edge are a volume rail and a mute button for the Mac's output, and along the bottom three macro buttons: mute the microphone, keep the Mac awake and screenshot. The last button shows your GitHub notifications, unread (red) and read but not done (yellow), and opens them in the browser. Each of the two badges can be turned off in the Mac app.
+Its widgets show things from the Mac (e.g. what's playing), and control it when you touch them (e.g. to mute the microphone). You choose the ones you want and where they go in the [Mac app](configurator/README.md). What each of them does, needs and can be set to is in [`docs/widgets/`](docs/widgets/).
 
 ## Quick start
 
-You need a Mac with the Spotify desktop app, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+You need a Mac, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see [`docs/widgets/`](docs/widgets/).
 
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
 2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
@@ -29,9 +29,9 @@ You need a Mac with the Spotify desktop app, the board, a USB-C cable, and [uv](
    ```bash
    host/login-item.sh install
    ```
-5. When macOS asks whether the helper may control Spotify, click **Allow**.
+5. When macOS asks whether the helper may do something (e.g. control Spotify), click **Allow**.
 
-Within a few seconds the board switches from "Waiting for the Mac" to what's playing. If it doesn't, check `host/login-item.sh status` and `host/login-item.sh logs`.
+Within a few seconds the board switches from "Waiting for the Mac" to the widgets. If it doesn't, check `host/login-item.sh status` and `host/login-item.sh logs`.
 
 ## How it's built
 
@@ -49,7 +49,7 @@ Each feature has two halves:
 | `host/` | The Mac helper and the firmware update command (a uv project) |
 | `sim/` | Desktop simulator for `ui/` |
 | `configurator/` | The Mac app to choose the widgets and move them around, and the page that it shows |
-| `docs/` | Protocol spec, troubleshooting |
+| `docs/` | What each widget does and needs, protocol spec, troubleshooting |
 | `tools/check.sh` | Lint, format, helper, editor, Mac app and simulator tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
@@ -134,7 +134,7 @@ host/login-item.sh install    # once (and again if you move the repo)
 host/login-item.sh status     # also: restart, stop, start, logs, uninstall
 ```
 
-It finds the board by its USB name and reconnects if the board reboots or gets unplugged. Until it connects, the board shows "Waiting for the Mac". The first run asks for permission to control Spotify (System Settings > Privacy & Security > Automation). Logs go to `~/Library/Logs/sidebox-host.log`.
+It finds the board by its USB name and reconnects if the board reboots or gets unplugged. Until it connects, the board shows "Waiting for the Mac". Logs go to `~/Library/Logs/sidebox-host.log`.
 
 To run it in a terminal instead (e.g. while working on it), stop the background one first, since only one helper can talk to the board:
 
@@ -145,24 +145,7 @@ uv run --project host sidebox-host
 
 **How it starts at login:** a launchd agent keeps the helper running and restarts it if it exits. The usual home for agents, `~/Library/LaunchAgents`, can be locked on Macs managed by an organization (it is on ours), so the agent lives in `~/Library/Application Support/sidebox/` instead, and a tiny app in Login Items (`~/Applications/sidebox helper.app`) loads it at each login. This works the same on any Mac, with no admin rights needed. Everything points at your checkout of the repo, so rerun `install` if you move it.
 
-**Spotify:** the helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. Touch controls are run in Spotify directly (not as system media keys, which macOS may send to another app). Prev works like Spotify's own button: it restarts the track unless you're in its first 3 seconds.
-
-**Claude usage:** the helper asks Claude Code for its `/usage` report every 5 minutes, which takes ~2 seconds and doesn't use up any of the plan. It needs Claude Code 2.1.273 or newer, logged in with `/login`. The helper never sees your credentials. The widget shows how much is left of each limit. To see how much you've used instead, turn on "Show usage consumed" in its settings in the Mac app.
-
-**Volume:** the helper checks the Mac's output volume 10 times a second, so the rail follows the volume keys and the menu bar. This needs no permission. Outputs without a volume control (e.g. some HDMI displays) leave the rail and mute doing nothing.
-
-**Macros:** what each button does is in `host/sidebox_host/providers/macro.py`.
-
-- **Microphone:** mutes the Mac's default input device. The button follows changes made on the Mac.
-- **Keep awake:** while it's on, the Mac doesn't go to sleep or turn off its screen by itself. Closing the lid still puts it to sleep. It turns off when the helper restarts.
-- **Screenshot:** opens the screenshot toolbar, like Cmd-Shift-5.
-- **Lock:** locks the screen. It's not in the default layout: to use it, put it in your own (see [the layout file](docs/protocol.md#layout)).
-
-**GitHub:** the helper asks GitHub for your notification counts once a minute, through its command line tool. It needs `gh` (`brew install gh`), logged in with `gh auth login`. The helper never sees your credentials.
-
-**Slack:** the button opens Slack, in the workspace that you choose for it. It isn't in the default layout: drag it onto the screen in the Mac app, then click it to choose one of the workspaces that you're signed in to. There can be a button for each one. The badge is how many mentions and direct messages are unread there. On a button without a workspace it counts all of them, like Slack's icon in the Dock. A button with a workspace shows that one's icon with a small Slack logo on it, or just Slack's logo if the helper can't download it. You can also choose an image of your own for it there. The app keeps a small copy of that in `~/Library/Application Support/sidebox/images`, and never deletes one.
-
-The helper gets the list, the numbers and the links to the icons from a file that the Slack app keeps for itself, so there's no login. That file isn't documented, so an update of Slack can break this: the menu then has no workspaces, or the buttons have no badges or icons, and the helper's log says why. The buttons still open the ones they are set to. A workspace can also be set by hand, with its id as `workspace` in [the layout file](docs/protocol.md#layout). To find the id, open the workspace in the browser: it's the part of the address that starts with a `T` (`app.slack.com/client/T0123ABCD/...`).
+**What the widgets need:** some only work with a permission, an app or a login on the Mac. Each feature's page in [`docs/widgets/`](docs/widgets/) says what it needs, and how the helper gets its data.
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 

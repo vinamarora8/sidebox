@@ -70,21 +70,19 @@ There can be any number of the same widget, each with its own state. The comment
 - The title's `letter-spacing` is not baked in: it is part of its text style in `ui/theme.c`. LVGL only takes whole pixels.
 - `sim/build/sidebox-sim --scene fonts` shows the four text fonts, to compare with a browser. Text in the browser looks a little heavier, because macOS thickens it when it draws it.
 
-**Touch.** The scripts in `widgets/` are the reference for behavior, with the buttons in `theme.js`. A few things are easy to miss:
+**Touch.** The scripts in `widgets/` are the reference for behavior, with the buttons in `theme.js`. Two things are the same everywhere:
 
 - A button acts when the finger lifts, and only if it is still on the button (or within `SLOP_PX` of it). Dragging off cancels, dragging back presses it again.
-- The volume rail is a *relative* drag: the level moves by how far the finger moved, so a stray touch never jumps the volume.
-- Moving the level unmutes.
-- "Previous" restarts the track once it is a few seconds in (`RESTART_AFTER_MS`).
-- Play/pause flips at once, without waiting for the Mac. So do the macros that have an on and an off.
-- With nothing loaded, play opens Spotify. The button stays on pause until the song is there, and goes back to play if it doesn't come within 10 seconds, or at a second tap.
+- What has an on and an off flips at once, without waiting for the Mac, e.g. play/pause.
+
+Some widgets have more that's easy to miss, e.g. the volume rail is a *relative* drag. That's in [`docs/widgets/`](../docs/widgets/).
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
 - Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The ones without a name in LVGL have theirs in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
-- The speaker is drawn for this design. `tools/make-images.py` converts it from `widgets/volume.js`, one image per path, into `ui/images/`.
+- Others are drawn for this design, e.g. the speaker in `widgets/volume.js`. `tools/make-images.py` converts them, one image per path, into `ui/images/`.
 
-A workspace's icon on a Slack button is neither, and nor is an image that you chose for it: it's a 68px image that the Mac sends, with the small Slack logo and the gap around it already in it. The board only rounds its corners. `host/sidebox_host/artwork.py` has the numbers from `widgets/slack.css`, and `slack_mark.png` next to it is `SLACK_LOGO` from `widgets/slack.js` at 26px.
+An image that the Mac sends is neither, e.g. a workspace's icon on a Slack button. `host/sidebox_host/artwork.py` makes those, with the numbers from the stylesheets, so a change there has to be copied over.
 
 **Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `theme.css`, so a change there has to be copied over. In the catalog, every widget has a piece of it, at its real size. With nothing loaded in Spotify there is no art, only the color of `.screen`. The simulator shows the same image for these three tracks.
 
