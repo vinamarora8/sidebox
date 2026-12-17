@@ -59,7 +59,7 @@ docs/widgets/     One page per feature: what it does, what it needs on the Mac, 
 tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, firmware build
 ```
 
-**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + `docs/widgets/<feature>.md`, registered in `widgets/widgets.h` + `kinds` in `ui.c` and `providers/__init__.py`. Its design is `design/widgets/<feature>.js` and `.css`. Its docs page says what it does and needs, and has its part of the protocol: copy any of them for a new one. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
+**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + `docs/widgets/<feature>.md`, registered in `widgets/widgets.h` + `kinds` in `ui.c` (the helper finds the provider by itself). Its design is `design/widgets/<feature>.js` and `.css`. Its docs page says what it does and needs, and has its part of the protocol: copy any of them for a new one. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
 
 ## Rules
 
