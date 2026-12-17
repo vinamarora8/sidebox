@@ -1,6 +1,6 @@
 // Macros: buttons that each do one thing on the Mac. Every button is a widget of its own.
 //
-// Topic: macro.state. Action: macro.run. See docs/widgets/macro.md.
+// Topic: macro.state. Action: macro.run. See README.md.
 //
 // The board only knows a macro's icon and whether it has an on and an off. What it does is up to
 // the Mac: see provider.py.

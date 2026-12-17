@@ -1,11 +1,11 @@
 # Design
 
-The sidebox's widgets as a working web page. This directory is the source of truth for how the UI looks and moves. The code in `ui/` follows it, not the other way around.
+The sidebox's widgets as a working web page. It's the source of truth for how the UI looks and moves. The board's code follows it, not the other way around.
 
 The design is two things:
 
 - **What the widgets share:** the grid, colors, type, buttons and motion, in `theme.css` and `theme.js`.
-- **Each widget:** its script and stylesheet in `widgets/`.
+- **Each widget:** its script and stylesheet, `design.js` and `design.css` in its folder in [`widgets/`](../widgets/README.md).
 
 A widget's script also has what the [editor](../configurator/README.md) says about it: its name, what it does in a few words, and its settings. That isn't about how it looks, but this way everything that the two pages need to know about a widget is in one place.
 
@@ -22,22 +22,26 @@ Open the catalog for how a widget behaves and which states it has. Take a screen
 
 There is no build step and no server. The first page of the catalog has one of each widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send.
 
-A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's files. Touches change states there too, so after one a label can be wrong. A reload puts everything back.
+A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's folder. Touches change states there too, so after one a label can be wrong. A reload puts everything back.
 
 ## Files
 
-- **`widgets/`:** one `.js` and one `.css` per feature, like `ui/widgets/`. The `.js` has what is in the widget, its sample data, all its states (`CATALOG`), what each touch does, and which action it sends to the Mac. It also has the widget's name and settings in the editor (`EDITOR`). The `.css` has its layout, look and motion.
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, badges, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
-- **`list.js`:** the list of widgets. The catalog and the editor load their files from it, and show them in its order.
+- **`list.js`:** the list of widgets, by the names of their folders. The catalog and the editor load their files from it, and show them in its order.
 - **`index.html`, `app.js`:** the catalog, with the list of actions at the bottom.
 - **`fonts/`:** Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
+In a widget's folder:
+
+- **`design.js`:** what is in the widget, its sample data, all its states (`CATALOG`), what each touch does, and which action it sends to the Mac. It also has the widget's name and settings in the editor (`EDITOR`).
+- **`design.css`:** its layout, look and motion.
+
 ## Adding a widget
 
-1. Make its two files in `widgets/`. The `.js` adds the widget to `WIDGETS`, its states to `CATALOG`, and its name and settings to `EDITOR`. The comments in `theme.js` say what goes into them.
-2. Add their name to `list.js`, next to related widgets.
+1. Make a folder for it in `widgets/`, with a `design.js` and a `design.css`. The script adds the widget to `WIDGETS`, its states to `CATALOG`, and its name and settings to `EDITOR`. The comments in `theme.js` say what goes into them.
+2. Add the folder's name to `list.js`, next to related widgets.
 
-Then it's in the catalog and in the editor's library. The outline around it in the editor is as round as the first thing in it with round corners.
+Then it's in the catalog and in the editor's library. The outline around it in the editor is as round as the first thing in it with round corners. What else a widget needs is in [`widgets/README.md`](../widgets/README.md#adding-a-widget).
 
 ## Using a widget somewhere else
 
@@ -53,12 +57,12 @@ There can be any number of the same widget, each with its own state. The comment
 
 ## Rules
 
-1. **Design first.** A change to how the UI looks or moves starts here, and lands in the same PR as the `ui/` change that implements it.
+1. **Design first.** A change to how the UI looks or moves starts here, and lands in the same PR as the change to the board's code that implements it.
 2. **Copy the numbers.** Positions, sizes, colors, durations and curves are all written out in the stylesheets, and touch thresholds in the scripts. Take them from there; don't measure a screenshot or eyeball it. This README points to them instead of repeating them, so there is only one copy to keep right.
-3. **Never let the two drift.** If the board can't do what the design says (too slow, no such font, ...), change the design here with the user's OK. Don't quietly do something else in `ui/`.
+3. **Never let the two drift.** If the board can't do what the design says (too slow, no such font, ...), change the design here with the user's OK. Don't quietly do something else in `widget.c` or `ui/`.
 4. **Keep it plain.** No framework, no build step, sample data only. It must keep opening with a double click.
 5. **No options.** There is one design for each widget: no switches, variants or alternative modes. A state that a widget can be in (muted, nothing playing, ...) is not an option: it goes into the widget's own view. The settings in the editor only change which state a widget shows.
-6. **Every state can be looked at.** A state that a widget's script can show is in its `CATALOG`, also if a touch gets there. The first one is its normal state, which is the one on the first page. `ui/` shouldn't have looks that can't be seen here.
+6. **Every state can be looked at.** A state that a widget's script can show is in its `CATALOG`, also if a touch gets there. The first one is its normal state, which is the one on the first page. The board shouldn't have looks that can't be seen here.
 
 ## Reading the design
 
@@ -73,7 +77,7 @@ There can be any number of the same widget, each with its own state. The comment
 - The title's `letter-spacing` is not baked in: it is part of its text style in `ui/theme.c`. LVGL only takes whole pixels.
 - `sim/build/sidebox-sim --scene fonts` shows the four text fonts, to compare with a browser. Text in the browser looks a little heavier, because macOS thickens it when it draws it.
 
-**Touch.** The scripts in `widgets/` are the reference for behavior, with the buttons in `theme.js`. Two things are the same everywhere:
+**Touch.** The widgets' scripts are the reference for behavior, with the buttons in `theme.js`. Two things are the same everywhere:
 
 - A button acts when the finger lifts, and only if it is still on the button (or within `SLOP_PX` of it). Dragging off cancels, dragging back presses it again.
 - What has an on and an off flips at once, without waiting for the Mac, e.g. play/pause.
@@ -82,8 +86,8 @@ Some widgets have more that's easy to miss, e.g. the volume rail is a *relative*
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
 
-- Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones `ui/` uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The ones without a name in LVGL have theirs in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
-- Others are drawn for this design, e.g. the speaker in `widgets/volume.js`. `tools/make-images.py` converts them, one image per path, into `ui/images/`.
+- Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones that the board uses. The code calls them by LVGL's names (`LV_SYMBOL_PLAY`, ...), and the pixels are the same as in LVGL's built-in fonts. The ones without a name in LVGL have theirs in `ui/theme.h` (`THEME_SYMBOL_LOCK`, ...).
+- Others are drawn for this design, e.g. the speaker in `widgets/volume/design.js`. `tools/make-images.py` converts them, one image per path, into `ui/images/`.
 
 An image that the Mac sends is neither, e.g. a workspace's icon on a Slack button. `host/sidebox_host/artwork.py` makes those, with the numbers from the stylesheets, so a change there has to be copied over.
 
@@ -101,7 +105,7 @@ The motion is deliberately plain for now. Richer versions were tried (the art sl
 
 ## History
 
-The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` started as board F on 2026-12-14. From then on, changes are made in this directory.
+The layout was picked from six boards (A to F) explored on a [design canvas](https://claude.ai/artifact/61F7YRDFU6WmnDSChpKuy4), which is private to the owner. `design/` started as board F on 2026-12-14. From then on, changes are made in the repo.
 
 On 2026-12-15 the transport moved next to the art, which freed the bottom row for macros. The rail and the buttons got bigger. Later that day GitHub notifications took the place of the lock button, which is still there as a widget.
 

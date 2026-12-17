@@ -5,17 +5,17 @@ sidebox
 
 A desk companion for the Mac.
 
-[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Widgets](docs/widgets/) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
+[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Widgets](widgets/) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
 
 <img src="assets/hero.jpg" width="100%" alt="The sidebox on a desk, next to a keyboard">
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
-Its widgets show things from the Mac (e.g. what's playing), and control it when you touch them (e.g. to mute the microphone). You choose the ones you want and where they go in the [Mac app](configurator/README.md). What each of them does, needs and can be set to is in [`docs/widgets/`](docs/widgets/).
+Its widgets show things from the Mac (e.g. what's playing), and control it when you touch them (e.g. to mute the microphone). You choose the ones you want and where they go in the [Mac app](configurator/README.md). What each of them does, needs and can be set to is in its folder in [`widgets/`](widgets/).
 
 ## Quick start
 
-You need a Mac, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see [`docs/widgets/`](docs/widgets/).
+You need a Mac, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see their folders in [`widgets/`](widgets/).
 
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
 2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
@@ -32,19 +32,21 @@ Within a few seconds the board switches from "Waiting for the Mac" to the widget
 
 The board is a smart display for a helper app running on the Mac. The helper gathers data (Spotify, the clock, ...) and sends it to the board over USB; the board sends back what you tap. See [`docs/protocol.md`](docs/protocol.md).
 
-Each feature has two halves:
+Each feature has a folder in [`widgets/`](widgets/README.md), with two halves:
 
-- **A widget on the board** (`ui/widgets/<feature>.c`), or a few, written with [LVGL](https://lvgl.io). The UI is plain LVGL with no board-specific code, so it also runs in a desktop simulator.
-- **A provider in the helper** (`host/sidebox_host/providers/<feature>.py`) that publishes the feature's topics and handles its actions.
+- **A widget on the board** (`widget.c`), or a few, written with [LVGL](https://lvgl.io). The UI is plain LVGL with no board-specific code, so it also runs in a desktop simulator.
+- **A provider in the helper** (`provider.py`) that publishes the feature's topics and handles its actions.
 
 | Directory | What's in it |
 |---|---|
-| `ui/` | The UI: shell, backdrop, shared theme, and the widgets of each feature |
+| [`widgets/`](widgets/README.md) | The widgets: a folder for each feature, with its design, code, tests and docs |
+| `ui/` | The board's UI around the widgets: shell, backdrop, shared theme |
 | `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
 | `host/` | The Mac helper and the firmware update command (a uv project) |
-| `sim/` | Desktop simulator for `ui/` |
-| `configurator/` | The Mac app to choose the widgets and move them around, and the page that it shows |
-| `docs/` | What each widget does and needs, protocol spec, troubleshooting |
+| `sim/` | Desktop simulator for the board's UI |
+| [`design/`](design/README.md) | The design as a web page: what the widgets share, and a catalog of them |
+| [`configurator/`](configurator/README.md) | The Mac app to choose the widgets and move them around, and the page that it shows |
+| `docs/` | Protocol spec, troubleshooting |
 | `tools/check.sh` | Runs everything: lint, format, all tests, firmware build |
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
@@ -141,7 +143,7 @@ uv run --project host sidebox-host
 
 **How it starts at login:** a launchd agent keeps the helper running and restarts it if it exits. The usual home for agents, `~/Library/LaunchAgents`, can be locked on Macs managed by an organization (it is on ours), so the agent lives in `~/Library/Application Support/sidebox/` instead, and a tiny app in Login Items (`~/Applications/sidebox helper.app`) loads it at each login. This works the same on any Mac, with no admin rights needed. Everything points at your checkout of the repo, so rerun `install` if you move it.
 
-**What the widgets need:** some only work with a permission, an app or a login on the Mac. Each feature's page in [`docs/widgets/`](docs/widgets/) says what it needs, and how the helper gets its data.
+**What the widgets need:** some only work with a permission, an app or a login on the Mac. The README in each folder in [`widgets/`](widgets/) says what it needs, and how the helper gets its data.
 
 **Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
 
@@ -232,12 +234,14 @@ Each part has its own:
 ```bash
 uv run --project host pytest host/tests                    # the helper, ~5s
 uv run --project host pytest sim/tests                     # the board's UI, in the simulator, ~20s
-uv run --project host pytest sim/tests/test_player.py      # only the player, ~4s
+uv run --project host pytest sim/tests -k player           # only the player, ~6s
 uv run --project host pytest sim/tests -k "drag and rail"  # only tests with these words in their name
 uv run --project host pytest sim/tests -n 8                # 8 at a time instead of 4: ~10s, but a busy Mac
 ```
 
 The ones for the editor and the Mac app are in [its README](configurator/README.md#tests).
+
+A widget's own tests are in its folder, and run with the others: see [Testing one widget](widgets/README.md#testing-one-widget).
 
 The simulator's tests build it first, so they never run an old one. Most of them play scripted touches and check which actions the UI sends, or that two runs end on the same screen. If those don't, the test says where both screenshots are. They also render every scene to `sim/build/screens/`. Nothing checks those: they are for looking at.
 

@@ -18,7 +18,7 @@ None.
 
 ## Protocol
 
-This part is for working on the code. What all features share is in [`docs/protocol.md`](../protocol.md).
+This part is for working on the code. What the files in this folder are for is in [`widgets/README.md`](../README.md), and what all features share in [`docs/protocol.md`](../../docs/protocol.md).
 
 ### Widgets
 
@@ -62,7 +62,7 @@ Sent when the album art changes, and when `active` turns true again: the board d
 {"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
 ```
 
-- Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the player expects (`ART_SIDE` in `ui/widgets/player.c`).
+- Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the player expects (`ART_SIDE` in [`widget.c`](widget.c)).
 
 #### `spotify.backdrop` (BLOB)
 

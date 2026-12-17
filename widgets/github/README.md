@@ -10,14 +10,14 @@ The helper asks GitHub for the numbers once a minute (for all GitHub buttons), t
 
 ## Settings
 
-| In the Mac app | In the [layout file](../protocol.md#layout) | Default | What it does |
+| In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
 |---|---|---|---|
 | **Show a badge for:** Unread | `show_unread` | `true` | `false` turns the red badge off |
 | **Show a badge for:** Read, but not done | `show_read` | `true` | `false` turns the yellow badge off |
 
 ## Protocol
 
-This part is for working on the code. What all features share is in [`docs/protocol.md`](../protocol.md).
+This part is for working on the code. What the files in this folder are for is in [`widgets/README.md`](../README.md), and what all features share in [`docs/protocol.md`](../../docs/protocol.md).
 
 ### Widgets
 

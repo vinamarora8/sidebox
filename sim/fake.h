@@ -2,8 +2,8 @@
 // (widgets/<feature>/fake.c).
 //
 // A fake stands in for one of the helper's providers (widgets/<feature>/provider.py): it sends the
-// same messages (docs/widgets/), with sample data, and reacts to the board's actions the way
-// Spotify or the Mac would. Like the providers, fakes don't know about each other.
+// same messages (see the README.md there), with sample data, and reacts to the board's actions the
+// way Spotify or the Mac would. Like the providers, fakes don't know about each other.
 //
 // To add one, define a `const fake_t fake_<feature> = {...}`, with the name of its folder. The
 // build finds it there. Don't rely on the order they're called in.

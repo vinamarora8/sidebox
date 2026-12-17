@@ -1,0 +1,118 @@
+# Widgets
+
+Everything about a widget is in here: one folder per feature, with its design, its code for the board and for the Mac, its tests and its docs. To find out what a widget does, what it needs and what can be set, open its folder: GitHub shows its README below the files.
+
+A folder can have several widgets, if they are about the same thing. `volume/` has the rail and the mute button.
+
+What the widgets share is somewhere else: the look in [`design/`](../design/README.md), the board's UI around them in `ui/`, the helper in `host/`, the simulator in `sim/`, and the editor in [`configurator/`](../configurator/README.md). Widgets don't use each other's files.
+
+## What's in a folder
+
+The files have the same names in every folder, because that's how they are found.
+
+| File | What it is | Needed? |
+|---|---|---|
+| `README.md` | What it does, what it needs on the Mac, its settings, and its part of the [protocol](../docs/protocol.md) | Yes |
+| `design.js`, `design.css` | How it looks and moves, with all its states, and its name and settings in the editor. `widget.c` follows it. See [`design/README.md`](../design/README.md) | Yes |
+| `widget.c` | The board's part: a `ui_widget_t` per widget. It also runs in the simulator, so it has no platform code. See [`ui/widget.h`](../ui/widget.h) | Yes |
+| `provider.py` | The Mac's part: one `Provider`. See [`providers/base.py`](../host/sidebox_host/providers/base.py) | Yes |
+| `fake.c` | Stands in for the provider in the simulator, with sample data. See [`sim/fake.h`](../sim/fake.h) | Yes |
+| `test_board.py` | Tests `widget.c` in the simulator: its scenes, its touches, and several copies of it | If it has scenes or can be touched |
+| `test_provider.py` | Tests `provider.py` | If there's logic in it |
+| `test_editor.py` | Tests what its settings change in the editor | If it has settings |
+| `layouts/` | Layouts for its tests | If they need their own |
+| Any other `.py` | Code that only its provider uses, e.g. `slack/icons.py`, with its tests in `test_icons.py` | No |
+
+## Who picks up what
+
+Nothing is registered, except for the folder's name in [`design/list.js`](../design/list.js).
+
+| File | Who uses it | How it's found | If it's missing or wrong |
+|---|---|---|---|
+| `design.js`, `design.css` | Catalog and editor | By the folder's name in `design/list.js` | The editor's tests fail if one of the files or the name in the list is missing, or if a widget isn't in all of `WIDGETS`, `CATALOG` and `EDITOR` |
+| | Mac app | `configurator/mac/build.sh` packs these two files from every folder | The app's tests fail if they aren't the ones in the list |
+| `widget.c` | Firmware and simulator | `ui/widgets.cmake` looks for new ones in every build. `tools/make-widget-list.py` then takes every line that starts with `const ui_widget_t <name> = {` | Without such a line, both builds fail. Without the file, the board leaves the widget's place empty, and the helper's tests fail |
+| `provider.py` | Helper | `find()` in `host/sidebox_host/providers/__init__.py`, when it starts | Without one, the widget stays empty, and the helper's tests fail. One that can't be imported stops the whole helper, so *no* widget works |
+| `fake.c` | Simulator | `sim/CMakeLists.txt` looks for new ones in every build, and expects a `fake_<folder>` in each | With another name, the simulator doesn't link. If no fake is for one of the widgets, the simulator's tests don't start, and say which one |
+| `test_board.py` | `pytest sim/tests` | By its name | See the next row |
+| `test_editor.py` | `pytest configurator/tests` | By its name | See the next row |
+| Any other `test_*.py` | `pytest host/tests` | By its name | A typo like `test_baord.py` ends up here, and fails. Without `test_` in front, a file never runs |
+
+No other `.c` file is built, and nothing checks the README.
+
+## What has to match
+
+A folder, its widgets and its provider each have a name, and these can all be different: `player/` has the widget `player` and the provider `spotify`, and `volume/` has the widgets `rail` and `mute` and the provider `volume`.
+
+- **The folder's name** is also in `design/list.js` and in `fake_<folder>`. It has to work as a name in C and in Python, so no hyphens.
+- **A widget's `type`** is the same in `widget.c`, `design.js` (`WIDGETS`, `CATALOG` and `EDITOR`), the class in `design.css`, `widgets` in `provider.py`, `.widgets` in `fake.c`, and every layout.
+- **The provider's `name`** is the same in `provider.py` and `fake.c`, and its topics and actions start with it. No other provider has it.
+
+Four more things to look out for:
+
+- **Nothing compares the design with the code.** A widget's size has to be the same in `design.css` and `widget.c`, and a setting's name in `design.js` and `provider.py`. All tests can pass if they aren't.
+- **The design of all widgets is loaded into the same page.** If two scripts have a `const` with the same name, the second script doesn't run, and nearly all of the editor's tests fail with "Can't create duplicate variable". The classes in the stylesheets are shared too.
+- **All widgets are linked into one program,** so each `ui_widget_t` needs a name of its own. Everything else in `widget.c` is `static`, except for what a copy keeps about itself: that's in its `state` (see `ui/widget.h`).
+- **The `now` in `tick()` stands still while the Mac sleeps.** That's right for how often to look something up. For time that goes on, like a countdown, use `time.clock_gettime(time.CLOCK_MONOTONIC)`.
+
+## Settings
+
+A widget's settings are in `EDITOR` in its `design.js`, in groups with one row per setting. The comments in [`design/theme.js`](../design/theme.js) describe every field. There are three kinds:
+
+| `kind` | What's in the layout | Example |
+|---|---|---|
+| `switch` | `true` or `false` | `github/` |
+| `menu` | The `value` of the option, which is a string | The workspace in `slack/` |
+| `image` | The name of one of the user's own images | The icon in `slack/` |
+
+- **The options of a menu** come from the provider (`choices` in [`providers/base.py`](../host/sidebox_host/providers/base.py)), also if they are always the same. The menu in the Mac app has them once the helper has run.
+- **The first option** is always `unset`, which only has a label. It means that the setting isn't in the layout, so the provider needs a default for it.
+- **A setting can be anything,** since the layout is a file that can be edited by hand. The provider takes the default for what it doesn't know.
+- **If a setting changes how the widget looks,** `stateOf()` shows that in the editor.
+
+The widget's `name` and `about` each have to fit on one line in the library. The editor's tests fail if they don't.
+
+## Adding a widget
+
+Copy the folder that's the most like it, and rename everything in there. Then go through it in this order:
+
+1. **Design:** `design.js` and `design.css`, and the folder's name in `design/list.js`, next to related ones. The widget is then in the catalog and the editor, also without any of the other files.
+2. **Protocol:** the README, with its topics, actions and settings. Both sides follow it.
+3. **Board:** `widget.c`, with the numbers from the design, `fake.c` and `test_board.py`. [Compare it with its design](#comparing-it-with-its-design) in the simulator.
+4. **Mac:** `provider.py` and `test_provider.py`. The settings are applied here. What they change in the editor is in `test_editor.py`.
+5. **The real thing:** [put the firmware on the board](../README.md#after-that-over-otg), restart the helper (`host/login-item.sh restart`), and [build the Mac app](../configurator/README.md) again. Then drag the widget onto the screen.
+
+A PR for a widget stays in its folder, plus its line in `design/list.js`. If it changes anything else, the PR says why. The usual reasons are:
+
+- **A new icon:** one from Font Awesome goes into `tools/make-fonts.py`, or the board shows an empty box. If LVGL has no name for it, it also goes into `ui/theme.h`. One that's drawn in the design goes into `tools/make-images.py` and `ui/images.cmake`.
+- **A place on the screen from the start:** that's in `host/sidebox_host/default_layout.json`. A widget works without one.
+
+## Testing one widget
+
+Each suite also runs the tests in here that are for it, and `-k` picks the ones of one widget:
+
+```bash
+uv run --project host pytest host/tests -k slack                          # the provider
+uv run --project host pytest sim/tests -k slack                           # the board
+uv run --project host --group browser pytest configurator/tests -k slack  # the settings in the editor
+```
+
+- Always start from the suite's folder, like here. `pytest widgets/slack` doesn't work, since each suite has its own setup.
+- `-k` picks every test with that word in its name or its folder's, so also some that aren't in here.
+- `sim/tests` has two tests that every widget gets by itself: two copies look the same, and removing them frees all their memory. They go by its `type`, so for all of `volume/` it's `-k "volume or rail or mute"`.
+- The tests that check every design at once aren't among them. For a new widget, run all of `configurator/tests` (~25 seconds).
+- If a test fails, the path in pytest's summary is wrong, e.g. `sim/slack/test_board.py`. The file is `widgets/slack/test_board.py`.
+
+## Comparing it with its design
+
+Open the catalog and click the widget's name, which shows all its states. Then take a picture of it in the simulator, and one in the editor:
+
+```bash
+open design/index.html
+sim/build/sidebox-sim --layout widgets/slack/layouts/slack.json --screenshot board.png
+configurator/tests/screenshot.py editor.png --layout widgets/slack/layouts/slack.json
+```
+
+A run of the simulator ends after ~16 seconds at most, so a state that takes longer needs a scene in `fake.c`. Compare the two pictures closely: text is often a pixel higher or lower on the board.
+
+Running the simulator's tests builds `sidebox-sim`. It also makes a layout with two of every widget in `sim/build/pairs/`, for the ones that don't have their own, and saves a picture of every scene in `sim/build/screens/`.

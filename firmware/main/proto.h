@@ -1,5 +1,5 @@
 // Frame constants for the board <-> Mac protocol. The protocol itself is documented in
-// docs/protocol.md, and each feature's topics and actions in docs/widgets/.
+// docs/protocol.md, and each feature's topics and actions in widgets/*/README.md.
 #pragma once
 
 #define PROTO_MAGIC0 0xA5
