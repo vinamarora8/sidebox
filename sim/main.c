@@ -62,7 +62,7 @@
 
 // The fake Spotify's tracks are the design's sample data (TRACKS and samplePlayer() in
 // design/widgets/player.js), so a screenshot can be held against design/index.html,
-// or the whole screen against configurator/index.html
+// or the whole screen against one from configurator/tests/screenshot.py
 typedef struct {
     int x, y, r;
     uint32_t color; // 0xRRGGBB
@@ -99,7 +99,7 @@ static const track_t tracks[] = {
 #define TRACK_COUNT (int)(sizeof(tracks) / sizeof(tracks[0]))
 
 // The fake Slack's workspaces that have an icon: WORKSPACE_ICONS in design/widgets/slack.js, with
-// the ids from configurator/sample.js
+// the ids from configurator/tests/screenshot.py
 typedef struct {
     const char *workspace;
     uint32_t bg;

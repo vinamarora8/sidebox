@@ -12,11 +12,11 @@ Where the widgets go on the screen is *not* design. It's data, in a layout file 
 ## Viewing
 
 ```bash
-open design/index.html          # one of each widget
-open configurator/index.html    # a whole screen: the editor, with the default layout
+open design/index.html                      # one of each widget
+configurator/tests/screenshot.py out.png    # a whole screen: the editor, with the default layout
 ```
 
-Open the catalog for how a widget behaves and which states it has, and the editor for how it looks among the others, on the grid and with its settings: a touch there only moves the widget.
+Open the catalog for how a widget behaves and which states it has. Take a screenshot of the [editor](../configurator/README.md#screenshots) for how it looks among the others, on the grid and with its settings.
 
 There is no build step and no server. The first page of the catalog has one of each widget, also the ones that aren't in the default layout. They run on made-up sample data and the real time, and all of them can be touched. The bottom of the page lists the actions the board would send.
 

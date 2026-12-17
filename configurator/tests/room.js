@@ -19,7 +19,6 @@ const load = (path, names) => new Function(`${readFile(path)}\nreturn { ${names}
 const widgetsIn = (path) => JSON.parse(readFile(path)).widgets;
 
 const { mover } = load('configurator/room.js', 'mover');
-const { LAYOUT } = load('configurator/sample-layout.js', 'LAYOUT');
 const DEFAULT = widgetsIn('host/sidebox_host/default_layout.json');
 
 const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -133,12 +132,6 @@ function isPossible(widgets, index, x, y) {
 /* --- Tests ---------------------------------------------------------------------------------- */
 
 const TESTS = {
-  'the sample data and the helper have the same default layout'() {
-    const places = DEFAULT.map(({ w, h, ...place }) => place);
-    const sorted = (list) => list.map(({ type, id, x, y }) => JSON.stringify({ type, id, x, y })).sort().join();
-    assert(sorted(LAYOUT) === sorted(places), 'sample-layout.js and default_layout.json differ', LAYOUT, places);
-  },
-
   'every widget, dropped everywhere'() {
     let drops = 0;
     for (const [name, widgets] of Object.entries(LAYOUTS)) {

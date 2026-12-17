@@ -7,13 +7,7 @@ configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~5 second
 open -a Sidebox
 ```
 
-The page also works in a browser, with sample data and without saving anything:
-
-```bash
-open configurator/index.html
-```
-
-The page has no build step and needs no server. The widgets are the ones from [`design/`](../design/README.md), so the two folders have to stay next to each other.
+The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are the ones from [`design/`](../design/README.md), so the two folders have to stay next to each other.
 
 ## What it does
 
@@ -65,16 +59,16 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`widgets.js`:** which widgets there are: their names, what they do, their settings, and how to show one.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
-- **`sample.js`:** stands in for the Mac, with the default layout in `sample-layout.js`.
 - **`mac/`:** the app, in Swift.
   - `App.swift` has the window and the menu.
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
   - `Connection.swift` knows if the sidebox is connected.
+- **`tests/`:** the [tests](#tests), and `screenshot.py`. Both show the page with the fake Mac in `fake_mac.py`.
 
 ## The connection to the Mac
 
-Whatever shows the page gives it an object, `window.sidebox`, before its scripts run. Without one, `sample.js` makes one up.
+Whatever shows the page gives it an object, `window.sidebox`, before its scripts run. Without one, the page only says that it needs the app.
 
 | | |
 |---|---|
@@ -103,6 +97,24 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 The grid has 10x10 cells of 42px, with 28px between them and 24px around them. All of today's widgets fit it exactly. They only start at every second column, so that they line up.
 
 The widget you drop is fixed, and `room.js` looks for the cheapest way to place the others. Moving a widget costs something, and more the further it goes. So does every row that something starts in, which keeps things lined up. The widget may also land next to where you dropped it, if that's a lot tidier. The numbers are at the top of the file. This takes ~1ms for the default layout. Many round buttons have many more ways to fit, so with ~20 of them it takes ~0.1s while dragging, and ~0.4s to add one with Enter.
+
+## Screenshots
+
+`screenshot.py` takes a picture of the page without the app, in ~4 seconds. Run it from the top of the repo:
+
+```bash
+configurator/tests/screenshot.py out.png
+configurator/tests/screenshot.py out.png --dark --select github              # with its settings
+configurator/tests/screenshot.py out.png --layout sim/layouts/flipped.json   # any layout file
+configurator/tests/screenshot.py out.png --scene not_saved
+```
+
+- `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
+- `--scene`: `not_connected`, `not_saved` (saving failed) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+
+The window is as big as a new one in the app, and the time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
+
+Like the tests, it needs Playwright's WebKit, and downloads it the first time (~300MB of disk).
 
 ## Tests
 

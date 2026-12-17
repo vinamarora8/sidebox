@@ -1,40 +1,20 @@
 """The editor page, in a real browser with real mouse and keyboard input.
 
-tools/check.sh runs these in WebKit, which is what the app uses. The page talks to FAKE_MAC below,
-so nothing here touches the real layout file.
+tools/check.sh runs these in WebKit, which is what the app uses. The page talks to a fake
+Mac (fake_mac.py), so nothing here touches the real layout file.
 """
 
 import json
 import re
-from pathlib import Path
 
 import pytest
+from fake_mac import DEFAULT_LAYOUT, PAGE, open_page
 from playwright.sync_api import Page, expect
-from sidebox_host.layout_file import DEFAULT, check
-
-PAGE = (Path(__file__).parents[1] / "index.html").as_uri()
-DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
+from sidebox_host.layout_file import check
 
 expect.set_options(timeout=2000)
 
 SETTLE_MS = 300  # more than the page waits before the other widgets move
-
-# What the Mac window will provide (see README.md), with a layout file that's only a variable.
-# `saves` is every layout that got saved. `fail` makes saving fail, `hold` keeps saves waiting.
-FAKE_MAC = """
-window.mac = { saves: [], fail: null, hold: null, state: %s };
-window.sidebox = {
-  get: async () => structuredClone(mac.state),
-  save: async (layout) => {
-    const copy = structuredClone(layout);
-    if (mac.hold) await mac.hold;
-    if (mac.fail) throw new Error(mac.fail);
-    mac.state.layout = copy;
-    delete mac.state.error;
-    mac.saves.push(copy);
-  },
-};
-"""
 
 
 class Editor:
@@ -45,13 +25,7 @@ class Editor:
         self.errors: list[str] = []
         page.set_default_timeout(2000)
         page.on("pageerror", lambda error: self.errors.append(str(error)))
-        fine = {"defaultLayout": DEFAULT_LAYOUT, "connected": True, "choices": {}}
-        state = fine | {"layout": layout} | state
-        page.add_init_script(FAKE_MAC % json.dumps(state))
-        page.goto(PAGE)
-        page.emulate_media(reduced_motion="reduce")  # so that everything is where it ends up
-        page.wait_for_function("board.style.transform")  # has its size. Takes a while on a busy Mac
-        self.settle()
+        open_page(page, layout, **state)
 
     def settle(self) -> None:
         """Wait until the page has heard back from the Mac."""
@@ -203,16 +177,17 @@ NOT_IN_DEFAULT = [SLACK_NAME, LOCK_NAME]
 # --- Opening it ---------------------------------------------------------------------------------
 
 
-def test_opens_without_the_mac(page: Page):
-    """A double click on index.html: sample data, and the default layout."""
+def test_opened_without_the_app(page: Page):
+    """A double click on index.html: it says what it's for, and nothing else."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(PAGE)
-    expect(page.locator(".place")).to_have_count(len(DEFAULT_LAYOUT["widgets"]))
-    expect(page.locator(".unknown")).to_have_count(0)  # a new widget has to be added to the page
-    expect(page.locator(".row:not(.on) .name")).to_have_text(NOT_IN_DEFAULT)
-    layout = page.evaluate("sidebox.get().then(({ layout }) => layout)")
-    for widgets in (layout["widgets"], default := list(DEFAULT_LAYOUT["widgets"])):
-        widgets.sort(key=lambda widget: (widget["x"], widget["y"]))  # each has its own order
-    assert layout["widgets"] == default
+    expect(page.locator("body")).to_have_text(re.compile("only works in the Mac app"))
+    page.keyboard.press("Meta+z")
+    page.keyboard.press("Delete")
+    page.mouse.click(300, 300)
+    page.wait_for_timeout(1100)  # the clocks tick once a second
+    assert errors == []
 
 
 def test_opening_it_saves_nothing(open_editor):

@@ -13,7 +13,7 @@ const SETTLE_MS = 70;  // the others move once the pointer slows down, so that t
 const $ = (id) => document.getElementById(id);
 const board = $('board');
 
-const store = new Store(sidebox, {
+const store = new Store(window.sidebox, {
   onReplaced() {
     cancelDrag();
     notice = '';
@@ -448,5 +448,9 @@ new ResizeObserver(([{ contentRect }]) => {
   board.style.setProperty('--scale', scale);
 }).observe($('device'));
 
-sidebox.onchange = () => store.read();
-store.read();
+if (window.sidebox) {
+  sidebox.onchange = () => store.read();
+  store.read();
+} else {
+  document.body.textContent = 'This page only works in the Mac app: see configurator/README.md.';
+}
