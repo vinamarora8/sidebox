@@ -15,7 +15,7 @@ Its widgets show things from the Mac (e.g. what's playing), and control it when 
 
 ## Quick start
 
-You need a Mac, the board, a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see their folders in [`widgets/`](widgets/).
+You need a Mac, the board ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)), a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see their folders in [`widgets/`](widgets/).
 
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
 2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
