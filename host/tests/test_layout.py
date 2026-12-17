@@ -26,11 +26,13 @@ class Board:
     def __init__(self) -> None:
         self.layouts: list[list[dict]] = []
         self.rotations: list[int] = []
+        self.shows_fps: list[bool] = []
 
     def send(self, topic: str, **fields) -> None:
         assert topic == "layout"
         self.layouts.append(fields["widgets"])
         self.rotations.append(fields["rotation"])
+        self.shows_fps.append(fields["show_fps"])
 
 
 class Helper:
@@ -90,7 +92,7 @@ def test_widgets_may_touch_each_other_and_the_edges(helper: Helper):
 
 
 def test_longest_layout_the_board_takes(helper: Helper):
-    shortest = {"rotation": 0, "widgets": [{**CLOCK, "extra": ""}]}
+    shortest = {"rotation": 0, "show_fps": False, "widgets": [{**CLOCK, "extra": ""}]}
     rest = len(encode_json({"topic": "layout", **shortest})) - HEADER_LEN
     longest = {**CLOCK, "extra": "x" * (MAX_JSON_LEN - rest)}
     helper.save(longest)
@@ -107,6 +109,15 @@ def test_rotation(helper: Helper):
         assert helper.poll() == [[CLOCK]]  # also when the widgets stay where they are
         assert helper.poll() == []
     assert helper.board.rotations == [0, 90, 180, 270, 0]  # 0 without one in the file
+
+
+def test_fps_counter(helper: Helper):
+    helper.save(CLOCK)
+    helper.connect()
+    for show in (True, False):
+        helper.save(CLOCK, show_fps=show)
+        assert helper.poll() == [[CLOCK]]
+    assert helper.board.shows_fps == [False, True, False]  # off without it in the file
 
 
 def test_what_only_the_board_knows_is_passed_on(helper: Helper):
@@ -160,7 +171,8 @@ def test_several_of_a_kind(helper: Helper):
 def test_filled_in_names_count_towards_what_fits(helper: Helper):
     """Without the name, this one would fit."""
     clock = {**unnamed(CLOCK), "extra": ""}
-    rest = len(encode_json({"topic": "layout", "rotation": 0, "widgets": [clock]})) - HEADER_LEN
+    shortest = {"rotation": 0, "show_fps": False, "widgets": [clock]}
+    rest = len(encode_json({"topic": "layout", **shortest})) - HEADER_LEN
     helper.save({**clock, "extra": "x" * (MAX_JSON_LEN - rest)})
     assert helper.poll() == []
 
@@ -223,6 +235,7 @@ BROKEN = {
     "turned by a bit": (b'{"widgets": [], "rotation": 45}', "the rotation has to be"),
     "turned all the way": (b'{"widgets": [], "rotation": 360}', "the rotation has to be"),
     "rotation isn't a number": (b'{"widgets": [], "rotation": false}', "not false"),
+    "fps counter isn't on or off": (b'{"widgets": [], "show_fps": 1}', "true or false, not 1"),
     "no size": (widgets({**CLOCK, "w": 0}), "clock isn't completely on the screen"),
     "overlap": (widgets(CLOCK, {**MUTE, "x": 275, "y": 205}), "clock and mute overlap"),
     "one inside another": (widgets(CLOCK, {**MUTE, "x": 60, "y": 60}), "clock and mute overlap"),

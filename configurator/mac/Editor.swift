@@ -6,7 +6,7 @@ import WebKit
 final class Editor: NSObject {
     /// What the page can be told to do, by the names that it has for it.
     enum Command: String, CaseIterable {
-        case rotateCounterclockwise, rotateClockwise, undo, reset
+        case preferences, undo, reset
     }
 
     /// What the page wants to have shown around it.

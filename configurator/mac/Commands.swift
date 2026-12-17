@@ -1,16 +1,18 @@
 import AppKit
 
-/// The page's commands, in the toolbar and in the Edit menu. The page does them, and says which ones
-/// are possible right now.
+/// The page's commands, in the toolbar and in the menus. The page does them, and says which ones are
+/// possible right now.
 @MainActor
 final class Commands: NSObject {
     let toolbar = NSToolbar(identifier: "editor")
     let menu = NSMenu(title: "Edit")
+    /// For the app's own menu, which is where every Mac app has it.
+    private(set) lazy var preferencesItem = makeItem(.preferences, key: ",")
 
-    private static let rotate = NSToolbarItem.Identifier("rotate")
+    private static let preferences = NSToolbarItem.Identifier("preferences")
     private static let undo = NSToolbarItem.Identifier("undo")
     private static let reset = NSToolbarItem.Identifier("reset")
-    private static let items = [.flexibleSpace, rotate, .space, undo, reset]
+    private static let items = [.flexibleSpace, preferences, .space, undo, reset]
 
     private let targets: [Editor.Command: Target]
 
@@ -25,19 +27,16 @@ final class Commands: NSObject {
     }
 
     private func fillMenu() {
-        add(.undo, key: "z")
+        menu.addItem(makeItem(.undo, key: "z"))
         menu.addItem(.separator())
-        // No shortcuts: the sidebox restarts for these, so they shouldn't happen by accident
-        add(.rotateCounterclockwise)
-        add(.rotateClockwise)
-        menu.addItem(.separator())
-        add(.reset)
+        menu.addItem(makeItem(.reset))  // no shortcut, so that it doesn't happen by accident
     }
 
-    private func add(_ command: Editor.Command, key: String = "") {
-        let item = menu.addItem(
-            withTitle: command.title, action: #selector(Target.run), keyEquivalent: key)
+    private func makeItem(_ command: Editor.Command, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(
+            title: command.title, action: #selector(Target.run), keyEquivalent: key)
         item.target = targets[command]
+        return item
     }
 
     private func makeButton(_ command: Editor.Command, symbol: String? = nil) -> NSToolbarItem {
@@ -64,17 +63,10 @@ extension Commands: NSToolbarDelegate {
         willBeInsertedIntoToolbar _: Bool
     ) -> NSToolbarItem? {
         switch id {
-        case Self.rotate:
-            let group = NSToolbarItemGroup(itemIdentifier: id)
-            group.label = "Rotate"
-            group.subitems = [
-                makeButton(.rotateCounterclockwise, symbol: "rotate.left"),
-                makeButton(.rotateClockwise, symbol: "rotate.right"),
-            ]
-            return group
+        case Self.preferences: return makeButton(.preferences, symbol: "gearshape")
         case Self.undo: return makeButton(.undo, symbol: "arrow.uturn.backward")
         case Self.reset:
-            // A word, since every symbol for this looks like undo or rotate
+            // A word, since every symbol for this looks like undo
             let button = makeButton(.reset)
             button.title = "Reset"
             return button
@@ -86,8 +78,7 @@ extension Commands: NSToolbarDelegate {
 extension Editor.Command {
     fileprivate var title: String {
         switch self {
-        case .rotateCounterclockwise: "Rotate Counterclockwise"
-        case .rotateClockwise: "Rotate Clockwise"
+        case .preferences: "Settings…"
         case .undo: "Undo"
         case .reset: "Reset to Default Layout"
         }

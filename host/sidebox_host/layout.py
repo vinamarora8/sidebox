@@ -1,4 +1,5 @@
-"""Layout: where the widgets go on the board, how its screen is turned, and the widgets' settings.
+"""Layout: where the widgets go on the board, how its screen is turned, if it shows its FPS counter,
+and the widgets' settings.
 
 It comes from a file (LAYOUT), which is read again all the time, so everything follows as soon as
 it's saved. Without one it's DEFAULT, which is only a place to start from.

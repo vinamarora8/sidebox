@@ -51,12 +51,13 @@ configurator/     The editor: a page to choose the widgets, move them around and
   editor.js         The page: dragging, keyboard, commands, showing the screen
   library.js        The sidebar with all the widgets, on the screen or not
   settings.js       The sidebar with the settings of the widget that was clicked
+  preferences.js    The dialog with the settings of the sidebox itself: rotation, FPS counter
   widgets.js        The widgets in a layout: telling them apart, what's set, how to show one
   images.js         The user's own images: making them small, showing them
   store.js          The layout: changing it, undo, saving. No page code
   room.js           Where widgets land, and how the others make room. The only code that knows the grid
   mac/              The app, in Swift. build.sh makes "Sidebox", with the page packed inside, and
-                    "Sidebox Dev", which reads it from the repo. The toolbar and the Edit menu are
+                    "Sidebox Dev", which reads it from the repo. The toolbar and the menus are
                     native (Commands.swift), but what they do is up to the page. The page is the
                     background of the whole window, so it draws the sidebars
   tests/            room.js runs in osascript, test_*.py in WebKit, mac.swift in a window that can't be
@@ -86,6 +87,7 @@ tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has 
 - **Settings are applied on the Mac.** They are in a widget's `settings` in the layout file. The helper gives them to the provider that the widget belongs to (`widgets` and `on_settings()` in `providers/base.py`), and that sends the board what to show. Where settings can make two copies show something else, each gets its own topic, with its name in `widget` (see `widgets/github/provider.py`). The board never gets the settings, and a provider never reads the layout file.
 - The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`.
 - **A widget is built when it enters the layout and deleted when it leaves**, and there can be several of the same kind, which are told apart by their `name` (see "Names" in `docs/protocol.md`). So each copy keeps everything about itself in its `state` (see `ui/widget.h`), never in a `static`, and `destroy` gives back what LVGL doesn't delete along with its objects. The memory test in `sim/tests/test_copies.py` adds and removes two of every widget in `ui_widgets`, so a new one is in it by itself. If it only shows everything with certain `settings`, put those in its `fake.c`.
+- **A setting of the sidebox itself** (it's about no widget, like the FPS counter) is a field next to `widgets` in the layout file, and in the dialog that the gear opens. If only the firmware can do it, it goes through `ui_platform_t`.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.
 - `configurator/` shows the widgets with their own design, without copies: a change to how they look shows up there by itself. So do a new widget, its name and its settings, once it's in `design/list.js` (next to related widgets, since the library has the same order). Its settings also go into the table in the feature's README. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`), also what its toolbar and menu show and do, and the system's colors. A new color goes into `Look.swift`, `look.js` and the fake Mac.

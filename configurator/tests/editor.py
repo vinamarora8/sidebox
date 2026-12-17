@@ -57,6 +57,11 @@ class Editor:
     def settings(self):
         return self.page.locator("#settings")
 
+    @property
+    def preferences(self):
+        """The dialog with the settings of the sidebox itself."""
+        return self.page.locator("#preferences")
+
     def switch(self, label: str):
         return self.settings.get_by_role("switch", name=label, exact=True)
 

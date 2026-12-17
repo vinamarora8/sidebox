@@ -53,6 +53,7 @@ SCENES = {
     "not_connected": "mac.state.connected = false; sidebox.onchange()",
     "not_saved": "mac.fail = `can't write the file (No space left on device)`; store.save()",
     "mistake": "mac.state.error = 'clock and claude overlap'; sidebox.onchange()",
+    "preferences": "sidebox.oncommand('preferences')",
     "behind": "sidebox.look.active = false; sidebox.onlook()",
 }
 
@@ -107,7 +108,7 @@ def main() -> None:
         choices=SCENES,
         default="connected",
         help="not_saved: saving failed. behind: another window is in front. mistake: the file had "
-        "none when it was opened, but now it has",
+        "none when it was opened, but now it has. preferences: the sidebox's own settings are open",
     )
     args = parser.parse_args()
 

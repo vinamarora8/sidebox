@@ -17,11 +17,13 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. which badges a GitHub button shows. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
-- The **toolbar** has Rotate, Undo and Reset, and so does the Edit menu. They're greyed out when there's nothing to do for them. Cmd-Z is Undo. The others have no shortcut, so that they don't happen by accident.
+- The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu. Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
 - Under the window's title is the **status**: "Connected", "Not connected", "Updating…" or "Not saved".
-- The two **rotate** buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
-- **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The rotation and the settings of the others stay.
+- **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Like everything else, a change is saved right away, and can be undone. Enter or Esc closes it.
+  - **Rotation:** the two buttons turn the picture on the sidebox by 90 degrees, clockwise or counterclockwise, for when it stands another way round. The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
+  - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
+- **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
 
@@ -61,6 +63,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`editor.js`:** what the user does (dragging, keyboard, the app's commands), and showing the screen.
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
+- **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
@@ -70,7 +73,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
   - `EditorWindow.swift` is the window, with the status under its title.
   - `TitleBar.swift` moves the window, where the page is under the title bar. It also keeps the title and the toolbar between the sidebars.
   - `Look.swift` is what the page has to know about the window to look like a part of it: colors and sizes.
-  - `Commands.swift` has the toolbar and the Edit menu.
+  - `Commands.swift` has the toolbar, the Edit menu, and Settings for the app's menu.
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
   - `Images.swift` keeps your own images.
@@ -101,7 +104,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
-- `commands` are the names of the ones that are possible right now, out of `rotateCounterclockwise`, `rotateClockwise`, `undo` and `reset`. So `["rotateCounterclockwise", "rotateClockwise"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
+- `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
 - If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
@@ -141,7 +144,7 @@ configurator/tests/screenshot.py out.png --scene not_saved
 ```
 
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 

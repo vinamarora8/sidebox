@@ -22,6 +22,7 @@ extern const uint8_t logo_png_end[] asm("_binary_logo_240_png_end");
 static ui_platform_t platform = {
     .send = link_send, // called from the LVGL task
     .set_rotation = display_set_rotation,
+    .show_fps = perf_show_fps,
 };
 
 void app_main(void)

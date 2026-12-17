@@ -25,7 +25,8 @@
 // order with the touches. A finger that's still down by then (UP_MS is 0) stays down. Until the
 // first one, it's the helper's default layout. sim/layouts/ has a few, and so does
 // widgets/*/layouts/. A `rotation` in it is only printed (`rotation: 90`): the picture stays
-// upright. Unlike the real helper, names that are missing stay that way.
+// upright. So is `show_fps` (`show_fps: true`), since the counter is the board's own. Unlike the
+// real helper, names that are missing stay that way.
 // --write-pairs only writes layouts: for every kind of widget that the board has, one with two of
 // it (DIR/player.json, DIR/macro-mic.json), and one where those have traded places (DIR/swapped/).
 // sim/tests/test_copies.py tests every widget with them.
@@ -287,6 +288,12 @@ static void print_action(const char *action, const cJSON *msg)
 static void on_rotation(int32_t degrees)
 {
     printf("rotation: %d\n", (int)degrees);
+}
+
+// ui_platform_t.show_fps. The counter is in the firmware, so here it's only printed
+static void on_show_fps(bool show)
+{
+    printf("show_fps: %s\n", show ? "true" : "false");
 }
 
 // ui_platform_t.send: an action from the UI, for the fake that its name starts with
@@ -626,7 +633,11 @@ int main(int argc, char **argv)
     lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(touch, script_read_cb);
 
-    static ui_platform_t platform = { .send = on_action, .set_rotation = on_rotation };
+    static ui_platform_t platform = {
+        .send = on_action,
+        .set_rotation = on_rotation,
+        .show_fps = on_show_fps,
+    };
     platform.logo = png_image(SIDEBOX_ROOT "/assets/logo_240.png");
     if (fonts) {
         build_specimen();
