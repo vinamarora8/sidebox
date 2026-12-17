@@ -9,9 +9,9 @@
 // The name and `about` have to fit on one line there. Macros have them per button, in `each`.
 //
 // `settings` is a list of groups, from top to bottom. Each has switches, a menu or an image, and an
-// optional `title`. Each of those is a field of the widget's `settings` in the layout, and docs/protocol.md
-// lists them. If they change how the widget looks, stateOf() is what it shows with them. It also
-// gets the choices (see below).
+// optional `title`. Each of those is a field of the widget's `settings` in the layout, and the feature's
+// section in docs/protocol.md lists them. If they change how the widget looks, stateOf() is what it
+// shows with them. It also gets the choices (see below).
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
 // that's about something with that color in the widget. `details` go below it, for what the label can't say.
