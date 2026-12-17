@@ -15,20 +15,24 @@ until then.
 macOS asks once for permission to control Spotify (Privacy & Security > Automation).
 """
 
+import io
 import logging
 import subprocess
 import time
 import urllib.request
 from collections import OrderedDict
 
+import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
 from PIL import Image
-from sidebox_host import artwork
 from sidebox_host.applescript import compile_script
+from sidebox_host.backdrop import BACKDROP_SIDE, backdrop
 from sidebox_host.link import Link
+from sidebox_host.pixels import rgb565
 from sidebox_host.providers.base import Provider
 from sidebox_host.text import board_text
 
+ART_SIDE = 252  # px; must match ART_SIDE in widget.c
 POLL_S = 1.0
 OPENING_POLL_S = 0.1  # while Spotify is opening
 OPEN_TIMEOUT_S = 10.0  # if it doesn't play by then, it won't (logged out, nothing played yet, ...)
@@ -95,6 +99,16 @@ def _compile_command(body: str) -> NSAppleScript:
         f'if application "Spotify" is running then\n'
         f'tell application "Spotify"\n{body}\nend tell\nend if'
     )
+
+
+def read_cover(image_bytes: bytes) -> Image.Image:
+    """Decode a cover, at the size of the art: enough for the backdrop too, and cheap to keep."""
+    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    return img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
+
+
+def art(cover: Image.Image) -> bytes:
+    return rgb565(np.asarray(cover))
 
 
 def _send_image(board: Link, topic: str, pixels: bytes, side: int) -> None:
@@ -182,10 +196,8 @@ class Spotify(Provider):
             cover = self.fetch_cover(art_url)
             if cover is not None:
                 # The art first: it's what you look at, and the backdrop takes longer to arrive
-                _send_image(board, "spotify.art", artwork.art(cover), artwork.ART_SIDE)
-                _send_image(
-                    board, "spotify.backdrop", artwork.backdrop(cover), artwork.BACKDROP_SIDE
-                )
+                _send_image(board, "spotify.art", art(cover), ART_SIDE)
+                _send_image(board, "spotify.backdrop", backdrop(cover), BACKDROP_SIDE)
                 self.sent_art_url = art_url
 
     def keep_opening(self, state: dict) -> dict:
@@ -274,7 +286,7 @@ class Spotify(Provider):
             return self.cover_cache[url]
         try:
             with urllib.request.urlopen(url, timeout=5) as resp:
-                cover = artwork.read_cover(resp.read())
+                cover = read_cover(resp.read())
         except (OSError, ValueError) as e:  # network errors, bad image data
             log.warning("could not fetch album art: %s", e)
             return None

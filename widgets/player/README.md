@@ -73,4 +73,4 @@ Sent right after `spotify.art`: the same cover, blurred and darkened to go behin
 ```
 
 - Data: as in `spotify.art`, at the size of the whole screen (1,036,800 bytes, which just fits in the 1 MiB a BLOB may have).
-- The look comes from `.backdrop` in `design/theme.css`. The helper renders it (`host/sidebox_host/artwork.py`), including the dithering that keeps the gradients smooth in 16-bit color. The board (`ui/backdrop.c`) shows the pixels as they are.
+- The look comes from `.backdrop` in `design/theme.css`. The helper renders it (`host/sidebox_host/backdrop.py`), including the dithering that keeps the gradients smooth in 16-bit color. The board (`ui/backdrop.c`) shows the pixels as they are.

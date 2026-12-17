@@ -115,7 +115,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. It runs that with `/usr/bin/python3`, which takes ~0.1s each time. This Python is older than the helper's (3.9), so that file can't use anything newer, or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
 
-**Images:** the page makes an image 256px wide or tall, and the app saves it in `images/`, next to the layout file. It's named after its contents, and is never changed or deleted: undo and a copied widget can still need it, and they are ~100KB at most. The helper makes it the right size for the board (`host/sidebox_host/artwork.py`).
+**Images:** the page makes an image 256px wide or tall, and the app saves it in `images/`, next to the layout file. It's named after its contents, and is never changed or deleted: undo and a copied widget can still need it, and they are ~100KB at most. The helper makes it the right size for the board (`widgets/slack/icons.py`).
 
 **`choices`:** the helper writes them to `choices.json`, next to the layout file, whenever they change (`host/sidebox_host/choices.py`). The app only reads that file. Without one, or if it can't be read, there are no choices.
 

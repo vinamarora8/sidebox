@@ -20,14 +20,12 @@ import subprocess
 from pathlib import Path
 
 from AppKit import NSRunningApplication
-from sidebox_host import artwork
-from sidebox_host.artwork import ICON_SIDE
 from sidebox_host.choices import Choices
 from sidebox_host.layout_file import LAYOUT
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 
-from widgets.slack.icons import SlackIcons
+from widgets.slack.icons import ICON_SIDE, SlackIcons, icon_pixels
 
 BUNDLE_ID = "com.tinyspeck.slackmacgap"
 APP = ["-b", BUNDLE_ID]  # for `open`
@@ -278,7 +276,7 @@ class Slack(Provider):
 
 def read_image(file: Path) -> bytes | None:
     try:
-        return artwork.icon(file.read_bytes())
+        return icon_pixels(file.read_bytes())
     except Exception as e:  # noqa: BLE001 - there's no list of what a broken image can raise
         log.warning("can't show your own image on a Slack button: %s", e)
         return None

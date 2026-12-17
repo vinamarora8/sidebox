@@ -8,9 +8,8 @@ from urllib.response import addinfourl
 import numpy as np
 import pytest
 from PIL import Image
-from sidebox_host.artwork import icon
 
-from widgets.slack.icons import MAX_BYTES, RETRY_S, IconError, SlackIcons, fetch_icon
+from widgets.slack.icons import MAX_BYTES, RETRY_S, IconError, SlackIcons, fetch_icon, icon_pixels
 
 LINK = "https://avatars.slack-edge.com/2026-12-16/robots_68.png"
 OTHER = "https://a.slack-edge.com/img/bakery_68.png"
@@ -95,7 +94,7 @@ def test_see_through_stays_like_that(server):
 
 
 def test_other_sizes_are_made_to_fit():
-    got = icon(image(size=(256, 128)))
+    got = icon_pixels(image(size=(256, 128)))
     assert np.all(alphas(got)[17:38] == 255) and np.all(pixels(got)[17:38] == RED)
     assert np.all(alphas(got)[:17] == 0)
 

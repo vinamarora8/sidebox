@@ -510,7 +510,7 @@ def test_icon_that_cannot_be_downloaded(icons, online, caplog):
 
 def test_own_image_takes_the_place_of_the_icon(icons, monkeypatch, caplog):
     """Also without a workspace. If it can't be shown, the button looks like it would without it."""
-    monkeypatch.setattr(slack.artwork, "icon", lambda content: b"pixels of " + content)
+    monkeypatch.setattr(slack, "icon_pixels", lambda content: b"pixels of " + content)
     (icons.file.parent / "cat.png").write_bytes(b"cat")
     cat, dog = {"image": "cat.png"}, {"image": "dog.png"}
     icons.provider.on_settings(

@@ -89,9 +89,9 @@ Some widgets have more that's easy to miss, e.g. the volume rail is a *relative*
 - Most are Font Awesome glyphs. `tools/make-fonts.py` puts them in small fonts, one per size, with only the ones that the board uses. Each widget's code names its own, by size and codepoint ([how](../widgets/README.md#an-icon-from-font-awesome)). The pixels are the same as in LVGL's built-in fonts.
 - Others are drawn for this design, e.g. the speaker in `widgets/volume/design.js`. `tools/make-images.py` converts them, one image per path, into `ui/images/`.
 
-An image that the Mac sends is neither, e.g. a workspace's icon on a Slack button. `host/sidebox_host/artwork.py` makes those, with the numbers from the stylesheets, so a change there has to be copied over.
+An image that the Mac sends is neither, e.g. a workspace's icon on a Slack button. The widget's Python code makes it (`widgets/slack/icons.py`), with the numbers from the stylesheet, so a change there has to be copied over.
 
-**Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/artwork.py` renders it with the numbers of `.backdrop` in `theme.css`, so a change there has to be copied over. In the catalog, every widget has a piece of it, at its real size. With nothing loaded in Spotify there is no art, only the color of `.screen`. The simulator shows the same image for these three tracks.
+**Backdrop.** The board can't blur, so the Mac sends a finished full-screen image: blurred, darkened, and dithered for the 16-bit panel. `host/sidebox_host/backdrop.py` renders it with the numbers of `.backdrop` in `theme.css`, so a change there has to be copied over. In the catalog, every widget has a piece of it, at its real size. With nothing loaded in Spotify there is no art, only the color of `.screen`. The simulator shows the same image for these three tracks.
 
 ## Motion
 

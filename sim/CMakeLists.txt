@@ -92,7 +92,7 @@ set(HOST ${CMAKE_CURRENT_SOURCE_DIR}/../host)
 add_custom_command(
     OUTPUT ${BACKDROPS_DIR}/0.png
     COMMAND uv run --project ${HOST} ${BACKDROPS_SCRIPT} --design ${BACKDROPS_DIR}
-    DEPENDS ${BACKDROPS_SCRIPT} ${HOST}/sidebox_host/artwork.py
+    DEPENDS ${BACKDROPS_SCRIPT} ${HOST}/sidebox_host/backdrop.py ${HOST}/sidebox_host/pixels.py
             ${CMAKE_CURRENT_SOURCE_DIR}/../widgets/player/design.js
     COMMENT "Rendering the backdrops of the design's tracks"
     VERBATIM)
