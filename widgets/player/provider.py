@@ -23,7 +23,6 @@ from collections import OrderedDict
 
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
 from PIL import Image
-
 from sidebox_host import artwork
 from sidebox_host.applescript import compile_script
 from sidebox_host.link import Link

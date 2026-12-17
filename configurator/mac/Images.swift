@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// The user's own images: a folder that the helper reads too (host/sidebox_host/providers/slack.py).
+/// The user's own images: a folder that the helper reads too (widgets/slack/provider.py).
 ///
 /// An image is named after its contents, and never changed or deleted. So a name in the layout always
 /// means the same image, also after an undo, and in a copy of the widget.

@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 from PIL import Image
 from sidebox_host.artwork import icon
-from sidebox_host.slack_icons import MAX_BYTES, RETRY_S, IconError, SlackIcons, fetch_icon
+
+from widgets.slack.icons import MAX_BYTES, RETRY_S, IconError, SlackIcons, fetch_icon
 
 LINK = "https://avatars.slack-edge.com/2026-12-16/robots_68.png"
 OTHER = "https://a.slack-edge.com/img/bakery_68.png"

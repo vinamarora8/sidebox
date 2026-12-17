@@ -16,7 +16,7 @@ from pathlib import Path
 from sidebox_host.layout import Layout
 from sidebox_host.layout_file import message
 from sidebox_host.link import Link, LinkError
-from sidebox_host.providers.clock import Clock
+from widgets.clock.provider import Clock
 
 REPO = Path(__file__).parents[2]
 LOGIN_ITEM = REPO / "host/login-item.sh"

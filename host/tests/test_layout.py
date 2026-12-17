@@ -10,7 +10,7 @@ from sidebox_host.choices import ChoicesFile
 from sidebox_host.layout import POLL_S, Layout
 from sidebox_host.layout_file import DEFAULT, load, with_names
 from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
-from sidebox_host.providers import ALL, Provider
+from sidebox_host.providers import Provider
 
 DEFAULT_WIDGETS = with_names(load(DEFAULT))["widgets"]
 WIDGETS = Path(__file__).parents[2] / "widgets"
@@ -401,7 +401,7 @@ def test_widgets_are_told_apart_by_id(helper: Helper):
 def test_every_widget_belongs_to_one_provider():
     """Or it would stay empty after it's added, or get two answers to an action. Which widgets the
     board has is in widgets/*/widget.c: each says its `type` there."""
-    owned = [widget for provider in ALL for widget in provider.widgets]
+    owned = [widget for provider in app.ALL for widget in provider.widgets]
     sources = "".join(file.read_text() for file in WIDGETS.glob("*/widget.c"))
     on_the_board = set(re.findall(r'^ *\.type = "(\w+)",$', sources, re.MULTILINE))
     assert on_the_board

@@ -1,18 +1,21 @@
-"""Every feature on the Mac side. A new provider is only its file in here: it's found by itself."""
+"""Every feature on the Mac side: widgets/<feature>/provider.py. A new one is found by itself."""
 
 import importlib
-import pkgutil
-from collections.abc import Iterable
+from pathlib import Path
 
 from sidebox_host.providers.base import Provider
 
+WIDGETS = Path(__file__).parents[3] / "widgets"
 
-def find(path: Iterable[str], package: str) -> list[type[Provider]]:
-    """The providers that a package's modules define, in the order of the modules' names. A module
-    that can't be imported raises: if it were skipped, its widgets would just stay empty."""
+
+# Called by app.py and not in here: importing a provider also imports this module, which would then
+# look for providers in one that has none yet
+def find(folder: Path = WIDGETS) -> list[type[Provider]]:
+    """The providers in the folders in here, in the order of the folders' names. One that can't be
+    imported raises: if it were skipped, its widgets would just stay empty."""
     found = []
-    for name in sorted(info.name for info in pkgutil.iter_modules(path)):
-        module = importlib.import_module(f"{package}.{name}")
+    for file in sorted(folder.glob("*/provider.py")):
+        module = importlib.import_module(f"{folder.name}.{file.parent.name}.provider")
         found += [
             each
             for each in vars(module).values()
@@ -22,7 +25,3 @@ def find(path: Iterable[str], package: str) -> list[type[Provider]]:
             and each.__module__ == module.__name__  # not one that it only imports
         ]
     return found
-
-
-# Don't rely on the order: a provider has to work before and after any other
-ALL = find(__path__, __name__)

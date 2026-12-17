@@ -1,6 +1,6 @@
 """The icons of Slack workspaces, from Slack's servers.
 
-The links come from a file that isn't ours (see providers/slack.py), so only ones to the servers
+The links come from a file that isn't ours (see provider.py), so only ones to the servers
 that Slack has its icons on are followed.
 """
 

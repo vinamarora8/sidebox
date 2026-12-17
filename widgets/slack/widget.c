@@ -5,7 +5,7 @@
 // Topics: slack.unread, slack.icon. Action: slack.open. See docs/widgets/slack.md.
 //
 // The board doesn't know the workspace, only which button was tapped. The rest is up to the Mac:
-// see host/sidebox_host/providers/slack.py.
+// see provider.py.
 
 #include <string.h>
 

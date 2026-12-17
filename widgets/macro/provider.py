@@ -15,9 +15,10 @@ import os
 import subprocess
 import time
 
-from sidebox_host import microphone
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
+
+from widgets.macro import microphone
 
 POLL_S = 0.1  # the microphone can also be muted on the Mac. A read takes well under 1ms
 RESEND_S = 1.0  # resend unchanged state this often, like the other topics

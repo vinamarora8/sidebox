@@ -13,7 +13,6 @@ import logging
 import time
 
 from Foundation import NSAppleScript
-
 from sidebox_host.applescript import compile_script
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider

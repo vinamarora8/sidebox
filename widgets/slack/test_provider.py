@@ -4,10 +4,11 @@ from pathlib import Path
 from threading import Event
 
 import pytest
-from sidebox_host import slack_icons
-from sidebox_host.providers import slack
-from sidebox_host.providers.slack import POLL_S, Slack
-from sidebox_host.slack_icons import RETRY_S, Icon, IconError
+
+from widgets.slack import icons as slack_icons
+from widgets.slack import provider as slack
+from widgets.slack.icons import RETRY_S, Icon, IconError
+from widgets.slack.provider import POLL_S, Slack
 
 JUST_SLACK = ["/usr/bin/open", "-b", "com.tinyspeck.slackmacgap"]
 

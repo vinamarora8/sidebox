@@ -2,8 +2,9 @@
 
 import pytest
 from sidebox_host.applescript import compile_script
-from sidebox_host.providers import spotify
-from sidebox_host.providers.spotify import NOT_AUTHORIZED, OPEN_TIMEOUT_S, Spotify
+
+from widgets.player import provider as spotify
+from widgets.player.provider import NOT_AUTHORIZED, OPEN_TIMEOUT_S, Spotify
 
 EMPTY = {"active": False, "opening": False, "denied": False}
 OPENING = {"active": False, "opening": True, "denied": False}
