@@ -98,13 +98,14 @@ def test_flipped(sim):
 # --- No volume control --------------------------------------------------------------------------
 
 
-def test_no_volume_control_shows_full_volume_whatever_it_was_before(sim):
+def test_no_volume_control_looks_the_same_whatever_it_was_before(sim):
     sim.assert_same("--scene switch_output --wait 1300", "--scene no_volume --wait 1300")
 
 
-def test_no_volume_control_looks_different_from_full_volume(sim):
-    full = "--drag 80,560,80,10,0"
-    sim.assert_different(f"--scene no_volume {full} --wait 1000", f"{full} --wait 1000")
+def test_no_volume_control_the_rail_is_empty_but_it_does_not_look_silent(sim):
+    silent = "--drag 80,10,80,560,0 --wait 1000"
+    sim.assert_same(f"--scene no_volume {silent} {RAIL}", f"{silent} {RAIL}")
+    sim.assert_different(f"--scene no_volume {silent}", silent)
 
 
 def test_volume_control_is_back(sim):
