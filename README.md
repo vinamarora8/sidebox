@@ -54,6 +54,7 @@ Each feature has two halves:
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 | `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
+| `tools/make-render.py` | Renders a product picture: the sidebox on a desk, with any picture on its screen |
 
 ## Hardware
 
@@ -227,6 +228,21 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 - Every change goes through a branch and a PR.
 - Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It lints the Python and Swift code, tests the helper and the [editor](configurator/README.md), checks C formatting, renders every simulator scene to `sim/build/screens/`, runs the scripted touch tests and builds the firmware. Takes ~1 minute.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
+
+## Rendering a product picture
+
+`tools/make-render.py` renders the sidebox on a desk, next to a keyboard. You give it the picture for the screen, e.g. a screenshot from the simulator:
+
+```bash
+sim/build/sidebox-sim --layout host/sidebox_host/default_layout.json --time 2026-12-15T09:41:00 --screenshot screen.png
+tools/make-render.py screen.png out.png --width 1200 --samples 64   # a quick look, takes ~10 seconds
+tools/make-render.py screen.png out.png                             # the real one, in 4K. Takes ~3 minutes
+tools/make-render.py screen.png out.png --shot close                # from closer up
+```
+
+The picture has to be square. A bigger one than the real screen (720x720) looks sharper, mostly in the close shot.
+
+It runs Blender, but there's nothing to install: `uv` downloads it as a Python package the first time (~250MB). The wood, the light and the font on the keys (~50MB) are downloaded into `~/Library/Caches/sidebox/render`. All of them are free to use, also commercially: the first two are CC0, from [Poly Haven](https://polyhaven.com), and the font is Fira Sans (SIL OFL 1.1). To change something by hand, save the scene with `--blend scene.blend` and open it in Blender.
 
 ## Changing the logo
 
