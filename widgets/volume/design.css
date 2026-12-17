@@ -16,12 +16,18 @@
 .rail-bar { border-radius: 56px; background: var(--rail); overflow: hidden; }
 .rail-fill { background-color: var(--text); }
 .rail.muted .rail-fill { background-color: var(--muted-fill); }
+/* No volume control: the fill goes up to full volume, and fades out on the way. So the rail ends up
+ * looking empty. A grey fill that big looks too bright next to the dimmed speaker. */
+.rail-zone:disabled .rail-fill { background-color: rgba(255, 255, 255, 0); }
+.rail-zone:disabled, .mute .btn:disabled { cursor: default; pointer-events: none; }
 
 /* The speaker shows the level like the Mac's menu bar: all three waves are there, dim until the
  * level reaches them (WAVES_FROM in design.js). When silent, a cross takes their place. */
 .wave { opacity: 0.3; }
 .wave.lit { opacity: 1; }
 .mute.silent .wave, .mute:not(.silent) .cross { opacity: 0; }
+/* As dim as --text-off. Not with that color, because the speaker's outline overlaps its fill. */
+.mute .btn:disabled svg { opacity: 0.3; }
 
 /* ---- Motion --------------------------------------------------------------------------- */
 
@@ -32,3 +38,4 @@
 .rail-fill { transition: height 260ms var(--out), background-color 200ms; }
 .rail.dragging .rail-fill { transition: background-color 200ms; }
 .wave, .cross { transition: opacity 150ms; }
+.mute svg { transition: opacity 200ms; }
