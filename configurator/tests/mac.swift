@@ -51,7 +51,7 @@ enum Test {
     }
 
     static func withoutAFile() async throws {
-        await expect("the default layout", "document.querySelectorAll('.place').length === 9")
+        await expect("the default layout", isDefault)
         await expect("no connection", { window.subtitle }, "Not connected")
         check("opening it writes nothing", !FileManager.default.fileExists(atPath: layout.path))
     }
@@ -83,7 +83,7 @@ enum Test {
         try write(only(clock(x: 304)), atomically: true)
         await expect("replaced", place, "translate(304px, 24px)")
         try FileManager.default.removeItem(at: layout)
-        await expect("deleted", "document.querySelectorAll('.place').length === 9")
+        await expect("deleted", isDefault)
     }
 
     static func mistakeInTheFile() async throws {
@@ -156,7 +156,7 @@ enum Test {
         try write("not JSON")
         await expectPossible("a mistake in the file", ["Reset"])
         button("Reset").performClick(nil)
-        await expect("reset", "document.querySelectorAll('.place').length === 9")
+        await expect("reset", isDefault)
         await expectPossible("nothing to reset", rotate + ["Undo"])
     }
 
@@ -374,6 +374,14 @@ enum Test {
     }
 
     // What to do with the page and the file
+
+    /// The page shows as many widgets as the default layout has.
+    static let isDefault: String = {
+        let file = app.resourceURL!.appending(path: "host/sidebox_host/default_layout.json")
+        let content = try! JSONSerialization.jsonObject(with: Data(contentsOf: file))
+        let widgets = (content as! [String: Any])["widgets"] as! [Any]
+        return "document.querySelectorAll('.place').length === \(widgets.count)"
+    }()
 
     static func clock(x: Int) -> String {
         #"{"type": "clock", "x": \#(x), "y": 24, "w": 252, "h": 182}"#

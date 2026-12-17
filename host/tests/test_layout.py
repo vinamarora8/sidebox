@@ -1,6 +1,7 @@
 """The layout: what the board and the providers get for each state of the layout file."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
 from sidebox_host.providers import ALL, Provider
 
 DEFAULT_WIDGETS = with_names(load(DEFAULT))["widgets"]
+PROTOCOL = Path(__file__).parents[2] / "docs/protocol.md"
 
 # With the names that they get anyway, so that what's in the file is also what the board gets
 CLOCK = {"type": "clock", "name": "clock", "x": 24, "y": 24, "w": 252, "h": 182}
@@ -397,7 +399,7 @@ def test_widgets_are_told_apart_by_id(helper: Helper):
 
 
 def test_every_widget_belongs_to_one_provider():
-    """Or it would stay empty after it's added."""
+    """Or it would stay empty after it's added. docs/protocol.md has the type and size of each."""
     owned = [widget for provider in ALL for widget in provider.widgets]
-    not_in_default = {"slack"}
-    assert sorted(owned) == sorted({widget["type"] for widget in DEFAULT_WIDGETS} | not_in_default)
+    documented = re.findall(r"^\| `(\w+)`.* \| \d+x\d+ \|$", PROTOCOL.read_text(), re.MULTILINE)
+    assert sorted(owned) == sorted({*documented, *(widget["type"] for widget in DEFAULT_WIDGETS)})
