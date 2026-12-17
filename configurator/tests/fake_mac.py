@@ -21,6 +21,10 @@ window.mac = { saves: [], shown: null, fail: null, hold: null, images: {}, state
 window.sidebox = {
   look: %s,
   get: async () => structuredClone(mac.state),
+  startHelper: async () => {
+    mac.state.helper = { kind: 'sidebox' };
+    sidebox.onchange();
+  },
   save: async (layout) => {
     const copy = structuredClone(layout);
     if (mac.hold) await mac.hold;
@@ -59,7 +63,12 @@ LOOK = {
 
 def open_page(page: Page, layout: dict | None, **state) -> None:
     """Open the editor with a layout. `state` is for the other things that its get() returns."""
-    fine = {"defaultLayout": DEFAULT_LAYOUT, "connected": True, "choices": {}}
+    fine = {
+        "defaultLayout": DEFAULT_LAYOUT,
+        "connected": True,
+        "choices": {},
+        "helper": {"kind": "sidebox"},
+    }
     page.add_init_script(
         FAKE_MAC % (json.dumps(fine | {"layout": layout} | state), json.dumps(LOOK))
     )

@@ -7,9 +7,30 @@ DIR=$(mktemp -d)
 trap 'rm -rf "${DIR:?}"' EXIT
 
 configurator/mac/build.sh "$DIR"
+APP="$DIR/Sidebox.app"
+RESOURCES="$APP/Contents/Resources"
+# No checkout, activated environment, uv, or user packages. Importing doesn't open the port.
+env -i HOME="$DIR" "$RESOURCES/python/bin/python3" -I -B - "$PWD" <<'PYTHON'
+import importlib.util
+import sys
+from pathlib import Path
+
+from sidebox_host import app, update
+from sidebox_host.providers import find
+from widgets.slack.icons import MARK
+
+root = Path(sys.prefix).parent
+assert update.LOGIN_ITEM == root / "host/login-item.sh" and update.LOGIN_ITEM.is_file()
+assert MARK.is_file()
+providers = find()
+assert providers == app.ALL
+assert len(providers) == len(list(Path(sys.argv[1]).glob("widgets/*/provider.py"))) > 0
+assert not any(importlib.util.find_spec(name) for name in ("pytest", "ruff", "playwright"))
+PYTHON
+if LC_ALL=C grep -arFl "$PWD" "$APP"; then echo "Checkout path in bundle"; exit 1; fi
 xcrun swiftc -swift-version 6 -target "$(uname -m)-apple-macosx26.0" -o "$DIR/test" \
-    configurator/tests/mac.swift \
-    configurator/mac/{Editor,EditorWindow,TitleBar,Look,Commands,LayoutFile,Images,Connection}.swift
+    -import-objc-header configurator/mac/Job.h configurator/tests/mac.swift \
+    configurator/mac/{Editor,EditorWindow,TitleBar,Look,Commands,LayoutFile,Images,Connection,Helper}.swift
 CODE=0
 "$DIR/test" "$DIR/Sidebox.app" | tee "$DIR/log" || CODE=$?
 # macOS can end an app without an error, so the exit code isn't enough
@@ -17,4 +38,5 @@ if ! grep -qE '^(FAIL|mac: all passed)' "$DIR/log"; then
     echo "FAIL: the tests ended early, with exit code $CODE"
     exit 1
 fi
+codesign --verify --deep --strict "$APP"
 exit $CODE

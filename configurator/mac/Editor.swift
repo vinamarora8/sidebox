@@ -23,6 +23,11 @@ final class Editor: NSObject {
         didSet { if look != oldValue { passOnLook() } }
     }
 
+    var helper = Helper.stopped {
+        didSet { if helper != oldValue { changed() } }
+    }
+    var startHelper: (() async -> Void)?
+
     private static let pollSeconds = 0.5
 
     // Layouts go as text: WebKit would turn their numbers into floats, and forget the order of
@@ -33,6 +38,7 @@ final class Editor: NSObject {
             const { file, ...others } = await webkit.messageHandlers.get.postMessage(null);
             return { ...JSON.parse(file), ...others };
           },
+          startHelper: () => webkit.messageHandlers.startHelper.postMessage(null),
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
           saveImage: (png) => webkit.messageHandlers.saveImage.postMessage(png),
           image: (name) => webkit.messageHandlers.image.postMessage(name),
@@ -55,7 +61,7 @@ final class Editor: NSObject {
         self.root = root
         // Absolute, to compare it with the URLs from WebKit. A bundle gives relative ones
         page = root.appending(path: "configurator/index.html").absoluteURL
-        file = LayoutFile(layout, root: root)
+        file = LayoutFile(layout, root: root, forDevelopment: forDevelopment)
         images = Images(folder: layout.deletingLastPathComponent().appending(path: "images"))
         connection = Connection(lockFile: connectedLock)
         self.choices = choices
@@ -71,7 +77,7 @@ final class Editor: NSObject {
         super.init()
         seen = current()
 
-        for name in ["get", "save", "saveImage", "image"] {
+        for name in ["get", "save", "saveImage", "image", "startHelper"] {
             configuration.userContentController.addScriptMessageHandler(
                 self, contentWorld: .page, name: name)
         }
@@ -128,6 +134,10 @@ final class Editor: NSObject {
         let now = current()
         guard now != seen else { return }
         seen = now
+        changed()
+    }
+
+    private func changed() {
         view.evaluateJavaScript("window.sidebox?.onchange?.()")
     }
 }
@@ -145,6 +155,9 @@ extension Editor: WKScriptMessageHandlerWithReply {
 
     private func answer(_ name: String, _ body: String) async throws -> Any {
         switch name {
+        case "startHelper":
+            await startHelper?()
+            return true
         case "save":
             try await file.save(body)
             return true
@@ -159,7 +172,10 @@ extension Editor: WKScriptMessageHandlerWithReply {
             let content = try await file.read()
             // Not what's true right now: if that's newer than the last poll, and changes back before
             // the next one, the page would never hear about it
-            return ["file": content, "choices": seen.choices, "connected": seen.connected]
+            return [
+                "file": content, "choices": seen.choices, "connected": seen.connected,
+                "helper": helper.forPage,
+            ]
         }
     }
 }

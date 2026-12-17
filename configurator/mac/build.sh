@@ -5,7 +5,7 @@
 #   configurator/mac/build.sh dev         "Sidebox Dev": reads the page from this checkout
 #   configurator/mac/build.sh [dev] DIR   put it into DIR instead
 #
-# Needs Apple's developer tools, for the Swift compiler and for the app's Python.
+# Needs Apple's developer tools, and uv (for Sidebox).
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -47,14 +47,16 @@ cat >"$APP/Contents/Info.plist" <<PLIST
     <string>$COMMIT</string>
     <key>CFBundleVersion</key>
     <string>$(date +%Y.%m.%d)</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Sidebox uses Apple events to show and control music playback.</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
 </dict>
 </plist>
 PLIST
 
-xcrun swiftc -swift-version 6 -warnings-as-errors -target "$(uname -m)-apple-macosx26.0" \
-    -o "$APP/Contents/MacOS/$NAME" "$REPO"/configurator/mac/*.swift
+(cd "$REPO" && xcrun swiftc -swift-version 6 -warnings-as-errors -target "$(uname -m)-apple-macosx26.0" \
+    -import-objc-header configurator/mac/Job.h -o "$APP/Contents/MacOS/$NAME" configurator/mac/*.swift)
 
 mkdir "$TMP/icon.iconset"
 for size in 16 32 128 256 512; do
@@ -70,8 +72,14 @@ if ((DEV)); then
 else
     # The same paths as in the repo, since the files refer to each other
     PAGE="$RESOURCES/configurator"
-    HELPER="$RESOURCES/host/sidebox_host"
-    mkdir -p "$PAGE" "$HELPER"
+    # Only install it if it's missing: otherwise uv rewrites files in the one that's there, and all uv
+    # projects on this Mac share it
+    PYTHON=$(uv python find --managed-python 3.14 2>/dev/null) || {
+        uv python install 3.14 --no-bin
+        PYTHON=$(uv python find --managed-python 3.14)
+    }
+    "$PYTHON" -I -B -S "$REPO/configurator/mac/pack.py" "$APP/Contents"
+    mkdir -p "$PAGE"
     cp "$REPO"/configurator/{index.html,*.css,*.js} "$PAGE"
     cp -R "$REPO/design" "$RESOURCES"
     for file in "$REPO"/widgets/*/design.{js,css}; do
@@ -79,13 +87,16 @@ else
         mkdir -p "$folder"
         cp "$file" "$folder"
     done
-    cp "$REPO"/host/sidebox_host/{__init__.py,protocol.py,layout_file.py,default_layout.json} \
-        "$HELPER"
 fi
 
 codesign --force --sign - "$APP" 2>/dev/null
+codesign --verify --deep --strict "$APP"
 mkdir -p "$DEST"
 rm -rf "${DEST:?}/${NAME:?}.app"
 mv "$APP" "$DEST"
 echo "Built $DEST/$NAME.app ($COMMIT)"
-if pgrep -qf "^$DEST/$NAME.app/"; then echo "It's still running: quit it and open it again."; fi
+if pgrep -qf "^$DEST/$NAME.app/Contents/MacOS/$NAME"; then
+    echo "It's still running: quit it and open it again."
+elif ((!DEV)); then
+    echo "Open it once: that installs the helper, or updates it."
+fi

@@ -1,7 +1,7 @@
 """The layout file: where it is, what may be in it, and reading and writing it.
 
-The helper uses it as a module. The Mac app (configurator/mac/) has a copy packed inside and runs it
-with the Mac's own Python, so this has to work with Python 3.9 and no packages:
+The helper uses it as a module. Sidebox uses the bundled Python. Sidebox Dev uses the Mac's own
+Python, so this has to work with Python 3.9 and no packages:
 
     python3 -m sidebox_host.layout_file read FILE    prints {"layout", "defaultLayout"}, or "error"
                                                      instead of "layout" if FILE has a mistake

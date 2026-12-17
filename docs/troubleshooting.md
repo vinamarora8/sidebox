@@ -1,5 +1,12 @@
 # Troubleshooting
 
+## Waiting for the Mac
+
+1. Check that the **USB OTG** port is plugged into the Mac with a data cable. Either port can power the screen.
+2. Open Sidebox. If it says **Helper stopped**, click the gear and then **Start**. If macOS has turned it off, allow Sidebox to run in the background in System Settings → General → Login Items.
+3. If the status says **Dev helper**, the gear shows the checkout it's using. Click **Use Sidebox’s helper** to switch back.
+4. Run `host/login-item.sh status` and `host/login-item.sh logs` from the repo. The log is also in `~/Library/Logs/sidebox-host.log`. Check that there isn't another helper running in a terminal.
+
 ## The screen freezes while it's turned
 
 At 90 and 270 degrees, a bug in ESP-IDF (up to v6.1) can freeze the picture. The firmware works around it (see `round_area()` in [`firmware/main/display.c`](../firmware/main/display.c)), so this shouldn't happen. If it does, turn the picture back to upright:

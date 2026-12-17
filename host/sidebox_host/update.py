@@ -5,7 +5,6 @@ Run with `uv run --project host sidebox-otg-update`, after `idf.py -C firmware b
 
 import argparse
 import contextlib
-import errno
 import subprocess
 import sys
 import time
@@ -59,16 +58,17 @@ def read_image(path: Path) -> bytes:
 @contextlib.contextmanager
 def helper_stopped() -> Iterator[None]:
     """Stop the background helper meanwhile: only one process may talk to the board."""
-    stop = subprocess.run([LOGIN_ITEM, "stop"], capture_output=True, text=True)
-    # launchctl's exit code if it wasn't running, and then it isn't ours to start
-    was_running = stop.returncode != errno.ESRCH
-    if was_running and stop.returncode:
+    stop = subprocess.run([LOGIN_ITEM, "stop", "--for-update"], capture_output=True, text=True)
+    if stop.returncode:
         raise UpdateError(f"Couldn't stop the helper. {stop.stderr.strip()}")
+    resume = stop.stdout.strip()  # empty if there was no helper to stop
     try:
         yield
     finally:
-        if was_running and subprocess.run([LOGIN_ITEM, "start"], capture_output=True).returncode:
-            print("Couldn't start the helper again. Run `host/login-item.sh start`.")
+        if resume:
+            result = subprocess.run([LOGIN_ITEM, resume], capture_output=True, text=True)
+            if result.returncode:
+                print(f"Couldn't start the helper again. {result.stderr.strip()}", file=sys.stderr)
 
 
 class Board:

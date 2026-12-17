@@ -1,144 +1,107 @@
 #!/usr/bin/env bash
-# Run the sidebox helper in the background, started at login and restarted if it exits.
-#
-#   host/login-item.sh install     install (or update) it and start it now
-#   host/login-item.sh uninstall   stop it and remove it
-#   host/login-item.sh restart     restart it, e.g. after changing the helper's code
-#   host/login-item.sh stop        stop it until the next login (e.g. to run the helper in a
-#                                  terminal while debugging: only one may talk to the board)
-#   host/login-item.sh start       start it again
-#   host/login-item.sh status      is it running?
-#   host/login-item.sh logs        follow its log
-#
-# How: a launchd agent keeps the helper running. The usual place for agents,
-# ~/Library/LaunchAgents, can be root-owned on organization-managed Macs, so the agent lives
-# in a folder we own, and a tiny Login Items app loads it at each login. No admin needed.
-#
-# Everything points at this checkout, so rerun `install` if you move the repo.
+#   host/login-item.sh dev       use this checkout until the next login (or start)
+#   host/login-item.sh stop      stop either helper until the next login (or start)
+#   host/login-item.sh start     use Sidebox's helper
+#   host/login-item.sh restart   restart whichever is running
+#   host/login-item.sh status    which helper is running?
+#   host/login-item.sh logs      follow its log
 set -euo pipefail
 
-LABEL=local.sidebox.host
-SUPPORT_DIR="$HOME/Library/Application Support/sidebox"
-PLIST="$SUPPORT_DIR/$LABEL.plist"
-APP="$HOME/Applications/sidebox helper.app"
-LOG="$HOME/Library/Logs/sidebox-host.log"
-HOST_DIR=$(cd "$(dirname "$0")" && pwd)
 DOMAIN="gui/$(id -u)"
-SERVICE="$DOMAIN/$LABEL"
-STOP_TIMEOUT_S=10 # launchd kills a helper that doesn't quit within 5s
+SERVICE="$DOMAIN/local.sidebox.host"
+DEV="$SERVICE.dev"
+PLIST="$HOME/Library/Application Support/sidebox/local.sidebox.host.dev.plist"
+LOG="$HOME/Library/Logs/sidebox-host.log"
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+APP="$HOME/Applications/Sidebox.app/Contents/MacOS/Sidebox"
+# When run by the updater inside Sidebox.app, use that very copy.
+if [[ "$ROOT" == */Contents/Resources ]]; then APP="$ROOT/../MacOS/Sidebox"; fi
 
-write_agent() {
-    local uv
-    uv=$(command -v uv) || { echo "uv not found" >&2; exit 1; }
-    mkdir -p "$SUPPORT_DIR" "$(dirname "$LOG")"
-    # launchd starts agents with a minimal environment, so use absolute paths throughout
-    cat >"$PLIST" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>$LABEL</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>$uv</string>
-        <string>run</string>
-        <string>--project</string>
-        <string>$HOST_DIR</string>
-        <string>sidebox-host</string>
-    </array>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-    <key>ThrottleInterval</key>
-    <integer>10</integer>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PYTHONUNBUFFERED</key>
-        <string>1</string>
-    </dict>
-    <key>StandardOutPath</key>
-    <string>$LOG</string>
-    <key>StandardErrorPath</key>
-    <string>$LOG</string>
-</dict>
-</plist>
-EOF
-}
+fail() { echo "$*" >&2; exit 1; }
+loaded() { launchctl print "$1" >/dev/null 2>&1; }
+# Without a pid, or with another exit code than 0, it's probably crashing
+process() { launchctl print "$1" | sed -nE 's/^[[:space:]]+((pid|last exit code) = )/  \1/p'; }
 
-# A background app (no Dock icon) that loads the agent and quits
-write_app() {
-    rm -rf "$APP"
-    mkdir -p "$(dirname "$APP")"
-    osacompile -o "$APP" -e \
-        "do shell script \"launchctl bootstrap $DOMAIN '$PLIST' >/dev/null 2>&1 || true\""
-    /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$APP/Contents/Info.plist"
-    codesign --force --sign - "$APP" >/dev/null 2>&1 # re-sign after editing Info.plist
-}
-
-login_items() {
-    osascript -e "tell application \"System Events\" to $1" 2>/dev/null
-}
-
-loaded() { launchctl print "$SERVICE" >/dev/null 2>&1; }
-
-# Wait until the helper is gone: `bootout` returns while it's still quitting. Until then it can
-# hold the board's port, and `bootstrap` fails.
-stop_helper() {
-    launchctl bootout "$SERVICE" || return
-    local end=$((SECONDS + STOP_TIMEOUT_S))
-    while loaded; do
-        if ((SECONDS >= end)); then
-            echo "The helper is still quitting after ${STOP_TIMEOUT_S}s. Check it with:" \
-                "host/login-item.sh status" >&2
-            return 1
-        fi
+# bootout returns while the helper may still have the board's port open.
+stop() {
+    local end=$((SECONDS + 10))
+    launchctl bootout "$1"
+    while loaded "$1"; do
+        ((SECONDS < end)) || fail "The helper is still quitting after 10s."
         sleep 0.05
     done
 }
 
-install() {
-    uv sync --project "$HOST_DIR" --quiet # so the first start doesn't have to
-    write_agent
-    write_app
-    if ! login_items 'get the path of every login item' | grep -q "sidebox helper.app"; then
-        login_items "make login item at end with properties {path:\"$APP\", hidden:true}" \
-            >/dev/null || echo "Couldn't add the login item. Add '$APP' in System Settings >" \
-            "General > Login Items yourself."
-    fi
-    if loaded; then stop_helper; fi
+dev() {
+    local uv
+    uv=$(command -v uv) || fail "Install uv first."
+    uv sync --project "$ROOT/host" --quiet
+    mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOG")"
+    # launchd only reads this on bootstrap. Keep it for the updater, which may be in another
+    # checkout or inside Sidebox.app, with no uv on its PATH.
+    plutil -create xml1 "$PLIST"
+    plutil -insert Label -string local.sidebox.host.dev "$PLIST"
+    plutil -insert WorkingDirectory -string "$ROOT" "$PLIST"
+    plutil -insert ProgramArguments -array "$PLIST"
+    for arg in "$uv" run --project "$ROOT/host" sidebox-host; do
+        plutil -insert ProgramArguments -string "$arg" -append "$PLIST"
+    done
+    plutil -insert KeepAlive -bool true "$PLIST"
+    plutil -insert StandardOutPath -string "$LOG" "$PLIST"
+    plutil -insert StandardErrorPath -string "$LOG" "$PLIST"
+    if loaded "$DEV"; then stop "$DEV"; fi
+    if loaded "$SERVICE"; then stop "$SERVICE"; fi
     launchctl bootstrap "$DOMAIN" "$PLIST"
-    echo "Installed and started. Logs: $LOG"
+    echo "Dev helper: $ROOT"
 }
 
-uninstall() {
-    launchctl bootout "$SERVICE" 2>/dev/null || true
-    login_items 'delete login item "sidebox helper"' >/dev/null || true
-    rm -rf "$APP" "$PLIST"
-    echo "Stopped and removed."
-}
-
-status() {
-    if ! loaded; then
-        echo "Not running. Start it with: host/login-item.sh start (or install)"
-        return
-    fi
-    launchctl print "$SERVICE" | grep -E '^[[:space:]]*(pid|last exit code) =' |
-        sed -E 's/^[[:space:]]+/  /'
-    echo "  log: $LOG"
+start() {
+    [[ -x "$APP" ]] || fail "Build Sidebox with configurator/mac/build.sh and open it first."
+    # Only the app can load a BundleProgram agent. It also checks for approval before ending dev.
+    "$APP" --start-helper
 }
 
 case "${1:-}" in
-install) install ;;
-uninstall) uninstall ;;
-start) launchctl bootstrap "$DOMAIN" "$PLIST" && echo "Started." ;;
-stop) stop_helper && echo "Stopped until the next login (or: start)." ;;
-restart) launchctl kickstart -k "$SERVICE" && echo "Restarted." ;;
-status) status ;;
-logs) tail -n 50 -f "$LOG" ;;
-*)
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
-    exit 2
+dev) dev ;;
+start) start ;;
+stop)
+    if loaded "$DEV"; then
+        stop "$DEV"
+        resume=resume-dev
+    elif loaded "$SERVICE"; then
+        stop "$SERVICE"
+        resume=start
+    elif [[ "${2:-}" == --for-update ]]; then
+        exit 0
+    else
+        fail "No helper running. Open Sidebox to install it, or run host/login-item.sh start."
+    fi
+    if [[ "${2:-}" == --for-update ]]; then echo "$resume"; else echo "Stopped until the next login (or: start)."; fi
     ;;
+resume-dev)
+    if loaded "$SERVICE" || loaded "$DEV"; then fail "Another helper is already running."; fi
+    launchctl bootstrap "$DOMAIN" "$PLIST"
+    ;;
+restart)
+    if loaded "$DEV"; then
+        launchctl kickstart -k "$DEV"
+    elif loaded "$SERVICE"; then
+        start
+    else
+        fail "No helper running. Open Sidebox to install it, or run host/login-item.sh start."
+    fi
+    ;;
+status)
+    if loaded "$DEV"; then
+        launchctl print "$DEV" | sed -n 's/^[[:space:]]*working directory = /Dev helper: /p'
+        process "$DEV"
+    elif loaded "$SERVICE"; then
+        echo "Sidebox’s helper."
+        process "$SERVICE"
+    else
+        echo "No helper running. Open Sidebox to install it, or run host/login-item.sh start."
+    fi
+    ;;
+logs) tail -n 50 -f "$LOG" ;;
+*) sed -n '2,7s/^#   //p' "$0"; exit 2 ;;
 esac

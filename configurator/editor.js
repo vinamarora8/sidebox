@@ -397,7 +397,9 @@ function renderSlot(landing) {
 function status() {
   if (store.updating && store.connected) return 'Updating…';
   if (store.saveError) return 'Not saved';
-  return store.connected ? 'Connected' : 'Not connected';
+  if (!store.connected && store.helper.kind === 'stopped') return 'Helper stopped (start from settings)';
+  const connection = store.connected ? 'Connected' : 'Not connected';
+  return store.helper.kind === 'dev' ? `${connection} · Dev helper` : connection;
 }
 
 function message() {
@@ -426,7 +428,7 @@ function render() {
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
   renderSettings(selectedWidget(), store.choices, store.canChange, changeSetting);
-  renderPreferences(store.layout, store.canChange);
+  renderPreferences(store.layout, store.canChange, store.helper, store.connected);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -442,6 +444,7 @@ $('retry').addEventListener('click', () => store.save());
 makePreferences({
   onRotation: (degrees) => store.afterReading(() => changePreference('rotation', degrees)),
   onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
+  onStart: () => sidebox.startHelper(),
   onClose: render,
 });
 

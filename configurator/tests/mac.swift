@@ -35,6 +35,8 @@ enum Test {
         editor = Editor(
             root: app.resourceURL!, layout: layout, connectedLock: lock, choices: choices,
             forDevelopment: false)
+        helperDecisions()
+        editor.helper = .sidebox("current")
         window = EditorWindow(editor, title: "Sidebox")
         window.alphaValue = 0
         window.ignoresMouseEvents = true  // the user's: those from here don't come from the screen
@@ -58,11 +60,32 @@ enum Test {
         try await commandsFollowThePage()
         try await undoWithTheKeyboard()
         try await connection()
+        editor.helper = .stopped
+        await expect("stopped", { window.subtitle }, "Helper stopped (start from settings)")
+        editor.startHelper = { editor.helper = .sidebox("current") }
+        try await run("await sidebox.startHelper()")
+        await expect("started", { window.subtitle }, "Not connected")
         try await titleBarStaysOffTheSidebars()
         try await clicksInTheTitleBarMoveTheWindow()
         try await lookFollowsTheWindow()
         try await lookFollowsTheSystem()
         print("mac: all passed")
+    }
+
+    static func helperDecisions() {
+        let stopped = Helper.stopped
+        for (name, helper, status, action) in [
+            ("first launch", stopped, SMAppService.Status.notFound, Helper.Action.install),
+            ("after uninstall", stopped, .notRegistered, .install),
+            ("turned off", stopped, .requiresApproval, .askForApproval),
+            ("stopped", stopped, .enabled, .leave),
+            ("before installation", .dev("/code"), .notFound, .leave),
+            ("a checkout", .dev("/code"), .enabled, .leave),
+            ("nothing new", .sidebox("current"), .enabled, .leave),
+            ("new build", .sidebox("old"), .enabled, .replace),
+        ] {
+            check(name, helper.onLaunch(status: status, build: "current") == action)
+        }
     }
 
     static func withoutAFile() async throws {
@@ -75,7 +98,8 @@ enum Test {
     static func designOfEachWidget() async throws {
         let widgets = app.resourceURL!.appending(path: "widgets").path
         let packed = try FileManager.default.subpathsOfDirectory(atPath: widgets)
-            .filter { $0.contains("/") }.sorted().joined(separator: ",")
+            .filter { $0.hasSuffix("/design.css") || $0.hasSuffix("/design.js") }.sorted().joined(
+                separator: ",")
         await expect(
             "two files per widget in the list",
             "WIDGET_FOLDERS.flatMap((name) => [`${name}/design.css`, `${name}/design.js`]).sort()",

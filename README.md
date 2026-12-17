@@ -15,18 +15,19 @@ Its widgets show things from the Mac (e.g. what's playing), and control it when 
 
 ## Quick start
 
-You need a Mac, the board ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)), a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see their folders in [`widgets/`](widgets/).
+You need a Mac with macOS 26 or newer and Apple's developer tools (`xcode-select --install`), the board ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)), a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see their folders in [`widgets/`](widgets/).
 
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
 2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
 3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for logs and [a few special cases](#first-time-over-uart).
-4. Install the Mac helper, which runs in the background and starts at login:
+4. Build and open Sidebox. It installs the [Mac helper](#the-mac-helper) on first launch.
    ```bash
-   host/login-item.sh install
+   configurator/mac/build.sh
+   open ~/Applications/Sidebox.app
    ```
 5. When macOS asks whether the helper may do something (e.g. control Spotify), click **Allow**.
 
-Within a few seconds the board switches from "Waiting for the Mac" to the widgets. If it doesn't, check `host/login-item.sh status` and `host/login-item.sh logs`.
+Within a few seconds the board switches from "Waiting for the Mac" to the widgets. If it doesn't, see [Troubleshooting](docs/troubleshooting.md#waiting-for-the-mac).
 
 ## How it's built
 
@@ -120,29 +121,35 @@ Once the board has been flashed, new builds go over the **USB OTG** port:
 uv run --project host sidebox-otg-update
 ```
 
-This sends the last build, so build first. It takes ~25 seconds: ~8 to send the firmware, a restart, and ~10 to check that it works. The command stops the background helper meanwhile, and starts it again at the end.
+This sends the last build, so build first. It takes ~25 seconds: ~8 to send the firmware, a restart, and ~10 to check that it works. The command stops the background helper and brings the same one back, even if the update fails. If none was running, it leaves it stopped.
 
 **If the new firmware doesn't work**, the board goes back to the previous one, and the command says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the layout and the clock are sent during the check) aren't caught. The board can then usually still be updated.
 
 ## The Mac helper
 
-The helper runs in the background, starts at login, and is restarted if it exits:
+Sidebox comes with the helper, Python and its packages (~80MB in all). After building it you can move the repo or delete it. The first time you open Sidebox, it registers the helper with macOS (`SMAppService`). You can quit Sidebox. `launchd` starts the helper at login and restarts it if it exits.
+
+To update it, quit Sidebox, run `configurator/mac/build.sh` again and open Sidebox. Only a change to the helper or what it needs restarts it. If you stopped it or are using a checkout's helper, it waits until the next start. To uninstall it, choose **Sidebox → Uninstall Helper…**. Opening Sidebox again installs it again.
+
+The helper finds the board by its USB name and reconnects after a reboot or when you plug it back in. Logs go to `~/Library/Logs/sidebox-host.log`.
+
+### Working on the helper
 
 ```bash
-host/login-item.sh install    # once (and again if you move the repo)
-host/login-item.sh status     # also: restart, stop, start, logs, uninstall
+host/login-item.sh status    # which helper is running, and from where
+host/login-item.sh dev       # use this checkout, also to switch worktrees
+host/login-item.sh restart   # after editing the checkout's code
+host/login-item.sh logs      # follow the log
+host/login-item.sh stop      # stop either helper
+host/login-item.sh start     # use Sidebox's helper again
 ```
 
-It finds the board by its USB name and reconnects if the board reboots or gets unplugged. Until it connects, the board shows "Waiting for the Mac". Logs go to `~/Library/Logs/sidebox-host.log`.
-
-To run it in a terminal instead (e.g. while working on it), stop the background one first, since only one helper can talk to the board:
+Both `dev` and `stop` last until `start` or the next login. The gear in either app also lets you switch back. To run the helper in a terminal, stop the background one first. Only one helper can talk to the board.
 
 ```bash
 host/login-item.sh stop
 uv run --project host sidebox-host
 ```
-
-**How it starts at login:** a launchd agent keeps the helper running and restarts it if it exits. The usual home for agents, `~/Library/LaunchAgents`, can be locked on Macs managed by an organization (it is on ours), so the agent lives in `~/Library/Application Support/sidebox/` instead, and a tiny app in Login Items (`~/Applications/sidebox helper.app`) loads it at each login. This works the same on any Mac, with no admin rights needed. Everything points at your checkout of the repo, so rerun `install` if you move it.
 
 **What the widgets need:** some only work with a permission, an app or a login on the Mac. The README in each folder in [`widgets/`](widgets/) says what it needs, and how the helper gets its data.
 
@@ -150,13 +157,7 @@ uv run --project host sidebox-host
 
 ### Choosing the widgets and moving them around
 
-The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left is every widget there is: drag one in, or drag others out. Click a widget to see its settings on the right, e.g. which badges the GitHub button shows. Build it once, and then open it from Spotlight:
-
-```bash
-configurator/mac/build.sh   # puts it into ~/Applications
-```
-
-It needs macOS 26 and Apple's developer tools (`xcode-select --install`). See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
+The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left is every widget there is: drag one in, or drag others out. Click a widget to see its settings on the right, e.g. which badges the GitHub button shows. See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
 
 **If the sidebox stands another way round,** open the app's settings (the gear at the top, or Cmd-,) and choose the button that looks like it does from the front: its cable comes out on the right, at the top, on the left or at the bottom. The sidebox restarts to turn the picture, a second after the last click. If the screen ever freezes while it's turned, see [Troubleshooting](docs/troubleshooting.md#the-screen-freezes-while-its-turned).
 
