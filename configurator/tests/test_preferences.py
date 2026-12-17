@@ -204,7 +204,7 @@ def test_dev_helper(open_dialog):
 
 def test_stopped_helper(open_dialog):
     editor = open_dialog(helper={"kind": "stopped"}, connected=False)
-    editor.expect_status("Helper stopped")
+    editor.expect_status("Helper stopped (start from settings)")
     start = editor.preferences.get_by_role("button", name="Start")
     expect(start).to_be_visible()
     editor.mac("mac.state.connected = true")  # one in a terminal

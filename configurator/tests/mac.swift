@@ -61,7 +61,7 @@ enum Test {
         try await undoWithTheKeyboard()
         try await connection()
         editor.helper = .stopped
-        await expect("stopped", { window.subtitle }, "Helper stopped")
+        await expect("stopped", { window.subtitle }, "Helper stopped (start from settings)")
         editor.startHelper = { editor.helper = .sidebox("current") }
         try await run("await sidebox.startHelper()")
         await expect("started", { window.subtitle }, "Not connected")

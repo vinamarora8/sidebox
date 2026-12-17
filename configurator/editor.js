@@ -397,7 +397,7 @@ function renderSlot(landing) {
 function status() {
   if (store.updating && store.connected) return 'Updating…';
   if (store.saveError) return 'Not saved';
-  if (!store.connected && store.helper.kind === 'stopped') return 'Helper stopped';
+  if (!store.connected && store.helper.kind === 'stopped') return 'Helper stopped (start from settings)';
   const connection = store.connected ? 'Connected' : 'Not connected';
   return store.helper.kind === 'dev' ? `${connection} · Dev helper` : connection;
 }

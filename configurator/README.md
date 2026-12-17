@@ -21,7 +21,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu. Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
-- Under the window's title is the **status**. "Connected" or "Not connected" has " · Dev helper" after it when a checkout's helper is running. "Helper stopped" means there's no background helper and the board isn't connected either. "Updating…" and "Not saved" take precedence.
+- Under the window's title is the **status**. "Connected" or "Not connected" has " · Dev helper" after it when a checkout's helper is running. "Helper stopped (start from settings)" means there's no background helper and the board isn't connected either. "Updating…" and "Not saved" take precedence.
 - **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation and the FPS counter are saved right away and can be undone. Enter or Esc closes it.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
@@ -132,7 +132,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **Changes from outside:** the app looks at the layout file's date and at `choices.json` twice a second.
 
-**`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The app only asks who holds it. While the firmware is being updated, the helper is stopped, so the app says "Helper stopped".
+**`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The app only asks who holds it. While the firmware is being updated, the helper is stopped, so the app says "Helper stopped (start from settings)".
 
 ## The login item
 
