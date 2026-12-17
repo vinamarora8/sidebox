@@ -28,21 +28,9 @@ from sidebox_host.layout_file import LayoutError, parse
 WINDOW = {"width": 1258, "height": 878}  # as in configurator/mac/EditorWindow.swift
 TIME = "2026-12-14T15:34:00"  # DEFAULT_TIME in sim/main.c
 
-# What the helper offers for the GitHub button, and the workspaces that have an icon in the
-# simulator (widgets/slack/fake.c) and are in the layouts for the tests
+# The workspaces that have an icon in the simulator (widgets/slack/fake.c), and are in the layouts
+# for the tests
 CHOICES = {
-    "github": {
-        "top_shows": [
-            {"value": "all", "label": "All"},
-            {"value": "read", "label": "Read"},
-            {"value": "off", "label": "Off"},
-        ],
-        "bottom_shows": [
-            {"value": "all", "label": "All"},
-            {"value": "unread", "label": "Unread"},
-            {"value": "off", "label": "Off"},
-        ],
-    },
     "slack": {
         "workspace": [
             {"value": "T0SAMPLE1", "label": "Robot Club"},

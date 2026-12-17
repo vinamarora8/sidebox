@@ -12,7 +12,7 @@ The helper asks GitHub for the numbers once a minute (for all GitHub buttons), t
 
 | In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
 |---|---|---|---|
-| **Top right:** Show | `top_shows` | `"unread"` | What the badge counts: `"all"`, `"read"` or `"unread"`. `"off"` turns it off |
+| **Top right:** Show | `top_shows` | `"unread"` | What the badge counts: `"all"`, `"unread"` or `"read"`. `"off"` turns it off |
 | **Top right:** Color | `top_color` | `"red"` | `"red"`, `"orange"`, `"yellow"`, `"green"`, `"teal"`, `"blue"`, `"purple"` or `"pink"` |
 | **Bottom right:** Show | `bottom_shows` | `"read"` | Like for the top one |
 | **Bottom right:** Color | `bottom_color` | `"yellow"` | Like for the top one |

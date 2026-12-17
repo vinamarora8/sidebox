@@ -32,7 +32,7 @@ def test_settings_from_the_file(open_editor):
     expect(top_menu(editor)).to_have_value("read")
     other = with_settings(bottom_shows="unread")
     editor.mac(f"mac.state.layout = {json.dumps(other)}")
-    expect(top_menu(editor)).to_have_value("")
+    expect(top_menu(editor)).to_have_value("unread")
     assert badges(editor) == ["2", "2"]
     assert editor.saves == []
 

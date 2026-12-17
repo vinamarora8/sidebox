@@ -106,17 +106,6 @@ def test_all_when_the_numbers_arent_known():
     assert board.sent == [("github", None, None)]
 
 
-def test_choices_have_all_but_the_default():
-    labels = {
-        name: [each["label"] for each in offered]
-        for name, offered in GitHub().choices["github"].items()
-    }
-    assert labels == {
-        "top_shows": ["All", "Read", "Off"],
-        "bottom_shows": ["All", "Unread", "Off"],
-    }
-
-
 def test_button_without_settings():
     provider, board = GitHub(), Board()
     provider.notifications = Notifications(2, 6)

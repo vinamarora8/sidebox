@@ -39,31 +39,37 @@ const rowsOf = (widget) => settingsOf(widget).flatMap((group) => group.rows);
 
 // Whether one of its switches is on. Anything else than true and false is the default, like in the helper.
 function isOn(widget, name) {
-  const { offByDefault } = rowsOf(widget).find((each) => each.name === name);
+  const { offByDefault } = rowOf(widget, name);
   const value = widget.settings?.[name];
   return offByDefault ? value === true : value !== false;
 }
 
-// The option that was chosen in one of its menus. One that the Mac doesn't offer only has its `value`.
+const rowOf = (widget, name) => rowsOf(widget).find((each) => each.name === name);
+
+// Which of the `options` in the design is chosen. Anything else is the default, like in the helper.
+function optionOf(widget, name) {
+  const { options, byDefault } = rowOf(widget, name);
+  const value = widget.settings?.[name];
+  return Object.hasOwn(options, value) ? value : byDefault;
+}
+
+// Whether a setting does nothing right now, because of what another one is set to
+const isUseless = (widget, name) => Object.entries(rowOf(widget, name)?.uselessWhen ?? {})
+  .some(([other, value]) => optionOf(widget, other) === value);
+
+// The option that was chosen in a menu with the Mac's. One that it doesn't offer only has its `value`.
 function chosenOf(widget, name, choices) {
   const value = widget.settings?.[name];
   if (!value) return null;
   return choices[widget.type]?.[name]?.find((option) => option.value === value) ?? { value };
 }
 
-// The name of the color that's set. One that it can't have is the default, like in the helper.
-function colorOf(widget, name) {
-  const { colors, byDefault } = rowsOf(widget).find((each) => each.name === name);
-  const value = widget.settings?.[name];
-  return Object.hasOwn(colors, value) ? value : byDefault;
-}
-
 // What stateOf() in the design gets: all its settings by name, also the ones that aren't in the layout
 function valuesOf(widget, choices) {
   const valueOf = {
     switch: (name) => isOn(widget, name),
-    menu: (name) => chosenOf(widget, name, choices),
-    color: (name) => colorOf(widget, name),
+    menu: (name) => (rowOf(widget, name).options ? optionOf(widget, name) : chosenOf(widget, name, choices)),
+    color: (name) => optionOf(widget, name),
     image: (name) => imageUrl(widget.settings?.[name]),
   };
   return Object.fromEntries(rowsOf(widget).map(({ kind, name }) => [name, valueOf[kind](name)]));

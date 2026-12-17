@@ -136,7 +136,7 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .colors input { appearance: none; -webkit-appearance: none; flex: none; width: 14px; height: 14px; margin: 0; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
 .colors input:first-of-type { margin-left: auto; }
 .colors input:checked::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 1px rgba(0, 0, 0, 0.5); }
-.colors input:disabled { opacity: 0.45; }
+.colors input:disabled { filter: grayscale(0.8); opacity: 0.45; }
 
 /* A switch like the ones in System Settings */
 [role=switch] { appearance: none; -webkit-appearance: none; flex: none; width: calc(2 * var(--thumb) + 2px); height: calc(var(--thumb) + 4px); margin: 0 0 0 auto; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 24%, transparent); }

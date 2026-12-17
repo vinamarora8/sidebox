@@ -74,8 +74,8 @@ A widget's settings are in `EDITOR` in its `design.js`, in groups with one row p
 | `color` | The name of the color, as in `design/theme.css` | The badges in `github/` |
 | `image` | The name of one of the user's own images | The icon in `slack/` |
 
-- **The options of a menu** come from the provider (`choices` in [`providers/base.py`](../host/sidebox_host/providers/base.py)), also if they are always the same. The menu in the Mac app has them once the helper has run.
-- **The first option** is always `unset`, which only has a label. It means that the setting isn't in the layout, so the provider needs a default for it.
+- **The options of a menu** are in `design.js`, and so is the default one (`byDefault`). Choosing that one takes the setting out of the layout, so the provider needs the same default. The menu in `github/` is one of these.
+- **If only the Mac knows the options,** they come from the provider (`choices` in [`providers/base.py`](../host/sidebox_host/providers/base.py)), like the workspaces in `slack/`. The menu in the Mac app has them once the helper has run. The first option is then always `unset`, which only has a label: the setting isn't in the layout.
 - **A setting can be anything,** since the layout is a file that can be edited by hand. The provider takes the default for what it doesn't know.
 - **If a setting changes how the widget looks,** `stateOf()` shows that in the editor.
 

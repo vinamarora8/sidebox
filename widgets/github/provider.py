@@ -15,11 +15,9 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 
-from sidebox_host.choices import Choices
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 
@@ -34,10 +32,9 @@ UNREAD = "notifications?"
 INBOX = "notifications?all=true&is_done=false&"  # without is_done, the done ones are in it too
 WEB_PAGE = "https://github.com/notifications"
 
-# What a badge can count, and what that's called in the Mac app
-SHOWS = {"all": "All", "read": "Read", "unread": "Unread", "off": "Off"}
+# What can be set for a badge, as in design.js
+SHOWS = ("all", "unread", "read", "off")
 COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
-# These have no setting, and the Mac app has them from design.js
 DEFAULTS = {
     "top_shows": "unread",
     "top_color": "red",
@@ -75,15 +72,6 @@ class Badges:
     top_color: str
     bottom: int | None
     bottom_color: str
-
-
-def others(setting: str) -> list[dict]:
-    """What a menu offers besides its default."""
-    return [
-        {"value": value, "label": label}
-        for value, label in SHOWS.items()
-        if value != DEFAULTS[setting]
-    ]
 
 
 class FetchError(Exception):
@@ -145,10 +133,6 @@ class GitHub(Provider):
         self.expires = 0.0  # when to stop showing `notifications`, unless a fetch succeeds
         self.last_error = ""
 
-    @property
-    def choices(self) -> Choices:
-        return {"github": {name: others(name) for name in ("top_shows", "bottom_shows")}}
-
     def on_settings(self, widgets: list[dict]) -> None:
         self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
         # The next widget may get the name of one that left
@@ -194,9 +178,9 @@ class GitHub(Provider):
     def badges(self, settings: dict) -> Badges:
         """The badges of a widget with these settings."""
 
-        def get(setting: str, options: Iterable[str]) -> str:
+        def get(setting: str, options: tuple[str, ...]) -> str:
             value = settings.get(setting)
-            return value if value in tuple(options) else DEFAULTS[setting]
+            return value if value in options else DEFAULTS[setting]
 
         return Badges(
             top=self.notifications.count(get("top_shows", SHOWS)),

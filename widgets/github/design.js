@@ -7,14 +7,10 @@
 
 const NOTIFICATIONS = { unread: 2, read: 6, all: 8, off: null };
 const GITHUB_BADGES = { top: NOTIFICATIONS.unread, top_color: 'red', bottom: NOTIFICATIONS.read, bottom_color: 'yellow' };
+const BADGE_SHOWS = { all: 'All', unread: 'Unread', read: 'Read', off: 'Off' };
 const BADGE_COLORS = {
   red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink',
 };
-
-// How many a badge shows with this option of its menu. One that there isn't is the default, like in the helper.
-function notificationsIn(option, byDefault) {
-  return NOTIFICATIONS[Object.hasOwn(NOTIFICATIONS, option?.value) ? option.value : byDefault];
-}
 
 CATALOG.github = {
   title: 'GitHub',
@@ -30,26 +26,32 @@ CATALOG.github = {
 
 EDITOR.github = {
   name: 'GitHub', about: 'Your notifications',
-  settings: [ // what else the menus have is in provider.py
+  settings: [
     {
       title: 'Top right',
       rows: [
-        { kind: 'menu', name: 'top_shows', label: 'Show', unset: 'Unread' },
-        { kind: 'color', name: 'top_color', label: 'Color', colors: BADGE_COLORS, byDefault: 'red' },
+        { kind: 'menu', name: 'top_shows', label: 'Show', options: BADGE_SHOWS, byDefault: 'unread' },
+        {
+          kind: 'color', name: 'top_color', label: 'Color', options: BADGE_COLORS, byDefault: 'red',
+          uselessWhen: { top_shows: 'off' },
+        },
       ],
     },
     {
       title: 'Bottom right',
       rows: [
-        { kind: 'menu', name: 'bottom_shows', label: 'Show', unset: 'Read' },
-        { kind: 'color', name: 'bottom_color', label: 'Color', colors: BADGE_COLORS, byDefault: 'yellow' },
+        { kind: 'menu', name: 'bottom_shows', label: 'Show', options: BADGE_SHOWS, byDefault: 'read' },
+        {
+          kind: 'color', name: 'bottom_color', label: 'Color', options: BADGE_COLORS, byDefault: 'yellow',
+          uselessWhen: { bottom_shows: 'off' },
+        },
       ],
     },
   ],
   stateOf: ({ top_shows, top_color, bottom_shows, bottom_color }) => ({
-    top: notificationsIn(top_shows, 'unread'),
+    top: NOTIFICATIONS[top_shows],
     top_color,
-    bottom: notificationsIn(bottom_shows, 'read'),
+    bottom: NOTIFICATIONS[bottom_shows],
     bottom_color,
   }),
 };
