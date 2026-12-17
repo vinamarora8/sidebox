@@ -532,10 +532,10 @@ static void balance_title_cb(lv_observer_t *observer, lv_subject_t *subject)
 // Title and artist. The title starts at the same height with one line or two.
 static void build_track(lv_obj_t *parent, player_t *player)
 {
-    lv_obj_t *text = place(theme_cont(parent), TRACK_X, 4, TRACK_W, 127);
+    lv_obj_t *text = place(theme_cont(parent), TRACK_X, 5, TRACK_W, 126);
     lv_obj_set_clickable(text, false); // from the left it slides in over the art's edge
     lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_top(text, 5, 0); // puts the baselines where the browser has them
+    lv_obj_set_style_pad_top(text, 4, 0); // puts the baselines where the browser has them
 
     lv_obj_t *title = theme_label(text, &theme_text_40, "");
     lv_obj_add_style(title, &st_title, 0);
