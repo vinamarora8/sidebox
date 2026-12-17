@@ -1,7 +1,7 @@
 // Interface between the simulator (main.c) and the features of its fake Mac
 // (widgets/<feature>/fake.c).
 //
-// A fake stands in for one of the helper's providers (host/sidebox_host/providers/): it sends the
+// A fake stands in for one of the helper's providers (widgets/<feature>/provider.py): it sends the
 // same messages (docs/widgets/), with sample data, and reacts to the board's actions the way
 // Spotify or the Mac would. Like the providers, fakes don't know about each other.
 //

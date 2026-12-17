@@ -20,14 +20,14 @@ import subprocess
 from pathlib import Path
 
 from AppKit import NSRunningApplication
-
 from sidebox_host import artwork
 from sidebox_host.artwork import ICON_SIDE
 from sidebox_host.choices import Choices
 from sidebox_host.layout_file import LAYOUT
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
-from sidebox_host.slack_icons import SlackIcons
+
+from widgets.slack.icons import SlackIcons
 
 BUNDLE_ID = "com.tinyspeck.slackmacgap"
 APP = ["-b", BUNDLE_ID]  # for `open`

@@ -1,8 +1,9 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sidebox_host.providers import claude
-from sidebox_host.providers.claude import UNKNOWN, Claude, Usage, usage_message
+
+from widgets.claude import provider as claude
+from widgets.claude.provider import UNKNOWN, Claude, Usage, usage_message
 
 NOW = datetime(2026, 12, 16, 12, tzinfo=UTC)
 USAGE = Usage(

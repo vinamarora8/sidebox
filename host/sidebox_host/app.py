@@ -14,9 +14,12 @@ from sidebox_host.choices import Choices, ChoicesFile
 from sidebox_host.connected import ConnectedLock
 from sidebox_host.layout import Layout
 from sidebox_host.link import Link, LinkError
-from sidebox_host.providers import ALL, Provider
+from sidebox_host.providers import Provider, find
 
 LOOP_S = 0.02  # how often providers tick and board actions are read
+
+# Don't rely on the order: a provider has to work before and after any other
+ALL = find()
 
 log = logging.getLogger(__name__)
 

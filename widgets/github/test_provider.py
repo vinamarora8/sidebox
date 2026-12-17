@@ -1,6 +1,7 @@
 import pytest
-from sidebox_host.providers import github
-from sidebox_host.providers.github import (
+
+from widgets.github import provider as github
+from widgets.github.provider import (
     GitHub,
     Notifications,
     fetch_notifications,

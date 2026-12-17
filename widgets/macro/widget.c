@@ -3,7 +3,7 @@
 // Topic: macro.state. Action: macro.run. See docs/widgets/macro.md.
 //
 // The board only knows a macro's icon and whether it has an on and an off. What it does is up to
-// the Mac: see host/sidebox_host/providers/macro.py.
+// the Mac: see provider.py.
 
 #include <string.h>
 
