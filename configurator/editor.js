@@ -94,7 +94,7 @@ function withSetting(settings, name, value) {
 // A new widget in the place of one with the same size, if the pointer is on that. Null if not.
 function swapIn(widget, x, y) {
   const { widgets } = store.layout;
-  const old = widgets.find((each) => isKnown(each) && each.w === widget.w && each.h === widget.h &&
+  const old = widgets.find((each) => each.w === widget.w && each.h === widget.h &&
     x >= each.x && x < each.x + each.w && y >= each.y && y < each.y + each.h);
   return old ? widgets.map((each) => (each === old ? { ...widget, x: old.x, y: old.y } : each)) : null;
 }
@@ -105,8 +105,6 @@ function nameAgain(layout, key) {
   const others = layout.widgets.filter((widget) => !isIt(widget));
   return { ...layout, widgets: layout.widgets.map((widget) => (isIt(widget) ? withFreeName(widget, others) : widget)) };
 }
-
-const NOT_IN_LIBRARY = 'This one isn’t in the list, so it can only be removed in the layout file.';
 
 /* --- Selecting a widget, to see its settings ------------------------------------------------ */
 
@@ -145,14 +143,10 @@ function leaveSettings() {
 
 /* --- With the keyboard ---------------------------------------------------------------------- */
 
-// The focus goes along with the widget
+// The focus goes along with the widget if it has a row in the library
 function takeOff(widget) {
-  if (!isKnown(widget)) {
-    notice = NOT_IN_LIBRARY;
-    return render();
-  }
   change(without(keyOf(widget)));
-  libraryRows.get(kindOf(widget)).row.focus();
+  libraryRows.get(kindOf(widget))?.row.focus();
   $('spoken').textContent = `${nameOf(widget)}: taken off the screen`; // there may be another one
 }
 
@@ -273,13 +267,9 @@ function aim(event) {
 // Anywhere outside, not only on the library
 function aimOutside() {
   if (drag.isNew) return; // back to where it was
-  if (!isKnown(drag.widget)) {
-    notice = NOT_IN_LIBRARY;
-    return;
-  }
   drag.target = without(drag.key);
   notice = 'Let go to take it off the screen. Esc puts it back.';
-  libraryRows.get(kindOf(drag.widget)).row.scrollIntoView({ block: 'nearest' });
+  libraryRows.get(kindOf(drag.widget))?.row.scrollIntoView({ block: 'nearest' });
 }
 
 function aimAtScreen(x, y) {
@@ -375,7 +365,7 @@ function renderScreen(widgets) {
     place.style.height = `${widget.h}px`;
     place.setAttribute('aria-label', held && !landing
       ? nameOf(widget)
-      : `${describe(widget)}. Arrow keys move it, Enter shows its settings${isKnown(widget) ? ', Delete takes it off the screen' : ''}.`);
+      : `${describe(widget)}. Arrow keys move it, Enter shows its settings, Delete takes it off the screen.`);
     if (!held) moveTo(place, widget.x, widget.y);
   }
   renderSlot(landing);
@@ -407,7 +397,7 @@ function message() {
   if (store.fileError) return `The layout can’t be read: ${store.fileError}.${store.canReset ? ' Fix the file, or press Reset to start over.' : ''}`;
   if (notice) return notice;
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
-  if (selectedWidget() && isKnown(selectedWidget())) return 'Press Delete or drag it off the screen to remove it.';
+  if (selectedWidget()) return 'Press Delete or drag it off the screen to remove it.';
   return 'Drag widgets to rearrange them, or off the screen to remove them.';
 }
 

@@ -34,8 +34,8 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - Several widgets of a kind are told apart by their [`name`](../docs/protocol.md#layout) in the file, and each has its own place and settings. The page gives a new one a name only if it needs one: the first that no other widget has, out of `github-2`, `github-3`, ... It never changes the names of the others.
 - The library has one row for all widgets of a kind. Delete on a row takes off the one that's selected, or else the first one in the file.
 - A setting that isn't in its menu is shown as it is in the file, e.g. the id of a Slack workspace that you left. It stays until you choose another one.
-- Fields that the page doesn't know stay in the file. A widget that it doesn't know is a box with its name, and can be moved like the others.
-- A widget that it doesn't know isn't in the library and can't be dragged there, since there would be no way to put it back. Only Reset removes it, and Undo brings it back.
+- Fields that the page doesn't know stay in the file.
+- A widget that the page doesn't know is a box with its name. You can move, remove or replace it like any other widget. It isn't in the library, so use Undo to bring it back.
 - If an image of your own isn't in its folder, the widget looks like it would without one.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
 - If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.

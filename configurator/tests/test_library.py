@@ -226,16 +226,42 @@ def test_library_follows_the_file(open_editor):
     assert editor.saves == []
 
 
-def test_unknown_widgets_stay_on_the_screen(open_editor):
-    """They aren't in the library, so there would be no way to put them back."""
+@pytest.mark.parametrize("key", ["Delete", "Backspace"])
+def test_delete_an_unknown_widget(open_editor, key):
     editor = open_editor(BY_HAND)
     editor.click("made-up")
     expect(editor.settings).to_contain_text("no settings")
-    for x, y in ((-200, 300), (300, -60)):
-        editor.drop("made-up", x, y)
-        expect(editor.message).to_contain_text("can only be removed in the layout file")
-    editor.place("made-up").focus()
-    editor.page.keyboard.press("Backspace")
-    expect(editor.message).to_contain_text("can only be removed in the layout file")
-    assert editor.saves == []
-    assert "made-up" in editor.shown()
+    expect(editor.message).to_contain_text("Press Delete")
+    assert "Delete takes it off" in editor.place("made-up").get_attribute("aria-label")
+    editor.page.keyboard.press(key)
+    assert editor.file == without(BY_HAND, ("made-up", None))
+    expect(editor.page.locator("#spoken")).to_have_text("made-up: taken off the screen")
+    editor.run("undo")
+    assert editor.file == BY_HAND
+
+
+def test_drag_an_unknown_widget_off_the_screen(open_editor):
+    editor = open_editor(BY_HAND)
+    editor.drag_to_library("made-up")
+    expect(editor.message).to_contain_text("Let go to take it off")
+    expect(editor.page.locator("#library")).to_have_class("library")
+    editor.page.mouse.up()
+    assert editor.file == without(BY_HAND, ("made-up", None))
+    assert "made-up" not in editor.shown()
+    editor.run("undo")
+    assert editor.file == BY_HAND
+
+
+def test_replace_an_unknown_widget_on_a_full_screen(open_editor):
+    layout = {
+        "widgets": [
+            w | {"id": "coffee", "settings": {"cups": 2}} if w.get("id") == "mic" else w
+            for w in DEFAULT_LAYOUT["widgets"]
+        ]
+    }
+    editor = open_editor(layout)
+    editor.drag_row(MIC_NAME, 230, 650)
+    editor.page.mouse.up()
+    assert editor.file == DEFAULT_LAYOUT
+    editor.run("undo")
+    assert editor.file == layout
