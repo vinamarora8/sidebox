@@ -8,9 +8,9 @@ A desk companion for the Mac.
 
 [Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Widgets](docs/widgets/) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
 
-<img src="assets/screen.png" width="300" alt="The sidebox screen, with the default layout">
+<img src="assets/hero.jpg" width="800" alt="The sidebox on a desk, next to a keyboard">
 
-<sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
+<sub>With sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
 
 </div>
 
@@ -54,6 +54,7 @@ Each feature has two halves:
 | `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
 | `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
 | `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
+| [`tools/render/`](tools/render/README.md) | Renders the picture at the top of this page |
 
 ## Hardware
 

@@ -135,6 +135,7 @@ configurator/tests/screenshot.py out.png --dark --select github --scene not_save
 configurator/mac/build.sh [dev]                     # the Mac app, into ~/Applications. Ask first
 sim/build/sidebox-sim --tap 556,438 --screenshot out.png   # scripted touch + screenshot
 sim/build/sidebox-sim --layout sim/layouts/flipped.json    # with the widgets somewhere else
+tools/render/make.py screen.png out.png --width 1200 --samples 64   # product picture, see its README
 ```
 
 ## Board quirks
