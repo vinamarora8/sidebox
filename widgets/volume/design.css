@@ -16,8 +16,9 @@
 .rail-bar { border-radius: 56px; background: var(--rail); overflow: hidden; }
 .rail-fill { background-color: var(--text); }
 .rail.muted .rail-fill { background-color: var(--muted-fill); }
-/* No volume control: the rail is full, and as dim as the speaker */
-.rail-zone:disabled .rail-fill { background-color: var(--text-off); }
+/* No volume control: the rail is full. Dimmer than the speaker, because it's so much bigger: with the
+ * same color it looks brighter. */
+.rail-zone:disabled .rail-fill { background-color: rgba(255, 255, 255, 0.15); }
 .rail-zone:disabled, .mute .btn:disabled { cursor: default; pointer-events: none; }
 
 /* The speaker shows the level like the Mac's menu bar: all three waves are there, dim until the

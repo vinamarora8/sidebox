@@ -271,7 +271,8 @@ static void rail_styles_init(void)
     lv_style_set_bg_opa(&st_fill_muted, THEME_OPA_MUTED_FILL);
 
     lv_style_init(&st_fill_fixed);
-    lv_style_set_bg_opa(&st_fill_fixed, THEME_OPA_TEXT_OFF);
+    lv_style_set_bg_color(&st_fill_fixed, lv_color_hex(THEME_GLASS));
+    lv_style_set_bg_opa(&st_fill_fixed, THEME_OPA_GLASS(0.15f));
 }
 
 static void icon_styles_init(void)
