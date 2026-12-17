@@ -1,11 +1,12 @@
-// Interface between the simulator (main.c) and the features of its fake Mac (fakes/*.c).
+// Interface between the simulator (main.c) and the features of its fake Mac
+// (widgets/<feature>/fake.c).
 //
-// A fake stands in for one of the helper's providers (host/sidebox_host/providers/), with the same
-// name: it sends the same messages (docs/widgets/), with sample data, and reacts to the board's
-// actions the way Spotify or the Mac would. Like the providers, fakes don't know about each other.
+// A fake stands in for one of the helper's providers (host/sidebox_host/providers/): it sends the
+// same messages (docs/widgets/), with sample data, and reacts to the board's actions the way
+// Spotify or the Mac would. Like the providers, fakes don't know about each other.
 //
-// To add one, define a `const fake_t fake_<name> = {...}` in fakes/<name>.c. The build finds it
-// there. Don't rely on the order they're called in.
+// To add one, define a `const fake_t fake_<feature> = {...}`, with the name of its folder. The
+// build finds it there. Don't rely on the order they're called in.
 #pragma once
 
 #include <stdbool.h>
@@ -54,7 +55,7 @@ typedef struct {
     void (*on_action)(const char *action, const cJSON *msg);
 } fake_t;
 
-// Every fake in fakes/, with a NULL at the end. The build makes this list (see CMakeLists.txt).
+// Every fake in widgets/, with a NULL at the end. The build makes this list (see CMakeLists.txt).
 extern const fake_t *const fakes[];
 
 uint32_t now_ms(void);  // since the start

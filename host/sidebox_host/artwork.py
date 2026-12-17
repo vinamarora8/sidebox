@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageOps
 
-ART_SIDE = 252  # px; must match ART_SIDE in ui/widgets/player.c
-ICON_SIDE = 68  # px; must match ICON_SIDE in ui/widgets/slack.c
+ART_SIDE = 252  # px; must match ART_SIDE in widgets/player/widget.c
+ICON_SIDE = 68  # px; must match ICON_SIDE in widgets/slack/widget.c
 
 # The small Slack logo on an icon, from `.slack-mark` and `.workspace-icon` in
 # design/widgets/slack.css

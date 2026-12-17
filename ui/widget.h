@@ -1,4 +1,4 @@
-// Interface between the shell (ui.c) and the widgets (widgets/*.c).
+// Interface between the shell (ui.c) and the widgets (widgets/*/widget.c).
 //
 // A widget is one self-contained thing on the dashboard: it builds its own objects (LVGL's labels,
 // buttons, ...), keeps its own state (LVGL subjects), handles the topics it cares about and sends
@@ -8,8 +8,8 @@
 // has its own objects and its own `state`: nothing about a copy may be in a `static`. What's the
 // same for all of them may, like styles. LVGL wants those initialized only once, not per copy.
 //
-// To add one, define a `const ui_widget_t <name> = {...}` in a .c file in widgets/. The build finds
-// it there.
+// To add one, define a `const ui_widget_t <name> = {...}` in widgets/<feature>/widget.c. The
+// build finds it there.
 #pragma once
 
 #include <stdbool.h>

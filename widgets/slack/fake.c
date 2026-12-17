@@ -7,7 +7,7 @@
 #include "fake.h"
 #include "image.h"
 
-#define ICON_SIDE 68 // what the real helper sends (ICON_SIDE in ui/widgets/slack.c)
+#define ICON_SIDE 68 // what the real helper sends (ICON_SIDE in widget.c)
 
 // The workspaces that have an icon: WORKSPACE_ICONS in design/widgets/slack.js, with the ids from
 // configurator/tests/screenshot.py

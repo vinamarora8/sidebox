@@ -13,7 +13,7 @@ from sidebox_host.protocol import HEADER_LEN, MAX_JSON_LEN, encode_json
 from sidebox_host.providers import ALL, Provider
 
 DEFAULT_WIDGETS = with_names(load(DEFAULT))["widgets"]
-BOARD_WIDGETS = Path(__file__).parents[2] / "ui/widgets"
+WIDGETS = Path(__file__).parents[2] / "widgets"
 
 # With the names that they get anyway, so that what's in the file is also what the board gets
 CLOCK = {"type": "clock", "name": "clock", "x": 24, "y": 24, "w": 252, "h": 182}
@@ -400,9 +400,9 @@ def test_widgets_are_told_apart_by_id(helper: Helper):
 
 def test_every_widget_belongs_to_one_provider():
     """Or it would stay empty after it's added, or get two answers to an action. Which widgets the
-    board has is in ui/widgets/: each says its `type` there."""
+    board has is in widgets/*/widget.c: each says its `type` there."""
     owned = [widget for provider in ALL for widget in provider.widgets]
-    sources = "".join(file.read_text() for file in BOARD_WIDGETS.glob("*.c"))
+    sources = "".join(file.read_text() for file in WIDGETS.glob("*/widget.c"))
     on_the_board = set(re.findall(r'^ *\.type = "(\w+)",$', sources, re.MULTILINE))
     assert on_the_board
     assert sorted(owned) == sorted(on_the_board)

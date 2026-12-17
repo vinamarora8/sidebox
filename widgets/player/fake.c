@@ -12,7 +12,7 @@
 #include "fake.h"
 #include "image.h"
 
-#define ART_SIDE         252   // what the real helper sends (ART_SIDE in ui/widgets/player.c)
+#define ART_SIDE         252   // what the real helper sends (ART_SIDE in widget.c)
 #define OPEN_MS          1000  // about how long Spotify takes to open and start playing
 #define RESTART_AFTER_MS 3000  // "previous" restarts the track once it is this far in
 #define POSITION_MS      84000 // as in samplePlayer()
@@ -256,7 +256,7 @@ static void on_action(const char *action, const cJSON *msg)
     changed = true;
 }
 
-const fake_t fake_spotify = {
+const fake_t fake_player = {
     .name = "spotify",
     .widgets = (const char *const[]){ "player", NULL },
     .scenes =
