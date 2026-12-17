@@ -1,6 +1,15 @@
-/* GitHub: a glass button with a badge per count (both in theme.css) */
+/* GitHub: a glass button with two badges (both in theme.css) */
 
 .github { width: 112px; height: 112px; }
 
-/* Unread is the badge as it is. This one is in the corner below it. */
-.badge[data-count="read"] { top: auto; bottom: 0; background: var(--read); color: var(--on-white); }
+/* The badge as it is goes in the top right corner. This one is in the corner below it. */
+.github .badge[data-corner="bottom"] { top: auto; bottom: 0; }
+
+.github .badge[data-color="red"] { background: var(--red); }
+.github .badge[data-color="orange"] { background: var(--orange); color: var(--on-white); }
+.github .badge[data-color="yellow"] { background: var(--yellow); color: var(--on-white); }
+.github .badge[data-color="green"] { background: var(--green); color: var(--on-white); }
+.github .badge[data-color="teal"] { background: var(--teal); color: var(--on-white); }
+.github .badge[data-color="blue"] { background: var(--blue); }
+.github .badge[data-color="purple"] { background: var(--purple); }
+.github .badge[data-color="pink"] { background: var(--pink); color: var(--on-white); }

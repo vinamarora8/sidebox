@@ -1,6 +1,8 @@
 // The fake Mac's GitHub inbox. The `settings` of its buttons are applied.
 // Scenes: inbox_full (more than a badge can show), inbox_empty
 
+#include <string.h>
+
 #include "fake.h"
 
 static int unread_count = 2, read_count = 6; // NOTIFICATIONS in design.js
@@ -16,22 +18,28 @@ static void empty_inbox(void)
     unread_count = read_count = 0;
 }
 
-// null if the badge is turned off in the settings
-static void add_badge(cJSON *msg, const char *key, int count, const cJSON *settings,
-                      const char *setting)
+static int count_of(const char *shows)
 {
-    if (cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(settings, setting))) {
-        cJSON_AddNullToObject(msg, key);
-    } else {
-        cJSON_AddNumberToObject(msg, key, count);
+    if (strcmp(shows, "all") == 0) {
+        return unread_count + read_count;
     }
+    return strcmp(shows, "read") == 0 ? read_count : unread_count;
+}
+
+// What's set, or else `by_default`
+static const char *setting(const cJSON *settings, const char *name, const char *by_default)
+{
+    const char *value = text_of(settings, name);
+    return value[0] != '\0' ? value : by_default;
 }
 
 static void send_to(const char *widget, const cJSON *settings)
 {
     cJSON *msg = new_message("github.notifications", widget);
-    add_badge(msg, "unread", unread_count, settings, "show_unread");
-    add_badge(msg, "read", read_count, settings, "show_read");
+    cJSON_AddNumberToObject(msg, "top", count_of(setting(settings, "top_shows", "unread")));
+    cJSON_AddStringToObject(msg, "top_color", setting(settings, "top_color", "red"));
+    cJSON_AddNumberToObject(msg, "bottom", count_of(setting(settings, "bottom_shows", "read")));
+    cJSON_AddStringToObject(msg, "bottom_color", setting(settings, "bottom_color", "yellow"));
     deliver(msg);
 }
 

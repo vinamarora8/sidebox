@@ -14,8 +14,18 @@
 #define THEME_SESSION  0xe8956d
 #define THEME_WEEKLY   0x7aa7f0
 #define THEME_FABLE    0x6cc9a4
-#define THEME_UNREAD   0xe5484d
-#define THEME_READ     0xf2c14e
+#define THEME_UNREAD   THEME_RED
+
+// What the user can choose from for a badge. White text on red, blue and purple, dark on the
+// others.
+#define THEME_RED    0xe5484d
+#define THEME_ORANGE 0xf28b45
+#define THEME_YELLOW 0xf2c14e
+#define THEME_GREEN  0x5fc27e
+#define THEME_TEAL   0x45c4c9
+#define THEME_BLUE   0x3f7fe8
+#define THEME_PURPLE 0x9467e0
+#define THEME_PINK   0xf08cba
 // The others are white at some opacity. Not pre-mixed, because what's behind them varies.
 #define THEME_OPA(alpha)     ((lv_opa_t)((alpha) * 255 + 0.5f))
 #define THEME_OPA_TEXT_DIM   THEME_OPA(0.68f) // labels, artist, date, times

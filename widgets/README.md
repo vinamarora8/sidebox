@@ -65,12 +65,13 @@ Three more things to look out for:
 
 ## Settings
 
-A widget's settings are in `EDITOR` in its `design.js`, in groups with one row per setting. The comments in [`design/theme.js`](../design/theme.js) describe every field. There are three kinds:
+A widget's settings are in `EDITOR` in its `design.js`, in groups with one row per setting. The comments in [`design/theme.js`](../design/theme.js) describe every field. There are four kinds:
 
 | `kind` | What's in the layout | Example |
 |---|---|---|
-| `switch` | `true` or `false` | `github/` |
+| `switch` | `true` or `false` | `claude/` |
 | `menu` | The `value` of the option, which is a string | The workspace in `slack/` |
+| `color` | The name of the color, as in `design/theme.css` | The badges in `github/` |
 | `image` | The name of one of the user's own images | The icon in `slack/` |
 
 - **The options of a menu** come from the provider (`choices` in [`providers/base.py`](../host/sidebox_host/providers/base.py)), also if they are always the same. The menu in the Mac app has them once the helper has run.

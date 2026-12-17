@@ -65,6 +65,11 @@ class Editor:
     def switch(self, label: str):
         return self.settings.get_by_role("switch", name=label, exact=True)
 
+    def color(self, group: str, name: str):
+        """One of the colors that a setting can have. There can be one in each group."""
+        box = self.settings.get_by_role("group", name=group, exact=True)
+        return box.get_by_role("radio", name=name, exact=True)
+
     def button(self, label: str):
         return self.settings.get_by_role("button", name=label, exact=True)
 
@@ -185,6 +190,7 @@ MIC, GITHUB = ("macro", "mic"), ("github", None)
 SWAPPED = moved(DEFAULT_LAYOUT, {MIC: (584, 584), GITHUB: (164, 584)})
 MIC_NAME, GITHUB_NAME = "Mute mic", "GitHub"
 SLACK_NAME = "Slack"
+CLAUDE_NAME = "Claude usage"
 LOCK_NAME = "Lock"  # not in the default layout
 
 BY_HAND = {

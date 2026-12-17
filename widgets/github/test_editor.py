@@ -1,25 +1,52 @@
-"""What the GitHub button shows with its settings, i.e. the `stateOf()` in its design."""
+"""What the GitHub button shows with its settings, i.e. the `stateOf()` in its design, and with
+the menus that the helper offers."""
+
+import re
 
 from editor import GITHUB_NAME, badges, with_settings
 from playwright.sync_api import expect
 
+from widgets.github.provider import COLORS, DEFAULTS, GitHub
 
-def test_github_badges(open_editor):
-    editor = open_editor()
+
+def test_what_the_badges_count(open_editor):
+    editor = open_editor(choices=GitHub().choices)
     assert badges(editor) == ["2", "6"]
     editor.click(GITHUB_NAME)
-    unread, read = editor.switch("Unread"), editor.switch("Read, but not done")
-    expect(unread).to_be_checked()
-    read.click()
-    expect(read).not_to_be_checked()
-    assert badges(editor) == ["2"]
-    assert editor.saves == [with_settings(show_read=False)]
-    unread.click()
-    assert badges(editor) == []
-    assert editor.file == with_settings(show_read=False, show_unread=False)
-    read.click()
-    assert badges(editor) == ["6"]
-    editor.run("undo")
-    expect(read).not_to_be_checked()  # still selected
-    assert badges(editor) == []
-    assert editor.file == with_settings(show_read=False, show_unread=False)
+    top, bottom = editor.settings.get_by_role("combobox", name="Show").all()
+    expect(top.locator("option")).to_have_text(["Unread", "All", "Read"])
+    expect(bottom.locator("option")).to_have_text(["Read", "All", "Unread"])
+    top.select_option("All")
+    assert badges(editor) == ["8", "6"]
+    bottom.select_option("Unread")
+    assert badges(editor) == ["8", "2"]
+    assert editor.file == with_settings(top_shows="all", bottom_shows="unread")
+    top.select_option("Read")
+    assert badges(editor) == ["6", "2"]
+    top.select_option("Unread")  # the default
+    assert editor.file == with_settings(bottom_shows="unread")
+
+
+def test_colors_of_the_badges(open_editor):
+    editor = open_editor()
+    top, bottom = editor.page.locator(".place .github .badge").all()
+    editor.click(GITHUB_NAME)
+    for badge, corner in ((top, "Top right"), (bottom, "Bottom right")):
+        for name in COLORS:
+            color = editor.color(corner, name.capitalize())
+            color.click()
+            shown = color.evaluate("(dot) => getComputedStyle(dot).backgroundColor")
+            assert re.fullmatch(r"rgb\(.+\)", shown)
+            expect(badge).to_have_css("background-color", shown)
+
+
+def test_same_colors_as_in_the_helper(open_editor):
+    editor = open_editor()
+    editor.click(GITHUB_NAME)
+    colors = editor.settings.get_by_role("radio")
+    assert [each.input_value() for each in colors.all()] == [*COLORS, *COLORS]
+    checked = editor.settings.get_by_role("radio", checked=True)
+    assert [each.input_value() for each in checked.all()] == [
+        DEFAULTS["top_color"],
+        DEFAULTS["bottom_color"],
+    ]

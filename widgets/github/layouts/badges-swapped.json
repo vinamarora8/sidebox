@@ -1,6 +1,6 @@
 {
   "widgets": [
-    {"type": "github", "name": "github-2", "x": 164, "y": 304, "w": 112, "h": 112, "settings": {"show_unread": false}},
-    {"type": "github", "x": 444, "y": 304, "w": 112, "h": 112, "settings": {"show_read": false}}
+    {"type": "github", "name": "github-2", "x": 164, "y": 304, "w": 112, "h": 112, "settings": {"top_shows": "read", "top_color": "orange", "bottom_color": "purple"}},
+    {"type": "github", "x": 444, "y": 304, "w": 112, "h": 112, "settings": {"top_shows": "all", "top_color": "blue", "bottom_shows": "unread", "bottom_color": "green"}}
   ]
 }

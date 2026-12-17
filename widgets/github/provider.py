@@ -6,7 +6,7 @@ Action: github.open, which opens them in the browser.
 The numbers come from GitHub's API through its command line tool, `gh`. It uses its own login, so no
 credentials pass through here. Needs `gh auth login`.
 
-Each badge can be turned off in the settings of a `github` widget.
+What each of the two badges counts, and its color, are in the settings of a `github` widget.
 """
 
 import json
@@ -15,9 +15,11 @@ import os
 import re
 import shutil
 import subprocess
+from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 
+from sidebox_host.choices import Choices
 from sidebox_host.link import Link
 from sidebox_host.providers.base import Provider
 
@@ -32,18 +34,54 @@ UNREAD = "notifications?"
 INBOX = "notifications?all=true&is_done=false&"  # without is_done, the done ones are in it too
 WEB_PAGE = "https://github.com/notifications"
 
+# What a badge can count, and what that's called in the Mac app
+SHOWS = {"all": "All", "read": "Read", "unread": "Unread"}
+COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
+# These have no setting, and the Mac app has them from design.js
+DEFAULTS = {
+    "top_shows": "unread",
+    "top_color": "red",
+    "bottom_shows": "read",
+    "bottom_color": "yellow",
+}
+
 log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class Notifications:
-    """The fields of github.notifications. None: we don't know, or the badge is turned off."""
+    """What's in the inbox. None: we don't know."""
 
     unread: int | None = None
     read: int | None = None
 
+    def count(self, shows: str) -> int | None:
+        """The number for a badge that `shows` one of SHOWS."""
+        if shows != "all":
+            return getattr(self, shows)
+        return None if self.unread is None or self.read is None else self.unread + self.read
+
 
 UNKNOWN = Notifications()
+
+
+@dataclass(frozen=True)
+class Badges:
+    """The fields of github.notifications."""
+
+    top: int | None
+    top_color: str
+    bottom: int | None
+    bottom_color: str
+
+
+def others(setting: str) -> list[dict]:
+    """What a menu offers besides its default."""
+    return [
+        {"value": value, "label": label}
+        for value, label in SHOWS.items()
+        if value != DEFAULTS[setting]
+    ]
 
 
 class FetchError(Exception):
@@ -98,12 +136,16 @@ class GitHub(Provider):
     def __init__(self) -> None:
         self.settings: dict[str, dict] = {}  # of every widget, by its name
         self.notifications = UNKNOWN
-        self.sent: dict[str, Notifications] = {}  # the last ones each widget got, by its name
+        self.sent: dict[str, Badges] = {}  # the last ones each widget got, by its name
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.fetch: Future[Notifications] | None = None  # the one in progress
         self.next_poll = 0.0
         self.expires = 0.0  # when to stop showing `notifications`, unless a fetch succeeds
         self.last_error = ""
+
+    @property
+    def choices(self) -> Choices:
+        return {"github": {name: others(name) for name in ("top_shows", "bottom_shows")}}
 
     def on_settings(self, widgets: list[dict]) -> None:
         self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
@@ -147,22 +189,25 @@ class GitHub(Provider):
         self.expires = now + KEEP_S
         return notifications
 
-    def shown(self, settings: dict) -> Notifications:
-        """The numbers for a widget with these settings, without the ones whose badge is off."""
+    def badges(self, settings: dict) -> Badges:
+        """The badges of a widget with these settings."""
 
-        def on(setting: str) -> bool:
-            return settings.get(setting) is not False
+        def get(setting: str, options: Iterable[str]) -> str:
+            value = settings.get(setting)
+            return value if value in tuple(options) else DEFAULTS[setting]
 
-        return Notifications(
-            unread=self.notifications.unread if on("show_unread") else None,
-            read=self.notifications.read if on("show_read") else None,
+        return Badges(
+            top=self.notifications.count(get("top_shows", SHOWS)),
+            top_color=get("top_color", COLORS),
+            bottom=self.notifications.count(get("bottom_shows", SHOWS)),
+            bottom_color=get("bottom_color", COLORS),
         )
 
     def send_changes(self, board: Link) -> None:
-        """Send every widget its numbers, if they aren't what it got last. New settings can change
+        """Send every widget its badges, if they aren't what it got last. New settings can change
         them too."""
         for name, settings in self.settings.items():
-            shown = self.shown(settings)
-            if shown != self.sent.get(name):
-                self.sent[name] = shown
-                board.send("github.notifications", widget=name, **asdict(shown))
+            badges = self.badges(settings)
+            if badges != self.sent.get(name):
+                self.sent[name] = badges
+                board.send("github.notifications", widget=name, **asdict(badges))

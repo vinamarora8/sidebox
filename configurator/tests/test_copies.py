@@ -21,9 +21,10 @@ from editor import (
 from fake_mac import DEFAULT_LAYOUT
 from playwright.sync_api import expect
 
-# The second one took the place of the mic button. Each shows another badge, to tell them apart.
-FIRST = {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": False}}
-SECOND = FIRST | {"name": "github-2", "x": 164, "settings": {"show_unread": False}}
+# The second one took the place of the mic button. Each shows another number, to tell them apart.
+PLACE = {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112}
+FIRST = PLACE | {"settings": {"bottom_shows": "unread"}}
+SECOND = PLACE | {"name": "github-2", "x": 164, "settings": {"top_shows": "read"}}
 NO_GITHUB = without(DEFAULT_LAYOUT, MIC, GITHUB)
 
 
@@ -49,7 +50,7 @@ def test_two_of_a_kind(open_editor):
     """Opening them writes no names into the file."""
     editor = open_editor(TWO)
     expect(editor.place(GITHUB_NAME)).to_have_count(2)
-    assert badges(editor) == ["2", "6"]  # one each
+    assert badges(editor) == ["2", "2", "6", "6"]  # two each
     expect(editor.row(GITHUB_NAME)).to_have_count(1)
     expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("2 on the screen")
     assert editor.on_screen == set(editor.shown())
@@ -58,19 +59,24 @@ def test_two_of_a_kind(open_editor):
 
 def test_each_copy_has_its_own_settings(open_editor):
     editor = open_editor(TWO)
-    unread = editor.switch("Unread")
+    top = editor.settings.get_by_role("combobox").first
+    blue = editor.color("Top right", "Blue")
     click_at(editor, SECOND)
-    assert selected_badges(editor) == ["6"]
-    expect(unread).not_to_be_checked()
-    unread.click()
+    assert selected_badges(editor) == ["6", "6"]
+    expect(top).to_have_value("read")
+    top.select_option("Unread")
+    blue.click()
     assert selected_badges(editor) == ["2", "6"]
-    changed = SECOND | {"settings": {"show_unread": True}}
+    changed = SECOND | {"settings": {"top_color": "blue"}}
     assert editor.file == with_githubs(FIRST, changed)
 
     click_at(editor, FIRST)  # the panel is for this one now
-    assert selected_badges(editor) == ["2"]
-    editor.switch("Read, but not done").click()
-    assert editor.file == with_githubs(FIRST | {"settings": {"show_read": True}}, changed)
+    assert selected_badges(editor) == ["2", "2"]
+    expect(blue).not_to_be_checked()
+    editor.color("Bottom right", "Green").click()
+    changed_first = FIRST | {"settings": {"bottom_shows": "unread", "bottom_color": "green"}}
+    assert editor.file == with_githubs(changed_first, changed)
+    editor.run("undo")
     editor.run("undo")
     editor.run("undo")
     assert editor.file == TWO
@@ -136,7 +142,7 @@ def test_reset_with_several_of_a_kind(open_editor):
     """The one with the name from the default layout stays, with its settings."""
     editor = open_editor(TWO)
     editor.run("reset")
-    assert editor.file == with_settings(show_read=False)
+    assert editor.file == with_settings(bottom_shows="unread")
     editor.run("undo")
     assert editor.file == TWO
 
@@ -147,7 +153,7 @@ def test_name_that_moves_to_another_kind(open_editor):
     editor = open_editor({"widgets": [clock]})
     editor.mac(f"mac.state.layout = {json.dumps({'widgets': [FIRST | {'name': 'mine'}]})}")
     assert editor.shown() == {GITHUB_NAME: [584, 584]}
-    assert badges(editor) == ["2"]
+    assert badges(editor) == ["2", "2"]
 
 
 def test_named_after_its_kind_in_the_file(open_editor):
@@ -193,7 +199,7 @@ def test_drag_out_another_one(open_editor):
     assert editor.saves == []
     editor.page.mouse.up()
     assert editor.file == with_githubs(FIRST, github(164, 584, name="github-2"))
-    assert badges(editor) == ["2", "2", "6"]
+    assert badges(editor) == ["2", "2", "2", "6"]
     expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("2 on the screen")
     editor.run("undo")
     assert editor.file == with_githubs(FIRST)
@@ -212,8 +218,8 @@ def test_enter_adds_another_one(open_editor):
     editor.page.keyboard.press("ArrowRight")  # moves the new one
     assert editor.file["widgets"][-2:] == [FIRST, github(304, 584, name="github-2")]
     editor.page.keyboard.press("Enter")  # on to its settings
-    editor.switch("Read, but not done").click()
-    assert editor.file["widgets"][-1]["settings"] == {"show_read": False}
+    editor.color("Top right", "Blue").click()
+    assert editor.file["widgets"][-1]["settings"] == {"top_color": "blue"}
     for _ in range(3):
         editor.run("undo")
     assert editor.file == with_githubs(FIRST)
@@ -314,7 +320,7 @@ def test_copy_takes_the_place_of_another_kind(open_editor):
 
 def test_copy_takes_the_place_of_the_one_with_the_name(open_editor):
     """Then the name is free, so the new one doesn't need another one."""
-    editor = open_editor(with_settings(show_read=False))
+    editor = open_editor(with_settings(bottom_shows="unread"))
     editor.drag_row(GITHUB_NAME, 640, 640)
     expect(editor.row(GITHUB_NAME).locator(".note")).to_have_text("On the screen")
     editor.page.mouse.up()
@@ -322,7 +328,7 @@ def test_copy_takes_the_place_of_the_one_with_the_name(open_editor):
     assert editor.shown()[GITHUB_NAME] == [584, 584]
     assert badges(editor) == ["2", "6"]
     editor.run("undo")
-    assert editor.file == with_settings(show_read=False)
+    assert editor.file == with_settings(bottom_shows="unread")
 
     mine = [lock(584, 584) | {"name": "github"} if w["type"] == "github" else w
             for w in DEFAULT_LAYOUT["widgets"]]  # fmt: skip

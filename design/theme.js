@@ -33,18 +33,21 @@ const CATALOG = {};
 //   settings            a list of groups, from top to bottom. Each is a box with `rows`, one per setting, and
 //                       can have a `title` above it
 //   stateOf(settings)   the `state` that shows these settings, if they change how the widget looks. It gets
-//                       them by name: true or false for a switch, the chosen option for a menu, and a URL
-//                       for an image. The last two are null if there is none
+//                       them by name: true or false for a switch, the chosen option for a menu, the name
+//                       of a color, and a URL for an image. A menu and an image are null if there is none
 //
-// A row's `kind` is 'switch', 'menu' or 'image'. Its `name` is the field in the widget's `settings` in the
+// A row's `kind` is 'switch', 'menu', 'color' or 'image'. Its `name` is the field in the widget's `settings` in the
 // layout, which the README.md next to the script lists. `details` go below it, for what its `label` can't
 // say.
 //
-// A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one
-// that's about something with that color in the widget.
+// A switch is on until it's turned off, or the other way around with `offByDefault`.
 //
 // A menu offers what the Mac says there is to choose from (`choices` in configurator/README.md). Before that
 // comes `unset`: what it's called to have no such field.
+//
+// A color is one of `colors`, which has what each is called by the name of its token in theme.css, without
+// the dashes: { red: 'Red' }. That name is also what's in the layout. `byDefault` is the one it has without
+// the field.
 //
 // An image is one of the user's own.
 const EDITOR = {};

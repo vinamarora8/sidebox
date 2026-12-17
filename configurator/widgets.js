@@ -51,11 +51,19 @@ function chosenOf(widget, name, choices) {
   return choices[widget.type]?.[name]?.find((option) => option.value === value) ?? { value };
 }
 
+// The name of the color that's set. One that it can't have is the default, like in the helper.
+function colorOf(widget, name) {
+  const { colors, byDefault } = rowsOf(widget).find((each) => each.name === name);
+  const value = widget.settings?.[name];
+  return Object.hasOwn(colors, value) ? value : byDefault;
+}
+
 // What stateOf() in the design gets: all its settings by name, also the ones that aren't in the layout
 function valuesOf(widget, choices) {
   const valueOf = {
     switch: (name) => isOn(widget, name),
     menu: (name) => chosenOf(widget, name, choices),
+    color: (name) => colorOf(widget, name),
     image: (name) => imageUrl(widget.settings?.[name]),
   };
   return Object.fromEntries(rowsOf(widget).map(({ kind, name }) => [name, valueOf[kind](name)]));

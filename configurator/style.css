@@ -49,7 +49,7 @@
 
 body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink); font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor: default; user-select: none; -webkit-user-select: none; }
 
-.tool:focus-visible, .settings select:focus-visible, [role=switch]:focus-visible, .side input:focus-visible, .row:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
+.tool:focus-visible, .settings select:focus-visible, [role=switch]:focus-visible, .colors input:focus-visible, .side input:focus-visible, .row:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
 
 .main { height: 100vh; display: flex; }
 
@@ -116,7 +116,6 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .line { min-height: 38px; display: flex; align-items: center; gap: 6px; }
 .setting p { font-size: 11px; line-height: 1.35; text-wrap: pretty; }
 .setting p:not(:empty) { margin-top: -3px; padding-bottom: 10px; }
-.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 
 /* The arrows are drawn over the menu, since they can't be in it */
 .menu { position: relative; }
@@ -131,6 +130,13 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .tool:disabled { background: var(--button); color: color-mix(in srgb, currentColor 42%, transparent); }
 .image .remove { margin-left: auto; }
 .image .remove[hidden] + .choose { margin-left: auto; }
+
+/* Like the accent colors in System Settings: the chosen one has a white dot */
+.colors { gap: 4px; }
+.colors input { appearance: none; -webkit-appearance: none; flex: none; width: 14px; height: 14px; margin: 0; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+.colors input:first-of-type { margin-left: auto; }
+.colors input:checked::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 1px rgba(0, 0, 0, 0.5); }
+.colors input:disabled { opacity: 0.45; }
 
 /* A switch like the ones in System Settings */
 [role=switch] { appearance: none; -webkit-appearance: none; flex: none; width: calc(2 * var(--thumb) + 2px); height: calc(var(--thumb) + 4px); margin: 0 0 0 auto; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 24%, transparent); }
