@@ -74,6 +74,11 @@ else
     mkdir -p "$PAGE" "$HELPER"
     cp "$REPO"/configurator/{index.html,*.css,*.js} "$PAGE"
     cp -R "$REPO/design" "$RESOURCES"
+    for file in "$REPO"/widgets/*/design.{js,css}; do
+        folder="$RESOURCES/widgets/$(basename "$(dirname "$file")")"
+        mkdir -p "$folder"
+        cp "$file" "$folder"
+    done
     cp "$REPO"/host/sidebox_host/{__init__.py,protocol.py,layout_file.py,default_layout.json} \
         "$HELPER"
 fi

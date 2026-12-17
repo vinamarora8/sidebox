@@ -223,7 +223,7 @@ static void show_level(lv_observer_t *observer, lv_subject_t *subject)
 
 /* --- Styles ------------------------------------------------------------------------------ */
 
-// From design/widgets/volume.css: layout, look and motion
+// From design.css: layout, look and motion
 
 #define STATE_LIT    LV_STATE_USER_1 // a wave of the speaker icon that the level reaches
 #define STATE_HIDDEN LV_STATE_USER_2 // a part of the speaker icon that's not there right now

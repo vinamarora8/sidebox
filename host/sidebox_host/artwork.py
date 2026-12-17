@@ -15,7 +15,7 @@ ART_SIDE = 252  # px; must match ART_SIDE in widgets/player/widget.c
 ICON_SIDE = 68  # px; must match ICON_SIDE in widgets/slack/widget.c
 
 # The small Slack logo on an icon, from `.slack-mark` and `.workspace-icon` in
-# design/widgets/slack.css
+# widgets/slack/design.css
 _MARK = Path(__file__).with_name("slack_mark.png")
 _MARK_CORNER = (1, 41)  # px, its top left one in the icon
 _MARK_CENTER = (14, 54)

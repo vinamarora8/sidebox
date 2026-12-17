@@ -13,7 +13,7 @@
 #include "theme.h"
 #include "widget.h"
 
-// Numbers from design/widgets/slack.css
+// Numbers from design.css
 #define ICON_SIDE   68 // px; the helper sends it at this size
 #define ICON_RADIUS 15
 

@@ -64,7 +64,7 @@ The icon of a Slack button's workspace or your own image for it, which the butto
 
 - `widget`: the name of the button.
 - Data: `w*h` RGB565 pixels as in [`spotify.art`](player.md#spotifyart-blob), then `w*h` bytes with the alpha of each (0 is see-through), at the size that Slack has its icons in. They are square: the board rounds the corners.
-- It has the small Slack logo in the bottom left corner already, with a see-through gap around it. [`host/sidebox_host/artwork.py`](../../host/sidebox_host/artwork.py) has the numbers for that from `design/widgets/slack.css`, and `slack_mark.png` next to it is `SLACK_LOGO` from `design/widgets/slack.js` at 26px.
+- It has the small Slack logo in the bottom left corner already, with a see-through gap around it. [`host/sidebox_host/artwork.py`](../../host/sidebox_host/artwork.py) has the numbers for that from `widgets/slack/design.css`, and `slack_mark.png` next to it is `SLACK_LOGO` from `widgets/slack/design.js` at 26px.
 
 As a JSON message, without an image, it says that there's none. The button then shows Slack's logo:
 

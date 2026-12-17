@@ -2,7 +2,7 @@
 // (index.html#player) that one in all its states. And it has what happens around them: time passes,
 // the art behind them follows the song, and it lists the actions the board would send to the Mac.
 //
-// Which states there are is up to the files in widgets/ (CATALOG), and so is how they look and what a
+// Which states there are is up to each widget's design.js (CATALOG), and so is how they look and what a
 // touch does.
 
 'use strict';

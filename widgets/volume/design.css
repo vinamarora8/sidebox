@@ -6,7 +6,7 @@
 /* The touch area: wider than the rail. On the screen it reaches the top and left edges. */
 .rail-zone { position: absolute; left: -24px; top: -24px; width: 150px; height: 570px; }
 .rail-bar { position: absolute; left: 24px; top: 24px; width: 112px; height: 532px; }
-.rail-fill { position: absolute; left: 0; right: 0; bottom: 0; } /* height = level, set by volume.js */
+.rail-fill { position: absolute; left: 0; right: 0; bottom: 0; } /* height = level, set by design.js */
 
 .mute { width: 112px; height: 112px; }
 
@@ -18,7 +18,7 @@
 .rail.muted .rail-fill { background-color: var(--muted-fill); }
 
 /* The speaker shows the level like the Mac's menu bar: all three waves are there, dim until the
- * level reaches them (WAVES_FROM in volume.js). When silent, a cross takes their place. */
+ * level reaches them (WAVES_FROM in design.js). When silent, a cross takes their place. */
 .wave { opacity: 0.3; }
 .wave.lit { opacity: 1; }
 .mute.silent .wave, .mute:not(.silent) .cross { opacity: 0; }

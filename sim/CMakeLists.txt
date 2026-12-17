@@ -93,7 +93,7 @@ add_custom_command(
     OUTPUT ${BACKDROPS_DIR}/0.png
     COMMAND uv run --project ${HOST} ${BACKDROPS_SCRIPT} --design ${BACKDROPS_DIR}
     DEPENDS ${BACKDROPS_SCRIPT} ${HOST}/sidebox_host/artwork.py
-            ${CMAKE_CURRENT_SOURCE_DIR}/../design/widgets/player.js
+            ${CMAKE_CURRENT_SOURCE_DIR}/../widgets/player/design.js
     COMMENT "Rendering the backdrops of the design's tracks"
     VERBATIM)
 target_sources(sidebox-sim PRIVATE ${BACKDROPS_DIR}/0.png)

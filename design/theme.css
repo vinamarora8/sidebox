@@ -1,8 +1,8 @@
 /* sidebox design: what the widgets share, and the screen behind them.
  *
- * Every length in here and in widgets/ is in board pixels. The panel is 720x720 and 4" across, so
- * 10px is about 1mm: text under 20px is too small to read from a desk, and anything you touch
- * needs to be about 76px or more.
+ * Every length in here and in each design.css is in board pixels. The panel is 720x720 and 4"
+ * across, so 10px is about 1mm: text under 20px is too small to read from a desk, and anything you
+ * touch needs to be about 76px or more.
  *
  * Sections: tokens, screen, widgets, motion. The stylesheet of each widget has the same order:
  * layout, look, motion. Motion is always at the end, so it's easy to find every duration and curve.

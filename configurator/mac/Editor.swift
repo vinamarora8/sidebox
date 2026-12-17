@@ -48,9 +48,9 @@ final class Editor: NSObject {
     private let choices: URL
     private var seen: (version: [Int], choices: NSDictionary, connected: Bool) = ([], [:], false)
 
-    /// `root` has the same folders as the repo: configurator/, design/ and host/. The images are next
-    /// to the layout file. `connectedLock` and `choices` are the helper's: see connected.py and
-    /// choices.py in host/sidebox_host/.
+    /// `root` has the same folders as the repo: configurator/, design/, widgets/ and host/. The
+    /// images are next to the layout file. `connectedLock` and `choices` are the helper's: see
+    /// connected.py and choices.py in host/sidebox_host/.
     init(root: URL, layout: URL, connectedLock: URL, choices: URL, forDevelopment: Bool) {
         self.root = root
         // Absolute, to compare it with the URLs from WebKit. A bundle gives relative ones

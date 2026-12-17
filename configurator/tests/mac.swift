@@ -34,6 +34,7 @@ enum Test {
             window.commands.menu
 
         try await withoutAFile()
+        try await designOfEachWidget()
         try await savesWhatMoved()
         try await changesFromOutside()
         try await mistakeInTheFile()
@@ -54,6 +55,21 @@ enum Test {
         await expect("the default layout", isDefault)
         await expect("no connection", { window.subtitle }, "Not connected")
         check("opening it writes nothing", !FileManager.default.fileExists(atPath: layout.path))
+    }
+
+    /// build.sh packs these one by one. Without them, the page would still open.
+    static func designOfEachWidget() async throws {
+        let widgets = app.resourceURL!.appending(path: "widgets").path
+        let packed = try FileManager.default.subpathsOfDirectory(atPath: widgets)
+            .filter { $0.contains("/") }.sorted().joined(separator: ",")
+        await expect(
+            "two files per widget in the list",
+            "WIDGET_FOLDERS.flatMap((name) => [`${name}/design.css`, `${name}/design.js`]).sort()",
+            packed)
+        await expect(
+            "the page has the stylesheets",
+            "[...document.querySelectorAll('link')].every((link) => link.sheet)")
+        await expect("and the scripts", "!document.querySelector('.widget.unknown')")
     }
 
     static func savesWhatMoved() async throws {

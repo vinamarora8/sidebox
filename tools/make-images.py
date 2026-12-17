@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow==12.0.0", "resvg-py==0.5.0"]
 # ///
-"""Convert the design's drawn icons (SVGs in design/widgets/) into LVGL images in ui/images/.
+"""Convert the design's drawn icons (SVGs in widgets/*/design.js) into LVGL images in ui/images/.
 
 No need to run this by hand: the simulator and firmware builds do it when an image is missing or
 older than the design (see ui/images.cmake).
@@ -23,7 +23,7 @@ import resvg_py
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-DESIGN = ROOT / "design/widgets/volume.js"
+DESIGN = ROOT / "widgets/volume/design.js"
 OUT = ROOT / "ui/images"
 
 # The speaker's paths by their class in the design, and what to call their images

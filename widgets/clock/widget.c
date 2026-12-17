@@ -9,7 +9,7 @@
 #include "theme.h"
 #include "widget.h"
 
-// Numbers from design/widgets/clock.css
+// Numbers from design.css
 #define TIME_Y        26
 #define TIME_H        88 // ends right under the digits, which hides the ones rolling in
 #define TIME_INK_Y    1  // puts the digits' baseline where the browser has it, 87px down the box

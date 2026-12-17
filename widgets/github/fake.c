@@ -3,7 +3,7 @@
 
 #include "fake.h"
 
-static int unread_count = 2, read_count = 6; // NOTIFICATIONS in design/widgets/github.js
+static int unread_count = 2, read_count = 6; // NOTIFICATIONS in design.js
 
 static void fill_inbox(void)
 {
