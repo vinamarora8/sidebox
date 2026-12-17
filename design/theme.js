@@ -37,7 +37,7 @@ const CATALOG = {};
 //                       for an image. The last two are null if there is none
 //
 // A row's `kind` is 'switch', 'menu' or 'image'. Its `name` is the field in the widget's `settings` in the
-// layout, which the feature's page in docs/widgets/ lists. `details` go below it, for what its `label` can't
+// layout, which the README.md next to the script lists. `details` go below it, for what its `label` can't
 // say.
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one

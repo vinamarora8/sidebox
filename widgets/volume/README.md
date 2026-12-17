@@ -16,7 +16,7 @@ None.
 
 ## Protocol
 
-This part is for working on the code. What all features share is in [`docs/protocol.md`](../protocol.md).
+This part is for working on the code. What the files in this folder are for is in [`widgets/README.md`](../README.md), and what all features share in [`docs/protocol.md`](../../docs/protocol.md).
 
 ### Widgets
 
@@ -32,7 +32,7 @@ This part is for working on the code. What all features share is in [`docs/proto
 | `volume.set` | `level`: 0..100 | Set the output volume, and unmute |
 | `volume.mute` | `muted`: bool | Mute or unmute the output |
 
-While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release. If the [layout](../protocol.md#layout) changes during a drag, it ends at the level it had.
+While the volume rail is dragged, the board sends at most ~10 `volume.set` a second, and the final level on release. If the [layout](../../docs/protocol.md#layout) changes during a drag, it ends at the level it had.
 
 ### Topics
 

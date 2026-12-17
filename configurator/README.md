@@ -7,7 +7,7 @@ configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~5 second
 open -a Sidebox
 ```
 
-The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are the ones from [`design/`](../design/README.md), so the two folders have to stay next to each other.
+The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are drawn by their [design](../design/README.md), so this folder has to stay next to `design/` and `widgets/`.
 
 ## What it does
 
@@ -15,7 +15,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
-- Click a widget on the screen, and the **settings** on the right are for that one, e.g. which badges a GitHub button shows. With the keyboard, Enter goes there and Esc goes back. What each setting does is in [`docs/widgets/`](../docs/widgets/).
+- Click a widget on the screen, and the **settings** on the right are for that one, e.g. which badges a GitHub button shows. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Rotate, Undo and Reset, and so does the Edit menu. They're greyed out when there's nothing to do for them. Cmd-Z is Undo. The others have no shortcut, so that they don't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
@@ -61,7 +61,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`editor.js`:** what the user does (dragging, keyboard, the app's commands), and showing the screen.
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
-- **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are, with their names and settings, is in [`design/`](../design/README.md#adding-a-widget).
+- **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
 - **`room.js`:** where a widget lands, and where the others go. The grid is only in here: everything else works with the layout in board pixels, as in [`docs/protocol.md`](../docs/protocol.md#layout).
@@ -75,7 +75,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
   - `LayoutFile.swift` reads and saves the layout file.
   - `Images.swift` keeps your own images.
   - `Connection.swift` knows if the sidebox is connected.
-- **`tests/`:** the [tests](#tests), and `screenshot.py`. Both show the page with the fake Mac in `fake_mac.py`.
+- **`tests/`:** the [tests](#tests), except for the ones about one widget's settings, and `screenshot.py`. Both show the page with the fake Mac in `fake_mac.py`.
 
 ## The connection to the Mac
 
@@ -156,6 +156,8 @@ osascript -l JavaScript configurator/tests/room.js   # making room
 uv run --project host --group browser pytest configurator/tests   # the page
 configurator/tests/mac.sh   # the Mac app
 ```
+
+The ones for the page include each widget's own (`widgets/*/test_editor.py`). To run only those of one widget, add e.g. `-k slack`.
 
 The second one needs Playwright's WebKit, which `tools/check.sh` downloads the first time (~300MB of disk). To run them in Chrome instead, leave out the settings in `pytest.ini`: `pytest -o addopts= --browser chromium --browser-channel chrome configurator/tests`.
 

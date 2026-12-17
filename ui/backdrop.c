@@ -1,6 +1,6 @@
 // Backdrop: the album art again, blurred and darkened by the Mac, behind everything.
 //
-// Topics: spotify.backdrop, spotify.state. See docs/widgets/player.md.
+// Topics: spotify.backdrop, spotify.state. See widgets/player/README.md.
 
 #include "backdrop.h"
 

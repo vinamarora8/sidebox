@@ -2,7 +2,7 @@
 // usage bar marks what would be left if usage were spread evenly over the limit's window. The Mac
 // can also send the percent used, for both: nothing is different here then.
 //
-// Topic: claude.usage. See docs/widgets/claude-usage.md.
+// Topic: claude.usage. See README.md.
 
 #include <string.h>
 

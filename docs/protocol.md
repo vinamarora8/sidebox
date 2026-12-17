@@ -2,7 +2,7 @@
 
 The board and the Mac helper talk over the board's **USB OTG** port, which shows up on the Mac as a serial port named `sidebox`. This doc has what all features share: [framing](#framing), the [layout](#layout), the [heartbeat](#heartbeat) and [firmware updates](#firmware-updates).
 
-Each feature has a page in [`docs/widgets/`](widgets/) with everything about it: its widgets, their settings, its actions (board → Mac) and its topics (Mac → board). For a new one, copy any of them. Nothing in here has to change.
+Each feature has a README in its folder in [`widgets/`](../widgets/README.md), with the rest: its widgets, their settings, its actions (board → Mac) and its topics (Mac → board). For a new one, copy any of them. Nothing in here has to change.
 
 Together they are the single source of truth: change them in the same PR as the code on both sides.
 
@@ -23,12 +23,12 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 - **Board → Mac** messages carry an `"action"`: `{"action": "spotify.next"}`, plus any parameters.
 - Both can have a `"widget"`: the `name` that one widget has in the [layout](#layout). A BLOB has it in its header.
   - In a topic, it's the only widget that gets it. Without it every widget of the feature does. If there's none with that name, the topic is dropped: the widget may just have left the screen.
-  - In an action, it's the widget that was touched. The board adds it to every action of a widget that has a name, and the helper gives every widget one. So each action has it, besides the params on its feature's page:
+  - In an action, it's the widget that was touched. The board adds it to every action of a widget that has a name, and the helper gives every widget one. So each action has it, besides the params in its feature's README:
 
     ```json
     {"action": "macro.run", "id": "lock", "widget": "lock-2"}
     ```
-- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`ui/widgets/<feature>.c`) and its actions by one helper provider (`host/sidebox_host/providers/<feature>.py`). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it on the board and the main loop (`app.py`) on the Mac, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
+- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`widgets/<feature>/widget.c`) and its actions by one helper provider (`provider.py`, next to it). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it on the board and the main loop (`app.py`) on the Mac, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
 - When the helper (re)connects it resends every topic's current value, so the board never has to ask. It does the same for one feature when a widget of it is added to the [layout](#layout).
 
 Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
@@ -47,7 +47,7 @@ Where the widgets go, and how the screen is turned. It's the first thing the hel
 ```
 
 - `rotation`: how far the picture is turned, in degrees: 0, 90, 180 or 270. Clockwise, and 0 is how the panel is built in. Positions don't depend on it.
-- `type`: which widget. Each feature's [page](widgets/) has its types, with their sizes. Only some have an `id`.
+- `type`: which widget. Each feature's README has its types, with their sizes. Only some have an `id`.
 - `name`: tells several of the same `type` and `id` apart. Any text, and no two widgets have the same one. The helper always sends it. The board takes a missing one as `""`, which is another name than the one that the helper would send.
 - `x`, `y`: its top left corner, in board pixels. The screen is 720x720.
 - `w`, `h`: its size, in board pixels.
@@ -56,7 +56,7 @@ What the board does with it:
 
 - It builds a widget when it enters the layout, and deletes it when it leaves. Entries in two layouts are the same widget if `type`, `id` and `name` match, and that one is only moved. A new one has nothing to show until it gets its topics.
 - Several of the same `type` and `id` work independently. Each gets every topic of its feature, except for the ones that are for another widget (see [Framing](#framing)).
-- **Sizes:** every widget has only one size for now, the one on its feature's page. If `w` and `h` say something else, the board logs a warning and shows the widget in its own size anyway, with its top left corner at (`x`, `y`). It may then cover a neighbor, or leave a gap.
+- **Sizes:** every widget has only one size for now, the one in its feature's README. If `w` and `h` say something else, the board logs a warning and shows the widget in its own size anyway, with its top left corner at (`x`, `y`). It may then cover a neighbor, or leave a gap.
 - A `type` or `id` that it doesn't know is skipped with a warning, since the Mac may be newer than the firmware. Unknown fields are ignored.
 - If a finger is down when the layout changes, that touch is dropped: nothing is tapped, and nothing else happens until the finger lifts. Getting the same layout again changes nothing.
 - It doesn't look for overlaps. That's up to the Mac.
@@ -89,11 +89,11 @@ What the board does with it:
 {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112, "settings": {"show_read": false}}
 ```
 
-They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `providers/base.py`), and the provider then sends the board what to show. If two widgets of a kind can have to show something else, each gets its own topic, with its name in `widget`. Each feature's [page](widgets/) has the settings of its widgets.
+They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `host/sidebox_host/providers/base.py`), and the provider then sends the board what to show. If two widgets of a kind can have to show something else, each gets its own topic, with its name in `widget`. Each feature's README has the settings of its widgets.
 
 ## Heartbeat
 
-The board shows "Waiting for the Mac" after 5s without any message. The helper sends [`clock`](widgets/clock.md#topics) every second, which doubles as the heartbeat.
+The board shows "Waiting for the Mac" after 5s without any message. The helper sends [`clock`](../widgets/clock/README.md#topics) every second, which doubles as the heartbeat.
 
 ## Firmware updates
 

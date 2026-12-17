@@ -12,7 +12,7 @@ None.
 
 ## Protocol
 
-This part is for working on the code. What all features share is in [`docs/protocol.md`](../protocol.md).
+This part is for working on the code. What the files in this folder are for is in [`widgets/README.md`](../README.md), and what all features share in [`docs/protocol.md`](../../docs/protocol.md).
 
 ### Widgets
 
@@ -28,7 +28,7 @@ None.
 
 #### `clock`
 
-Sent every second. It doubles as the [heartbeat](../protocol.md#heartbeat).
+Sent every second. It doubles as the [heartbeat](../../docs/protocol.md#heartbeat).
 
 ```json
 {"topic": "clock", "unix": 1797300000, "utc_offset": -18000}

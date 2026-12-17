@@ -2,7 +2,7 @@
 // badge is how many mentions and direct messages are unread there. The workspace's own icon takes
 // the place of Slack's logo, if the Mac has it.
 //
-// Topics: slack.unread, slack.icon. Action: slack.open. See docs/widgets/slack.md.
+// Topics: slack.unread, slack.icon. Action: slack.open. See README.md.
 //
 // The board doesn't know the workspace, only which button was tapped. The rest is up to the Mac:
 // see provider.py.

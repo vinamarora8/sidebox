@@ -14,7 +14,7 @@ That file isn't documented, so an update of Slack can break this: the menu then 
 
 ## Settings
 
-| In the Mac app | In the [layout file](../protocol.md#layout) | Default | What it does |
+| In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
 |---|---|---|---|
 | **Workspace** | `workspace` | None ("All workspaces") | The workspace that the badge counts and a tap opens, by its id: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, the badge counts all workspaces, and a tap just brings Slack to the front, with whichever workspace is open there. If it isn't an id, a tap does the same, but there's no badge |
 | **Icon** | `image` | None | An image of your own, which takes the place of the workspace's icon or Slack's logo, by its name in `images/`, next to the layout file. If it can't be shown, the button looks like it would without it |
@@ -24,7 +24,7 @@ That file isn't documented, so an update of Slack can break this: the menu then 
 
 ## Protocol
 
-This part is for working on the code. What all features share is in [`docs/protocol.md`](../protocol.md).
+This part is for working on the code. What the files in this folder are for is in [`widgets/README.md`](../README.md), and what all features share in [`docs/protocol.md`](../../docs/protocol.md).
 
 ### Widgets
 
@@ -63,8 +63,8 @@ The icon of a Slack button's workspace or your own image for it, which the butto
 ```
 
 - `widget`: the name of the button.
-- Data: `w*h` RGB565 pixels as in [`spotify.art`](player.md#spotifyart-blob), then `w*h` bytes with the alpha of each (0 is see-through), at the size that Slack has its icons in. They are square: the board rounds the corners.
-- It has the small Slack logo in the bottom left corner already, with a see-through gap around it. [`host/sidebox_host/artwork.py`](../../host/sidebox_host/artwork.py) has the numbers for that from `widgets/slack/design.css`, and `slack_mark.png` next to it is `SLACK_LOGO` from `widgets/slack/design.js` at 26px.
+- Data: `w*h` RGB565 pixels as in [`spotify.art`](../player/README.md#spotifyart-blob), then `w*h` bytes with the alpha of each (0 is see-through), at the size that Slack has its icons in. They are square: the board rounds the corners.
+- It has the small Slack logo in the bottom left corner already, with a see-through gap around it. [`host/sidebox_host/artwork.py`](../../host/sidebox_host/artwork.py) has the numbers for that from [`design.css`](design.css), and `slack_mark.png` next to it is `SLACK_LOGO` from [`design.js`](design.js) at 26px.
 
 As a JSON message, without an image, it says that there's none. The button then shows Slack's logo:
 
@@ -74,4 +74,4 @@ As a JSON message, without an image, it says that there's none. The button then 
 
 That's for a button without an image of your own, and without a workspace in its [settings](#settings), and when the Mac doesn't have the icon: it's still downloading, it couldn't (offline, the icon is gone, ...), or the workspace isn't one that you're signed in to.
 
-The helper (`host/sidebox_host/slack_icons.py`) only follows links to the two servers that Slack has its icons on, downloads the icon of every workspace once if there's a Slack button, and keeps them until it restarts. The Mac app gets them too (`choices` in [`configurator/README.md`](../../configurator/README.md#the-connection-to-the-mac)). If that fails, it tries again every minute.
+The helper ([`icons.py`](icons.py)) only follows links to the two servers that Slack has its icons on, downloads the icon of every workspace once if there's a Slack button, and keeps them until it restarts. The Mac app gets them too (`choices` in [`configurator/README.md`](../../configurator/README.md#the-connection-to-the-mac)). If that fails, it tries again every minute.

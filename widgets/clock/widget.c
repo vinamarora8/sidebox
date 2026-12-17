@@ -1,6 +1,6 @@
 // Clock: the time, and the date under it. Digits that change roll up into place.
 //
-// Topic: clock. See docs/widgets/clock.md.
+// Topic: clock. See README.md.
 
 #include <stdio.h>
 #include <string.h>

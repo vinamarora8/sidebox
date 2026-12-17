@@ -6,7 +6,7 @@ class Provider:
     """One feature on the Mac side: publishes its topics to the board and handles its actions.
 
     Topics and actions are namespaced by `name`: the spotify provider sends "spotify.state"
-    and handles "spotify.next". Each feature's page in docs/widgets/ documents them.
+    and handles "spotify.next". The README.md next to a provider documents them.
 
     All methods run on the helper's main loop, so keep them quick (no long blocking calls).
     """
