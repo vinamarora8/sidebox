@@ -41,14 +41,16 @@ def read_image(path: Path) -> bytes:
     try:
         image = path.read_bytes()
     except OSError as e:
-        raise UpdateError(f"Can't read the firmware ({e.strerror}).") from e
+        raise UpdateError(
+            f"Can't read {path}: {e.strerror}. Run `idf.py -C firmware build`."
+        ) from e
     offset, magic = APP_DESC_MAGIC
     if (
         not image.startswith(magic, offset)
         or image[PROJECT].split(b"\0")[0] != b"sidebox"
         or len(image) < ELF_HASH.stop
     ):
-        raise UpdateError("This isn't sidebox firmware.")
+        raise UpdateError(f"{path} isn't the sidebox firmware.")
     return image
 
 
