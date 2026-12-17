@@ -10,19 +10,13 @@ A desk companion for the Mac.
 
 <img src="assets/hero.jpg" width="800" alt="The sidebox on a desk, next to a keyboard">
 
+<sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
+
 </div>
 
 Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
 
 Its widgets show things from the Mac (e.g. what's playing), and control it when you touch them (e.g. to mute the microphone). You choose the ones you want and where they go in the [Mac app](configurator/README.md). What each of them does, needs and can be set to is in [`docs/widgets/`](docs/widgets/).
-
-<div align="center">
-
-<img src="assets/screen.png" width="300" alt="The sidebox screen, with the default layout">
-
-<sub>The default layout, with sample data. Open [`design/index.html`](design/index.html) in a browser to try every widget.</sub>
-
-</div>
 
 ## Quick start
 
