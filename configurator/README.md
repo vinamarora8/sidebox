@@ -14,7 +14,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go anywhere off the screen, and the widget is gone. Press Esc, and nothing changes.
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
-- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen, as does the button in its settings. Enter in the library puts a new widget on the screen.
+- Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. which badges a GitHub button shows. With the keyboard, Enter goes there and Esc goes back. What each setting does is in [`docs/widgets/`](../docs/widgets/).
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Rotate, Undo and Reset, and so does the Edit menu. They're greyed out when there's nothing to do for them. Cmd-Z is Undo. The others have no shortcut, so that they don't happen by accident.

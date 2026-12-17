@@ -141,7 +141,7 @@ function leaveSettings() {
 
 /* --- With the keyboard ---------------------------------------------------------------------- */
 
-// Also for the button in the settings. The focus goes along with the widget.
+// The focus goes along with the widget
 function takeOff(widget) {
   if (!isKnown(widget)) {
     notice = NOT_IN_LIBRARY;
@@ -420,7 +420,7 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
-  renderSettings(selectedWidget(), store.choices, store.canChange, { onChange: changeSetting, onTakeOff: takeOff });
+  renderSettings(selectedWidget(), store.choices, store.canChange, changeSetting);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
