@@ -883,6 +883,34 @@ def test_each_slack_button_has_its_own_workspace(open_editor):
     assert editor.file == only(first | {"settings": {"by_hand": 1}}, changed)
 
 
+def test_icon_of_the_workspace(open_editor):
+    robot, bread = {"icon": "data:,robot"}, {"icon": "data:,bread"}
+    editor = open_editor(only(slack()), choices=choices(CLUB | robot, BAKERY | bread))
+    icon = on_button(editor)
+    editor.click(SLACK_NAME)
+    expect(icon).to_be_hidden()
+    editor.menu.select_option("Robot Club")
+    expect(icon).to_have_css("background-image", 'url("data:,robot")')
+    choose(editor, "Choose image…", picture(editor, 10, 10))
+    expect(icon).to_have_css("background-image", re.compile("data:image/png"))
+    editor.button("Remove image").click()
+    expect(icon).to_have_css("background-image", 'url("data:,robot")')
+    editor.menu.select_option(ANY)
+    expect(icon).to_be_hidden()
+
+
+def test_icon_that_arrives_later(open_editor):
+    """The helper has to download it first. The menu may be open by then, so it's left alone."""
+    editor = open_editor(only(slack(settings={"workspace": "T2"})), choices=choices(CLUB))
+    expect(on_button(editor)).to_be_hidden()
+    editor.click(SLACK_NAME)
+    option = editor.menu.locator("option").nth(1).element_handle()
+    later = choices(CLUB | {"icon": "data:,robot"})
+    editor.mac(f"mac.state.choices = {json.dumps(later)}")
+    expect(on_button(editor)).to_be_visible()
+    assert option.evaluate("(option) => option.isConnected")
+
+
 def test_slack_badge(open_editor):
     """With a workspace it's only the one from there, so it's another number."""
     layout = only(slack(), slack(name="slack-2", x=24, settings={"workspace": "T1"}))

@@ -7,7 +7,7 @@ import pytest
 from sidebox_host import slack_icons
 from sidebox_host.providers import slack
 from sidebox_host.providers.slack import POLL_S, Slack
-from sidebox_host.slack_icons import RETRY_S, IconError
+from sidebox_host.slack_icons import RETRY_S, Icon, IconError
 
 JUST_SLACK = ["/usr/bin/open", "-b", "com.tinyspeck.slackmacgap"]
 
@@ -21,11 +21,14 @@ def opened(monkeypatch) -> list[list[str]]:
 
 
 @pytest.fixture(autouse=True)
-def online(monkeypatch) -> dict[str, bytes]:
+def online(monkeypatch) -> dict[str, Icon]:
     """The icons there are, by their link. For every test, so that none of them goes online."""
-    icons = {icon_link("T1"): b"bread", icon_link("T2"): b"robot"}
+    icons = {
+        icon_link("T1"): Icon(b"bread", "data:,bread"),
+        icon_link("T2"): Icon(b"robot", "data:,robot"),
+    }
 
-    def fetch(link: str) -> bytes:
+    def fetch(link: str) -> Icon:
         if link not in icons:
             raise IconError("not there")
         return icons[link]
@@ -161,6 +164,11 @@ class SlackFile:
         """What the menu offers after the next look at the file."""
         self.now += POLL_S
         self.provider.tick(self, self.now)
+        return [{key: each[key] for key in ("value", "label")} for each in self.offered]
+
+    @property
+    def offered(self) -> list[dict]:
+        """The same, with the icons."""
         return self.provider.choices["slack"]["workspace"]
 
     def badges(self) -> list[tuple[str, int | None]]:
@@ -419,20 +427,33 @@ def test_each_button_gets_the_icon_of_its_workspace(icons, caplog):
     assert caplog.records == []
 
 
-def test_only_the_icons_that_are_needed(icons):
-    icons.provider.on_settings([ALL, CLUB])
+def test_app_gets_the_icons_of_all_workspaces(icons):
+    """Also of one that no button has yet, since it can be next. But none without a button."""
     icons.icons()
-    assert icons.provider.icons.get(icon_link("T2")) == b"robot"
-    assert icons.provider.icons.get(icon_link("T1")) is None
+    assert icons.offered == CHOICES
+    icons.provider.on_settings([CLUB])
+    icons.icons()
+    club, bakery = CHOICES
+    assert icons.offered == [club | {"icon": "data:,robot"}, bakery | {"icon": "data:,bread"}]
+
+
+@pytest.mark.parametrize("needed", ["T1", "T2"])
+def test_icon_that_the_board_needs_comes_first(icons, monkeypatch, needed):
+    asked = []
+    monkeypatch.setattr(slack_icons, "fetch_icon", lambda link: asked.append(link) or Icon(b"", ""))
+    icons.provider.on_settings([button("slack", workspace=needed)])
+    icons.icons()
+    assert asked[0] == icon_link(needed)
+    assert len(asked) == 2
 
 
 def test_download_does_not_hold_up_the_helper(icons, monkeypatch):
     started, finish = Event(), Event()
 
-    def fetch(link: str) -> bytes:
+    def fetch(link: str) -> Icon:
         started.set()
         assert finish.wait(5)
-        return b"robot"
+        return Icon(b"robot", "data:,robot")
 
     monkeypatch.setattr(slack_icons, "fetch_icon", fetch)
     icons.provider.on_settings([CLUB])
@@ -482,7 +503,7 @@ def test_icon_that_cannot_be_downloaded(icons, online, caplog):
     assert icons.icons() == [("club", None), ("bakery", None), ("bakery", b"bread")]
     online[icon_link("T2")] = robot
     icons.now += RETRY_S
-    assert icons.icons() == [("club", robot)]
+    assert icons.icons() == [("club", robot.pixels)]
     assert len(caplog.records) == 1
 
 

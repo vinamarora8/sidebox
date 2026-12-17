@@ -238,7 +238,7 @@ As a JSON message, without an image, it says that there's none. The button then 
 
 That's for a button without an image of your own, and without a workspace in its [settings](#layout), and when the Mac doesn't have the icon: it's still downloading, it couldn't (offline, the icon is gone, ...), or the workspace isn't one that you're signed in to.
 
-The link to the icon is in the same file as the numbers of `slack.unread`. The helper (`host/sidebox_host/slack_icons.py`) only follows links to the two servers that Slack has its icons on, downloads each icon once, and keeps it until it restarts. If that fails, it tries again every minute.
+The link to the icon is in the same file as the numbers of `slack.unread`. The helper (`host/sidebox_host/slack_icons.py`) only follows links to the two servers that Slack has its icons on, downloads the icon of every workspace once if there's a Slack button, and keeps them until it restarts. The Mac app gets them too (`choices` in [`configurator/README.md`](../configurator/README.md#the-connection-to-the-mac)). If that fails, it tries again every minute.
 
 ## Actions (board → Mac)
 

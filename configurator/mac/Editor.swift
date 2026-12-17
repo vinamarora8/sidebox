@@ -65,7 +65,7 @@ final class Editor: NSObject {
         load()
         // Polling, since it catches everything: a file can be replaced, deleted, or in a folder that
         // doesn't exist yet. It costs next to nothing: the layout file is only read if its date is
-        // new, and the choices are tiny.
+        // new, and the choices are small (~100KB).
         let timer = Timer(timeInterval: Self.pollSeconds, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }

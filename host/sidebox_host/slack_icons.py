@@ -4,12 +4,14 @@ The links come from a file that isn't ours (see providers/slack.py), so only one
 that Slack has its icons on are followed.
 """
 
+import base64
 import http.client
 import logging
 import re
 import urllib.request
 from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
+from typing import NamedTuple
 
 from sidebox_host import artwork
 
@@ -23,6 +25,11 @@ log = logging.getLogger(__name__)
 
 class IconError(Exception):
     """Couldn't get an icon (offline, it's gone, ...)."""
+
+
+class Icon(NamedTuple):
+    pixels: bytes  # for the board
+    url: str  # the image as it is in a data: URL, for the Mac app
 
 
 class NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -39,8 +46,7 @@ def download(link: str) -> bytes:
         return response.read(MAX_BYTES)
 
 
-def fetch_icon(link: str) -> bytes:
-    """The icon at this link, as pixels for the board."""
+def fetch_icon(link: str) -> Icon:
     if not LINK.fullmatch(link):
         raise IconError("its link isn't one to Slack's icons")
     try:
@@ -48,9 +54,11 @@ def fetch_icon(link: str) -> bytes:
     except (OSError, http.client.HTTPException) as e:
         raise IconError(f"can't download it ({e})") from e
     try:
-        return artwork.icon(content)
+        pixels = artwork.icon(content)
     except Exception as e:
         raise IconError("it isn't an image") from e
+    # Browsers don't care which kind of image it says
+    return Icon(pixels, f"data:image/png;base64,{base64.b64encode(content).decode()}")
 
 
 class SlackIcons:
@@ -58,13 +66,13 @@ class SlackIcons:
 
     def __init__(self) -> None:
         self.worker = ThreadPoolExecutor(max_workers=1)
-        self.fetches: dict[str, Future[bytes]] = {}  # in progress, by link
-        self.icons: dict[str, bytes] = {}  # by link
+        self.fetches: dict[str, Future[Icon]] = {}  # in progress, by link
+        self.icons: dict[str, Icon] = {}  # by link
         self.retry_at: dict[str, float] = {}  # for the links that failed
         self.errors: set[str] = set()  # the ones that are in the log
 
-    def get(self, link: str | None) -> bytes | None:
-        """The icon at this link as pixels, or None: we don't have it (yet)."""
+    def get(self, link: str | None) -> Icon | None:
+        """The icon at this link, or None: we don't have it (yet)."""
         return self.icons.get(link)
 
     def update(self, links: Iterable[str], now: float) -> None:
@@ -78,7 +86,7 @@ class SlackIcons:
             if not known and now >= self.retry_at.get(link, now):
                 self.fetches[link] = self.worker.submit(fetch_icon, link)
 
-    def take(self, link: str, fetch: Future[bytes], now: float) -> None:
+    def take(self, link: str, fetch: Future[Icon], now: float) -> None:
         try:
             self.icons[link] = fetch.result()
         except IconError as e:

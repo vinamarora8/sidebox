@@ -70,7 +70,7 @@ def test_icon_with_the_small_slack_logo(server, link):
     file = io.BytesIO()
     icon.save(file, "PNG")
     server.put(link, file.getvalue())
-    got = fetch_icon(link)
+    got = fetch_icon(link).pixels
     distance = np.hypot(*(np.indices((68, 68)) + 0.5 - [[[54]], [[14]]]))  # from its middle
     icon, gap = distance > 17, (distance > 13.5) & (distance < 15)
     assert pixels(got)[0, 0] == WHITE
@@ -85,12 +85,12 @@ def test_icon_with_the_small_slack_logo(server, link):
 @pytest.mark.parametrize("format", ["PNG", "JPEG", "GIF"])
 def test_kinds_of_images(server, format):
     server.put(LINK, image(format=format))
-    assert len(fetch_icon(LINK)) == 68 * 68 * 3
+    assert len(fetch_icon(LINK).pixels) == 68 * 68 * 3
 
 
 def test_see_through_stays_like_that(server):
     server.put(LINK, image(color=(0, 0, 0, 0), mode="RGBA"))
-    assert np.all(alphas(fetch_icon(LINK))[:38] == 0)  # above the logo
+    assert np.all(alphas(fetch_icon(LINK).pixels)[:38] == 0)  # above the logo
 
 
 def test_other_sizes_are_made_to_fit():
@@ -170,8 +170,8 @@ def test_one_download_per_icon(server):
     downloads.ask()  # nobody needs them anymore, and then one is needed again
     downloads.ask(LINK)
     assert server.asked == [LINK, OTHER]
-    assert pixels(downloads.icons.get(LINK))[0, 0] == RED
-    assert pixels(downloads.icons.get(OTHER))[0, 0] == WHITE
+    assert pixels(downloads.icons.get(LINK).pixels)[0, 0] == RED
+    assert pixels(downloads.icons.get(OTHER).pixels)[0, 0] == WHITE
 
 
 def test_tries_again_after_a_while(server, caplog):
