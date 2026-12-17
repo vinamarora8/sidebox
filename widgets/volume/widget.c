@@ -189,6 +189,7 @@ static void on_state(const cJSON *msg)
     bool available = ui_json_bool(msg, "available", false);
     lv_subject_set_int(s_available, available);
     if (!available) {
+        set_volume(100, false); // the output is always as loud as it gets
         return;
     }
     set_volume(LV_CLAMP(0, ui_json_int(msg, "level", 0), 100), ui_json_bool(msg, "muted", false));
@@ -228,8 +229,11 @@ static void show_level(lv_observer_t *observer, lv_subject_t *subject)
 #define STATE_LIT    LV_STATE_USER_1 // a wave of the speaker icon that the level reaches
 #define STATE_HIDDEN LV_STATE_USER_2 // a part of the speaker icon that's not there right now
 
-static lv_style_t st_rail, st_rail_held, st_fill, st_fill_muted;
-static lv_style_t st_icon, st_icon_muted, st_part, st_part_hidden, st_wave, st_wave_lit;
+#define OPA_FIXED_FILL THEME_OPA(0.50f) // volume fill without a volume control
+
+static lv_style_t st_rail, st_rail_held, st_fill, st_fill_muted, st_fill_fixed;
+static lv_style_t st_icon, st_icon_muted, st_icon_fixed, st_part, st_part_hidden, st_wave,
+    st_wave_lit;
 
 static void rail_styles_init(void)
 {
@@ -267,6 +271,9 @@ static void rail_styles_init(void)
 
     lv_style_init(&st_fill_muted);
     lv_style_set_bg_opa(&st_fill_muted, THEME_OPA_MUTED_FILL);
+
+    lv_style_init(&st_fill_fixed);
+    lv_style_set_bg_opa(&st_fill_fixed, OPA_FIXED_FILL);
 }
 
 static void icon_styles_init(void)
@@ -277,7 +284,7 @@ static void icon_styles_init(void)
     }
     done = true;
 
-    static const lv_style_prop_t color[] = { LV_STYLE_IMAGE_RECOLOR, 0 };
+    static const lv_style_prop_t color[] = { LV_STYLE_IMAGE_RECOLOR, LV_STYLE_IMAGE_OPA, 0 };
     static const lv_style_prop_t opacity[] = { LV_STYLE_OPA, 0 };
     static lv_style_transition_dsc_t recolor, fade;
     lv_style_transition_dsc_init(&recolor, color, theme_path_ease, 200, 0, NULL);
@@ -290,6 +297,9 @@ static void icon_styles_init(void)
 
     lv_style_init(&st_icon_muted);
     lv_style_set_image_recolor(&st_icon_muted, lv_color_hex(THEME_ON_WHITE));
+
+    lv_style_init(&st_icon_fixed);
+    lv_style_set_image_opa(&st_icon_fixed, THEME_OPA_TEXT_OFF); // on top of the part's own opacity
 
     lv_style_init(&st_part);
     lv_style_set_transition(&st_part, &fade);
@@ -342,7 +352,9 @@ static void build_rail(lv_obj_t *root, rail_t *rail)
     lv_obj_set_align(shape, LV_ALIGN_BOTTOM_LEFT);
     lv_obj_add_style(shape, &st_fill, 0);
     lv_obj_add_style(shape, &st_fill_muted, LV_STATE_CHECKED);
+    lv_obj_add_style(shape, &st_fill_fixed, LV_STATE_DISABLED);
     lv_obj_bind_checked(shape, s_muted);
+    lv_obj_bind_bool(shape, s_available, set_enabled);
 
     rail->fill = fill;
     rail->shown_level = UNKNOWN;
@@ -356,6 +368,7 @@ static lv_obj_t *icon_part(lv_obj_t *btn, const lv_image_dsc_t *src)
     lv_obj_center(part);
     lv_obj_add_style(part, &st_icon, 0);
     lv_obj_add_style(part, &st_icon_muted, LV_STATE_CHECKED);
+    lv_obj_add_style(part, &st_icon_fixed, LV_STATE_DISABLED);
     return part;
 }
 

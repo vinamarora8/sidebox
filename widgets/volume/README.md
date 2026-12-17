@@ -8,7 +8,7 @@ The Mac's output volume, as two widgets: a rail to drag, and a mute button.
 
 ## What it needs
 
-No permission, but an output with a volume control. With one that has none (e.g. some HDMI and USB outputs), the rail and mute do nothing.
+No permission, but an output with a volume control. With one that has none (e.g. some HDMI and USB outputs), the rail is full and both are greyed out, like the Mac's own slider. They do nothing until the Mac uses another output.
 
 ## Settings
 
@@ -44,5 +44,5 @@ Sent on every change and at least once a second. The helper polls the volume eve
 {"topic": "volume.state", "available": true, "level": 44, "muted": false}
 ```
 
-- `available`: false when the output device has no volume control; then the other fields are absent.
+- `available`: false when the output device has no volume control; then the other fields are absent, and the board shows full volume, greyed out.
 - `level`: 0..100. It is kept while muted.

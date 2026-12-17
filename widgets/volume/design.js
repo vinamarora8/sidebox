@@ -3,7 +3,11 @@
 
 'use strict';
 
-const sampleVolume = () => ({ level: 62, muted: false });
+// `fixed`: the Mac's output has no volume control, so both can't be touched
+const sampleVolume = () => ({ level: 62, muted: false, fixed: false });
+
+// An output without a volume control is always as loud as it gets
+const shownVolume = (state) => (state.fixed ? { level: 100, muted: false } : state);
 
 const bothWith = (state) => [{ type: 'rail', state }, { type: 'mute', state }];
 CATALOG.volume = {
@@ -14,6 +18,7 @@ CATALOG.volume = {
     'under 34%': bothWith({ level: 20, muted: false }),
     '0%': bothWith({ level: 0, muted: false }),
     muted: bothWith({ ...sampleVolume(), muted: true }),
+    'no volume control': bothWith({ ...sampleVolume(), fixed: true }),
   },
 };
 
@@ -60,9 +65,11 @@ WIDGETS.rail = (element, { state = sampleVolume(), send, changed }) => {
   zone.addEventListener('pointercancel', release);
 
   function render() {
-    element.classList.toggle('muted', state.muted);
+    const { level, muted } = shownVolume(state);
+    zone.disabled = state.fixed;
+    element.classList.toggle('muted', muted);
     element.classList.toggle('dragging', lastY !== null);
-    fill.style.height = `${state.level}%`;
+    fill.style.height = `${level}%`;
   }
   return render;
 };
@@ -94,8 +101,10 @@ WIDGETS.mute = (element, { state = sampleVolume(), send, changed }) => {
   });
 
   return function render() {
-    const heard = state.muted ? 0 : state.level;
-    button.classList.toggle('on', state.muted);
+    const { level, muted } = shownVolume(state);
+    const heard = muted ? 0 : level;
+    button.disabled = state.fixed;
+    button.classList.toggle('on', muted);
     element.classList.toggle('silent', heard === 0);
     waves.forEach((wave, i) => wave.classList.toggle('lit', heard >= WAVES_FROM[i]));
   };
