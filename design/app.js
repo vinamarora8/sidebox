@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 
 /* --- Actions (board -> Mac) ----------------------------------------------------------------- */
 
-// On the board this is ui_send_action(). The actions are the ones in docs/protocol.md.
+// On the board this is ui_send_action(). The actions are the ones in docs/widgets/.
 function send(action, params) {
   const text = params ? `${action} ${JSON.stringify(params)}` : action;
   const log = $('log');

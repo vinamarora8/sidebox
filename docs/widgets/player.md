@@ -8,6 +8,69 @@ What's playing in Spotify: the album art, title, artist and a progress bar, with
 ## What it needs
 
 - The Spotify desktop app.
-- Permission to control Spotify. macOS asks for it the first time that the helper runs. Without it, the player says "No access to Spotify". To change it later, go to System Settings > Privacy & Security > Automation.
+- Permission to control Spotify. macOS asks for it the first time that the helper runs. Without it, the player says "No access to Spotify", and its controls do nothing. To change it later, go to System Settings > Privacy & Security > Automation.
 
 The helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. The buttons are run in Spotify directly (not as system media keys, which macOS may send to another app).
+
+## Settings
+
+None.
+
+## Protocol
+
+This part is for working on the code. What all features share is in [`docs/protocol.md`](../protocol.md).
+
+### Widgets
+
+| `type` | `w` x `h` |
+|---|---|
+| `player` | 532x322 |
+
+### Actions
+
+| Action | Params | Effect |
+|---|---|---|
+| `spotify.play_pause` | | Toggle playback in Spotify. With nothing loaded: open Spotify to play, or call that off if it's still opening |
+| `spotify.next` | | Next track |
+| `spotify.prev` | | Restart the track, or go to the previous one if this one has just started |
+
+### Topics
+
+#### `spotify.state`
+
+Sent on every change and at least once a second.
+
+```json
+{"topic": "spotify.state", "active": true, "playing": true, "title": "...", "artist": "...",
+ "duration_ms": 215000, "position_ms": 12345}
+```
+
+```json
+{"topic": "spotify.state", "active": false, "opening": false, "denied": false}
+```
+
+- `active`: false when Spotify isn't running or has nothing loaded. The player is then empty, and the other fields are these two:
+  - `opening`: true while the helper is opening Spotify to play (see `spotify.play_pause`).
+  - `denied`: true when macOS doesn't let the helper control Spotify.
+- Text is ASCII only for now (the board's fonts don't cover more); the helper folds accents.
+
+#### `spotify.art` (BLOB)
+
+Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false.
+
+```json
+{"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
+```
+
+- Data: `w*h` RGB565 pixels, little-endian. The board shows them unscaled, so the helper sends the size the player expects (`ART_SIDE` in `ui/widgets/player.c`).
+
+#### `spotify.backdrop` (BLOB)
+
+Sent right after `spotify.art`: the same cover, blurred and darkened to go behind everything.
+
+```json
+{"topic": "spotify.backdrop", "w": 720, "h": 720, "format": "rgb565"}
+```
+
+- Data: as in `spotify.art`, at the size of the whole screen (1,036,800 bytes, which just fits in the 1 MiB a BLOB may have).
+- The look comes from `.backdrop` in `design/theme.css`. The helper renders it (`host/sidebox_host/artwork.py`), including the dithering that keeps the gradients smooth in 16-bit color. The board (`ui/backdrop.c`) shows the pixels as they are.

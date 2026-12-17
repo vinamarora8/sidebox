@@ -14,11 +14,64 @@ That file isn't documented, so an update of Slack can break this: the menu then 
 
 ## Settings
 
-- **Workspace to open:** without one, the button opens whichever is open in Slack.
-- **Icon:** an image of your own, which takes the place of the workspace's icon or Slack's logo. The Mac app keeps a small copy of it in `~/Library/Application Support/sidebox/images`, and never deletes one.
+| In the Mac app | In the [layout file](../protocol.md#layout) | Default | What it does |
+|---|---|---|---|
+| **Workspace to open** | `workspace` | None ("Whichever is open") | The workspace that the button is for, by its id: a `T`, then capital letters and digits, e.g. `"T0123ABCD"`. Without it, or if it isn't one, a tap just brings Slack to the front, with whichever workspace is open there |
+| **Icon** | `image` | None | An image of your own, which takes the place of the workspace's icon or Slack's logo, by its name in `images/`, next to the layout file. If it can't be shown, the button looks like it would without it |
 
-**By hand:** a workspace can also be set with its id, as `workspace` in [the layout file](../protocol.md#layout). To find the id, open the workspace in the browser: it's the part of the address that starts with a `T` (`app.slack.com/client/T0123ABCD/...`).
+- To find a workspace's id, open the workspace in the browser: it's the part of the address that starts with a `T` (`app.slack.com/client/T0123ABCD/...`).
+- The Mac app keeps a small copy of your image in that folder (`~/Library/Application Support/sidebox/images`), and never deletes one.
 
-## How the icon gets its logo
+## Protocol
 
-The icon or your own image is a 68px image that the Mac sends, with the small Slack logo and the gap around it already in it. The board only rounds its corners. [`host/sidebox_host/artwork.py`](../../host/sidebox_host/artwork.py) has the numbers from `design/widgets/slack.css`, and `slack_mark.png` next to it is `SLACK_LOGO` from `design/widgets/slack.js` at 26px.
+This part is for working on the code. What all features share is in [`docs/protocol.md`](../protocol.md).
+
+### Widgets
+
+| `type` | `w` x `h` |
+|---|---|
+| `slack` | 112x112 |
+
+### Actions
+
+| Action | Params | Effect |
+|---|---|---|
+| `slack.open` | | Open Slack, in the workspace from the button's [settings](#settings) |
+
+### Topics
+
+#### `slack.unread`
+
+The number for the badge. Each Slack button gets its own, on every change of what it should show.
+
+```json
+{"topic": "slack.unread", "widget": "slack-2", "count": 2}
+```
+
+- `widget`: the name of the button.
+- `count`: how many are unread in the workspace from the button's [settings](#settings). Without one, in all workspaces that you're signed in to.
+- It's `null` when the Mac doesn't know: Slack isn't running, the button's workspace isn't one that you're signed in to, or the helper can't find the numbers. The board shows no badge then, like for 0.
+
+The helper looks every second if Slack's file changed.
+
+#### `slack.icon` (BLOB)
+
+The icon of a Slack button's workspace or your own image for it, which the button shows instead of Slack's logo. Each Slack button gets its own, whenever it should show another one.
+
+```json
+{"topic": "slack.icon", "widget": "slack-2", "w": 68, "h": 68, "format": "rgb565a8"}
+```
+
+- `widget`: the name of the button.
+- Data: `w*h` RGB565 pixels as in [`spotify.art`](player.md#spotifyart-blob), then `w*h` bytes with the alpha of each (0 is see-through), at the size that Slack has its icons in. They are square: the board rounds the corners.
+- It has the small Slack logo in the bottom left corner already, with a see-through gap around it. [`host/sidebox_host/artwork.py`](../../host/sidebox_host/artwork.py) has the numbers for that from `design/widgets/slack.css`, and `slack_mark.png` next to it is `SLACK_LOGO` from `design/widgets/slack.js` at 26px.
+
+As a JSON message, without an image, it says that there's none. The button then shows Slack's logo:
+
+```json
+{"topic": "slack.icon", "widget": "slack"}
+```
+
+That's for a button without an image of your own, and without a workspace in its [settings](#settings), and when the Mac doesn't have the icon: it's still downloading, it couldn't (offline, the icon is gone, ...), or the workspace isn't one that you're signed in to.
+
+The helper (`host/sidebox_host/slack_icons.py`) only follows links to the two servers that Slack has its icons on, downloads the icon of every workspace once if there's a Slack button, and keeps them until it restarts. The Mac app gets them too (`choices` in [`configurator/README.md`](../../configurator/README.md#the-connection-to-the-mac)). If that fails, it tries again every minute.
