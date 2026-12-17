@@ -32,10 +32,13 @@ with
 
 ## Updating the picture in the README
 
-When the design changes, render the `hero` shot again as above, and make it smaller:
+When the design changes, make it again. It's the `hero` shot, only smaller, and with the simulator's third song playing:
 
 ```bash
-sips -s format jpeg -s formatOptions 85 -Z 1800 out.png --out assets/hero.jpg
+sim/build/sidebox-sim --layout host/sidebox_host/default_layout.json --time 2026-12-15T09:40:50 --tap 653,438 --tap 653,438 --wait 14000 --screenshot screen.png
+# ^ taps next twice, and lets the song play for a bit. The clock says 9:41 by then
+tools/render/make.py screen.png hero.png --width 1800   # takes ~45 seconds
+sips -s format jpeg -s formatOptions 85 hero.png --out assets/hero.jpg
 ```
 
 ## What's in the scene
