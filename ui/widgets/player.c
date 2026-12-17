@@ -239,7 +239,7 @@ static void on_blob(void *state, const char *topic, const cJSON *header, const u
 {
     player_t *player = state;
     if (strcmp(topic, "spotify.art") == 0 &&
-        mac_image_update(&player->art, ART_SIDE, header, data, len)) {
+        mac_image_update(&player->art, ART_SIDE, LV_COLOR_FORMAT_RGB565, header, data, len)) {
         fade_art_in(player->art_image);
     }
 }

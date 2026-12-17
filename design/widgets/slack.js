@@ -3,6 +3,8 @@
 //
 // A button with a workspace shows that one's own icon, and the others Slack's logo. So does one whose
 // icon the Mac doesn't have (it's offline, or the icon is gone).
+//
+// An icon has a small Slack logo in a corner, since nothing else says that the button is for Slack.
 
 'use strict';
 
@@ -38,7 +40,7 @@ function workspaceIconUrl({ bg, circles }) {
 WIDGETS.slack = (element, { state = { count: SLACK_UNREAD.all }, send }) => {
   element.innerHTML = `
     <button class="btn glass" aria-label="Slack">
-      ${SLACK_LOGO}<span class="workspace-icon"></span><span class="badge"></span>
+      ${SLACK_LOGO}<span class="workspace-icon"></span><span class="slack-mark">${SLACK_LOGO}</span><span class="badge"></span>
     </button>`;
   onTap(element.querySelector('.btn'), () => send('slack.open'));
   return function render() {

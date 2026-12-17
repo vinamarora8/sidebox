@@ -154,7 +154,7 @@ class SlackFile:
 
     def send_blob(self, topic: str, data: bytes, widget: str, **fields) -> None:
         assert topic == "slack.icon"
-        assert fields == {"w": 68, "h": 68, "format": "rgb565"}
+        assert fields == {"w": 68, "h": 68, "format": "rgb565a8"}
         self.sent_icons.append((widget, data))
 
     def poll(self) -> list[dict]:

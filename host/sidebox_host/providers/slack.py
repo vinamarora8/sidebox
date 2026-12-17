@@ -252,4 +252,4 @@ def send_icon(board: Link, widget: str, icon: bytes | None) -> None:
         board.send("slack.icon", widget=widget)
     else:
         side = {"w": ICON_SIDE, "h": ICON_SIDE}
-        board.send_blob("slack.icon", icon, widget=widget, **side, format="rgb565")
+        board.send_blob("slack.icon", icon, widget=widget, **side, format="rgb565a8")

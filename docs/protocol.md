@@ -222,11 +222,12 @@ The numbers are from a file that the Slack app keeps for itself, which isn't doc
 The icon of a Slack button's workspace, which the button shows instead of Slack's logo. Each Slack button gets its own, whenever it should show another one.
 
 ```json
-{"topic": "slack.icon", "widget": "slack-2", "w": 68, "h": 68, "format": "rgb565"}
+{"topic": "slack.icon", "widget": "slack-2", "w": 68, "h": 68, "format": "rgb565a8"}
 ```
 
 - `widget`: the name of the button.
-- Data: as in `spotify.art`, at the size that Slack has its icons in. They are square: the board rounds the corners.
+- Data: `w*h` RGB565 pixels as in `spotify.art`, then `w*h` bytes with the alpha of each (0 is see-through), at the size that Slack has its icons in. They are square: the board rounds the corners.
+- It has a small Slack logo in the bottom left corner already, with a see-through gap around it (`host/sidebox_host/artwork.py`).
 
 As a JSON message, without an image, it says that there's none. The button then shows Slack's logo:
 

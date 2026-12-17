@@ -23,7 +23,7 @@ void backdrop_on_message(const char *topic, const cJSON *msg)
 void backdrop_on_blob(const char *topic, const cJSON *header, const uint8_t *data, size_t len)
 {
     if (strcmp(topic, "spotify.backdrop") == 0) {
-        mac_image_update(&image, BACKDROP_SIDE, header, data, len);
+        mac_image_update(&image, BACKDROP_SIDE, LV_COLOR_FORMAT_RGB565, header, data, len);
     }
 }
 
