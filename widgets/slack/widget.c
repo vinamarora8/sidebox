@@ -13,7 +13,7 @@
 #include "theme.h"
 #include "widget.h"
 
-#define LOGO THEME_ICON(46, "\uF198")
+#define LOGO THEME_ICON(56, "\uF198")
 
 // Numbers from design.css
 #define ICON_SIDE   68 // px; the helper sends it at this size

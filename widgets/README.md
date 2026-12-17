@@ -105,7 +105,7 @@ A widget names its icons at the top of its `widget.c`, each with its size and it
 
 Then `theme_button()`, `theme_glass_button()` or `theme_icon()` shows it. There's nothing else to do: the builds find it, and add it to the font of that size.
 
-- The sizes are 36, 46, 64 and 72px.
+- The sizes are 36, 46, 56, 64 and 72px.
 - The codepoint is on the icon's page on [fontawesome.com/v5](https://fontawesome.com/v5/search?m=free). We have the free icons of version 5.9.
 - The build only finds icons that are written exactly like this. With anything else that would be an empty box on the board, it fails: another size, a codepoint that Font Awesome doesn't have, or one of LVGL's names (`LV_SYMBOL_PLAY`).
 - Two widgets can have the same icon. Each names it on its own.

@@ -23,7 +23,7 @@ function(add_design_fonts target)
 
     set(dir ${CMAKE_CURRENT_BINARY_DIR}/fonts)
     set(fonts)
-    foreach(name font_20 font_24 font_40 font_clock font_icons_36 font_icons_46 font_icons_64 font_icons_72)
+    foreach(name font_20 font_24 font_40 font_clock font_icons_36 font_icons_46 font_icons_56 font_icons_64 font_icons_72)
         list(APPEND fonts ${dir}/${name}.c)
     endforeach()
     add_custom_command(
