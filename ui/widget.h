@@ -7,6 +7,9 @@
 // A ui_widget_t is one kind of widget. It can be on the screen any number of times, and each copy
 // has its own objects and its own `state`: nothing about a copy may be in a `static`. What's the
 // same for all of them may, like styles. LVGL wants those initialized only once, not per copy.
+//
+// To add one, define a `const ui_widget_t <name> = {...}` in a .c file in widgets/. The build finds
+// it there.
 #pragma once
 
 #include <stdbool.h>
@@ -14,15 +17,21 @@
 #include "ui.h"
 
 typedef struct {
-    const char *name;
+    // What the Mac calls it in `layout`. `id` says which one, for a `type` that has several. NULL
+    // for one that doesn't.
+    const char *type;
+    const char *id;
+
+    // The size it's built for, in board pixels (from its stylesheet in design/widgets/)
+    int32_t w, h;
 
     // The size of a copy's state, which is whatever struct the widget wants. The shell allocates
     // it, zeroed, and frees it. It stays at the same address, so it can be the user data of events.
     size_t state_size;
 
     // Build a copy inside `root`: a theme_box() owned by the shell (and so is its user data), with
-    // the size it has in ui.c. The widget's top left corner is (0, 0), wherever on the screen that
-    // is. The Mac sends all its topics right after this.
+    // the size `w` x `h`. The widget's top left corner is (0, 0), wherever on the screen that is.
+    // The Mac sends all its topics right after this.
     //
     // The shell moves `root` when the Mac says so, and deletes it when the copy leaves the screen,
     // also in the middle of a touch. That touch then ends with LV_EVENT_INDEV_RESET: no
@@ -42,6 +51,9 @@ typedef struct {
     void (*on_blob)(void *state, const char *topic, const cJSON *header, const uint8_t *data,
                     size_t len);
 } ui_widget_t;
+
+// Every widget in widgets/, with a NULL at the end. The build makes this list (see widgets.cmake).
+extern const ui_widget_t *const ui_widgets[];
 
 // Send {"action": action, ...params} to the Mac helper, with the name of the copy it comes from.
 // `obj` says which one that is: its `root`, or any object in it. `params` is an object or NULL; it

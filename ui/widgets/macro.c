@@ -8,7 +8,7 @@
 #include <string.h>
 
 #include "theme.h"
-#include "widgets.h"
+#include "widget.h"
 
 #define SETTLE_MS 300 // after a tap, until the Mac has caught up with what we sent
 
@@ -119,7 +119,10 @@ static void lock_create(lv_obj_t *root, void *state)
 }
 
 const ui_widget_t macro_mic_widget = {
-    .name = "macro_mic",
+    .type = "macro",
+    .id = "mic",
+    .w = 112,
+    .h = 112,
     .state_size = sizeof(toggle_t),
     .create = mic_create,
     .destroy = toggle_destroy,
@@ -127,7 +130,10 @@ const ui_widget_t macro_mic_widget = {
 };
 
 const ui_widget_t macro_awake_widget = {
-    .name = "macro_awake",
+    .type = "macro",
+    .id = "awake",
+    .w = 112,
+    .h = 112,
     .state_size = sizeof(toggle_t),
     .create = awake_create,
     .destroy = toggle_destroy,
@@ -135,11 +141,17 @@ const ui_widget_t macro_awake_widget = {
 };
 
 const ui_widget_t macro_screenshot_widget = {
-    .name = "macro_screenshot",
+    .type = "macro",
+    .id = "screenshot",
+    .w = 112,
+    .h = 112,
     .create = screenshot_create,
 };
 
 const ui_widget_t macro_lock_widget = {
-    .name = "macro_lock",
+    .type = "macro",
+    .id = "lock",
+    .w = 112,
+    .h = 112,
     .create = lock_create,
 };

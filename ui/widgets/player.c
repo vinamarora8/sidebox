@@ -13,7 +13,7 @@
 
 #include "mac_image.h"
 #include "theme.h"
-#include "widgets.h"
+#include "widget.h"
 
 // Numbers from design/widgets/player.css ("Layout" and "Look") and player.js
 #define ART_SIDE    252 // px; the helper sends art at this size
@@ -593,7 +593,9 @@ static void create(lv_obj_t *root, void *state)
 }
 
 const ui_widget_t player_widget = {
-    .name = "player",
+    .type = "player",
+    .w = PLAYER_W,
+    .h = 322,
     .state_size = sizeof(player_t),
     .create = create,
     .destroy = destroy,

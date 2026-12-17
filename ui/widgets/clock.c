@@ -7,7 +7,7 @@
 #include <time.h>
 
 #include "theme.h"
-#include "widgets.h"
+#include "widget.h"
 
 // Numbers from design/widgets/clock.css
 #define TIME_Y        26
@@ -116,7 +116,9 @@ static void create(lv_obj_t *root, void *state)
 }
 
 const ui_widget_t clock_widget = {
-    .name = "clock",
+    .type = "clock",
+    .w = 252,
+    .h = 182,
     .state_size = sizeof(labels_t),
     .create = create,
     .on_message = on_message,

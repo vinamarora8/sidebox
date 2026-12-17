@@ -12,39 +12,13 @@
 
 #include "backdrop.h"
 #include "theme.h"
-#include "widgets/widgets.h"
+#include "widget.h"
 
 #define STALE_MS 5000 // the helper sends `clock` every second; give up after this long
 
-// Every kind of widget: what the Mac calls it in `layout`, and the size it's built for, in board
-// pixels (from its stylesheet in design/widgets/)
-typedef struct {
-    const char *type;
-    const char *id; // which one, for a type that has several
-    const ui_widget_t *widget;
-    int32_t w, h;
-} kind_t;
-
-static const kind_t kinds[] = {
-    // clang-format off: it would put two on a line
-    { "rail", "", &volume_rail_widget, 112, 532 },
-    { "clock", "", &clock_widget, 252, 182 },
-    { "claude", "", &claude_widget, 252, 182 },
-    { "player", "", &player_widget, 532, 322 },
-    { "mute", "", &volume_mute_widget, 112, 112 },
-    { "macro", "mic", &macro_mic_widget, 112, 112 },
-    { "macro", "awake", &macro_awake_widget, 112, 112 },
-    { "macro", "screenshot", &macro_screenshot_widget, 112, 112 },
-    { "macro", "lock", &macro_lock_widget, 112, 112 },
-    { "github", "", &github_widget, 112, 112 },
-    { "slack", "", &slack_widget, 112, 112 },
-    // clang-format on
-};
-#define KIND_COUNT (sizeof(kinds) / sizeof(kinds[0]))
-
 // A widget that's been built
 typedef struct {
-    const kind_t *kind;
+    const ui_widget_t *widget;
     char *name; // `name` in the layout, "" without one. Tells copies of the same kind apart
     lv_obj_t *root;
     void *state; // the widget's own
@@ -78,23 +52,23 @@ static const copy_t *copy_of(lv_obj_t *obj)
     return lv_obj_get_user_data(obj);
 }
 
-static copy_t *build_copy(const kind_t *kind, const char *name)
+static copy_t *build_copy(const ui_widget_t *widget, const char *name)
 {
     copy_t *copy = lv_malloc_zeroed(sizeof(*copy));
-    copy->kind = kind;
+    copy->widget = widget;
     copy->name = lv_strdup(name);
-    copy->root = theme_box(dashboard, 0, 0, kind->w, kind->h);
-    copy->state = lv_malloc_zeroed(kind->widget->state_size);
+    copy->root = theme_box(dashboard, 0, 0, widget->w, widget->h);
+    copy->state = lv_malloc_zeroed(widget->state_size);
     lv_obj_set_user_data(copy->root, copy);
-    kind->widget->create(copy->root, copy->state);
+    widget->create(copy->root, copy->state);
     return copy;
 }
 
 static void delete_copy(copy_t *copy)
 {
     lv_obj_delete(copy->root); // before the state, which its objects still use until they're gone
-    if (copy->kind->widget->destroy) {
-        copy->kind->widget->destroy(copy->state);
+    if (copy->widget->destroy) {
+        copy->widget->destroy(copy->state);
     }
     lv_free(copy->state);
     lv_free(copy->name);
@@ -104,13 +78,14 @@ static void delete_copy(copy_t *copy)
 /* --- Layout ------------------------------------------------------------------------------ */
 
 // What `place` (an entry in the layout) is for, or NULL
-static const kind_t *find_kind(const cJSON *place)
+static const ui_widget_t *find_widget(const cJSON *place)
 {
     const char *type = ui_json_str(place, "type", "");
     const char *id = ui_json_str(place, "id", "");
-    for (size_t i = 0; i < KIND_COUNT; i++) {
-        if (strcmp(type, kinds[i].type) == 0 && strcmp(id, kinds[i].id) == 0) {
-            return &kinds[i];
+    for (const ui_widget_t *const *it = ui_widgets; *it; it++) {
+        const ui_widget_t *widget = *it;
+        if (strcmp(type, widget->type) == 0 && strcmp(id, widget->id ? widget->id : "") == 0) {
+            return widget;
         }
     }
     return NULL;
@@ -118,7 +93,7 @@ static const kind_t *find_kind(const cJSON *place)
 
 static bool is_for(const cJSON *place, const copy_t *copy)
 {
-    return find_kind(place) == copy->kind &&
+    return find_widget(place) == copy->widget &&
            strcmp(ui_json_str(place, "name", ""), copy->name) == 0;
 }
 
@@ -156,18 +131,19 @@ static void remove_unused(void)
 
 static void show_widget(const cJSON *place)
 {
-    const kind_t *kind = find_kind(place);
-    if (!kind) { // the Mac may be newer than this firmware
+    const ui_widget_t *widget = find_widget(place);
+    if (!widget) { // the Mac may be newer than this firmware
         LV_LOG_WARN("skipping unknown widget: %s %s", ui_json_str(place, "type", "(no type)"),
                     ui_json_str(place, "id", ""));
         return;
     }
-    if (ui_json_int(place, "w", 0) != kind->w || ui_json_int(place, "h", 0) != kind->h) {
-        LV_LOG_WARN("%s stays %dx%d, the only size it has", kind->type, (int)kind->w, (int)kind->h);
+    if (ui_json_int(place, "w", 0) != widget->w || ui_json_int(place, "h", 0) != widget->h) {
+        LV_LOG_WARN("%s stays %dx%d, the only size it has", widget->type, (int)widget->w,
+                    (int)widget->h);
     }
     copy_t *copy = find_copy(place);
     if (!copy) {
-        copy = build_copy(kind, ui_json_str(place, "name", ""));
+        copy = build_copy(widget, ui_json_str(place, "name", ""));
     }
     theme_box_set_pos(copy->root, ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
 }
@@ -255,8 +231,8 @@ void ui_on_message(const cJSON *msg)
     }
     for (uint32_t i = 0; i < copy_count(); i++) {
         const copy_t *copy = copy_at(i);
-        if (copy->kind->widget->on_message && gets(copy, to)) {
-            copy->kind->widget->on_message(copy->state, topic, msg);
+        if (copy->widget->on_message && gets(copy, to)) {
+            copy->widget->on_message(copy->state, topic, msg);
         }
     }
 }
@@ -271,8 +247,8 @@ void ui_on_blob(const cJSON *header, const uint8_t *data, size_t len)
     }
     for (uint32_t i = 0; i < copy_count(); i++) {
         const copy_t *copy = copy_at(i);
-        if (copy->kind->widget->on_blob && gets(copy, to)) {
-            copy->kind->widget->on_blob(copy->state, topic, header, data, len);
+        if (copy->widget->on_blob && gets(copy, to)) {
+            copy->widget->on_blob(copy->state, topic, header, data, len);
         }
     }
 }

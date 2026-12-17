@@ -11,7 +11,7 @@
 
 #include "mac_image.h"
 #include "theme.h"
-#include "widgets.h"
+#include "widget.h"
 
 // Numbers from design/widgets/slack.css
 #define ICON_SIDE   68 // px; the helper sends it at this size
@@ -85,7 +85,9 @@ static void destroy(void *state)
 }
 
 const ui_widget_t slack_widget = {
-    .name = "slack",
+    .type = "slack",
+    .w = 112,
+    .h = 112,
     .state_size = sizeof(slack_t),
     .create = create,
     .destroy = destroy,

@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "theme.h"
-#include "widgets.h"
+#include "widget.h"
 
 /* --- Model ------------------------------------------------------------------------------- */
 
@@ -52,7 +52,9 @@ static void destroy(void *state)
 }
 
 const ui_widget_t github_widget = {
-    .name = "github",
+    .type = "github",
+    .w = 112,
+    .h = 112,
     .state_size = sizeof(inbox_t),
     .create = create,
     .destroy = destroy,
