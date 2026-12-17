@@ -50,7 +50,7 @@ LV_FONT_DECLARE(font_clock)
 #define THEME_FONT_40    (&font_40)    // San Francisco, semibold
 #define THEME_FONT_CLOCK (&font_clock) // Bebas Neue at 120px, only "0-9" and ":"
 
-// An icon from Font Awesome, at 36, 46 or 72px. Each widget names its own:
+// An icon from Font Awesome, at 36, 46, 64 or 72px. Each widget names its own:
 //
 //   #define ICON THEME_ICON(46, "\uF198") // with its codepoint from fontawesome.com/v5
 //
@@ -64,6 +64,7 @@ typedef struct {
 #define THEME_ICON(px, text) (&(const theme_icon_t){ text, &font_icons_##px })
 LV_FONT_DECLARE(font_icons_36)
 LV_FONT_DECLARE(font_icons_46)
+LV_FONT_DECLARE(font_icons_64)
 LV_FONT_DECLARE(font_icons_72)
 
 // Text styles (font + color only, so widgets can add their own layout styles on top)

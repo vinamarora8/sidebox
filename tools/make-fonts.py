@@ -42,7 +42,7 @@ RAISED_COLON = {":": "colon.uc"}  # between digits, as in "1:24"
 # The sizes of the icon fonts, with the (line height, baseline) of LVGL's Montserrat font of that
 # size. By default they'd come from the icons' own height, which puts a centered icon 1px lower.
 # That's where the design has the 46px ones, so their baseline is 1px lower than Montserrat's.
-ICON_SIZES = {36: (40, 7), 46: (50, 8), 72: (72, 9)}
+ICON_SIZES = {36: (40, 7), 46: (50, 8), 64: (64, 8), 72: (72, 9)}
 
 
 def san_francisco(px: int, weight: int, swaps: dict[str, str]) -> TTFont:

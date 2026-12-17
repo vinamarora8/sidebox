@@ -8,7 +8,7 @@
 #include "theme.h"
 #include "widget.h"
 
-#define LOGO THEME_ICON(46, "\uF09B")
+#define LOGO THEME_ICON(64, "\uF09B")
 
 /* --- Model ------------------------------------------------------------------------------- */
 
