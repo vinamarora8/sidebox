@@ -235,9 +235,10 @@ Each part has its own:
 
 ```bash
 uv run --project host pytest host/tests                    # the helper, ~5s
-uv run --project host pytest sim/tests                     # the board's UI, in the simulator, ~10s
-uv run --project host pytest sim/tests/test_player.py      # only the player, ~3s
+uv run --project host pytest sim/tests                     # the board's UI, in the simulator, ~20s
+uv run --project host pytest sim/tests/test_player.py      # only the player, ~4s
 uv run --project host pytest sim/tests -k "drag and rail"  # only tests with these words in their name
+uv run --project host pytest sim/tests -n 8                # 8 at a time instead of 4: ~10s, but a busy Mac
 ```
 
 The ones for the editor and the Mac app are in [its README](configurator/README.md#tests).

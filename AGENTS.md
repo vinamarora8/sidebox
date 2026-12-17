@@ -117,8 +117,8 @@ tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has 
 ```bash
 tools/check.sh                                      # before pushing code (~1 min)
 uv run --project host pytest host/tests             # the helper
-uv run --project host pytest sim/tests              # ui/, in the simulator. Builds it first (~10s)
-uv run --project host pytest sim/tests/test_player.py      # one feature (~3s). Or by name: -k "drag and rail"
+uv run --project host pytest sim/tests              # ui/, in the simulator. Builds it first (~20s)
+uv run --project host pytest sim/tests/test_player.py      # one feature (~4s). Or by name: -k "drag and rail"
 uv run --project host --group browser pytest configurator/tests   # the editor's page (~25s)
 osascript -l JavaScript configurator/tests/room.js  # how widgets make room
 configurator/tests/mac.sh                           # the Mac app (~15s)
