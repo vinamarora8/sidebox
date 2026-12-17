@@ -1,7 +1,7 @@
 // GitHub: how many notifications are in the inbox, as two badges on a button that opens it on the
 // Mac. Red is unread. Yellow is read, but not done.
 //
-// Topic: github.notifications. Action: github.open. See docs/protocol.md.
+// Topic: github.notifications. Action: github.open. See docs/widgets/github.md.
 
 #include <string.h>
 

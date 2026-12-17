@@ -10,7 +10,7 @@
 //
 // `settings` is a list of groups, from top to bottom. Each has switches, a menu or an image, and an
 // optional `title`. Each of those is a field of the widget's `settings` in the layout, and the feature's
-// section in docs/protocol.md lists them. If they change how the widget looks, stateOf() is what it
+// page in docs/widgets/ lists them. If they change how the widget looks, stateOf() is what it
 // shows with them. It also gets the choices (see below).
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`. `color` is for one

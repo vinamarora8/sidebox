@@ -53,12 +53,13 @@ configurator/     The editor: a page to choose the widgets, move them around and
   tests/            room.js runs in osascript, test_page.py in WebKit, mac.swift in a window that
                     can't be seen. test_design.py is for the catalog in design/. screenshot.py takes a
                     picture of the page, with the fake Mac that the page tests use (fake_mac.py)
-docs/protocol.md  Framing + every topic and action. The single source of truth.
-docs/widgets/     One page per feature, for the user: what it does, what it needs on the Mac, its settings
+docs/protocol.md  The part of the protocol that all features share: framing, layout, firmware updates
+docs/widgets/     One page per feature: what it does, what it needs on the Mac, its settings, and its
+                  part of the protocol (widgets, actions, topics). The single source of truth for those
 tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, firmware build
 ```
 
-**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + its section in `docs/protocol.md`, registered in `widgets/widgets.h` + `kinds` in `ui.c` and `providers/__init__.py`. Its design is `design/widgets/<feature>.js` and `.css`, and `docs/widgets/<feature>.md` says what it does and needs. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
+**A feature is:** `ui/widgets/<feature>.c` + `host/sidebox_host/providers/<feature>.py` + `docs/widgets/<feature>.md`, registered in `widgets/widgets.h` + `kinds` in `ui.c` and `providers/__init__.py`. Its design is `design/widgets/<feature>.js` and `.css`. Its docs page says what it does and needs, and has its part of the protocol: copy any of them for a new one. It only needs a place in `default_layout.json` if it should be on the screen from the start. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
 
 ## Rules
 
@@ -77,15 +78,15 @@ tools/check.sh    Lint, format, helper, editor, Mac app and simulator tests, fir
 - **A widget is built when it enters the layout and deleted when it leaves**, and there can be several of the same kind, which are told apart by their `name` (see "Names" in `docs/protocol.md`). So each copy keeps everything about itself in its `state` (see `ui/widget.h`), never in a `static`, and `destroy` gives back what LVGL doesn't delete along with its objects. Add it to `sim/layouts/copies.json`, which is what the memory test in `tools/check.sh` adds and removes (the player and the volume rail don't fit, so they have `players.json` and `rails.json`).
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.
   - **The one exception** is the display's rotation (`firmware/main/display.c`). The driver can only turn the picture from the start, so the board has to know it before it hears from the Mac. This isn't a precedent: anything else still comes from the Mac every time.
-- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a few words on what it does in `KNOWN` in `widgets.js` (next to related widgets, since the library has the same order). If it has settings, they go there too, and into the feature's section in `docs/protocol.md`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`), also what its toolbar and menu show and do, and the system's colors. A new color goes into `Look.swift`, `look.js` and the fake Mac.
+- `configurator/` shows the widgets from `design/`, without copies: a change to how they look shows up there by itself. A new widget also needs its script and stylesheet in `index.html`, and a name and a few words on what it does in `KNOWN` in `widgets.js` (next to related widgets, since the library has the same order). If it has settings, they go there too, and into the table on the feature's page in `docs/widgets/`. A new part of the page gets its own file, like `library.js`. The page knows nothing about macOS: everything from outside goes through `window.sidebox` (see `configurator/README.md`), also what its toolbar and menu show and do, and the system's colors. A new color goes into `Look.swift`, `look.js` and the fake Mac.
 - The Mac app reads and writes the layout file. It also adds the user's own images to `images/`, next to it (`Images.swift`): a setting only has an image's name, and no image is ever changed or deleted. Besides that, it only looks at two files from the helper, which it never changes: `connected.lock`, and `choices.json` with what a setting can be set to, where only the Mac knows (e.g. the workspaces in Slack). A provider offers those with `choices` (`providers/base.py`). The app never looks into another app's files itself, and never talks to the board or the helper. A new file that the page or `layout_file.py` needs also has to be packed by `configurator/mac/build.sh`.
 - `link.c` hands every message to the UI, except `firmware.*`: those are about the board itself and go to `update.c`. A feature never gets its own route there.
-- A protocol change updates `docs/protocol.md`, the widget and the provider in the same PR.
+- A protocol change updates the feature's page in `docs/widgets/` (or `docs/protocol.md`, for what all features share), the widget and the provider in the same PR.
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.
 - `sim/lv_conf.h` mirrors `firmware/sdkconfig.defaults` for LVGL's color format and refresh period. All fonts come from `tools/make-fonts.py`, and so do the `LV_SYMBOL_*` icons: a new one gets added there.
 - Firmware settings go in `firmware/sdkconfig.defaults`, also to try one out. The build makes `firmware/sdkconfig` from it and replaces it all the time, so changes made there or with `idf.py menuconfig` don't last.
 - All worktrees share two build caches: `ccache`, and the simulator's LVGL in `~/Library/Caches/sidebox`. Never edit that LVGL: it would change every worktree's simulator, with no error. If a build acts weird, see "Build caches" in the README.
-- **Docs don't list or count the widgets**, except for `docs/widgets/` and a feature's part of `docs/protocol.md`. A list goes stale with every new widget. One of them as an example is fine.
+- **Docs don't list or count the widgets**, except for `docs/widgets/`. A list goes stale with every new widget. One of them as an example is fine.
 - No dead code, commented-out code or speculative abstractions. Delete instead.
 - Code should read well: short functions, comments that say *why*, names over comments.
 

@@ -2,7 +2,7 @@
 // only one volume, so all copies of both share the model: a touch on one shows on the others right
 // away. Any of them keeps it up to date, so each also works without the others.
 //
-// Topics: volume.state. Actions: volume.set, volume.mute. See docs/protocol.md.
+// Topics: volume.state. Actions: volume.set, volume.mute. See docs/widgets/volume.md.
 //
 // The drag is relative: the level moves by how far the finger moved, so a stray touch never jumps
 // the volume. That's why the rail isn't an lv_slider.

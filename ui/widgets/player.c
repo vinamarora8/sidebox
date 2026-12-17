@@ -2,7 +2,7 @@
 //
 // Topics: spotify.state, spotify.art.
 // Actions: spotify.play_pause / next / prev.
-// See docs/protocol.md.
+// See docs/widgets/player.md.
 //
 // Model: LVGL subjects (observable values) for everything on screen. Messages only update the
 // model; objects are bound to it and follow along. The exception is a new track: the message that
