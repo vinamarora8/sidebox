@@ -72,8 +72,13 @@ if ((DEV)); then
 else
     # The same paths as in the repo, since the files refer to each other
     PAGE="$RESOURCES/configurator"
-    uv python install 3.14 --no-bin
-    "$(uv python find --managed-python 3.14)" -I -B -S "$REPO/configurator/mac/pack.py" "$APP/Contents"
+    # Only install it if it's missing: otherwise uv rewrites files in the one that's there, and all uv
+    # projects on this Mac share it
+    PYTHON=$(uv python find --managed-python 3.14 2>/dev/null) || {
+        uv python install 3.14 --no-bin
+        PYTHON=$(uv python find --managed-python 3.14)
+    }
+    "$PYTHON" -I -B -S "$REPO/configurator/mac/pack.py" "$APP/Contents"
     mkdir -p "$PAGE"
     cp "$REPO"/configurator/{index.html,*.css,*.js} "$PAGE"
     cp -R "$REPO/design" "$RESOURCES"
