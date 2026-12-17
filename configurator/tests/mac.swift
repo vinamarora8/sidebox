@@ -36,6 +36,7 @@ enum Test {
             root: app.resourceURL!, layout: layout, connectedLock: lock, choices: choices,
             forDevelopment: false)
         helperDecisions()
+        try await firmwareDecisions()
         editor.helper = .sidebox("current")
         window = EditorWindow(editor, title: "Sidebox")
         window.alphaValue = 0
@@ -86,6 +87,54 @@ enum Test {
         ] {
             check(name, helper.onLaunch(status: status, build: "current") == action)
         }
+    }
+
+    static func firmwareDecisions() async throws {
+        let firmware = editor.firmware!
+        let helper = Helper.sidebox("current", pid: 123)
+        let other = Connection(pid: 123, firmware: "another")
+        check("no image", Firmware(root: folder) == nil)
+        for (name, connection, job, asked, expected) in [
+            ("not plugged in", nil as Connection?, helper, false, false),
+            ("no reply", Connection(pid: 123, firmware: nil), helper, false, false),
+            ("up to date", Connection(pid: 123, firmware: firmware.hash), helper, false, false),
+            ("before hashes", Connection(pid: 123, firmware: "-"), helper, false, true),
+            ("different", other, helper, false, true),
+            ("already asked", other, helper, true, false),
+            ("a checkout", other, .dev("/code"), false, false),
+            ("a terminal", other, .stopped, false, false),
+            ("someone else has the port", other, .sidebox("current", pid: 456), false, false),
+        ] {
+            check(name, firmware.shouldAsk(connection, helper: job, asked: asked) == expected)
+        }
+
+        // A stand-in for the packed Python. Never run the updater against the user's board.
+        let python = folder.appending(path: "python/bin/python3")
+        let hash = folder.appending(path: "firmware/hash")
+        for file in [python, hash] {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        try firmware.hash.write(to: hash, atomically: true, encoding: .utf8)
+        let script = """
+            #!/bin/sh
+            test "$*" = "-I -B -u -m sidebox_host.update --json" || exit 2
+            echo '{"phase":"sending","percent":42}'
+            echo '{"phase":"restarting"}'
+            echo '{"phase":"checking"}'
+            echo '{"error":"The board went back."}'
+            exit 1
+            """
+        try script.write(to: python, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: python.path)
+        var progress: [String] = []
+        let failure = try await Firmware(root: folder)!.update { progress.append($0) }
+        check(
+            "progress",
+            progress == [
+                "Sending firmware (42%)", "Restarting the sidebox…", "Checking firmware…",
+            ])
+        check("why it failed", failure == "The board went back.")
     }
 
     static func withoutAFile() async throws {
@@ -245,19 +294,33 @@ enum Test {
         helper.arguments = [
             "-B", "-c",
             """
-            import pathlib, sys, time
+            import pathlib, sys
             from sidebox_host.connected import ConnectedLock
             lock = ConnectedLock(pathlib.Path(sys.argv[1]))
             lock.update(True)
-            time.sleep(60)
+            for line in sys.stdin:
+                lock.firmware(line.strip() or None)
             """, lock.path,
         ]
         helper.currentDirectoryURL = URL(filePath: #filePath).appending(path: "../../../host")
+        let input = Pipe()
+        helper.standardInput = input
         try helper.run()
         defer { helper.terminate() }
         await expect("connected", { window.subtitle }, "Connected")
+        await expect("no answer", "store.firmware === null")
+        try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
+        await expect("old firmware", { window.subtitle }, "Connected · Firmware update available")
+        check("the agent has the port", editor.connection?.pid == helper.processIdentifier)
+        editor.updateFirmware = { editor.progress = "Checking firmware…" }
+        try await run("await sidebox.updateFirmware()")
+        await expect("checking", { window.subtitle }, "Checking firmware…")
+        try input.fileHandleForWriting.write(contentsOf: Data("\(editor.firmware!.hash)\n".utf8))
+        editor.progress = nil
+        await expect("up to date", "store.firmware?.available === false")
         kill(helper.processIdentifier, SIGKILL)
         await expect("not anymore, after the helper crashed", { window.subtitle }, "Not connected")
+        await expect("the hash is stale", "store.firmware === null")
     }
 
     /// The title and the buttons are over the middle of the page, whatever else is in the title bar.

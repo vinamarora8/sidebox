@@ -89,16 +89,21 @@ def run(port: str | None) -> None:
                 next_connect = now + 1.0
                 if board.connect():
                     layout.send(board)  # first: the board shows nothing until it has one
+                    connected.update(True)
+                    board.send("firmware.status")
                     for p in providers:
                         p.on_connect(board)
             for msg in board.receive():
-                dispatch(providers, board, msg)
+                if msg.get("action") == "firmware.status":
+                    connected.firmware(msg.get("hash"))
+                else:
+                    dispatch(providers, board, msg)
             for p in providers:
                 p.tick(board, now)
         except LinkError as e:
             log.info("lost connection to sidebox (%s), retrying", e)
             board.close()
-        connected.update(board.connected)
+            connected.update(False)
         choices.update(all_choices(providers))
 
 

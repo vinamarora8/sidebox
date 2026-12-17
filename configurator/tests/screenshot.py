@@ -54,6 +54,17 @@ SCENES = {
     "not_saved": "mac.fail = `can't write the file (No space left on device)`; store.save()",
     "mistake": "mac.state.error = 'clock and claude overlap'; sidebox.onchange()",
     "preferences": "sidebox.oncommand('preferences')",
+    "firmware_current": """
+        mac.state.firmware = { available: false };
+        sidebox.onchange();
+        sidebox.oncommand('preferences');
+    """,
+    "firmware_available": """
+        mac.state.firmware = { available: true };
+        sidebox.onchange();
+        sidebox.oncommand('preferences');
+    """,
+    "firmware_updating": "sidebox.updateFirmware(); sidebox.oncommand('preferences')",
     "dev_helper": """
         mac.state.helper = { kind: 'dev', checkout: '/Users/alex/Projects/sidebox' };
         sidebox.onchange();

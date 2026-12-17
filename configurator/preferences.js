@@ -7,32 +7,43 @@ const preferences = document.getElementById('preferences');
 const rotations = preferences.querySelectorAll('[name=rotation]');
 const showsFps = preferences.querySelector('[name=show_fps]');
 
+const firmwareBox = preferences.querySelector('#firmware');
+const updateFirmware = firmwareBox.querySelector('button');
 const helperBox = preferences.querySelector('#helper');
 const startHelper = helperBox.querySelector('button');
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
-function makePreferences({ onRotation, onShowFps, onStart, onClose }) {
+function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) {
   for (const input of rotations) input.addEventListener('change', () => onRotation(Number(input.value)));
   showsFps.addEventListener('change', () => onShowFps(showsFps.checked));
-  startHelper.addEventListener('click', async () => {
-    startHelper.disabled = true;
-    try {
-      await onStart();
-    } finally {
-      startHelper.disabled = false;
-    }
-  });
+  for (const [button, run] of [[startHelper, onStart], [updateFirmware, onUpdate]]) {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await run();
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
   preferences.addEventListener('close', onClose);
 }
 
-function renderPreferences(layout, canChange, helper, connected) {
+function renderPreferences(layout, canChange, helper, connected, firmware) {
   for (const input of rotations) input.checked = Number(input.value) === (layout?.rotation ?? 0);
   showsFps.checked = layout?.show_fps ?? false;
   for (const input of [...rotations, showsFps]) input.disabled = !canChange;
 
+  firmwareBox.hidden = !firmware;
+  if (firmware) {
+    updateFirmware.hidden = !firmware.available;
+    firmwareBox.querySelector('p').textContent = firmware.progress ??
+      (firmware.available ? 'Update available' : 'Up to date');
+  }
+
   // A helper in a terminal can have the port even when the background one is stopped.
   const dev = helper.kind === 'dev';
-  helperBox.hidden = !dev && (helper.kind !== 'stopped' || connected);
+  helperBox.hidden = Boolean(firmware?.progress) || (!dev && (helper.kind !== 'stopped' || connected));
   if (helperBox.hidden) return;
   helperBox.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';

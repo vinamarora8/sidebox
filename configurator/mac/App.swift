@@ -20,6 +20,7 @@ final class App: NSObject, NSApplicationDelegate {
         forDevelopment: repo != nil)
     private var busy = false
     private var quitting = false
+    private var asked = false
 
     static func main() {
         let app = App()
@@ -62,10 +63,11 @@ final class App: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         editor.startHelper = { [weak self] in await self?.manage(.start) }
+        editor.updateFirmware = { [weak self] in await self?.manage(.update) }
         Task {
-            await refreshHelper()  // or the page says "stopped" until the launch is done
             await manage(.launch)
             while true {
+                await offerUpdate()
                 try? await Task.sleep(for: .seconds(1))
                 await refreshHelper()
             }
@@ -76,20 +78,40 @@ final class App: NSObject, NSApplicationDelegate {
         editor.helper = await login.current
     }
 
-    private enum Operation { case launch, start, uninstall }
+    private func offerUpdate() async {
+        guard !busy, !quitting, NSApp.modalWindow == nil, window.attachedSheet == nil,
+            editor.firmware?.shouldAsk(editor.connection, helper: editor.helper, asked: asked)
+                == true
+        else { return }
+        asked = true
+        let alert = NSAlert()
+        alert.messageText = "Update the sidebox’s firmware?"
+        alert.informativeText =
+            "The sidebox will restart. Keep it plugged in until the update is done (about 25 seconds)."
+        alert.addButton(withTitle: "Update")
+        alert.addButton(withTitle: "Later")
+        if alert.runModal() == .alertFirstButtonReturn {
+            await manage(.update)
+        }
+    }
+
+    private enum Operation { case launch, start, uninstall, update }
 
     private func manage(_ operation: Operation) async {
-        guard !busy else { return }
+        guard !busy, !quitting else { return }
         busy = true
         let defaults = UserDefaults.standard
         let warned = "showedHelperApproval"
         do {
             switch operation {
-            case .launch: try await login.launch()
+            case .launch:
+                await refreshHelper()  // or the page says "stopped" until the launch is done
+                try await login.launch()
+            case .update: try await updateFirmware()
             case .start: try await login.start()
             case .uninstall: try await login.uninstall()
             }
-            defaults.removeObject(forKey: warned)
+            if operation != .update { defaults.removeObject(forKey: warned) }
             if operation == .uninstall { quitting = true }
         } catch HelperError.approval {
             if operation != .launch || !defaults.bool(forKey: warned) {
@@ -98,15 +120,28 @@ final class App: NSObject, NSApplicationDelegate {
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText =
-                operation == .uninstall
-                ? "Couldn’t uninstall the helper" : "Couldn’t start the helper"
+            switch operation {
+            case .update: alert.messageText = "Couldn’t update the sidebox’s firmware"
+            case .uninstall: alert.messageText = "Couldn’t uninstall the helper"
+            default: alert.messageText = "Couldn’t start the helper"
+            }
             alert.informativeText = error.localizedDescription
             alert.runModal()
         }
         await refreshHelper()
+        editor.progress = nil
         busy = false
         if quitting { NSApp.terminate(nil) }
+    }
+
+    private func updateFirmware() async throws {
+        guard let firmware = editor.firmware, firmware.available(editor.connection) == true else {
+            return
+        }
+        asked = true  // also after a manual update that failed
+        editor.progress = "Preparing firmware update…"
+        let reason = try await firmware.update { self.editor.progress = $0 }
+        if let reason { throw HelperError.failed(reason) }
     }
 
     private func showApproval() {
@@ -121,6 +156,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     @objc private func uninstall() {
+        guard !busy else { return }
         let alert = NSAlert()
         alert.messageText = "Uninstall Sidebox’s helper?"
         alert.informativeText =
@@ -133,7 +169,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-        // Don't quit between unregister and register.
+        // Don't quit between unregister and register, or while the updater has the helper stopped.
         if !busy { return .terminateNow }
         quitting = true
         return .terminateCancel

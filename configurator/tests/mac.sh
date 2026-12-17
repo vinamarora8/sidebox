@@ -11,6 +11,7 @@ APP="$DIR/Sidebox.app"
 RESOURCES="$APP/Contents/Resources"
 # No checkout, activated environment, uv, or user packages. Importing doesn't open the port.
 env -i HOME="$DIR" "$RESOURCES/python/bin/python3" -I -B - "$PWD" <<'PYTHON'
+import hashlib
 import importlib.util
 import sys
 from pathlib import Path
@@ -21,6 +22,11 @@ from widgets.slack.icons import MARK
 
 root = Path(sys.prefix).parent
 assert update.LOGIN_ITEM == root / "host/login-item.sh" and update.LOGIN_ITEM.is_file()
+assert update.IMAGE == root / "firmware/build/sidebox.bin"
+digest = update.image_hash(update.read_image(update.IMAGE))
+elf = Path(sys.argv[1]) / "firmware/build/sidebox.elf"
+assert digest == hashlib.sha256(elf.read_bytes()).hexdigest()
+assert digest == (root / "firmware/hash").read_text().strip()
 assert MARK.is_file()
 providers = find()
 assert providers == app.ALL
@@ -30,7 +36,7 @@ PYTHON
 if LC_ALL=C grep -arFl "$PWD" "$APP"; then echo "Checkout path in bundle"; exit 1; fi
 xcrun swiftc -swift-version 6 -target "$(uname -m)-apple-macosx26.0" -o "$DIR/test" \
     -import-objc-header configurator/mac/Job.h configurator/tests/mac.swift \
-    configurator/mac/{Editor,EditorWindow,TitleBar,Look,Commands,LayoutFile,Images,Connection,Helper}.swift
+    configurator/mac/{Editor,EditorWindow,TitleBar,Look,Commands,LayoutFile,Images,Connection,Helper,Firmware}.swift
 CODE=0
 "$DIR/test" "$DIR/Sidebox.app" | tee "$DIR/log" || CODE=$?
 # macOS can end an app without an error, so the exit code isn't enough

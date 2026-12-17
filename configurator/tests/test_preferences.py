@@ -226,3 +226,52 @@ def test_saving_takes_priority(open_dialog):
     editor.mac("mac.state.connected = false; mac.state.helper = { kind: 'stopped' }")
     expect(editor.preferences.get_by_role("button", name="Start")).to_be_visible()
     editor.expect_status("Not saved")
+
+
+def test_firmware_on_connect_and_after_an_update(open_dialog):
+    editor = open_dialog()
+    row = editor.preferences.locator("#firmware")
+    button = row.get_by_role("button", name="Update")
+    expect(row).to_be_hidden()  # no reply yet, or Sidebox Dev
+    editor.mac("mac.state.firmware = {available: true}")
+    editor.expect_status("Connected · Firmware update available")
+    expect(row).to_contain_text("Update available")
+    button.click()
+    editor.expect_status("Sending firmware (42%)")
+    expect(row).to_contain_text("Sending firmware (42%)")
+    expect(button).to_be_hidden()
+    expect(editor.preferences.locator("#helper")).to_be_hidden()
+    editor.mac("mac.state.firmware = {progress: 'Checking firmware…'}")
+    editor.expect_status("Checking firmware…")
+    editor.mac("""
+        mac.state.connected = true;
+        mac.state.helper = {kind: 'sidebox'};
+        mac.state.firmware = {available: false};
+    """)
+    editor.expect_status("Connected")
+    expect(row).to_contain_text("Up to date")
+    expect(button).to_be_hidden()
+    editor.mac("mac.state.connected = false; mac.state.firmware = null")
+    expect(row).to_be_hidden()
+    assert editor.saves == []
+
+
+def test_dev_helper_can_update_and_retry(open_dialog):
+    editor = open_dialog(helper={"kind": "dev", "checkout": "/code"}, firmware={"available": True})
+    editor.page.set_viewport_size(SMALLEST)
+    editor.expect_status("Connected · Dev helper")
+    button = editor.preferences.get_by_role("button", name="Update")
+    expect(button).to_be_in_viewport()
+    expect(editor.preferences.get_by_role("button", name="Done")).to_be_in_viewport()
+    assert editor.preferences.bounding_box()["y"] > 52
+    button.click()
+    editor.expect_status("Sending firmware (42%)")
+    editor.mac("""
+        mac.state.connected = true;
+        mac.state.helper = {kind: 'dev', checkout: '/code'};
+        mac.state.firmware = {available: true};
+    """)
+    editor.expect_status("Connected · Dev helper")
+    expect(button).to_be_enabled()
+    button.click()
+    editor.expect_status("Sending firmware (42%)")
