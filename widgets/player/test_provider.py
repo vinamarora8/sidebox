@@ -43,8 +43,8 @@ class Mac:
         monkeypatch.setattr(self.provider, "run", self.run)
         monkeypatch.setattr(self.provider, "tell", self.tell)
         monkeypatch.setattr(self.provider, "fetch_cover", lambda url: url)
-        monkeypatch.setattr(spotify.artwork, "art", lambda cover: b"")
-        monkeypatch.setattr(spotify.artwork, "backdrop", lambda cover: b"")
+        monkeypatch.setattr(spotify, "art", lambda cover: b"")
+        monkeypatch.setattr(spotify, "backdrop", lambda cover: b"")
         self.provider.on_connect(self.board)
 
     def open(self, command: list[str]) -> None:

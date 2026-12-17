@@ -21,7 +21,7 @@ The files have the same names in every folder, because that's how they are found
 | `test_provider.py` | Tests `provider.py` | If there's logic in it |
 | `test_editor.py` | Tests what its settings change in the editor | If it has settings |
 | `layouts/` | Layouts for its tests | If they need their own |
-| Any other `.py` | Code that only its provider uses, e.g. `slack/icons.py`, with its tests in `test_icons.py` | No |
+| Any other `.py` | Code that only its provider uses, e.g. `slack/icons.py`, with its tests in `test_icons.py`. An image that it needs is next to it | No |
 
 ## Who picks up what
 
@@ -80,7 +80,7 @@ Copy the folder that's the most like it, and rename everything in there. Then go
 1. **Design:** `design.js` and `design.css`, and the folder's name in `design/list.js`, next to related ones. The widget is then in the catalog and the editor, also without any of the other files.
 2. **Protocol:** the README, with its topics, actions and settings. Both sides follow it.
 3. **Board:** `widget.c`, with the numbers from the design, `fake.c` and `test_board.py`. [Compare it with its design](#comparing-it-with-its-design) in the simulator.
-4. **Mac:** `provider.py` and `test_provider.py`. The settings are applied here. What they change in the editor is in `test_editor.py`.
+4. **Mac:** `provider.py` and `test_provider.py`. The settings are applied here, and what they change in the editor is in `test_editor.py`. If the widget shows an image, `rgb565()` in [`pixels.py`](../host/sidebox_host/pixels.py) makes the pixels for the board.
 5. **The real thing:** [put the firmware on the board](../README.md#after-that-over-otg), restart the helper (`host/login-item.sh restart`), and [build the Mac app](../configurator/README.md) again. Then drag the widget onto the screen.
 
 A PR for a widget stays in its folder, plus its line in `design/list.js`. If it changes anything else, the PR says why. The usual reasons are:

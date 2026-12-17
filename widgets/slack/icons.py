@@ -1,4 +1,5 @@
-"""The icons of Slack workspaces, from Slack's servers.
+"""The icons on the Slack buttons: downloads the ones of the workspaces from Slack's servers, and
+turns them and the user's own images into pixels for the board.
 
 The links come from a file that isn't ours (see provider.py), so only ones to the servers
 that Slack has its icons on are followed.
@@ -6,19 +7,31 @@ that Slack has its icons on are followed.
 
 import base64
 import http.client
+import io
 import logging
 import re
 import urllib.request
 from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
 from typing import NamedTuple
 
-from sidebox_host import artwork
+import numpy as np
+from PIL import Image, ImageChops, ImageOps
+from sidebox_host.pixels import rgb565
 
 LINK = re.compile(r"https://(avatars|a)\.slack-edge\.com/[!-~]+")
 TIMEOUT_S = 10.0
 MAX_BYTES = 1024 * 1024  # they are a few KB
 RETRY_S = 60.0  # the helper starts at login, which can be before the Mac is online
+
+ICON_SIDE = 68  # px; must match ICON_SIDE in widget.c
+
+# The small Slack logo on an icon, from `.slack-mark` and `.workspace-icon` in design.css
+MARK = Path(__file__).with_name("slack_mark.png")
+MARK_CORNER = (1, 41)  # px, its top left one in the icon
+MARK_CENTER = (14, 54)
+MARK_GAP = 16  # px from its center to the icon around it
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +43,26 @@ class IconError(Exception):
 class Icon(NamedTuple):
     pixels: bytes  # for the board
     url: str  # the image as it is in a data: URL, for the Mac app
+
+
+def icon_pixels(image_bytes: bytes) -> bytes:
+    """An icon or image as big as fits, with the small Slack logo on it. Its corners stay, since the
+    board rounds them. After the RGB565 pixels comes the alpha of each, in a byte."""
+    img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
+    img = ImageOps.pad(img, (ICON_SIDE, ICON_SIDE), Image.LANCZOS, "#0000")
+    add_slack_mark(img)
+    rgba = np.asarray(img)
+    return rgb565(rgba[..., :3]) + rgba[..., 3].tobytes()
+
+
+def add_slack_mark(img: Image.Image) -> None:
+    """Put the small logo on an icon, with a round gap around it."""
+    middles = np.indices(img.size)[::-1] + 0.5  # x and y of every pixel
+    distance = np.hypot(*(middles - np.reshape(MARK_CENTER, (2, 1, 1))))
+    outside = 255 * np.clip(distance - MARK_GAP + 0.5, 0, 1)  # with a smooth edge
+    gap = Image.fromarray(outside.astype(np.uint8))
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), gap))
+    img.alpha_composite(Image.open(MARK).convert("RGBA"), MARK_CORNER)
 
 
 class NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -54,7 +87,7 @@ def fetch_icon(link: str) -> Icon:
     except (OSError, http.client.HTTPException) as e:
         raise IconError(f"can't download it ({e})") from e
     try:
-        pixels = artwork.icon(content)
+        pixels = icon_pixels(content)
     except Exception as e:
         raise IconError("it isn't an image") from e
     # Browsers don't care which kind of image it says
