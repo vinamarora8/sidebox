@@ -1,10 +1,16 @@
 """The player: scenes, touches and copies."""
 
 import pytest
+from PIL import Image
 from simulator import FEW, FLIPPED, pair, swapped_pair
 
 PLAYERS = pair("player")
 PLAYERS_SWAPPED = swapped_pair("player")
+LOW = "--layout widgets/player/layouts/low.json"  # alone, in the bottom left corner
+
+# The middle of the heart, in the default layout: under a title with one line, and with two
+HEART = "668,307"
+HEART_LOW = "668,350"
 
 SCENES = {
     "paused": "--scene paused",
@@ -24,6 +30,11 @@ SCENES = {
     "opening": "--scene idle --tap 556,438",
     # The track ended on its own: like next, but no button moves
     "ending": "--scene ending --wait 364",
+    # A two-line title, and the song is in Liked Songs
+    "liked": "--scene liked",
+    # The heart is popping in
+    "liking": f"--touch {HEART},80,100",
+    "no_account": "--scene no_account",
 }
 
 
@@ -284,3 +295,106 @@ def test_a_new_player_does_not_make_the_other_one_fade_its_art_in_again(sim):
         f"--scene paused {FEW} --wait 400 {PLAYERS} --wait 48 {FEW} --wait 32",
         f"--scene paused {FEW} --wait 400 {FEW} --wait 48 {FEW} --wait 32",
     )
+
+
+# --- Liked Songs -------------------------------------------------------------------------------
+
+
+def around(screenshot, x: int, y: int) -> Image.Image:
+    """The heart around (x, y), as big as it gets when it pops."""
+    return Image.open(screenshot).convert("RGB").crop((x - 20, y - 20, x + 20, y + 20))
+
+
+def heart(screenshot, x: int, y: int) -> str:
+    """What the heart around (x, y) looks like: "liked", "not liked" or "none"."""
+    pixels = list(around(screenshot, x, y).get_flattened_data())
+    if any(g - r > 60 for r, g, b in pixels):
+        return "liked"
+    if any(min(pixel) > 110 for pixel in pixels):
+        return "not liked"
+    return "none"
+
+
+@pytest.mark.parametrize(
+    "options, shown",
+    [
+        ("", "not liked"),
+        ("--scene paused", "not liked"),
+        ("--scene no_account", "none"),
+        ("--scene idle", "none"),
+        ("--scene no_access", "none"),
+    ],
+)
+def test_heart(sim, options, shown):
+    assert heart(sim.screenshot(options), 668, 307) == shown
+
+
+def test_heart_on_the_artist_line_under_two_lines_of_title(sim):
+    assert heart(sim.screenshot("--scene liked"), 668, 350) == "liked"
+    assert heart(sim.screenshot("--scene long"), 668, 350) == "not liked"
+
+
+def test_like_and_unlike(sim):
+    assert sim.actions(f"--tap {HEART} --tap {HEART}") == [
+        "spotify.like liked=true",
+        "spotify.like liked=false",
+    ]
+    assert sim.actions(f"--scene liked --tap {HEART_LOW}") == ["spotify.like liked=false"]
+
+
+def test_the_heart_flips_at_once(sim):
+    """One frame after the finger lifted"""
+    assert heart(sim.screenshot(f"--touch {HEART},80,16"), 668, 307) == "liked"
+    assert (
+        heart(sim.screenshot(f"--scene liked --touch {HEART_LOW},80,16"), 668, 350) == "not liked"
+    )
+
+
+def test_the_heart_stays_after_the_mac_confirms_it(sim):
+    assert heart(sim.screenshot(f"--tap {HEART} --wait 2000"), 668, 307) == "liked"
+
+
+def heart_size(screenshot, x: int, y: int) -> int:
+    """How many pixels the heart around (x, y) covers, filled or not"""
+    pixels = around(screenshot, x, y).get_flattened_data()
+    return sum(1 for r, g, b in pixels if g - r > 60 or min(r, g, b) > 110)
+
+
+def test_liking_pops_and_unliking_does_not(sim):
+    """The button is still springing back from being held, so a heart that doesn't pop is a little
+    bigger than usual"""
+    liking = f"--touch {HEART},80"
+    assert (
+        heart_size(sim.screenshot(f"{liking},40"), 668, 307)
+        < heart_size(sim.screenshot(f"{liking},600"), 668, 307) * 0.8
+    )
+    unliking = f"--scene liked --touch {HEART_LOW},80"
+    assert heart_size(sim.screenshot(f"{unliking},40"), 668, 350) >= heart_size(
+        sim.screenshot(f"{unliking},600"), 668, 350
+    )
+
+
+def test_drag_off_the_heart_cancels(sim):
+    assert sim.actions("--swipe 668,307,668,200") == []
+
+
+@pytest.mark.parametrize("scene", ["no_account", "idle"])
+def test_no_heart_no_like(sim, scene):
+    assert sim.actions(f"--scene {scene} --tap {HEART}") == []
+
+
+def test_heart_somewhere_else(sim):
+    assert sim.actions(f"{LOW} --tap 528,447") == ["spotify.like liked=true"]
+    assert sim.actions(f"{FLIPPED} --tap 528,237") == ["spotify.like liked=true"]
+
+
+def test_two_players_the_hearts_of_both_work(sim):
+    assert sim.actions(f"{PLAYERS} --tap 528,97 --tap 668,447") == [
+        "spotify.like liked=true",
+        'spotify.like liked=false widget="player-2"',
+    ]
+
+
+def test_two_players_both_show_the_like(sim):
+    shot = sim.screenshot(f"{PLAYERS} --tap 668,447 --wait 500")
+    assert heart(shot, 528, 97) == heart(shot, 668, 447) == "liked"
