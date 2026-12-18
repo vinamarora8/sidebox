@@ -311,6 +311,7 @@ enum Test {
         await expect("no answer", "store.firmware?.available === undefined")
         try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
         await expect("old firmware", { window.subtitle }, "Connected · Firmware update available")
+        await expect("no hash from it", "store.firmware.board === undefined && Boolean(store.firmware.app)")
         check("the agent has the port", editor.connection?.pid == helper.processIdentifier)
         editor.updateFirmware = { editor.progress = "Checking firmware…" }
         try await run("await sidebox.updateFirmware()")
@@ -318,6 +319,7 @@ enum Test {
         try input.fileHandleForWriting.write(contentsOf: Data("\(editor.firmware!.hash)\n".utf8))
         editor.progress = nil
         await expect("up to date", "store.firmware?.available === false")
+        await expect("its hash", "store.firmware.board === store.firmware.app")
         kill(helper.processIdentifier, SIGKILL)
         await expect("not anymore, after the helper crashed", { window.subtitle }, "Not connected")
         await expect("the hash is stale", "store.firmware?.available === undefined")

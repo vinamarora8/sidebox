@@ -37,8 +37,11 @@ final class Editor: NSObject {
     private var firmwareForPage: Any {
         guard let firmware else { return NSNull() }  // Sidebox Dev
         if let progress { return ["progress": progress] }
-        if let available = firmware.available(seen.connection) { return ["available": available] }
-        return [String: Any]()  // the helper doesn't know yet
+        var shown: [String: Any] = ["app": firmware.hash]
+        // Without it, the helper doesn't know yet
+        if let available = firmware.available(seen.connection) { shown["available"] = available }
+        if let board = seen.connection?.hash { shown["board"] = board }
+        return shown
     }
 
     private static let pollSeconds = 0.5

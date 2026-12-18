@@ -55,12 +55,12 @@ SCENES = {
     "mistake": "mac.state.error = 'clock and claude overlap'; sidebox.onchange()",
     "preferences": "sidebox.oncommand('preferences')",
     "firmware_current": """
-        mac.state.firmware = { available: false };
+        mac.state.firmware = { available: false, board: '5272226bc56b0000000000000000000000000000000000000000000000000000', app: '5272226bc56b0000000000000000000000000000000000000000000000000000' };
         sidebox.onchange();
         sidebox.oncommand('preferences');
     """,
     "firmware_available": """
-        mac.state.firmware = { available: true };
+        mac.state.firmware = { available: true, board: '80653975481c1111111111111111111111111111111111111111111111111111', app: '5272226bc56b0000000000000000000000000000000000000000000000000000' };
         sidebox.onchange();
         sidebox.oncommand('preferences');
     """,

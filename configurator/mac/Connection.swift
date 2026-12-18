@@ -5,6 +5,8 @@ struct Connection: Equatable {
     let pid: pid_t
     let firmware: String?  // nil until the board answers, "-" for firmware from before hashes
 
+    var hash: String? { firmware == "-" ? nil : firmware }
+
     static func read(_ lockFile: URL) -> Connection? {
         guard let file = try? FileHandle(forReadingFrom: lockFile) else { return nil }
         defer { try? file.close() }

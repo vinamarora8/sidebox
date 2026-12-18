@@ -31,11 +31,21 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) 
   preferences.addEventListener('close', onClose);
 }
 
-// Without `available`, the board hasn't said which firmware it runs: e.g. while the helper restarts
+// As long as in the release notes
+function shortHash(hash) {
+  const code = document.createElement('code');
+  code.textContent = hash.slice(0, 12);
+  return code;
+}
+
+// Without `available`, the board hasn't said which firmware it runs: e.g. while the helper restarts.
+// Without `board`, it runs firmware from before the hashes.
 function firmwareText(firmware, connected) {
-  if (firmware.progress) return firmware.progress;
-  if (firmware.available === undefined) return connected ? 'Unknown' : 'Not connected';
-  return firmware.available ? 'Update available' : 'Up to date';
+  if (firmware.progress) return [firmware.progress];
+  if (firmware.available === undefined) return [connected ? 'Unknown' : 'Not connected'];
+  if (!firmware.available) return ['Up to date: ', shortHash(firmware.app)];
+  const board = firmware.board ? shortHash(firmware.board) : 'older firmware';
+  return ['Update available: ', board, ' → ', shortHash(firmware.app)];
 }
 
 function renderPreferences(layout, canChange, helper, connected, firmware) {
@@ -47,7 +57,7 @@ function renderPreferences(layout, canChange, helper, connected, firmware) {
   if (firmware) {
     canUpdate = Boolean(firmware.available && !firmware.progress);
     updateFirmware.disabled = !canUpdate;
-    firmwareRow.querySelector('p').textContent = firmwareText(firmware, connected);
+    firmwareRow.querySelector('p').replaceChildren(...firmwareText(firmware, connected));
   }
 
   // A helper in a terminal can have the port even when the background one is stopped.
