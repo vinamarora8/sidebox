@@ -20,8 +20,9 @@ const OPEN_MS = 1000;        // about how long Spotify takes to open and start p
 
 // `track` is null when Spotify is closed or has nothing loaded. With `denied`, that's because macOS
 // doesn't let the helper control it.
-// `direction` is which way the last track change went: +1 next, -1 previous
-const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1, denied: false });
+// `direction` is which way the last track change went: +1 next, -1 previous.
+// `liked`: whether the track is in Liked Songs, null when the Mac doesn't know (no Spotify account)
+const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1, denied: false, liked: false });
 
 CATALOG.player = {
   title: 'Player',
@@ -29,6 +30,8 @@ CATALOG.player = {
     playing: [{ type: 'player', state: samplePlayer() }],
     seeking: [{ type: 'player', state: { ...samplePlayer(), previewMs: 143000 } }],
     paused: [{ type: 'player', state: { ...samplePlayer(), playing: false } }],
+    liked: [{ type: 'player', state: { ...samplePlayer(), track: 2, liked: true } }],
+    'no account': [{ type: 'player', state: { ...samplePlayer(), liked: null } }],
     'nothing loaded': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null } }],
     'opening Spotify': [{ type: 'player', state: { ...samplePlayer(), track: null } }],
     'no access': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null, denied: true } }],
@@ -66,6 +69,14 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
       <div class="track-title"></div>
       <div class="track-artist"></div>
     </div>
+    <!-- Liked Songs: Font Awesome 5's solid heart, and the same shape as an outline. Both are drawn
+         icons: the board's font has the heart only at other sizes, and not as an outline. -->
+    <button class="btn like" aria-label="Liked Songs">
+      <svg width="32" height="32" viewBox="-36.5 -38.5 585 585" aria-hidden="true">
+        <path data-board-image="heart_outline" class="heart-outline" d="M462 63Q509 103 512 165Q515 227 472 270L279 470Q269 480 256 480Q243 480 233 470L40 270Q-3 227 0 165Q3 103 50 63Q91 28 144.5 32.5Q198 37 236 76L256 96L276 76Q314 37 367.5 32.5Q421 28 462 63Z" fill="none" stroke="currentColor" stroke-width="44" stroke-linejoin="round"/>
+        <path data-board-image="heart_full" class="heart-full" d="M462 63Q509 103 512 165Q515 227 472 270L279 470Q269 480 256 480Q243 480 233 470L40 270Q-3 227 0 165Q3 103 50 63Q91 28 144.5 32.5Q198 37 236 76L256 96L276 76Q314 37 367.5 32.5Q421 28 462 63Z" fill="currentColor"/>
+      </svg>
+    </button>
     <div class="seek" aria-hidden="true"><div class="seek-fill"></div></div>
     <div class="times"><span class="position"></span><span class="duration"></span></div>
     <div class="seek-zone" role="slider" aria-label="Seek" tabindex="0" aria-valuemin="0"></div>
@@ -114,6 +125,18 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
     changeTrack(state, direction);
     changed();
   }
+
+  const like = find('.like');
+  onTap(like, () => {
+    state.liked = !state.liked; // flips at once; the Mac's next spotify.state confirms it
+    send('spotify.like', { liked: state.liked });
+    if (state.liked) replay(find('.like svg'), 'pop');
+    changed();
+  });
+
+  // The heart is on the artist's line, which is higher under a title with one line
+  const title = find('.track-title');
+  new ResizeObserver(() => like.classList.toggle('one-line', title.offsetHeight < 60)).observe(title);
 
   onTap(find('.play'), togglePlay);
   onTap(find('.next'), () => skip(+1));
@@ -196,7 +219,7 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   let shown; // the track on screen, null for none
 
   function showTrack(track) {
-    find('.track-title').textContent = track.title;
+    title.textContent = track.title;
     find('.track-artist').textContent = track.artist;
     find('.duration').textContent = minutes(track.durationMs);
     find('.art-img').style.backgroundImage = coverUrl(track.cover);
@@ -208,7 +231,7 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   }
 
   function showNoTrack() {
-    find('.track-title').textContent = state.denied ? 'No access to Spotify' : '';
+    title.textContent = state.denied ? 'No access to Spotify' : '';
     find('.track-artist').textContent = state.denied ? 'Allow it on the Mac' : '';
     find('.duration').textContent = '';
   }
@@ -225,6 +248,10 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
     element.classList.toggle('idle', !track);
     find('.prev').disabled = find('.next').disabled = !track;
     find('.play').disabled = art.disabled = !track && state.denied;
+    like.hidden = !track || state.liked === null;
+    find('.track').classList.toggle('likable', !like.hidden);
+    like.classList.toggle('on', Boolean(state.liked));
+    like.setAttribute('aria-pressed', Boolean(state.liked));
     const position = previewMs ?? state.positionMs;
     element.classList.toggle('seeking', previewMs !== null);
     find('.position').textContent = track ? minutes(position) : '';
