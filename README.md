@@ -35,7 +35,7 @@ git clone https://github.com/vinamarora8/sidebox.git
 cd sidebox
 ```
 
-The default build targets ESP32-P4 chips older than v3, including our v1.3. **If you have a v3.x chip**, remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` from [`firmware/sdkconfig.defaults`](firmware/sdkconfig.defaults) before building.
+If you're unsure which firmware settings your board needs, [check the chip revision](docs/firmware.md#esp32-p4-chip-revision) before building.
 
 ```bash
 configurator/mac/build.sh

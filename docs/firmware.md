@@ -20,7 +20,27 @@ The Mac app runs the same updater with its own bundled firmware. Sidebox offers 
 
 Change [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults) even for a temporary experiment. The build regenerates `firmware/sdkconfig`, so edits there or through `idf.py menuconfig` won't last.
 
-Our ESP32-P4 is revision v1.3. ESP-IDF 5.5 targets v3.x by default, so we set `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. Remove that line and rebuild for a v3.x chip.
+### ESP32-P4 chip revision
+
+Sidebox defaults to the ESP32-P4 revision in our board, v1.3. To check yours before building, connect **USB TO UART** and find the serial port.
+
+```bash
+. ~/esp/esp-idf/export.sh
+python -m serial.tools.list_ports -v
+```
+
+Use the port listed for **USB Single Serial** in place of the example below.
+
+```bash
+python -m esptool -p /dev/cu.usbmodem5C930130471 read_mac
+```
+
+Look for a line like `Chip is ESP32-P4 (revision v1.3)`. Use the chip revision shown there to choose the settings in [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults).
+
+- For **v1.x**, keep the defaults.
+- For **v3.x**, remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. ESP-IDF 5.5.6 then targets v3.1 and later. If you have **v3.0**, also add `CONFIG_ESP32P4_REV_MIN_300=y`.
+
+After changing the settings, [build Sidebox](../README.md#2-build-the-mac-app-and-firmware) from your existing checkout with `configurator/mac/build.sh`. If a future `git pull` stops because it would overwrite your edits to `sdkconfig.defaults`, undo just the revision change, pull again and reapply it before building.
 
 ### If an update fails
 
