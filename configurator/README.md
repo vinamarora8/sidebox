@@ -25,6 +25,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation, the FPS counter and the background are saved right away and can be undone. Enter or Esc closes it. In a small window, what's between its title and Done scrolls.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
+  - **Background:** the color behind the widgets, when there's no artwork. It's `#07080b` by default, nearly black. The color well opens the Mac's color picker. The screen shows each color right away, and it's saved once the picker is closed, or else with the dialog. The color well shows your selection even when the screen shows artwork.
   - **Use blurred Spotify artwork:** while a song is loaded, its cover is behind the widgets, blurred. It's on by default. Turning it off leaves the cover on the player. The switch is only there while a player is on the screen, but it keeps its value: the next player gets it too. The screen in the editor always has a song loaded, so it shows the art whenever the switch is on and there's a player.
   - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
@@ -50,7 +51,7 @@ The board updates whenever you save `layout.json`.
 - Leave a widget out to hide it. See [its folder](../widgets/) for the settings it accepts.
 - Set `"rotation": 90` alongside `"widgets"` to turn the picture clockwise for a cable at the top. Use `0` for the right, `180` for the left or `270` for the bottom.
 - Set `"show_fps": true` at the same level to show the FPS counter. It counts only frames where something changed.
-- Set `"background": {"artwork": false}` at the same level to keep the cover on the player alone.
+- Set `"background": {"artwork": false, "color": "#203348"}` at the same level for a dark blue screen with the cover on the player alone.
 
 If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Run `host/login-item.sh logs` to see what's wrong. Remove the file to go back to the default.
 
@@ -98,7 +99,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
-- **`background.js`:** what's behind the widgets: its part of that dialog, and the art on the screen.
+- **`background.js`:** what's behind the widgets: its part of that dialog and the preview on the screen.
 - **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.

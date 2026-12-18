@@ -162,3 +162,26 @@ def test_turn_artwork_off_and_back_on(
     helper.save(PLAYER, background={"artwork": True})
     assert helper.update() == ["image"]
     assert helper.backdrop.shown is music.cover
+
+
+def test_color_changes_and_reconnects(helper: Helper):
+    helper.save(MUTE, background={"color": "#203348"})
+    assert helper.update() == ["color #203348"]
+    helper.save(PLAYER, background={"color": "#203348", "artwork": False})
+    assert helper.update() == []  # equal colors in two different layouts
+    helper.save(PLAYER, background={"color": "#aa0088", "artwork": False})
+    assert helper.update() == ["color #aa0088"]
+    helper.backdrop.on_connect()
+    assert helper.update() == ["color #aa0088"]
+
+
+def test_color_waits_for_the_cover_to_go_away(helper: Helper, music: Music):
+    assert helper.update() == ["image"]
+    helper.save(PLAYER, background={"color": "#aa0088"})
+    assert helper.update() == []
+    music.cover = None
+    assert helper.update() == ["color #aa0088"]
+    music.cover = COVER
+    assert helper.update() == ["image"]
+    helper.save(MUTE, background={"color": "#aa0088"})
+    assert helper.update() == ["color #aa0088"]

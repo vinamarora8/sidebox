@@ -17,6 +17,7 @@ doesn't know.
 import itertools
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -141,6 +142,10 @@ def check_background(background: object) -> None:
         raise LayoutError("background has to be an object")
     if not isinstance(background.get("artwork", True), bool):
         raise LayoutError("background.artwork has to be true or false")
+    if "color" in background:
+        color = background["color"]
+        if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise LayoutError("background.color has to be a color like #07080b")
 
 
 def check_widget(widget: object) -> None:

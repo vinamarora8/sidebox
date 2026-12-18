@@ -15,6 +15,7 @@ const board = $('board');
 
 const store = new Store(window.sidebox, {
   onReplaced() {
+    cancelColorPreview();
     cancelDrag();
     notice = '';
   },
@@ -54,8 +55,7 @@ function reset() {
   store.reset();
 }
 
-// A field that's about the sidebox itself. The page looks the same with any of them: it stays upright,
-// for example, however the picture is turned.
+// A field that's about the sidebox itself.
 function changePreference(name, value) {
   if (store.canChange) change({ ...store.layout, [name]: value });
 }

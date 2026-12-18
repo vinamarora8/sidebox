@@ -27,3 +27,10 @@ def test_skip_keeps_the_background_and_changes_the_cover(sim, tmp_path):
     cover = (186, 256, 394, 464)
     assert first.crop(margin).tobytes() == second.crop(margin).tobytes()
     assert first.crop(cover).tobytes() != second.crop(cover).tobytes()
+
+
+def test_color_when_there_is_no_cover(sim, tmp_path):
+    red = background(tmp_path, color="#ff0000")
+    sim.assert_same(f"{red} --wait 100", "--wait 100")
+    screen = Image.open(sim.screenshot(f"--scene idle {red} --wait 100")).convert("RGB")
+    assert screen.getpixel((0, 0)) == (255, 0, 0)

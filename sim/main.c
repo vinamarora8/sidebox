@@ -304,7 +304,7 @@ static void update_backdrop(void)
 {
     const cJSON *background = cJSON_GetObjectItemCaseSensitive(layout, "background");
     const char *art = ui_json_bool(background, "artwork", true) ? backdrop_art() : NULL;
-    const char *want = art ? art : BACKDROP_COLOR;
+    const char *want = art ? art : ui_json_str(background, "color", BACKDROP_COLOR);
     if (strcmp(want, backdrop_shown) == 0) {
         return;
     }
@@ -312,7 +312,7 @@ static void update_backdrop(void)
     static uint16_t pixels[SCREEN * SCREEN];
     if (!art) {
         cJSON *msg = new_message("backdrop.color", NULL);
-        cJSON_AddStringToObject(msg, "color", BACKDROP_COLOR);
+        cJSON_AddStringToObject(msg, "color", want);
         deliver(msg);
     } else if (png_pixels(art, SCREEN, pixels)) {
         send_image("backdrop.image", NULL, pixels, SCREEN, false);
