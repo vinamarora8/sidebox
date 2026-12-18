@@ -94,8 +94,6 @@ open ~/Applications/Sidebox.app
 
 Sidebox updates its helper and offers to update the firmware if it differs. Leave **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still need UART](docs/firmware.md#when-to-flash-over-uart).
 
-## How it's built
+## How to develop
 
-The [Mac app](configurator/) saves the layout. A [Python helper](host/) sends it and live data to the board over [USB](docs/protocol.md). The [firmware](firmware/) draws the [LVGL interface](ui/) and sends taps back to the Mac.
-
-Each feature has [one folder](widgets/README.md) with its [design](design/README.md), board code, Mac provider, tests and docs. To try the UI without a board, [run the simulator](docs/development.md#simulator). The [development guide](docs/development.md) covers the rest of the codebase, builds and tests.
+The [development guide](docs/development.md) explains how Sidebox works, how to run the simulator without a board and how to test your changes.

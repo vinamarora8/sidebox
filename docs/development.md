@@ -14,7 +14,9 @@ The firmware, the full Mac app and the complete test suite also need [ESP-IDF](.
 
 ## Where things live
 
-Start in [`widgets/`](../widgets/README.md) for a change to one feature. Its `widget.c` draws the UI with [LVGL](https://lvgl.io). Its `provider.py` runs on the Mac and sends data to the board as topics. Touches come back as actions. The feature's README describes both, and the [protocol](protocol.md) covers what they all share.
+The Mac app saves the layout. A Python helper sends the layout and live data to the board over [USB](protocol.md). The firmware draws the screen with [LVGL](https://lvgl.io) and sends taps back to the Mac.
+
+Each feature has a folder in [`widgets/`](../widgets/README.md) with its design, code, tests and docs. Its `widget.c` draws the widget on the board. Its `provider.py` runs in the helper, sends data as topics and handles actions from the widget. The feature's README describes its topics and actions.
 
 | Directory | What's in it |
 |---|---|
