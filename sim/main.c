@@ -302,7 +302,8 @@ static char backdrop_shown[512]; // the art's path or the color, "": the board d
 // Like Backdrop.update() in the helper: tells the board when it changes
 static void update_backdrop(void)
 {
-    const char *art = backdrop_art();
+    const cJSON *background = cJSON_GetObjectItemCaseSensitive(layout, "background");
+    const char *art = ui_json_bool(background, "artwork", true) ? backdrop_art() : NULL;
     const char *want = art ? art : BACKDROP_COLOR;
     if (strcmp(want, backdrop_shown) == 0) {
         return;

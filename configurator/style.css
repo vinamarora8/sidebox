@@ -175,6 +175,11 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .sheet .done:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
 .inactive .sheet .done { background: var(--button); color: inherit; }
 
+/* Scroll only the rows, so the title and Done stay in reach in the smallest window. */
+#preferences[open] { display: flex; flex-direction: column; inset: var(--title-bar) 0 0; max-height: calc(100vh - var(--title-bar) - 12px); overflow: hidden; }
+#preferences-form { overflow-y: auto; margin-inline: -24px; padding-inline: 24px; }
+#preferences .done { flex: none; }
+
 /* Connecting an account: numbered steps, like in a setup assistant */
 .connect .intro { margin: -8px 0 16px; color: var(--ink-dim); }
 .steps { margin: 0; counter-reset: step; list-style: none; }

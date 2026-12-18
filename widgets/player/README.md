@@ -1,6 +1,6 @@
 # Player
 
-What's playing in Spotify: the album art, title, artist and a progress bar, with buttons for play/pause and skipping tracks. You can also tap the art to play or pause, and swipe it sideways to skip. While there's a player on the screen, the art is also behind everything, blurred. It stays there while paused, and goes away once nothing is loaded in Spotify or the last player is removed.
+What's playing in Spotify: the album art, title, artist and a progress bar, with buttons for play/pause and skipping tracks. You can also tap the art to play or pause, and swipe it sideways to skip. By default the art is also behind everything, blurred. Turn off **Use blurred Spotify artwork** in Settings to keep it only on the player. The background stays while paused, and goes away once nothing is loaded in Spotify or the last player is removed.
 
 - **Seek** by sliding anywhere along the bar, even while paused. The bar grows upwards and the elapsed time shows where you'll land. Lift to seek. A tap does nothing. If the song or layout changes under your finger, the drag is canceled.
 - **Previous** works like Spotify's own button: it restarts the track, unless you're in its first 3 seconds.
@@ -88,4 +88,4 @@ Sent when the album art changes, and when `active` turns true again: the board d
 
 ### Artwork
 
-The provider offers the cover of what's loaded as its `artwork`, also while paused. It has none while nothing is loaded, while the track has no art, or while the cover can't be fetched. The helper shows it behind everything while there's a player on the screen. It's sent as [`backdrop.image`](../../docs/protocol.md#backdrop), not as one of the player's topics, so the board doesn't know that it's Spotify's.
+The provider offers the cover of what's loaded as its `artwork`, also while paused. It has none while nothing is loaded, while the track has no art, or while the cover can't be fetched. The helper shows it behind everything while there's a player on the screen and the artwork switch is on. It's sent as [`backdrop.image`](../../docs/protocol.md#backdrop), not as one of the player's topics, so the board doesn't know that it's Spotify's.

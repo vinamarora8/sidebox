@@ -9,9 +9,9 @@ Python, so this has to work with Python 3.9 and no packages:
 
 If it fails, the last line on stderr says why, for the user.
 
-Checked here: the positions, the names, the settings of the sidebox itself (the rotation and the FPS
-counter), and that the board can take the message at all. Which widgets there are is up to the
-board: it skips the ones it doesn't know.
+Checked here: the positions, the names, the settings of the sidebox itself (rotation, FPS counter
+and background), and that the board can take the message at all. The board skips widgets it
+doesn't know.
 """
 
 import itertools
@@ -122,6 +122,7 @@ def check(layout: dict) -> None:
     if not isinstance(layout.get("show_fps", False), bool):
         show_fps = json.dumps(layout["show_fps"], ensure_ascii=False)
         raise LayoutError(f"show_fps has to be true or false, not {show_fps}")
+    check_background(layout.get("background", {}))
     for widget in widgets:
         check_widget(widget)
     for a, b in itertools.combinations(widgets, 2):
@@ -133,6 +134,13 @@ def check(layout: dict) -> None:
     length = len(encode_json({"topic": "layout", **message(with_names(layout))})) - HEADER_LEN
     if length > MAX_JSON_LEN:
         raise LayoutError(f"too long for the board ({length} bytes, {MAX_JSON_LEN} at most)")
+
+
+def check_background(background: object) -> None:
+    if not isinstance(background, dict):
+        raise LayoutError("background has to be an object")
+    if not isinstance(background.get("artwork", True), bool):
+        raise LayoutError("background.artwork has to be true or false")
 
 
 def check_widget(widget: object) -> None:

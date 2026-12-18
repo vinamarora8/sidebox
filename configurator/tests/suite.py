@@ -44,3 +44,17 @@ def open_editor(page: Page):
         assert editor.errors == []
         for save in editor.saves:
             check(save)  # the helper's rules: no overlaps, nothing off the screen, ...
+
+
+@pytest.fixture
+def open_dialog(open_editor):
+    """The editor, with the dialog in front."""
+
+    def open_it(*args, **state) -> Editor:
+        editor = open_editor(*args, **state)
+        editor.settle()
+        editor.run("preferences")
+        expect(editor.preferences).to_be_visible()
+        return editor
+
+    return open_it

@@ -60,6 +60,11 @@ function changePreference(name, value) {
   if (store.canChange) change({ ...store.layout, [name]: value });
 }
 
+// One field of the background. The others stay, also the ones that aren't used right now.
+function changeBackground(name, value) {
+  changePreference('background', { ...store.layout?.background, [name]: value });
+}
+
 // Also for a link to them, e.g. in a widget's settings
 function openPreferences() {
   if (!canOpenPreferences() || drag) return;
@@ -420,11 +425,12 @@ function render() {
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
-  $('backdrop').style.backgroundImage = artworkOf(widgets ?? []);
   renderLibrary(widgets, drag);
   renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, changeSetting, openPreferences);
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
+  renderBackground(store.layout, store.canChange);
+  renderArt(store.layout, widgets ?? []);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -450,6 +456,7 @@ makeAccounts({
   onDisconnect: () => sidebox.disconnectSpotify().then(() => store.read()),
   onOpen: (url) => sidebox.open(url),
 });
+makeBackground((name, value) => store.afterReading(() => changeBackground(name, value)));
 
 makeLibrary();
 setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget, store.choices, store.accounts)), 1000); // the clock

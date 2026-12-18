@@ -39,7 +39,8 @@ class Backdrop:
 
     def update(self, board: Link, layout: Layout, providers: list[Provider]) -> None:
         """Call this all the time, after the providers' turn. Cheap while nothing changed."""
-        art = artwork(layout, providers)
+        background = layout.current.get("background", {})
+        art = artwork(layout, providers) if background.get("artwork", True) else None
         want = COLOR if art is None else art
         # The same cover is the same object: providers keep what they offer until it changes
         if want is self.shown or not board.connected:
