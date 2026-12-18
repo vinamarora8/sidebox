@@ -31,6 +31,13 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) 
   preferences.addEventListener('close', onClose);
 }
 
+// Without `available`, the board hasn't said which firmware it runs: e.g. while the helper restarts
+function firmwareText(firmware, connected) {
+  if (firmware.progress) return firmware.progress;
+  if (firmware.available === undefined) return connected ? 'Unknown' : 'Not connected';
+  return firmware.available ? 'Update available' : 'Up to date';
+}
+
 function renderPreferences(layout, canChange, helper, connected, firmware) {
   for (const input of rotations) input.checked = Number(input.value) === (layout?.rotation ?? 0);
   showsFps.checked = layout?.show_fps ?? false;
@@ -40,8 +47,7 @@ function renderPreferences(layout, canChange, helper, connected, firmware) {
   if (firmware) {
     canUpdate = Boolean(firmware.available && !firmware.progress);
     updateFirmware.disabled = !canUpdate;
-    firmwareRow.querySelector('p').textContent = firmware.progress ??
-      (firmware.available ? 'Update available' : 'Up to date');
+    firmwareRow.querySelector('p').textContent = firmwareText(firmware, connected);
   }
 
   // A helper in a terminal can have the port even when the background one is stopped.

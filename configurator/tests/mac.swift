@@ -308,7 +308,7 @@ enum Test {
         try helper.run()
         defer { helper.terminate() }
         await expect("connected", { window.subtitle }, "Connected")
-        await expect("no answer", "store.firmware === null")
+        await expect("no answer", "store.firmware?.available === undefined")
         try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
         await expect("old firmware", { window.subtitle }, "Connected · Firmware update available")
         check("the agent has the port", editor.connection?.pid == helper.processIdentifier)
@@ -320,7 +320,7 @@ enum Test {
         await expect("up to date", "store.firmware?.available === false")
         kill(helper.processIdentifier, SIGKILL)
         await expect("not anymore, after the helper crashed", { window.subtitle }, "Not connected")
-        await expect("the hash is stale", "store.firmware === null")
+        await expect("the hash is stale", "store.firmware?.available === undefined")
     }
 
     /// The title and the buttons are over the middle of the page, whatever else is in the title bar.

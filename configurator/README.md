@@ -25,7 +25,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation and the FPS counter are saved right away and can be undone. Enter or Esc closes it.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
-  - **Firmware** shows whether the sidebox runs the firmware in the app. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
+  - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
@@ -111,7 +111,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. Some have more, e.g. a Slack workspace can have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
 - `helper` is `{ kind: "sidebox" }`, `{ kind: "dev", checkout: "/path/to/repo" }` or `{ kind: "stopped" }`. A helper running in a terminal can have `connected` true while the background one is stopped.
-- `firmware` is `{ available: true }` if there's an update, `{ available: false }` if it's up to date, or e.g. `{ progress: "Sending firmware (42%)" }` during the update. It's `null` without an answer from the board or in Sidebox Dev.
+- `firmware` is `{ available: true }` if there's an update, `{ available: false }` if it's up to date, or e.g. `{ progress: "Sending firmware (42%)" }` during the update. It's `{}` while the board hasn't said which firmware it runs, e.g. when it isn't connected, and `null` in Sidebox Dev.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
 - `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.

@@ -252,8 +252,11 @@ def test_firmware_on_connect_and_after_an_update(open_dialog):
     editor.expect_status("Connected")
     expect(row).to_contain_text("Up to date")
     expect(button).to_be_disabled()
-    editor.mac("mac.state.connected = false; mac.state.firmware = null")
-    expect(row).to_be_hidden()
+    editor.mac("mac.state.connected = false; mac.state.firmware = {}")
+    expect(row).to_contain_text("Not connected")
+    expect(button).to_be_disabled()
+    editor.mac("mac.state.connected = true")
+    expect(row).to_contain_text("Unknown")
     assert editor.saves == []
 
 
