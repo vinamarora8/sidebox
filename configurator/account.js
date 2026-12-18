@@ -9,6 +9,7 @@ const sheetProblem = spotifySheet.querySelector('.problem');
 const connectButton = spotifySheet.querySelector('.done');
 const cancelButton = spotifySheet.querySelector('.cancel');
 const copyButton = spotifySheet.querySelector('.copy');
+const newApp = spotifySheet.querySelector('.new-app');
 
 // What Spotify's dashboard shows: 32 hex digits
 const CLIENT_ID = /^[0-9a-f]{32}$/i;
@@ -27,6 +28,7 @@ function makeAccounts({ onConnect, onDisconnect, onOpen, onSheet }) {
     connectSpotify();
   });
   cancelButton.addEventListener('click', () => spotifySheet.close());
+  newApp.querySelector('button').addEventListener('click', startOver);
   spotifySheet.addEventListener('cancel', (event) => {
     if (connecting) event.preventDefault(); // Esc. The login has a Cancel of its own
   });
@@ -80,20 +82,33 @@ function accountText() {
 // Once it expired, the Mac still has the Client ID. So the sheet only asks to log in again. It doesn't say
 // why: after 180 days, or because access was removed on Spotify's site.
 function openSpotifySheet() {
-  const again = Boolean(account);
+  showSteps(Boolean(account));
+  if (account) clientIdField.value = account.clientId;
+  copyButton.textContent = 'Copy';
+  sheetProblem.textContent = '';
+  spotifySheet.showModal();
+  accountActions.onSheet();
+}
+
+// `again`: only the Client ID, to log in to the same Spotify app. Without it, all the steps to make one.
+function showSteps(again) {
   const verb = again ? 'Reconnect' : 'Connect';
   spotifySheet.querySelector('h2').textContent = `${verb} to Spotify`;
   spotifySheet.querySelector('.intro').textContent = again
     ? 'Your Spotify login has ended. Your Client ID is saved.'
     : 'To like songs from the sidebox, you’ll need to create a Spotify app once.';
   for (const step of spotifySheet.querySelectorAll('.first-time')) step.hidden = again;
-  if (again) clientIdField.value = account.clientId;
+  newApp.hidden = !again;
   spotifySheet.querySelector('.next').replaceChildren('Click ', bold(verb), ', then ', bold('Agree'), ' in the Spotify window.');
   connectButton.textContent = verb;
-  copyButton.textContent = 'Copy';
+}
+
+// The Client ID that the Mac kept is no good once its app is gone, so start over
+function startOver() {
+  showSteps(false);
+  clientIdField.value = '';
   sheetProblem.textContent = '';
-  spotifySheet.showModal();
-  accountActions.onSheet();
+  spotifySheet.querySelector('[data-url]').focus();
 }
 
 function bold(text) {

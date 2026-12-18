@@ -149,7 +149,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 ```
 
 - The app writes all of it when you connect or reconnect, and deletes it when you disconnect. Nothing else.
-- The helper keeps the access tokens in memory. When Spotify sends a new `refresh_token`, the helper saves it, since the old one stops working. When Spotify doesn't take it anymore (`invalid_grant`: 180 days are over, or you removed the access on Spotify's site), the helper leaves it out and sets `expired` to `true`. Then the player's settings say so.
+- The helper keeps the access tokens in memory. When Spotify sends a new `refresh_token`, the helper saves it, since the old one stops working. When Spotify doesn't take it anymore (`invalid_grant`: 180 days are over, or you removed the access on Spotify's site; `invalid_client`: you deleted your Spotify app), the helper leaves it out and sets `expired` to `true`. Then the player's settings say so.
 - The app also counts the 180 from `connected_at` itself, since the helper only notices when it asks Spotify: not while it's stopped or nothing plays.
 - Both replace the file in one go.
 

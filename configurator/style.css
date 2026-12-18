@@ -203,8 +203,10 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .connect .notes { margin-top: 20px; padding-top: 14px; border-top: 0.5px solid var(--separator); color: var(--ink-dim); font-size: 11px; line-height: 1.4; }
 .connect .notes p { margin: 0; }
 .connect .notes p + p { margin-top: 4px; }
-.connect a { color: var(--accent); text-decoration: none; }
-.connect a:hover { text-decoration: underline; }
+.connect a, .connect .link { color: var(--accent); text-decoration: none; }
+.connect a:hover, .connect .link:hover { text-decoration: underline; }
+.connect .link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.new-app { margin: 8px 0 0; color: var(--ink-dim); font-size: 11px; }
 
 /* With Firmware and Helper too, keep the whole dialog below the title bar. */
 @media (max-height: 580px) {

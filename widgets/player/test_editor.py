@@ -177,9 +177,27 @@ def test_reconnect(open_player):
     expect(sheet(editor).locator("li:visible")).to_have_count(1)
     expect(sheet(editor).get_by_text("Paste the Client ID")).to_be_hidden()
     expect(client_id(editor)).to_have_value(CLIENT_ID)
+    expect(in_sheet(editor, "Create a new one")).to_be_visible()
     other = "0" * 32
     client_id(editor).fill(other)
     in_sheet(editor, "Reconnect").click()
+    expect_row(editor, "Disconnect", "Connected as Alex")
+    assert editor.page.evaluate("mac.state.accounts.spotify.clientId") == other
+
+
+def test_reconnect_with_a_new_app(open_player):
+    """After the Spotify app was deleted, its Client ID is no good anymore."""
+    editor = open_player(EXPIRED)
+    editor.button("Reconnect…").click()
+    in_sheet(editor, "Create a new one").click()
+    expect(sheet(editor).locator("h2")).to_have_text("Connect to Spotify")
+    expect(sheet(editor).locator("li:visible")).to_have_count(3)
+    expect(in_sheet(editor, "Create a new one")).to_be_hidden()
+    expect(client_id(editor)).to_have_value("")
+    expect(in_sheet(editor, "Open dashboard…")).to_be_focused()
+    other = "0" * 32
+    client_id(editor).fill(other)
+    in_sheet(editor, "Connect").click()
     expect_row(editor, "Disconnect", "Connected as Alex")
     assert editor.page.evaluate("mac.state.accounts.spotify.clientId") == other
 
@@ -192,3 +210,4 @@ def test_after_a_reconnect_all_steps_again(open_player):
     editor.button("Connect…").click()
     expect(sheet(editor).locator("li:visible")).to_have_count(3)
     expect(in_sheet(editor, "Connect")).to_be_visible()
+    expect(in_sheet(editor, "Create a new one")).to_be_hidden()
