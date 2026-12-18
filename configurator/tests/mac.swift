@@ -58,6 +58,7 @@ enum Test {
         try await fileThatCantBeWritten()
         try await choicesFromTheHelper()
         try await images()
+        try await spotifyAccount()
         try await commandsFollowThePage()
         try await undoWithTheKeyboard()
         try await connection()
@@ -241,6 +242,71 @@ enum Test {
     }
 
     /// With clicks on the buttons that are really in the toolbar.
+    /// Everything but the login itself, which needs a Spotify app and the network.
+    static func spotifyAccount() async throws {
+        // RFC 7636, appendix B
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+        check("PKCE", Spotify.challenge(verifier) == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        let login = URLComponents(
+            url: Spotify.authorizeURL("abc", verifier, "s"), resolvingAgainstBaseURL: false)!
+        let asked = Dictionary(uniqueKeysWithValues: login.queryItems!.map { ($0.name, $0.value!) })
+        check("only the Liked Songs", asked["scope"] == "user-library-read user-library-modify")
+        check("with PKCE", asked["code_challenge"] == Spotify.challenge(verifier))
+        check("back to the app", asked["redirect_uri"] == "sidebox://spotify")
+        let callback = { (query: String) in
+            Result {
+                try Spotify.code(from: URL(string: "sidebox://spotify?\(query)")!, state: "s")
+            }
+        }
+        check("the code", try callback("code=xyz&state=s").get() == "xyz")
+        check("from another login", (try? callback("code=xyz&state=t").get()) == nil)
+        var canceled = false
+        do { _ = try callback("error=access_denied&state=s").get() } catch SpotifyError.canceled {
+            canceled = true
+        }
+        check("Cancel on Spotify's page", canceled)
+
+        let spotify = editor.spotify
+        check(
+            "next to the layout",
+            spotify.file.deletingLastPathComponent() == layout.deletingLastPathComponent())
+        await expect("no account", "JSON.stringify(store.accounts)", "{}")
+        try Data().write(to: spotify.file.appendingPathExtension("new"))  // from a crash
+        try spotify.keep(clientId: "abc", refreshToken: "token", name: "Alex")
+        let mode = try FileManager.default.attributesOfItem(atPath: spotify.file.path)[
+            .posixPermissions]
+        check("only the user can read it", mode as? Int == 0o600)
+        let fields =
+            try JSONSerialization.jsonObject(with: Data(contentsOf: spotify.file)) as! [String: Any]
+        check(
+            "for the helper",
+            fields["client_id"] as? String == "abc" && fields["refresh_token"] as? String == "token"
+                && fields["expired"] as? Bool == false
+                && fields["connected_at"] as? Int ?? 0 > 1_766_000_000)
+        let shown =
+            "['name', 'clientId', 'expired'].map((field) => store.accounts.spotify?.[field])"
+        await expect("connected", shown, "Alex,abc,false")
+
+        // What the helper does once Spotify doesn't take the token anymore
+        let expired =
+            ["client_id": "abc", "name": "Alex", "connected_at": 1, "expired": true]
+            as [String: Any]
+        try JSONSerialization.data(withJSONObject: expired).write(
+            to: spotify.file, options: .atomic)
+        await expect("expired", shown, "Alex,abc,true")
+
+        try await run("await sidebox.disconnectSpotify()")
+        check("forgotten", !FileManager.default.fileExists(atPath: spotify.file.path))
+        await expect("not connected", "JSON.stringify(store.accounts)", "{}")
+        try await run("await sidebox.disconnectSpotify()")  // nothing to forget
+
+        let opened: Void? = try? await run(
+            "await sidebox.open('file:///System/Applications/Calculator.app')")
+        check("only opens web pages", opened == nil)
+        await expect(
+            "can copy", "isSecureContext && typeof navigator.clipboard.writeText === 'function'")
+    }
+
     static func commandsFollowThePage() async throws {
         try write(only(clock(x: 24)))
         await expectPossible("nothing to undo", ["Settings…", "Reset"])
