@@ -28,3 +28,18 @@ def test_locked_only_while_connected(tmp_path: Path):
     for connected in (True, True, False, True):
         lock.update(connected)
         assert is_locked(file) == connected
+
+
+def test_firmware_only_for_this_connection(tmp_path):
+    file = tmp_path / "connected.lock"
+    lock = ConnectedLock(file)
+    for digest in ("a" * 64, None):
+        lock.update(True)
+        # Read through the same descriptor so the test doesn't release the lock itself.
+        lock.file.seek(0)
+        assert lock.file.read() == ""
+        lock.firmware(digest)
+        lock.file.seek(0)
+        assert lock.file.read() == (digest or "-")
+        assert is_locked(file)
+        lock.update(False)

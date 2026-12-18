@@ -98,7 +98,7 @@ The board shows "Waiting for the Mac" after 5s without any message. The helper s
 
 ## Firmware updates
 
-`firmware.*` messages don't go to a widget or a provider. On the board they are handled by `firmware/main/update.c`, and on the Mac by the `sidebox-otg-update` command (`host/sidebox_host/update.py`), which takes the helper's place on the link during an update.
+`firmware.*` messages don't go to a widget or a provider. On the board they are handled by `firmware/main/update.c`, and on the Mac by the helper's main loop. During an update, `host/sidebox_host/update.py` takes the helper's place on the link. Sidebox and `sidebox-otg-update` both run it.
 
 The flash has two app slots. An update is written into the one that isn't running, and then the board restarts into it.
 
@@ -109,9 +109,11 @@ The flash has two app slots. An update is written into the one that isn't runnin
 
 | Board → Mac | Params |
 |---|---|
-| `firmware.status` | `version`: of the running firmware. `slot`: the one it runs from, `"ota_0"` or `"ota_1"`. `trial`: true until new firmware has proven that it works (see below) |
+| `firmware.status` | `hash`: the running firmware's `app_elf_sha256` (64 lowercase hex digits). `slot`: the one it runs from, `"ota_0"` or `"ota_1"`. `trial`: true until new firmware has proven that it works (see below) |
 | `firmware.progress` | `received`: bytes written so far |
 | `firmware.error` | `message`: an ESP-IDF error name, e.g. `"ESP_ERR_OTA_VALIDATE_FAILED"` |
+
+The helper asks for `firmware.status` when it connects. Sidebox offers an update if the hash differs from the one in its image, or if the board answers with just a `version` instead of a hash (older firmware). Firmware from before OTG updates doesn't answer, so there's no offer.
 
 - Chunks go in order, one at a time: the Mac waits for the reply before it sends the next. It sends 64 KiB per chunk, which is what the flash erases fastest.
 - A chunk at offset 0 starts a new update, also when the last one was never finished.

@@ -11,4 +11,6 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# A commit that changes only the Mac app should leave the firmware identical.
+set(PROJECT_VER "1")
 project(sidebox)

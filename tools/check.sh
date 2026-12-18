@@ -16,7 +16,7 @@ step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 fail() { printf '\033[31mFAIL: %s\033[0m\n' "$*"; exit 1; }
 
 LOGS=$(mktemp -d)
-trap 'rm -rf "${LOGS:?}"' EXIT
+trap 'wait; rm -rf "${LOGS:?}"' EXIT
 
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
 PY_FILES="host tools configurator sim widgets"
@@ -38,7 +38,7 @@ clang-format --dry-run --Werror $C_FILES
 step "Helper"
 uv run --project host pytest --quiet host/tests
 
-step "Editor: making room, the Mac app, and page tests in WebKit"
+step "Editor: making room, the Mac app (including firmware), and page tests in WebKit"
 # Side by side, since each takes a few seconds
 osascript -l JavaScript configurator/tests/room.js >"$LOGS/room" 2>&1 &
 ROOM_PID=$!
@@ -53,22 +53,14 @@ cat "$LOGS/room"
 wait $MAC_PID || { cat "$LOGS/mac"; fail "the Mac app"; }
 tail -1 "$LOGS/mac"
 
-step "Simulator"
-uv run --project host pytest --quiet sim/tests
-
-step "Firmware: build"
-if ! command -v idf.py >/dev/null; then
-    [[ -f ~/esp/esp-idf/export.sh ]] || fail "ESP-IDF not found (see README: Setup)"
-    . ~/esp/esp-idf/export.sh >/dev/null 2>&1
-fi
-if ! idf.py -C firmware build >"$LOGS/firmware" 2>&1; then
-    grep -E 'error' "$LOGS/firmware" | head -20
-    fail "the firmware doesn't build"
-fi
+# mac.sh builds Sidebox, including the firmware. Check that build for warnings.
 # LVGL has a widgets/ folder too
-if grep -E 'warning: ' "$LOGS/firmware" | grep -v managed_components/ | grep -E '(^|/)(ui|widgets|firmware/main)/'; then
+if grep -E 'warning: ' "$LOGS/mac" | grep -v managed_components/ | grep -E '(^|/)(ui|widgets|firmware/main)/'; then
     fail "warnings in our code"
 fi
-grep 'binary size' "$LOGS/firmware" | sed 's/^/  /'
+grep 'binary size' "$LOGS/mac" | sed 's/^/  /'
+
+step "Simulator"
+uv run --project host pytest --quiet sim/tests
 
 printf '\n\033[32mAll checks passed.\033[0m\n'

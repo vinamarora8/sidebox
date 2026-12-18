@@ -3,7 +3,7 @@
 A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board. It needs macOS 26 or newer.
 
 ```bash
-configurator/mac/build.sh    # puts Sidebox into ~/Applications, takes ~10 seconds
+configurator/mac/build.sh    # builds the firmware too, puts Sidebox into ~/Applications
 open ~/Applications/Sidebox.app
 ```
 
@@ -25,6 +25,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation and the FPS counter are saved right away and can be undone. Enter or Esc closes it.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
+  - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
@@ -51,6 +52,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 | Build it with | `configurator/mac/build.sh` | `configurator/mac/build.sh dev` |
 | The page | Packed inside, so it doesn't need the repo | Read from the checkout that it was built in |
 | Helper | Installed and updated on launch | No installation. Shows the same status and controls as Sidebox |
+| Firmware | Built and packed with the app | None |
 | After a change to the page | Build it again | Press Cmd-R |
 | Layout file | `layout.json`, the real one | `layout-dev.json`, next to it. The helper doesn't read that one, so the board stays as it is |
 | Extras | | "Inspect Element" in the context menu. Cmd-click the window's title to see where the layout file is |
@@ -58,7 +60,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - The About window shows the commit that the app was built from.
 - A change to the Swift code needs a new build for both.
 - To use another layout file: `open -a "Sidebox Dev" --args -layout FILE` (quit it first, if it's open).
-- Building needs Apple's developer tools (`xcode-select --install`), and [uv](https://docs.astral.sh/uv/) for Sidebox. Sidebox runs on its own. Sidebox Dev needs the developer tools at runtime too.
+- Building needs Apple's developer tools (`xcode-select --install`), and [uv](https://docs.astral.sh/uv/) and [ESP-IDF](../README.md#setup-macos-one-time) for Sidebox. Sidebox runs on its own. Sidebox Dev needs the developer tools at runtime too.
 
 ## Files
 
@@ -83,7 +85,8 @@ The layout file can also be edited by hand, so a few things are about not gettin
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
   - `Images.swift` keeps your own images.
-  - `Connection.swift` knows if the sidebox is connected.
+  - `Connection.swift` knows if the sidebox is connected and which firmware it's running.
+  - `Firmware.swift` compares it to the one in the app and runs the updater.
 - **`tests/`:** the [tests](#tests), except for the ones about one widget's settings, and `screenshot.py`. Both show the page with the fake Mac in `fake_mac.py`.
 
 ## The connection to the Mac
@@ -92,7 +95,8 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 
 | | |
 |---|---|
-| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected, helper }` |
+| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected, helper, firmware }` |
+| `updateFirmware()` | Updates the board with the firmware in the app. The app shows any error. Returns a promise that resolves when done |
 | `startHelper()` | Starts Sidebox's helper, replacing a checkout's if needed. The app shows any error. Returns a promise that resolves when done |
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
 | `saveImage(png)` | Keeps an image, a PNG as base64. Returns a promise for its name, which goes into the settings. If that didn't work, it rejects like `save()` |
@@ -107,13 +111,14 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. Some have more, e.g. a Slack workspace can have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
 - `helper` is `{ kind: "sidebox" }`, `{ kind: "dev", checkout: "/path/to/repo" }` or `{ kind: "stopped" }`. A helper running in a terminal can have `connected` true while the background one is stopped.
+- `firmware` is `{ available: true, board, app }` if there's an update, `{ available: false, board, app }` if it's up to date, or e.g. `{ progress: "Sending firmware (42%)" }` during the update. `board` and `app` are the hashes of the firmware on the board and in the app. `board` is missing for firmware from before the hashes. It's only `{ app }` while the board hasn't said which firmware it runs, e.g. when it isn't connected, and `null` in Sidebox Dev.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
 - `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
 - `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
-- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
+- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
@@ -132,7 +137,9 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **Changes from outside:** the app looks at the layout file's date and at `choices.json` twice a second.
 
-**`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The app only asks who holds it. While the firmware is being updated, the helper is stopped, so the app says "Helper stopped (start from settings)".
+**`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The helper empties the file before taking the lock. When the board answers [`firmware.status`](../docs/protocol.md#firmware-updates), the helper writes the hash into it, or `-` for a reply without one. The app only reads it while locked.
+
+**Firmware updates** run in a separate process with the app's Python (`sidebox_host.update --json`). The updater sends one line per step and stops the helper until it's done. Quitting waits for it. The firmware image and its hash are in `Resources/firmware/`, outside the files that decide whether to restart the helper.
 
 ## The login item
 
@@ -160,7 +167,7 @@ configurator/tests/screenshot.py out.png --scene not_saved
 ```
 
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it) or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating` or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 

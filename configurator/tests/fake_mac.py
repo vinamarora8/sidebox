@@ -25,6 +25,12 @@ window.sidebox = {
     mac.state.helper = { kind: 'sidebox' };
     sidebox.onchange();
   },
+  updateFirmware: async () => {
+    mac.state.connected = false;
+    mac.state.helper = { kind: 'stopped' };
+    mac.state.firmware = { progress: 'Sending firmware (42%%)' };
+    sidebox.onchange();
+  },
   save: async (layout) => {
     const copy = structuredClone(layout);
     if (mac.hold) await mac.hold;
@@ -68,6 +74,7 @@ def open_page(page: Page, layout: dict | None, **state) -> None:
         "connected": True,
         "choices": {},
         "helper": {"kind": "sidebox"},
+        "firmware": None,
     }
     page.add_init_script(
         FAKE_MAC % (json.dumps(fine | {"layout": layout} | state), json.dumps(LOOK))

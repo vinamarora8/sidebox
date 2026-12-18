@@ -4,7 +4,7 @@ import ServiceManagement
 /// Which job is loaded in this login session. launchd keeps its arguments even while restarting it.
 enum Helper: Equatable, Sendable {
     case stopped
-    case sidebox(String)  // the digest from pack.py
+    case sidebox(String, pid: pid_t? = nil)  // the digest from pack.py and who runs it
     case dev(String)  // the checkout
 
     static let label = "local.sidebox.host"
@@ -16,7 +16,8 @@ enum Helper: Equatable, Sendable {
             return .dev((host as NSString).deletingLastPathComponent)
         }
         guard let job = sideboxJob(label) else { return .stopped }
-        return .sidebox((job["ProgramArguments"] as? [String])?.last ?? "")
+        return .sidebox(
+            (job["ProgramArguments"] as? [String])?.last ?? "", pid: job["PID"] as? pid_t)
     }
 
     var forPage: [String: String] {
@@ -35,7 +36,7 @@ enum Helper: Equatable, Sendable {
         case .requiresApproval: return .askForApproval
         case .enabled:
             // bootout leaves the service enabled for next login. Don't interrupt a firmware update.
-            if case .sidebox(let running) = self, running != build { return .replace }
+            if case .sidebox(let running, _) = self, running != build { return .replace }
             return .leave
         case .notRegistered, .notFound: return .install
         @unknown default: return .leave

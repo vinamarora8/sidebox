@@ -112,7 +112,7 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .settings fieldset + fieldset { margin-top: 16px; }
 .settings legend { margin: 0 0 6px; padding: 0 10px; color: var(--ink-dim); font-size: 12px; font-weight: 600; }
 .box { padding: 0 10px; border: 0.5px solid var(--control-line); border-radius: 10px; background: var(--box); }
-.setting + .setting { border-top: 0.5px solid var(--control-line); }
+.setting:not([hidden]) ~ .setting { border-top: 0.5px solid var(--control-line); }
 .line { min-height: 38px; display: flex; align-items: center; gap: 6px; }
 .setting p { font-size: 11px; line-height: 1.35; text-wrap: pretty; }
 .setting p:not(:empty) { margin-top: -3px; padding-bottom: 10px; }
@@ -154,8 +154,10 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .preferences .box { padding: 0 16px; border-radius: 12px; }
 .preferences .box + .box { margin-top: 16px; }
 .preferences .setting { min-height: 68px; box-sizing: border-box; padding: 12px 0; display: flex; align-items: center; gap: 8px; }
+.preferences .setting[hidden] { display: none; }
 .preferences #helper-details { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.preferences #helper .tool { height: 28px; border-radius: 14px; padding: 0 14px; font-size: 13px; }
+.preferences #firmware-details code { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: text; -webkit-user-select: text; }
+.preferences .box .tool { height: 28px; border-radius: 14px; padding: 0 14px; font-size: 13px; }
 .preferences .text { flex: 1; margin-right: 16px; font-size: 14px; }
 .preferences .text p { margin: 2px 0 0; padding: 0; font-size: 12px; }
 /* Like a segmented control on the Mac */
@@ -172,6 +174,13 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .preferences .done { display: block; height: 32px; margin: 20px 0 0 auto; padding: 0 22px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 14px; }
 .preferences .done:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
 .inactive .preferences .done { background: var(--button); color: inherit; }
+
+/* With Firmware and Helper too, keep the whole dialog below the title bar. */
+@media (max-height: 580px) {
+  .preferences { top: var(--title-bar); max-height: calc(100vh - var(--title-bar) - 12px); padding-block: 16px; }
+  .preferences .setting { min-height: 54px; padding-block: 6px; }
+  .preferences .box + .box { margin-top: 8px; }
+}
 
 /* ---- The sidebox ---------------------------------------------------------------------- */
 

@@ -5,6 +5,7 @@ Run with `uv run --project host sidebox-otg-update`, after `idf.py -C firmware b
 
 import argparse
 import contextlib
+import json
 import subprocess
 import sys
 import time
@@ -28,7 +29,8 @@ RESTART_TIMEOUT_S = 90.0
 
 # ESP-IDF puts a description of the app (esp_app_desc_t) at a fixed place in its image
 APP_DESC_MAGIC = (32, b"\x32\x54\xcd\xab")
-VERSION, PROJECT = slice(48, 80), slice(80, 112)
+PROJECT = slice(80, 112)
+ELF_HASH = slice(176, 208)
 
 
 class UpdateError(Exception):
@@ -42,17 +44,36 @@ def read_image(path: Path) -> bytes:
         raise UpdateError(
             f"Can't read {path}: {e.strerror}. Run `idf.py -C firmware build`."
         ) from e
-
-    def text(field: slice) -> str:
-        return image[field].split(b"\0")[0].decode(errors="replace")
-
     offset, magic = APP_DESC_MAGIC
-    if not image.startswith(magic, offset) or text(PROJECT) != "sidebox":
+    if (
+        not image.startswith(magic, offset)
+        or image[PROJECT].split(b"\0")[0] != b"sidebox"
+        or len(image) < ELF_HASH.stop
+    ):
         raise UpdateError(f"{path} isn't the sidebox firmware.")
-    # Not the build time in the description: an incremental build doesn't update it
-    built = datetime.fromtimestamp(path.stat().st_mtime)
-    print(f"New firmware: {text(VERSION)}, built {built:%Y-%m-%d %H:%M:%S}")
     return image
+
+
+def image_hash(image: bytes) -> str:
+    return image[ELF_HASH].hex()
+
+
+class Output:
+    """One JSON object per line for the app, or text in the terminal."""
+
+    def __init__(self, for_app: bool) -> None:
+        self.for_app = for_app
+
+    def show(self, text: str, **event) -> None:
+        if self.for_app:
+            if event:
+                # Keep going if the app exits. The helper still has to be started again.
+                with contextlib.suppress(BrokenPipeError):
+                    print(json.dumps(event), flush=True)
+        elif "percent" in event:
+            print(f"\r{text}", end="", flush=True)
+        else:
+            print(text)
 
 
 @contextlib.contextmanager
@@ -68,14 +89,18 @@ def helper_stopped() -> Iterator[None]:
         if resume:
             result = subprocess.run([LOGIN_ITEM, resume], capture_output=True, text=True)
             if result.returncode:
-                print(f"Couldn't start the helper again. {result.stderr.strip()}", file=sys.stderr)
+                reason = f"Couldn't start the helper again. {result.stderr.strip()}"
+                if error := sys.exception():
+                    reason = f"{error}\n{reason}"
+                raise UpdateError(reason)
 
 
 class Board:
     """The board during an update. Sends it the layout, and the time every second, like the helper
     does: this keeps the dashboard up, and shows new firmware that it can hear the Mac."""
 
-    def __init__(self, port: str | None) -> None:
+    def __init__(self, port: str | None, output: Output) -> None:
+        self.output = output
         self.link = Link(port)
         self.layout = Layout()
         self.clock = Clock()
@@ -117,9 +142,10 @@ class Board:
                 chunk = image[offset : offset + CHUNK]
                 self.link.send_blob("firmware.chunk", chunk, offset=offset, size=len(image))
                 received = self.reply("firmware.progress")["received"]
-                print(f"\rSending: {100 * received // len(image)}%", end="", flush=True)
+                percent = 100 * received // len(image)
+                self.output.show(f"Sending: {percent}%", phase="sending", percent=percent)
         finally:
-            print()
+            self.output.show("")
 
     def wait_for_restart(self, old_slot: str) -> None:
         """Wait until the new firmware has proven itself, or the old one is back."""
@@ -137,24 +163,30 @@ class Board:
                 status = self.status()
                 if status["slot"] == old_slot:
                     raise UpdateError(
-                        "The new firmware doesn't work, so the board went back to "
-                        f"{status['version']}."
+                        "The update failed. The board went back to its previous firmware."
                     )
                 if not status["trial"]:
-                    print(f"Done: the board runs {status['version']}.")
+                    self.output.show(f"Done: the board runs {firmware_name(status)}.")
                     return
                 if not on_trial:
-                    print("The new firmware is up. Checking that it stays up (~10s)...")
+                    self.output.show(
+                        "The new firmware is up. Checking that it stays up (~10s)...",
+                        phase="checking",
+                    )
                     on_trial = True
                 for _ in self.receive(1.0):
                     pass
             except LinkError:
                 self.link.close()
-        raise UpdateError("The board didn't come back. Flash it over UART (see README).")
+        raise UpdateError("The board didn't come back. Check the USB cable and reconnect it.")
 
 
-def update(image: bytes, port: str | None) -> None:
-    board = Board(port)
+def firmware_name(status: dict) -> str:
+    return status.get("hash", "")[:12] or status.get("version", "unknown")
+
+
+def update(image: bytes, port: str | None, output: Output) -> None:
+    board = Board(port, output)
     try:
         try:
             if not board.connect():
@@ -165,17 +197,19 @@ def update(image: bytes, port: str | None) -> None:
             before = board.status()
         except LinkError as e:
             raise UpdateError(
-                "The board didn't answer. If its firmware is from before updates over OTG, flash "
-                "it over UART once (see README)."
+                "The board didn't answer. Check that it's plugged into the USB OTG port."
             ) from e
         if before["trial"]:
             raise UpdateError("The board is still checking its last update. Try again in ~10s.")
-        print(f"On the board: {before['version']}")
+        output.show(f"On the board: {firmware_name(before)}")
         try:
             board.send_image(image)
         except LinkError as e:
             raise UpdateError(f"Lost the board ({e}). It keeps its current firmware.") from e
-        print("Restarting... (if the new firmware hangs, it takes a minute to go back)")
+        output.show(
+            "Restarting... (if the new firmware hangs, it takes a minute to go back)",
+            phase="restarting",
+        )
         board.wait_for_restart(before["slot"])
     finally:
         board.link.close()
@@ -185,12 +219,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Update sidebox's firmware over its OTG port")
     parser.add_argument("image", nargs="?", type=Path, default=IMAGE, help=f"default: {IMAGE}")
     parser.add_argument("--port", help="the board's serial port (default: find it by USB name)")
+    parser.add_argument("--json", action="store_true", help="report progress as JSON lines")
     args = parser.parse_args()
+    output = Output(args.json)
     try:
         image = read_image(args.image)
+        if not args.json:
+            built = datetime.fromtimestamp(args.image.stat().st_mtime)
+            print(f"New firmware: {image_hash(image)[:12]}, built {built:%Y-%m-%d %H:%M:%S}")
         with helper_stopped():
-            update(image, args.port)
-    except UpdateError as e:
+            update(image, args.port, output)
+    except (UpdateError, OSError) as e:
+        if args.json:
+            output.show("", error=str(e))
+            sys.exit(1)
         sys.exit(str(e))
     except KeyboardInterrupt:
         sys.exit("\nCancelled.")
+
+
+if __name__ == "__main__":
+    main()

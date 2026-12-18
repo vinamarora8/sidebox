@@ -385,17 +385,20 @@ function renderSlot(landing) {
 /* --- The whole page ------------------------------------------------------------------------- */
 
 function status() {
+  if (store.firmware?.progress) return store.firmware.progress;
   if (store.updating && store.connected) return 'Updating…';
   if (store.saveError) return 'Not saved';
   if (!store.connected && store.helper.kind === 'stopped') return 'Helper stopped (start from settings)';
   const connection = store.connected ? 'Connected' : 'Not connected';
-  return store.helper.kind === 'dev' ? `${connection} · Dev helper` : connection;
+  if (store.helper.kind === 'dev') return `${connection} · Dev helper`;
+  return store.firmware?.available ? 'Connected · Firmware update available' : connection;
 }
 
 function message() {
   if (store.saveError) return `That couldn’t be saved: ${store.saveError}. Your changes are still here.`;
   if (store.fileError) return `The layout can’t be read: ${store.fileError}.${store.canReset ? ' Fix the file, or press Reset to start over.' : ''}`;
   if (notice) return notice;
+  if (store.firmware?.progress) return 'Keep the sidebox plugged in until the update is done.';
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
   if (selectedWidget()) return 'Press Delete or drag it off the screen to remove it.';
   return 'Drag widgets to rearrange them, or off the screen to remove them.';
@@ -418,7 +421,7 @@ function render() {
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
   renderSettings(selectedWidget(), store.choices, store.canChange, changeSetting);
-  renderPreferences(store.layout, store.canChange, store.helper, store.connected);
+  renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -435,6 +438,7 @@ makePreferences({
   onRotation: (degrees) => store.afterReading(() => changePreference('rotation', degrees)),
   onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
   onStart: () => sidebox.startHelper(),
+  onUpdate: () => sidebox.updateFirmware(),
   onClose: render,
 });
 

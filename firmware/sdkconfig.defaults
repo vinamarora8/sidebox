@@ -12,6 +12,9 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 # Firmware updates over OTG (main/update.c): new firmware that doesn't confirm it works is
 # replaced by the previous one on the next reset.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# The same code always gives the same binary, so its hash tells if the board needs an update. Leaves
+# out the build time and the paths on this Mac.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
 # Writing to flash turns off the cache, which normally holds up the display's interrupt too. That
 # made the screen flash blue during an update.
 CONFIG_LCD_DSI_ISR_CACHE_SAFE=y
