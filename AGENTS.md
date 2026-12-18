@@ -13,7 +13,8 @@ ui/               What's around the widgets on the board. Plain LVGL, no platfor
   ui.c              Shell: puts the widgets where the Mac says, routes messages, "waiting for the
                     Mac" screen
   theme.c/.h        Shared colors, fonts, text styles, layout helpers
-  backdrop.c/.h     The blurred album art behind the widgets. Not a widget: it's always there
+  backdrop.c/.h     What's behind the widgets: an image or a color, both chosen by the Mac. Not a
+                    widget: it's always there
   widget.h          The widget interface (type, size, create, on_message, on_blob, ui_send_action)
   widgets.cmake     Has both builds find every widget, with tools/make-widget-list.py
   mac_image.c/.h    An image from the Mac, kept for showing (album art, backdrop)
@@ -28,6 +29,7 @@ host/             Mac helper (uv project). Sidebox installs it as a launchd agen
   sidebox_host/agent.py                Opens the log for the bundled helper
   sidebox_host/app.py                  The main loop: the connection, the layout, and the providers
   sidebox_host/layout.py               The layout. The only thing in the helper that reads its file
+  sidebox_host/backdrop.py             What's behind the widgets: a provider's art (blurred) or a color
   sidebox_host/providers/              base.py is the provider interface: settings in, topics out, actions
                                        in. __init__.py finds every widget's provider
   sidebox_host/layout_file.py          Where the layout file is, and what may be in it. The Mac app runs

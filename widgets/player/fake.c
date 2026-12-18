@@ -2,9 +2,9 @@
 // Scenes: paused, long (too long for every line), idle (nothing is loaded), no_access (macOS keeps
 // the helper out of Spotify), ending (the next track starts on its own, 300ms in)
 //
-// --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
-// backdrops are rendered by the real helper's code during the build. For another cover:
-// uv run --project host tools/make-backdrops.py cover.png backdrop.png
+// --art replaces every track's cover, and --backdrop what's behind everything while a track is
+// loaded. The tracks' own backdrops are rendered by the real helper's code during the build. For
+// another cover: uv run --project host tools/make-backdrops.py cover.png backdrop.png
 
 #include <stdio.h>
 #include <string.h>
@@ -153,14 +153,15 @@ static void send_art(void)
     send_image("spotify.art", NULL, pixels, ART_SIDE, false);
 }
 
-static void send_backdrop(void)
+// The cover, as the helper's backdrop would show it
+static const char *artwork(void)
 {
-    static uint16_t pixels[SCREEN * SCREEN];
-    char of_track[512];
-    snprintf(of_track, sizeof(of_track), BACKDROPS_DIR "/%d.png", track_index());
-    if (png_pixels(backdrop_path ? backdrop_path : of_track, SCREEN, pixels)) {
-        send_image("spotify.backdrop", NULL, pixels, SCREEN, false);
+    static char of_track[512];
+    if (!track) {
+        return NULL;
     }
+    snprintf(of_track, sizeof(of_track), BACKDROPS_DIR "/%d.png", track_index());
+    return backdrop_path ? backdrop_path : of_track;
 }
 
 // The track and playback state, then the images if the track changed
@@ -182,7 +183,6 @@ static void send_state(void)
     if (track != sent_art) {
         sent_art = track;
         send_art();
-        send_backdrop();
     }
 }
 
@@ -278,4 +278,5 @@ const fake_t fake_player = {
     .send = send_all,
     .tick = tick,
     .on_action = on_action,
+    .artwork = artwork,
 };

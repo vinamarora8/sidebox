@@ -36,6 +36,9 @@ const CATALOG = {};
 //                       them by name: true or false for a switch, the chosen option for a menu or a color,
 //                       and a URL for an image. An image is null if there is none, and so is a menu that has
 //                       its options from the Mac
+//   artwork             what's behind all widgets while this one is on the screen, as a CSS image: sample
+//                       data for what its provider offers (`artwork` in host/sidebox_host/providers/base.py).
+//                       Only for one that has art, like the player
 //
 // A row's `kind` is 'switch', 'menu', 'color' or 'image'. Its `name` is the field in the widget's `settings` in the
 // layout, which the README.md next to the script lists. `details` go below it, for what its `label` can't

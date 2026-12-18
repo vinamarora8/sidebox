@@ -419,6 +419,7 @@ function render() {
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
+  $('backdrop').style.backgroundImage = artworkOf(widgets ?? []);
   renderLibrary(widgets, drag);
   renderSettings(selectedWidget(), store.choices, store.canChange, changeSetting);
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
@@ -442,7 +443,6 @@ makePreferences({
   onClose: render,
 });
 
-$('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
 makeLibrary();
 setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget, store.choices)), 1000); // the clock
 // style.css makes the sidebox as big as fits. The board in it has a fixed size, so scale it along.

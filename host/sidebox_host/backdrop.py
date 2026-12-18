@@ -1,24 +1,68 @@
-"""The backdrop: an album cover behind everything on the screen, blurred and darkened."""
+"""The backdrop: what's behind the widgets on the board. See "Backdrop" in docs/protocol.md.
+
+The helper decides what it is, and the board only shows what it gets: the art of a provider that
+offers some while one of its widgets is on the screen, blurred and darkened, or else a color.
+"""
 
 import numpy as np
 from PIL import Image
 
+from sidebox_host.layout import Layout
+from sidebox_host.link import Link
 from sidebox_host.pixels import pack_rgb565
+from sidebox_host.providers.base import Provider
 
-# Its look, from `.screen` and `.backdrop` in design/theme.css
+COLOR = "#07080b"  # without art. The color of `.screen` in design/theme.css
+
+# The look of the art, from `.screen` and `.backdrop` in design/theme.css
 BACKDROP_SIDE = 720  # px, the whole screen
 _OVERHANG = 96  # how far the cover sticks out of the screen on each side (`inset`)
 _BLUR = 90  # like CSS's blur(): the standard deviation
 _BRIGHTNESS = 0.4
 _SATURATE = 1.2
-_SCREEN = (0x07, 0x08, 0x0B)  # shows through where the blur fades out
+_SCREEN = tuple(bytes.fromhex(COLOR[1:]))  # shows through where the blur fades out
 
 # The cover is shrunk to this before the blur, which hides the difference completely: the pixels
 # are 14px apart on the screen, and the blur is 90px
 _BLUR_INPUT_SIDE = 64
 
 
-def backdrop(cover: Image.Image) -> bytes:
+class Backdrop:
+    """Tells the board what to show behind the widgets, whenever that changes."""
+
+    def __init__(self) -> None:
+        self.shown: Image.Image | str | None = None  # the art or the color, None: not known
+
+    def on_connect(self) -> None:
+        """The board may have restarted, or have something else from an update."""
+        self.shown = None
+
+    def update(self, board: Link, layout: Layout, providers: list[Provider]) -> None:
+        """Call this all the time, after the providers' turn. Cheap while nothing changed."""
+        art = artwork(layout, providers)
+        want = COLOR if art is None else art
+        # The same cover is the same object: providers keep what they offer until it changes
+        if want is self.shown or not board.connected:
+            return
+        if art is None:
+            board.send("backdrop.color", color=COLOR)
+        else:
+            pixels = blurred(art)  # ~11ms
+            board.send_blob(
+                "backdrop.image", pixels, w=BACKDROP_SIDE, h=BACKDROP_SIDE, format="rgb565"
+            )
+        self.shown = want
+
+
+def artwork(layout: Layout, providers: list[Provider]) -> Image.Image | None:
+    """The art of the first provider that offers some while one of its widgets is on the screen."""
+    for provider in providers:
+        if layout.widgets(provider.widgets) and provider.artwork is not None:
+            return provider.artwork
+    return None
+
+
+def blurred(cover: Image.Image) -> bytes:
     """The pixels for the whole screen, as the design's CSS draws them: blurred, then darkened."""
     small = np.asarray(cover.resize((_BLUR_INPUT_SIDE,) * 2, Image.BOX), dtype=np.float32)
     rgb = np.stack([_BLUR_WEIGHTS @ small[..., i] @ _BLUR_WEIGHTS.T for i in range(3)], axis=-1)

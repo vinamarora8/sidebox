@@ -1,10 +1,13 @@
 """The player: scenes, touches and copies."""
 
 import pytest
-from simulator import FEW, FLIPPED, pair, swapped_pair
+from PIL import Image
+from simulator import DEFAULT, FEW, FLIPPED, pair, swapped_pair
 
 PLAYERS = pair("player")
 PLAYERS_SWAPPED = swapped_pair("player")
+NO_PLAYER = "--layout widgets/player/layouts/no-player.json"  # the default one, without it
+ONE_OF_TWO = "--layout widgets/player/layouts/one-of-two.json"  # the first one of PLAYERS
 
 SCENES = {
     "paused": "--scene paused",
@@ -284,3 +287,45 @@ def test_a_new_player_does_not_make_the_other_one_fade_its_art_in_again(sim):
         f"--scene paused {FEW} --wait 400 {PLAYERS} --wait 48 {FEW} --wait 32",
         f"--scene paused {FEW} --wait 400 {FEW} --wait 48 {FEW} --wait 32",
     )
+
+
+# --- The art behind everything ------------------------------------------------------------------
+
+SCREEN = (8, 8, 8)  # #07080b, the color without art, on the 16-bit panel
+
+
+def corner(sim, options: str) -> tuple[int, int, int]:
+    """What's behind the widgets in the bottom left corner, which none of these layouts covers."""
+    return Image.open(sim.screenshot(options)).convert("RGB").getpixel((8, 712))
+
+
+def test_art_behind_everything(sim):
+    assert corner(sim, "") != SCREEN
+
+
+def test_art_also_while_paused(sim):
+    assert corner(sim, "--scene paused") != SCREEN
+
+
+def test_no_art_while_nothing_is_loaded(sim):
+    assert corner(sim, "--scene idle") == SCREEN
+
+
+def test_no_art_without_a_player(sim):
+    assert corner(sim, f"{NO_PLAYER}") == SCREEN
+
+
+def test_art_stays_while_one_of_two_players_is_left(sim):
+    assert corner(sim, f"{PLAYERS} --wait 100 {ONE_OF_TWO}") != SCREEN
+
+
+def test_art_goes_with_the_last_player(sim):
+    """As if there never was any."""
+    sim.assert_same(
+        f"{PLAYERS} --wait 100 {ONE_OF_TWO} --wait 100 {NO_PLAYER}",
+        f"--scene idle {PLAYERS} --wait 100 {ONE_OF_TWO} --wait 100 {NO_PLAYER}",
+    )
+
+
+def test_art_comes_back_with_a_player(sim):
+    assert corner(sim, f"{NO_PLAYER} --wait 100 {DEFAULT}") != SCREEN

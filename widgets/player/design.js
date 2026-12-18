@@ -35,7 +35,8 @@ CATALOG.player = {
   },
 };
 
-EDITOR.player = { name: 'Player', about: 'Controls Spotify' };
+// The Mac shows the cover behind everything, while there's a player
+EDITOR.player = { name: 'Player', about: 'Controls Spotify', artwork: coverUrl(TRACKS[samplePlayer().track].cover) };
 
 // Also for the backdrop
 function coverUrl({ bg, sun, band, dot }) {

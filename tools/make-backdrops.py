@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from sidebox_host.backdrop import BACKDROP_SIDE, backdrop
+from sidebox_host.backdrop import BACKDROP_SIDE, blurred
 
 DESIGN = Path(__file__).resolve().parent.parent / "widgets/player/design.js"
 COVER_SIDE = 304  # the box the design's covers are drawn in
@@ -42,7 +42,7 @@ def draw_cover(bg, sun_x, sun_y, sun_r, sun, band_y, band, dot_x, dot_y, dot_r, 
 
 def save_backdrop(cover: Image.Image, path: Path) -> None:
     """As a PNG that converts back to the exact RGB565 pixels when the low bits are dropped."""
-    pixels = np.frombuffer(backdrop(cover), dtype="<u2").reshape(BACKDROP_SIDE, BACKDROP_SIDE)
+    pixels = np.frombuffer(blurred(cover), dtype="<u2").reshape(BACKDROP_SIDE, BACKDROP_SIDE)
     r, g, b = pixels >> 11, pixels >> 5 & 0x3F, pixels & 0x1F
     rgb = np.stack([r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2], axis=-1)
     Image.fromarray(rgb.astype(np.uint8)).save(path)

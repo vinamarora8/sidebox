@@ -1,4 +1,5 @@
-"""Main loop: keeps the board connected, sends it the layout, and drives the providers.
+"""Main loop: keeps the board connected, sends it the layout and the backdrop, and drives the
+providers.
 
 Run with `uv run --project host sidebox-host [--port /dev/cu.usbmodemXXXX]`.
 """
@@ -10,6 +11,7 @@ import time
 
 from Foundation import NSDate, NSDefaultRunLoopMode, NSRunLoop
 
+from sidebox_host.backdrop import Backdrop
 from sidebox_host.choices import Choices, ChoicesFile
 from sidebox_host.connected import ConnectedLock
 from sidebox_host.layout import Layout
@@ -71,6 +73,7 @@ def run(port: str | None) -> None:
     layout = Layout()
     layout.reload()
     give_settings(layout, providers)
+    backdrop = Backdrop()
     board = Link(port)
     connected = ConnectedLock()
     choices = ChoicesFile()
@@ -91,6 +94,7 @@ def run(port: str | None) -> None:
                     layout.send(board)  # first: the board shows nothing until it has one
                     connected.update(True)
                     board.send("firmware.status")
+                    backdrop.on_connect()
                     for p in providers:
                         p.on_connect(board)
             for msg in board.receive():
@@ -100,6 +104,7 @@ def run(port: str | None) -> None:
                     dispatch(providers, board, msg)
             for p in providers:
                 p.tick(board, now)
+            backdrop.update(board, layout, providers)  # after them: their art may have changed
         except LinkError as e:
             log.info("lost connection to sidebox (%s), retrying", e)
             board.close()

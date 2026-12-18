@@ -53,6 +53,11 @@ typedef struct {
     // An action from the board. What it changes goes out with the next tick, like the real helper's
     // reply. Optional.
     void (*on_action)(const char *action, const cJSON *msg);
+
+    // The art that it offers for the backdrop right now, like `artwork` in the real provider: a
+    // 720x720 PNG, already blurred like the helper would (tools/make-backdrops.py does that). NULL
+    // for none. The simulator shows it while one of its `widgets` is in the layout. Optional.
+    const char *(*artwork)(void);
 } fake_t;
 
 // Every fake in widgets/, with a NULL at the end. The build makes this list (see CMakeLists.txt).

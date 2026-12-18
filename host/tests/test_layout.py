@@ -373,6 +373,7 @@ def test_main_loop(main_loop):
         ("clock", "connect"),
         ("volume", "connect"),
         ("firmware", "abc"),
+        ("backdrop.color", None),  # nobody has art, and it's only sent again when that changes
         ("clock", "settings", []),
         ("volume", "settings", [MUTE]),
         ("layout", [MUTE]),
