@@ -7,33 +7,64 @@ const preferences = document.getElementById('preferences');
 const rotations = preferences.querySelectorAll('[name=rotation]');
 const showsFps = preferences.querySelector('[name=show_fps]');
 
-const helperBox = preferences.querySelector('#helper');
-const startHelper = helperBox.querySelector('button');
+// Both about the Mac's side, in one box
+const firmwareRow = preferences.querySelector('#firmware');
+const updateFirmware = firmwareRow.querySelector('button');
+const helperRow = preferences.querySelector('#helper');
+const startHelper = helperRow.querySelector('button');
+let canUpdate = false; // as of the last render, which can come before a click is done
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
-function makePreferences({ onRotation, onShowFps, onStart, onClose }) {
+function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) {
   for (const input of rotations) input.addEventListener('change', () => onRotation(Number(input.value)));
   showsFps.addEventListener('change', () => onShowFps(showsFps.checked));
-  startHelper.addEventListener('click', async () => {
-    startHelper.disabled = true;
-    try {
-      await onStart();
-    } finally {
-      startHelper.disabled = false;
-    }
-  });
+  for (const [button, run] of [[startHelper, onStart], [updateFirmware, onUpdate]]) {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await run();
+      } finally {
+        button.disabled = button === updateFirmware && !canUpdate;
+      }
+    });
+  }
   preferences.addEventListener('close', onClose);
 }
 
-function renderPreferences(layout, canChange, helper, connected) {
+// As long as in the release notes
+function shortHash(hash) {
+  const code = document.createElement('code');
+  code.textContent = hash.slice(0, 12);
+  return code;
+}
+
+// Without `available`, the board hasn't said which firmware it runs: e.g. while the helper restarts.
+// Without `board`, it runs firmware from before the hashes.
+function firmwareText(firmware, connected) {
+  if (firmware.progress) return [firmware.progress];
+  if (firmware.available === undefined) return [connected ? 'Unknown' : 'Not connected'];
+  if (!firmware.available) return ['Up to date: ', shortHash(firmware.app)];
+  const board = firmware.board ? shortHash(firmware.board) : 'older firmware';
+  return ['Update available: ', board, ' → ', shortHash(firmware.app)];
+}
+
+function renderPreferences(layout, canChange, helper, connected, firmware) {
   for (const input of rotations) input.checked = Number(input.value) === (layout?.rotation ?? 0);
   showsFps.checked = layout?.show_fps ?? false;
   for (const input of [...rotations, showsFps]) input.disabled = !canChange;
 
+  firmwareRow.hidden = !firmware;
+  if (firmware) {
+    canUpdate = Boolean(firmware.available && !firmware.progress);
+    updateFirmware.disabled = !canUpdate;
+    firmwareRow.querySelector('p').replaceChildren(...firmwareText(firmware, connected));
+  }
+
   // A helper in a terminal can have the port even when the background one is stopped.
   const dev = helper.kind === 'dev';
-  helperBox.hidden = !dev && (helper.kind !== 'stopped' || connected);
-  if (helperBox.hidden) return;
-  helperBox.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
+  helperRow.hidden = Boolean(firmware?.progress) || (!dev && (helper.kind !== 'stopped' || connected));
+  helperRow.parentElement.hidden = firmwareRow.hidden && helperRow.hidden;
+  if (helperRow.hidden) return;
+  helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';
 }

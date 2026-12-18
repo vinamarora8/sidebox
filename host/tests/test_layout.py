@@ -327,7 +327,7 @@ def main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
                 return True
 
             def send(self, topic, **fields):
-                events.append((topic, fields["widgets"]))
+                events.append((topic, fields.get("widgets")))
 
             def receive(self):
                 self.loops += 1
@@ -337,11 +337,16 @@ def main_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
                         raise KeyboardInterrupt
                     save_next()
                 assert self.loops < 1000, "the board didn't get the last layout"
+                if self.loops == 1:
+                    return [{"action": "firmware.status", "hash": "abc"}]
                 return []
 
         class FakeLock:
             def update(self, connected):
-                pass
+                events.append(("connected", connected))
+
+            def firmware(self, digest):
+                events.append(("firmware", digest))
 
         save_next()
         monkeypatch.setattr(app, "Layout", lambda: Layout(file))
@@ -363,8 +368,11 @@ def test_main_loop(main_loop):
         ("clock", "settings", [clock]),
         ("volume", "settings", [MUTE]),
         ("layout", [CLOCK, MUTE]),
+        ("connected", True),
+        ("firmware.status", None),
         ("clock", "connect"),
         ("volume", "connect"),
+        ("firmware", "abc"),
         ("clock", "settings", []),
         ("volume", "settings", [MUTE]),
         ("layout", [MUTE]),

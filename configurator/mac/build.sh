@@ -5,7 +5,7 @@
 #   configurator/mac/build.sh dev         "Sidebox Dev": reads the page from this checkout
 #   configurator/mac/build.sh [dev] DIR   put it into DIR instead
 #
-# Needs Apple's developer tools, and uv (for Sidebox).
+# Needs Apple's developer tools, and uv and ESP-IDF (for Sidebox).
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -70,6 +70,17 @@ iconutil -c icns -o "$RESOURCES/icon.icns" "$TMP/icon.iconset"
 if ((DEV)); then
     plutil -insert SideboxRepo -string "$REPO" "$APP/Contents/Info.plist"
 else
+    # Only this build needs ESP-IDF's Python and PATH.
+    (
+        if ! command -v idf.py >/dev/null; then
+            if [[ ! -f ~/esp/esp-idf/export.sh ]]; then
+                echo "ESP-IDF not found (see README: Setup)" >&2
+                exit 1
+            fi
+            . ~/esp/esp-idf/export.sh >/dev/null
+        fi
+        idf.py -C "$REPO/firmware" build
+    )
     # The same paths as in the repo, since the files refer to each other
     PAGE="$RESOURCES/configurator"
     # Only install it if it's missing: otherwise uv rewrites files in the one that's there, and all uv
@@ -79,6 +90,11 @@ else
         PYTHON=$(uv python find --managed-python 3.14)
     }
     "$PYTHON" -I -B -S "$REPO/configurator/mac/pack.py" "$APP/Contents"
+    mkdir -p "$RESOURCES/firmware/build"
+    cp "$REPO/firmware/build/sidebox.bin" "$RESOURCES/firmware/build"
+    "$RESOURCES/python/bin/python3" -I -B -c \
+        'from sidebox_host import update; print(update.image_hash(update.read_image(update.IMAGE)))' \
+        >"$RESOURCES/firmware/hash"
     mkdir -p "$PAGE"
     cp "$REPO"/configurator/{index.html,*.css,*.js} "$PAGE"
     cp -R "$REPO/design" "$RESOURCES"

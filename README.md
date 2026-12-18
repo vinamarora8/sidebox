@@ -20,7 +20,7 @@ You need a Mac with macOS 26 or newer and Apple's developer tools (`xcode-select
 1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
 2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
 3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for logs and [a few special cases](#first-time-over-uart).
-4. Build and open Sidebox. It installs the [Mac helper](#the-mac-helper) on first launch.
+4. Build and open Sidebox. This also builds the firmware, so keep ESP-IDF installed. Sidebox installs the [Mac helper](#the-mac-helper) on first launch.
    ```bash
    configurator/mac/build.sh
    open ~/Applications/Sidebox.app
@@ -115,15 +115,17 @@ After that, you only need to flash over UART again:
 
 ### After that: over OTG
 
-Once the board has been flashed, new builds go over the **USB OTG** port:
+Sidebox comes with the firmware. If the board runs a different build, Sidebox asks once each time you open it, or when you plug the board in. Choose **Update**, or **Later** and click **Update** in Settings when you're ready. With a checkout's helper, only the button is there. Sidebox Dev comes without firmware.
+
+Keep the **USB OTG** cable plugged in. It takes ~25 seconds to send the firmware, restart and check that it works. The updater stops the background helper and brings the same one back, even if the update fails. Quitting Sidebox waits for that.
+
+To send the last build from a checkout, build first and run
 
 ```bash
 uv run --project host sidebox-otg-update
 ```
 
-This sends the last build, so build first. It takes ~25 seconds: ~8 to send the firmware, a restart, and ~10 to check that it works. The command stops the background helper and brings the same one back, even if the update fails. If none was running, it leaves it stopped.
-
-**If the new firmware doesn't work**, the board goes back to the previous one, and the command says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the layout and the clock are sent during the check) aren't caught. The board can then usually still be updated.
+**If the new firmware doesn't work**, the board goes back to the previous one, and the updater says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the layout and the clock are sent during the check) aren't caught. The board can then usually still be updated.
 
 ## The Mac helper
 
@@ -229,7 +231,7 @@ rm -rf ~/Library/Caches/sidebox && ccache -C
 
 - Every change goes through a branch and a PR.
 - While working, run the tests for what you're changing (see below).
-- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It checks the formatting, runs all the tests and builds the firmware. Takes ~1 minute. ~20 seconds of that are the firmware, which is configured again after every commit, since its version changes.
+- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It checks the formatting, runs all the tests and builds the firmware. Takes ~1 minute.
 - `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
 
 ### Tests

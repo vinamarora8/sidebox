@@ -4,6 +4,7 @@
 #include "update.h"
 
 #include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_app_desc.h"
@@ -137,8 +138,13 @@ static void send_action(const char *action, cJSON *msg)
 
 static void send_status(void)
 {
+    const esp_app_desc_t *app = esp_app_get_description();
+    char hash[sizeof(app->app_elf_sha256) * 2 + 1];
+    for (size_t i = 0; i < sizeof(app->app_elf_sha256); i++) {
+        snprintf(hash + 2 * i, 3, "%02x", app->app_elf_sha256[i]);
+    }
     cJSON *msg = cJSON_CreateObject();
-    cJSON_AddStringToObject(msg, "version", esp_app_get_description()->version);
+    cJSON_AddStringToObject(msg, "hash", hash);
     cJSON_AddStringToObject(msg, "slot", esp_ota_get_running_partition()->label);
     cJSON_AddBoolToObject(msg, "trial", on_trial);
     send_action("firmware.status", msg);

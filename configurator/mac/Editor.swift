@@ -27,6 +27,22 @@ final class Editor: NSObject {
         didSet { if helper != oldValue { changed() } }
     }
     var startHelper: (() async -> Void)?
+    var updateFirmware: (() async -> Void)?
+    let firmware: Firmware?
+    var connection: Connection? { Connection.read(connectedLock) }
+    var progress: String? {
+        didSet { if progress != oldValue { changed() } }
+    }
+
+    private var firmwareForPage: Any {
+        guard let firmware else { return NSNull() }  // Sidebox Dev
+        if let progress { return ["progress": progress] }
+        var shown: [String: Any] = ["app": firmware.hash]
+        // Without it, the helper doesn't know yet
+        if let available = firmware.available(seen.connection) { shown["available"] = available }
+        if let board = seen.connection?.hash { shown["board"] = board }
+        return shown
+    }
 
     private static let pollSeconds = 0.5
 
@@ -39,6 +55,7 @@ final class Editor: NSObject {
             return { ...JSON.parse(file), ...others };
           },
           startHelper: () => webkit.messageHandlers.startHelper.postMessage(null),
+          updateFirmware: () => webkit.messageHandlers.updateFirmware.postMessage(null),
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
           saveImage: (png) => webkit.messageHandlers.saveImage.postMessage(png),
           image: (name) => webkit.messageHandlers.image.postMessage(name),
@@ -50,9 +67,11 @@ final class Editor: NSObject {
     private let root: URL
     private let file: LayoutFile
     private let images: Images
-    private let connection: Connection
+    private let connectedLock: URL
     private let choices: URL
-    private var seen: (version: [Int], choices: NSDictionary, connected: Bool) = ([], [:], false)
+    private var seen: (version: [Int], choices: NSDictionary, connection: Connection?) = (
+        [], [:], nil
+    )
 
     /// `root` has the same folders as the repo: configurator/, design/, widgets/ and host/. The
     /// images are next to the layout file. `connectedLock` and `choices` are the helper's: see
@@ -63,7 +82,8 @@ final class Editor: NSObject {
         page = root.appending(path: "configurator/index.html").absoluteURL
         file = LayoutFile(layout, root: root, forDevelopment: forDevelopment)
         images = Images(folder: layout.deletingLastPathComponent().appending(path: "images"))
-        connection = Connection(lockFile: connectedLock)
+        self.connectedLock = connectedLock
+        firmware = forDevelopment ? nil : Firmware(root: root)
         self.choices = choices
 
         let configuration = WKWebViewConfiguration()
@@ -77,7 +97,7 @@ final class Editor: NSObject {
         super.init()
         seen = current()
 
-        for name in ["get", "save", "saveImage", "image", "startHelper"] {
+        for name in ["get", "save", "saveImage", "image", "startHelper", "updateFirmware"] {
             configuration.userContentController.addScriptMessageHandler(
                 self, contentWorld: .page, name: name)
         }
@@ -123,11 +143,11 @@ final class Editor: NSObject {
         file.finish()
     }
 
-    private func current() -> (version: [Int], choices: NSDictionary, connected: Bool) {
+    private func current() -> (version: [Int], choices: NSDictionary, connection: Connection?) {
         // There is none until the helper has run
         let content = (try? Data(contentsOf: choices)) ?? Data()
         let offered = try? JSONSerialization.jsonObject(with: content) as? NSDictionary
-        return (file.version, offered ?? [:], connection.isUp)
+        return (file.version, offered ?? [:], connection)
     }
 
     private func poll() {
@@ -158,6 +178,9 @@ extension Editor: WKScriptMessageHandlerWithReply {
         case "startHelper":
             await startHelper?()
             return true
+        case "updateFirmware":
+            await updateFirmware?()
+            return true
         case "save":
             try await file.save(body)
             return true
@@ -173,8 +196,8 @@ extension Editor: WKScriptMessageHandlerWithReply {
             // Not what's true right now: if that's newer than the last poll, and changes back before
             // the next one, the page would never hear about it
             return [
-                "file": content, "choices": seen.choices, "connected": seen.connected,
-                "helper": helper.forPage,
+                "file": content, "choices": seen.choices, "connected": seen.connection != nil,
+                "helper": helper.forPage, "firmware": firmwareForPage,
             ]
         }
     }

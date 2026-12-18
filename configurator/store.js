@@ -13,6 +13,7 @@ class Store {
   defaultLayout = null; // null until the first answer
   connected = true;
   helper = { kind: 'sidebox' };
+  firmware = null;
   choices = {};         // what the menus in the settings offer (see README.md)
   saveError = '';
   fileError = '';       // what's wrong with the file. Only a reset is possible until it's fixed
@@ -103,11 +104,12 @@ class Store {
     try {
       state = await this.#mac.get();
     } catch (error) {
-      const { connected, helper, defaultLayout, choices } = this;
-      state = { connected, helper, defaultLayout, choices, error: error.message };
+      const { connected, helper, firmware, defaultLayout, choices } = this;
+      state = { connected, helper, firmware, defaultLayout, choices, error: error.message };
     }
     this.connected = state.connected;
     this.helper = state.helper;
+    this.firmware = state.firmware;
     this.defaultLayout = state.defaultLayout;
     this.choices = state.choices;
     this.fileError = state.error ?? '';
