@@ -21,7 +21,7 @@ AppleScript can't like songs, so the heart uses Spotify's Web API, with your acc
 
 | In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
 |---|---|---|---|
-| **Show like button** | `show_like` | `false` | The heart on the artist's line. Grayed out while no Spotify account is connected, or its login expired: then there's no heart, whatever it's set to |
+| **Show like button** | `show_like` | `false` | The heart on the artist's line. Grayed out while no Spotify account is connected, or its login expired: then there's no heart, whatever it's set to, and the line below it links to Settings |
 
 The Spotify account is the same for every player, so it's connected in Sidebox's Settings (see [`configurator/`](../../configurator/README.md#what-it-does)).
 

@@ -2,6 +2,7 @@
 Settings (configurator/tests/test_account.py)."""
 
 import json
+import re
 
 import pytest
 from editor import Editor
@@ -12,6 +13,7 @@ PLAYER_NAME = "Player"
 SHOW_LIKE = "Show like button"
 ACCOUNT = {"name": "Alex Rivera", "clientId": "3f9a1c27d84b4e6f9b0c5d2e7a8f1b46", "expired": False}
 EXPIRED = ACCOUNT | {"expired": True}
+CONNECT = "Connect your Spotify account in Settings."
 
 
 @pytest.fixture
@@ -40,13 +42,47 @@ def heart(editor: Editor):
     return editor.page.locator(".place .player .like")
 
 
+def note(editor: Editor):
+    """The line below the switch"""
+    return editor.settings.locator("#show_like-details")
+
+
+def settings_link(editor: Editor):
+    return note(editor).get_by_role("button", name="Settings", exact=True)
+
+
 @pytest.mark.parametrize("account", [None, EXPIRED], ids=["none", "expired"])
 def test_like_button_needs_an_account(open_player, account):
-    """It's grayed out, but keeps its value."""
+    """It's grayed out, but keeps its value. The line below says where to connect one."""
     editor = open_player(account, with_like())
-    expect(editor.switch(SHOW_LIKE)).to_be_disabled()
-    expect(editor.switch(SHOW_LIKE)).to_be_checked()
+    switch = editor.switch(SHOW_LIKE)
+    expect(switch).to_be_disabled()
+    expect(switch).to_be_checked()
+    expect(note(editor)).to_have_text(CONNECT)
+    # The link is a button, so it gets a space after it
+    expect(switch).to_have_accessible_description(re.compile(f"^{CONNECT[:-1]}"))
+    expect(settings_link(editor)).to_be_enabled()
     expect(heart(editor)).to_be_hidden()
+
+
+def test_settings_link(open_player):
+    editor = open_player()
+    settings_link(editor).click()
+    expect(editor.preferences).to_be_visible()
+    expect(editor.preferences.get_by_role("button", name="Connect…", exact=True)).to_be_visible()
+    editor.preferences.get_by_role("button", name="Done").click()
+    expect(editor.preferences).to_be_hidden()
+    expect(settings_link(editor)).to_be_focused()  # back where it was
+
+
+def test_settings_link_with_the_keyboard(open_player):
+    """Enter on the player goes to the link, since the switch can't have the focus."""
+    editor = open_player()
+    editor.place(PLAYER_NAME).focus()
+    editor.page.keyboard.press("Enter")
+    expect(settings_link(editor)).to_be_focused()
+    editor.page.keyboard.press("Enter")
+    expect(editor.preferences).to_be_visible()
 
 
 def test_like_button_with_an_account(open_player):
@@ -54,6 +90,8 @@ def test_like_button_with_an_account(open_player):
     switch = editor.switch(SHOW_LIKE)
     expect(switch).to_be_enabled()
     expect(switch).not_to_be_checked()
+    expect(note(editor)).to_be_empty()
+    expect(switch).to_have_accessible_description("")
     expect(heart(editor)).to_be_hidden()
     switch.click()
     expect(heart(editor)).to_be_visible()
@@ -70,9 +108,11 @@ def test_heart_follows_the_account(open_player):
     expect(heart(editor)).to_be_hidden()
     editor.mac(f"mac.state.accounts = {{ spotify: {json.dumps(ACCOUNT)} }}")
     expect(editor.switch(SHOW_LIKE)).to_be_enabled()
+    expect(note(editor)).to_be_empty()
     expect(heart(editor)).to_be_visible()
     editor.mac("mac.state.accounts.spotify.expired = true")
     expect(editor.switch(SHOW_LIKE)).to_be_disabled()
+    expect(note(editor)).to_have_text(CONNECT)
     expect(heart(editor)).to_be_hidden()
     assert editor.saves == []
 

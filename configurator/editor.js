@@ -421,7 +421,7 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
-  renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, changeSetting);
+  renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, changeSetting, openPreferences);
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
 }

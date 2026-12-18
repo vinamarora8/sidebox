@@ -49,7 +49,7 @@
 
 body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink); font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor: default; user-select: none; -webkit-user-select: none; }
 
-.tool:focus-visible, .settings select:focus-visible, [role=switch]:focus-visible, .colors input:focus-visible, .side input:focus-visible, .row:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
+.tool:focus-visible, .link:focus-visible, .settings select:focus-visible, [role=switch]:focus-visible, .colors input:focus-visible, .side input:focus-visible, .row:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
 
 .main { height: 100vh; display: flex; }
 
@@ -202,9 +202,11 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .connect .notes { margin-top: 20px; padding-top: 14px; border-top: 0.5px solid var(--separator); color: var(--ink-dim); font-size: 11px; line-height: 1.4; }
 .connect .notes p { margin: 0; }
 .connect .notes p + p { margin-top: 4px; }
-.connect a, .connect .link { color: var(--accent); text-decoration: none; }
-.connect a:hover, .connect .link:hover { text-decoration: underline; }
-.connect .link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.connect a, .link { color: var(--accent); text-decoration: none; }
+.connect a:hover, .link:enabled:hover { text-decoration: underline; }
+.link { padding: 0; border: 0; border-radius: 3px; background: none; font: inherit; cursor: pointer; }
+.link:disabled { color: inherit; cursor: default; }
+.link:focus-visible { outline-offset: 0; } /* in a line of text */
 .new-app { margin: 8px 0 0; color: var(--ink-dim); font-size: 11px; }
 
 /* With Firmware, Helper and the account too, keep the whole dialog below the title bar. */

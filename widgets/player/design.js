@@ -42,10 +42,7 @@ CATALOG.player = {
 EDITOR.player = {
   name: 'Player', about: 'Controls Spotify',
   settings: [{
-    rows: [{
-      kind: 'switch', name: 'show_like', label: 'Show like button', offByDefault: true, needs: 'spotify',
-      details: 'Needs a connected Spotify account.',
-    }],
+    rows: [{ kind: 'switch', name: 'show_like', label: 'Show like button', offByDefault: true, needs: 'spotify' }],
   }],
   stateOf: ({ show_like }) => ({ ...samplePlayer(), liked: show_like ? false : null }),
 };

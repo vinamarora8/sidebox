@@ -2,7 +2,7 @@
 songs.
 
 The account is in spotify.json, next to the layout file. The Mac app writes it when the user
-connects an account in the player's settings:
+connects an account in Settings:
 
     {"client_id": "...", "refresh_token": "...", "name": "...", "connected_at": 1766000000,
      "expired": false}

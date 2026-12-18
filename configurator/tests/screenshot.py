@@ -7,6 +7,7 @@ Run it from the top of the repo:
     configurator/tests/screenshot.py out.png --dark --select github
     configurator/tests/screenshot.py out.png --layout sim/layouts/copies.json --scene not_saved
     configurator/tests/screenshot.py out.png --scene spotify_expired
+    configurator/tests/screenshot.py out.png --select player --scene spotify_account
 
 It doesn't need the Mac app or the helper: the page talks to the fake Mac from the tests. What the
 app puts over the page isn't in the picture: the window's buttons, the title and the toolbar. There
@@ -91,6 +92,11 @@ SCENES = {
         sidebox.oncommand('preferences');
     """,
     "behind": "sidebox.look.active = false; sidebox.onlook()",
+    "spotify_account": "mac.state.accounts = { spotify: SAMPLE_ACCOUNT }; sidebox.onchange()",
+    "spotify_account_expired": """
+        mac.state.accounts = { spotify: { ...SAMPLE_ACCOUNT, expired: true } };
+        sidebox.onchange();
+    """,
     "spotify_connected": """
         mac.state.accounts = { spotify: SAMPLE_ACCOUNT };
         sidebox.onchange();
@@ -170,7 +176,8 @@ def main() -> None:
         default="connected",
         help="not_saved: saving failed. behind: another window is in front. mistake: the file had "
         "none when it was opened, but now it has. preferences: the sidebox's own settings are "
-        "open. spotify_*: the Spotify account in the same dialog, or the sheet that connects it",
+        "open. spotify_account*: a Spotify account, for the settings that need one. spotify_*: the "
+        "account in the same dialog, or the sheet that connects it",
     )
     args = parser.parse_args()
 
