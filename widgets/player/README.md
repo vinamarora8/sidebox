@@ -15,7 +15,7 @@ The helper reads Spotify through AppleScript, once a second and right away when 
 
 ## Settings
 
-None.
+None. The Spotify account for liking songs is the same for every player, so it's connected in Sidebox's Settings (see [`configurator/`](../../configurator/README.md#what-it-does)).
 
 ## Protocol
 

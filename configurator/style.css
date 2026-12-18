@@ -145,21 +145,21 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 [role=switch]:checked::before { transform: translateX(calc(var(--thumb) - 2px)); }
 [role=switch]:disabled { opacity: 0.45; }
 
-/* ---- The settings of the sidebox itself ----------------------------------------------- */
+/* ---- Sheets: the settings of the sidebox itself, and connecting an account ------------ */
 
 /* As big as a sheet in a Mac app, with bigger controls than in the sidebars */
-.preferences { --thumb: 18px; width: 540px; box-sizing: border-box; padding: 24px; border: 0; border-radius: var(--corner-of-window); background: var(--window); color: var(--ink); box-shadow: var(--rim), 0 0 0 0.5px var(--separator), 0 16px 48px rgba(0, 0, 0, 0.3); }
-.preferences::backdrop { background: rgba(0, 0, 0, 0.2); }
-.preferences h2 { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
-.preferences .box { padding: 0 16px; border-radius: 12px; }
-.preferences .box + .box { margin-top: 16px; }
-.preferences .setting { min-height: 68px; box-sizing: border-box; padding: 12px 0; display: flex; align-items: center; gap: 8px; }
-.preferences .setting[hidden] { display: none; }
-.preferences #helper-details { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.preferences #firmware-details code { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: text; -webkit-user-select: text; }
-.preferences .box .tool { height: 28px; border-radius: 14px; padding: 0 14px; font-size: 13px; }
-.preferences .text { flex: 1; margin-right: 16px; font-size: 14px; }
-.preferences .text p { margin: 2px 0 0; padding: 0; font-size: 12px; }
+.sheet { --thumb: 18px; width: 540px; box-sizing: border-box; padding: 24px; border: 0; border-radius: var(--corner-of-window); background: var(--window); color: var(--ink); box-shadow: var(--rim), 0 0 0 0.5px var(--separator), 0 16px 48px rgba(0, 0, 0, 0.3); }
+.sheet::backdrop { background: rgba(0, 0, 0, 0.2); }
+.sheet h2 { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
+.sheet .box { padding: 0 16px; border-radius: 12px; }
+.sheet .box + .box { margin-top: 16px; }
+.sheet .setting { min-height: 68px; box-sizing: border-box; padding: 12px 0; display: flex; align-items: center; gap: 8px; }
+.sheet .setting[hidden] { display: none; }
+.sheet #helper-details { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.sheet #firmware-details code { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: text; -webkit-user-select: text; }
+.sheet .box .tool { height: 28px; border-radius: 14px; padding: 0 14px; font-size: 13px; }
+.sheet .text { flex: 1; margin-right: 16px; font-size: 14px; }
+.sheet .text p { margin: 2px 0 0; padding: 0; font-size: 12px; }
 /* Like a segmented control on the Mac */
 .sides { display: flex; padding: 2px; border-radius: 9px; background: var(--button); }
 .side { position: relative; width: 46px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--ink-dim); }
@@ -171,15 +171,47 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .side [value="270"] + svg { rotate: 90deg; }
 .side:has(:checked) { background: light-dark(#fff, rgb(255 255 255 / 0.2)); color: var(--ink); box-shadow: 0 0 0 0.5px var(--control-line), 0 1px 2px rgba(0, 0, 0, 0.15); }
 .side:has(:disabled) { opacity: 0.45; }
-.preferences .done { display: block; height: 32px; margin: 20px 0 0 auto; padding: 0 22px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 14px; }
-.preferences .done:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
-.inactive .preferences .done { background: var(--button); color: inherit; }
+.sheet .done { display: block; height: 32px; margin: 20px 0 0 auto; padding: 0 22px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 14px; }
+.sheet .done:active { background: color-mix(in srgb, var(--accent) 85%, #000); }
+.inactive .sheet .done { background: var(--button); color: inherit; }
 
-/* With Firmware and Helper too, keep the whole dialog below the title bar. */
+/* Connecting an account: numbered steps, like in a setup assistant */
+.connect .intro { margin: -8px 0 16px; color: var(--ink-dim); }
+.steps { margin: 0; counter-reset: step; list-style: none; }
+.steps .setting { align-items: flex-start; gap: 12px; counter-increment: step; }
+.steps .setting::before { content: counter(step); flex: none; width: 22px; height: 22px; margin-top: 1px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 12px; font-weight: 600; }
+/* Reconnecting: only the Client ID is left, as a row like in Settings */
+.steps:has(.first-time[hidden]) .setting { align-items: center; }
+.steps:has(.first-time[hidden]) .setting::before { content: none; }
+.steps .setting > .tool { align-self: center; }
+.steps .text { margin-right: 0; }
+.redirect, .field { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+.redirect code { flex: 1; padding: 5px 8px; border-radius: 6px; background: var(--button); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: text; -webkit-user-select: text; }
+.field { font-size: 13px; }
+.text > .first-time[hidden] ~ .field { margin-top: 0; }
+.field input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; border: 0.5px solid var(--control-line); border-radius: 6px; background: light-dark(#fff, rgb(255 255 255 / 0.05)); color: inherit; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.field input::placeholder { font: 13px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+.field input:focus { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 0; }
+.field input:disabled { opacity: 0.45; }
+.connect .next { margin: 16px 0 0; }
+.connect .problem { margin: 8px 0 0; color: var(--bad); }
+.connect .problem:empty { display: none; }
+.connect .buttons { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
+.connect .buttons .tool { height: 32px; margin: 0; padding: 0 22px; border-radius: 16px; font-size: 14px; }
+.connect .done:disabled { background: color-mix(in srgb, var(--accent) 45%, transparent); color: rgb(255 255 255 / 0.75); }
+.connect .notes { margin-top: 20px; padding-top: 14px; border-top: 0.5px solid var(--separator); color: var(--ink-dim); font-size: 11px; line-height: 1.4; }
+.connect .notes p { margin: 0; }
+.connect .notes p + p { margin-top: 4px; }
+.connect a, .connect .link { color: var(--accent); text-decoration: none; }
+.connect a:hover, .connect .link:hover { text-decoration: underline; }
+.connect .link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.new-app { margin: 8px 0 0; color: var(--ink-dim); font-size: 11px; }
+
+/* With Firmware, Helper and the account too, keep the whole dialog below the title bar. */
 @media (max-height: 580px) {
-  .preferences { top: var(--title-bar); max-height: calc(100vh - var(--title-bar) - 12px); padding-block: 16px; }
-  .preferences .setting { min-height: 54px; padding-block: 6px; }
-  .preferences .box + .box { margin-top: 8px; }
+  .sheet { top: var(--title-bar); max-height: calc(100vh - var(--title-bar) - 12px); padding-block: 16px; }
+  .sheet .setting { min-height: 50px; padding-block: 6px; }
+  .sheet .box + .box { margin-top: 8px; }
 }
 
 /* ---- The sidebox ---------------------------------------------------------------------- */

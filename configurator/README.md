@@ -27,6 +27,10 @@ The page only works in the app: in a browser, it just says so. To work on it, us
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
   - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
+  - **Spotify account:** for liking songs. It's the same for every player, so it's here and not in the player's settings. **Connect…** opens a sheet in place of Settings, which walks you through making your own Spotify app (~2 minutes), then opens Spotify's login. Once that sheet closes, Settings is back. The account isn't in the layout, so undo and Reset leave it alone.
+    - It needs Spotify Premium.
+    - The login expires after 180 days. Then the row says so, and **Reconnect…** logs in again with the same app. If you deleted that app, **Create a new one** in the sheet shows all the steps again.
+    - **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
@@ -70,6 +74,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
+- **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
 - **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
@@ -87,6 +92,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
   - `Images.swift` keeps your own images.
   - `Connection.swift` knows if the sidebox is connected and which firmware it's running.
   - `Firmware.swift` compares it to the one in the app and runs the updater.
+  - `Spotify.swift` logs in to Spotify, and keeps the account for the helper.
 - **`tests/`:** the [tests](#tests), except for the ones about one widget's settings, and `screenshot.py`. Both show the page with the fake Mac in `fake_mac.py`.
 
 ## The connection to the Mac
@@ -95,22 +101,26 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 
 | | |
 |---|---|
-| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected, helper, firmware }` |
+| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected, helper, firmware, accounts }` |
 | `updateFirmware()` | Updates the board with the firmware in the app. The app shows any error. Returns a promise that resolves when done |
 | `startHelper()` | Starts Sidebox's helper, replacing a checkout's if needed. The app shows any error. Returns a promise that resolves when done |
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
 | `saveImage(png)` | Keeps an image, a PNG as base64. Returns a promise for its name, which goes into the settings. If that didn't work, it rejects like `save()` |
 | `image(name)` | Returns a promise for the image with that name, as base64, or `null` if there's none |
+| `connectSpotify(clientId)` | Opens Spotify's login, for the user's own Spotify app. Returns a promise that resolves once the account is kept. If that didn't work, it rejects like `save()`, with what to do about it |
+| `disconnectSpotify()` | Forgets the account. Returns a promise that resolves when done |
+| `open(url)` | Opens a web page in the default browser |
 | `look` | How the window around the page looks: `{ titleBar, left, right, active, colors }` |
 | `onlook()` | Set by the page. Call it after `look` was replaced by another one |
 | `show({ status, commands })` | Called by the page, to have something shown around it. Often with the same things as before |
-| `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, or the sidebox was plugged in or out, or a helper started or stopped. The page then calls `get()` again |
+| `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, an account expired, or the sidebox was plugged in or out, or a helper started or stopped. The page then calls `get()` again |
 | `oncommand(name)` | Set by the page. Call it to run one of the commands |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
 - `choices` is what the menus in the settings offer, by the widget's `type` and the name of the setting: `{"slack": {"workspace": [{"value": "T0123ABCD", "label": "My lab"}]}}`. `value` is what goes into the settings, and `label` is what the user sees. Some have more, e.g. a Slack workspace can have its `icon`, as a URL. `choices` is `{}` if there are none.
 - `connected` is whether the helper is connected to the sidebox. Changes don't show up there otherwise.
 - `helper` is `{ kind: "sidebox" }`, `{ kind: "dev", checkout: "/path/to/repo" }` or `{ kind: "stopped" }`. A helper running in a terminal can have `connected` true while the background one is stopped.
+- `accounts` are the ones that the app keeps for the helper, by name: `{ spotify: { name, clientId, expired } }`. `name` is what Spotify shows, and `expired` is true once you have to log in again. One that isn't connected isn't in it.
 - `firmware` is `{ available: true, board, app }` if there's an update, `{ available: false, board, app }` if it's up to date, or e.g. `{ progress: "Sending firmware (42%)" }` during the update. `board` and `app` are the hashes of the firmware on the board and in the app. `board` is missing for firmware from before the hashes. It's only `{ app }` while the board hasn't said which firmware it runs, e.g. when it isn't connected, and `null` in Sidebox Dev.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
@@ -118,7 +128,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
 - `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
-- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
+- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware, accounts }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
@@ -127,7 +137,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **Increase Contrast** makes the colors in `look` stronger. The page adds clear edges, which it finds out about with `prefers-contrast`. Nothing has to be done for Reduce Transparency: the page is never see-through.
 
-**Cmd-Z** is only in the app's menu. The page sees the keys first if it has the focus, so it must not undo by itself: that would be twice. While the panel to choose an image is in front, the Edit menu does nothing.
+**Cmd-Z** is only in the app's menu. The page sees the keys first if it has the focus, so it must not undo by itself: that would be twice. While the panel to choose an image is in front, the Edit menu does nothing. Cut, Copy, Paste and Select All are in the Edit menu too, for the text fields in the page: without them, their keys don't get there.
 
 **The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. Sidebox runs that with its own Python. Sidebox Dev runs it with `/usr/bin/python3` (3.9), so that file can't use anything newer or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
 
@@ -135,7 +145,20 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **`choices`:** the helper writes them to `choices.json`, next to the layout file, whenever they change (`host/sidebox_host/choices.py`). The app only reads that file. Without one, or if it can't be read, there are no choices.
 
-**Changes from outside:** the app looks at the layout file's date and at `choices.json` twice a second.
+**Accounts:** some widgets need an account, which only the app can log in to, since that needs a window. The app keeps it for the helper in a file next to the layout file, which only you can read (`0600`). For Spotify, that's `spotify.json`:
+
+```json
+{"client_id": "…", "refresh_token": "…", "name": "Display Name", "connected_at": 1766000000, "expired": false}
+```
+
+- The app writes all of it when you connect or reconnect, and deletes it when you disconnect. Nothing else.
+- The helper keeps the access tokens in memory. When Spotify sends a new `refresh_token`, the helper saves it, since the old one stops working. When Spotify doesn't take it anymore (`invalid_grant`: 180 days are over, or you removed the access on Spotify's site; `invalid_client`: you deleted your Spotify app), the helper leaves it out and sets `expired` to `true`. Then Settings says so.
+- The app also counts the 180 from `connected_at` itself, since the helper only notices when it asks Spotify: not while it's stopped or nothing plays.
+- Both replace the file in one go.
+
+The app logs in with `ASWebAuthenticationSession` and PKCE, so there's no secret: only the Client ID of your own Spotify app, which has `sidebox://spotify` as its Redirect URI. It asks for `user-library-read` and `user-library-modify`, and `GET /me` for the name. Spotify has no way to take back a login, so the sheet says where to do that.
+
+**Changes from outside:** the app looks at the layout file's date, `choices.json` and `spotify.json` twice a second.
 
 **`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The helper empties the file before taking the lock. When the board answers [`firmware.status`](../docs/protocol.md#firmware-updates), the helper writes the hash into it, or `-` for a reply without one. The app only reads it while locked.
 
@@ -164,10 +187,11 @@ configurator/tests/screenshot.py out.png
 configurator/tests/screenshot.py out.png --dark --select github              # with its settings
 configurator/tests/screenshot.py out.png --layout sim/layouts/flipped.json   # any layout file
 configurator/tests/screenshot.py out.png --scene not_saved
+configurator/tests/screenshot.py out.png --scene spotify_sheet
 ```
 
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating` or `mistake` (somebody made one in the layout file while the page was open). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_connected` or `spotify_expired` (the account in the same dialog), or `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it, opened from there). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 

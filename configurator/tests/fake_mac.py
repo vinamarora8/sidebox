@@ -14,10 +14,15 @@ DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
 
 # What the Mac app provides (see README.md), with a layout file that's only a variable.
 # `saves` is every layout that got saved, and `images` has the saved images by name. `fail` makes
-# saving fail, `hold` keeps saves waiting. `shown` is what the app would show right now: the status,
-# and the commands that can be clicked.
+# saving and connecting fail, with that message, and `hold` keeps them waiting. `shown` is what the
+# app would show right now: the status, and the commands that can be clicked. `opened` has the web
+# pages that the page opened, and `copied` what it copied. Spotify's login always says yes, as
+# Alex, and never opens.
 FAKE_MAC = """
-window.mac = { saves: [], shown: null, fail: null, hold: null, images: {}, state: %s };
+window.mac = {
+  saves: [], shown: null, fail: null, hold: null, images: {}, opened: [], copied: null, state: %s,
+};
+navigator.clipboard.writeText = async (text) => { mac.copied = text; };
 window.sidebox = {
   look: %s,
   get: async () => structuredClone(mac.state),
@@ -47,6 +52,13 @@ window.sidebox = {
     return name;
   },
   image: async (name) => mac.images[name] ?? null,
+  connectSpotify: async (clientId) => {
+    if (mac.hold) await mac.hold;
+    if (mac.fail) throw new Error(mac.fail);
+    mac.state.accounts = { spotify: { name: 'Alex', clientId, expired: false } };
+  },
+  disconnectSpotify: async () => { mac.state.accounts = {}; },
+  open: (url) => { mac.opened.push(url); },
   show: (state) => { mac.shown = structuredClone(state); },
 };
 """
@@ -75,6 +87,7 @@ def open_page(page: Page, layout: dict | None, **state) -> None:
         "choices": {},
         "helper": {"kind": "sidebox"},
         "firmware": None,
+        "accounts": {},
     }
     page.add_init_script(
         FAKE_MAC % (json.dumps(fine | {"layout": layout} | state), json.dumps(LOOK))

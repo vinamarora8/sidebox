@@ -59,6 +59,9 @@ final class Editor: NSObject {
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
           saveImage: (png) => webkit.messageHandlers.saveImage.postMessage(png),
           image: (name) => webkit.messageHandlers.image.postMessage(name),
+          connectSpotify: (clientId) => webkit.messageHandlers.connectSpotify.postMessage(clientId),
+          disconnectSpotify: () => webkit.messageHandlers.disconnectSpotify.postMessage(null),
+          open: (url) => webkit.messageHandlers.open.postMessage(url),
           show: (state) => webkit.messageHandlers.show.postMessage(state),
         };
         """
@@ -69,19 +72,21 @@ final class Editor: NSObject {
     private let images: Images
     private let connectedLock: URL
     private let choices: URL
-    private var seen: (version: [Int], choices: NSDictionary, connection: Connection?) = (
-        [], [:], nil
-    )
+    let spotify: Spotify
+    private var seen:
+        (version: [Int], choices: NSDictionary, connection: Connection?, spotify: Spotify.Account?) =
+            ([], [:], nil, nil)
 
     /// `root` has the same folders as the repo: configurator/, design/, widgets/ and host/. The
-    /// images are next to the layout file. `connectedLock` and `choices` are the helper's: see
-    /// connected.py and choices.py in host/sidebox_host/.
+    /// images and the accounts are next to the layout file. `connectedLock` and `choices` are the
+    /// helper's: see connected.py and choices.py in host/sidebox_host/.
     init(root: URL, layout: URL, connectedLock: URL, choices: URL, forDevelopment: Bool) {
         self.root = root
         // Absolute, to compare it with the URLs from WebKit. A bundle gives relative ones
         page = root.appending(path: "configurator/index.html").absoluteURL
         file = LayoutFile(layout, root: root, forDevelopment: forDevelopment)
         images = Images(folder: layout.deletingLastPathComponent().appending(path: "images"))
+        spotify = Spotify(file: layout.deletingLastPathComponent().appending(path: "spotify.json"))
         self.connectedLock = connectedLock
         firmware = forDevelopment ? nil : Firmware(root: root)
         self.choices = choices
@@ -97,7 +102,10 @@ final class Editor: NSObject {
         super.init()
         seen = current()
 
-        for name in ["get", "save", "saveImage", "image", "startHelper", "updateFirmware"] {
+        for name in [
+            "get", "save", "saveImage", "image", "startHelper", "updateFirmware", "connectSpotify",
+            "disconnectSpotify", "open",
+        ] {
             configuration.userContentController.addScriptMessageHandler(
                 self, contentWorld: .page, name: name)
         }
@@ -108,7 +116,7 @@ final class Editor: NSObject {
         load()
         // Polling, since it catches everything: a file can be replaced, deleted, or in a folder that
         // doesn't exist yet. It costs next to nothing: the layout file is only read if its date is
-        // new, and the choices are small (~100KB).
+        // new, and the choices and the account are small (~100KB).
         let timer = Timer(timeInterval: Self.pollSeconds, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
@@ -143,11 +151,13 @@ final class Editor: NSObject {
         file.finish()
     }
 
-    private func current() -> (version: [Int], choices: NSDictionary, connection: Connection?) {
+    private func current() -> (
+        version: [Int], choices: NSDictionary, connection: Connection?, spotify: Spotify.Account?
+    ) {
         // There is none until the helper has run
         let content = (try? Data(contentsOf: choices)) ?? Data()
         let offered = try? JSONSerialization.jsonObject(with: content) as? NSDictionary
-        return (file.version, offered ?? [:], connection)
+        return (file.version, offered ?? [:], connection, spotify.account)
     }
 
     private func poll() {
@@ -191,6 +201,21 @@ extension Editor: WKScriptMessageHandlerWithReply {
             return try images.save(png)
         case "image":
             return images.read(body)?.base64EncodedString() ?? NSNull()
+        case "connectSpotify":
+            try await spotify.connect(clientId: body, in: view.window)
+            poll()  // or get() would still have the old account
+            return true
+        case "disconnectSpotify":
+            try spotify.disconnect()
+            poll()
+            return true
+        case "open":
+            // Only web pages: a file could be an app
+            guard let url = URL(string: body), url.scheme == "https" else {
+                throw URLError(.unsupportedURL)
+            }
+            NSWorkspace.shared.open(url)
+            return true
         default:
             let content = try await file.read()
             // Not what's true right now: if that's newer than the last poll, and changes back before
@@ -198,6 +223,7 @@ extension Editor: WKScriptMessageHandlerWithReply {
             return [
                 "file": content, "choices": seen.choices, "connected": seen.connection != nil,
                 "helper": helper.forPage, "firmware": firmwareForPage,
+                "accounts": seen.spotify.map { ["spotify": $0.forPage] } ?? [:],
             ]
         }
     }
