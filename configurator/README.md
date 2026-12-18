@@ -34,19 +34,6 @@ The page only works in the app: in a browser, it just says so. To work on it, us
     - **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
-The layout file can also be edited by hand, so a few things are about not getting in the way of that:
-
-- Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
-- Several widgets of a kind are told apart by their [`name`](../docs/protocol.md#layout) in the file, and each has its own place and settings. The page gives a new one a name only if it needs one: the first that no other widget has, out of `github-2`, `github-3`, ... It never changes the names of the others.
-- The library has one row for all widgets of a kind. Delete on a row takes off the one that's selected, or else the first one in the file.
-- A setting that isn't in its menu is shown as it is in the file, e.g. the id of a Slack workspace that you left. It stays until you choose another one.
-- Fields that the page doesn't know stay in the file.
-- A widget that the page doesn't know is a box with its name. You can move, remove or replace it like any other widget. It isn't in the library, so use Undo to bring it back.
-- If an image of your own isn't in its folder, the widget looks like it would without one.
-- What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
-- If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.
-- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
-
 ## Editing the layout by hand
 
 Sidebox saves your layout in `~/Library/Application Support/sidebox/layout.json`. If you haven't made a change yet, the helper uses the [default layout](../host/sidebox_host/default_layout.json). To start from a copy, run these commands from the root of the repo. The `-n` keeps an existing layout intact.
@@ -66,6 +53,19 @@ The board updates whenever you save `layout.json`.
 If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Run `host/login-item.sh logs` to see what's wrong. Remove the file to go back to the default.
 
 See [an example with the widgets rearranged](../sim/layouts/flipped.json) and the [layout format](../docs/protocol.md#layout).
+
+### How the editor handles manual changes
+
+- Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
+- Several widgets of a kind are told apart by their [`name`](../docs/protocol.md#layout) in the file, and each has its own place and settings. The page gives a new one a name only if it needs one: the first that no other widget has, out of `github-2`, `github-3`, ... It never changes the names of the others.
+- The library has one row for all widgets of a kind. Delete on a row takes off the one that's selected, or else the first one in the file.
+- A setting that isn't in its menu is shown as it is in the file, e.g. the id of a Slack workspace that you left. It stays until you choose another one.
+- Fields that the page doesn't know stay in the file.
+- A widget that the page doesn't know is a box with its name. You can move, remove or replace it like any other widget. It isn't in the library, so use Undo to bring it back.
+- If an image of your own isn't in its folder, the widget looks like it would without one.
+- What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
+- If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.
+- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
 
 ## Two apps
 

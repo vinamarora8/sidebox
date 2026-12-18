@@ -70,7 +70,11 @@ configurator/     The editor: a page to choose the widgets, move them around and
                     they share. suite.py adds the widgets' own. test_design.py is for the catalog in
                     design/. screenshot.py takes a picture of the page, with the fake Mac that the page
                     tests use (fake_mac.py)
-docs/protocol.md  The part of the protocol that all features share: framing, layout, firmware updates
+docs/
+  development.md     Simulator, Mac helper, tests, build caches and assets
+  firmware.md        Hardware, building the firmware, updates, logs and recovery
+  protocol.md        The part of the protocol that all features share: framing, layout, firmware updates
+  troubleshooting.md Connection and screen rotation problems
 tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has no tests of its own
 ```
 
