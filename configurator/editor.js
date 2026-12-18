@@ -66,7 +66,7 @@ function openPreferences() {
   render();
 }
 
-const canOpenPreferences = () => store.canChange && !preferences.open;
+const canOpenPreferences = () => store.canChange && !preferences.open && !spotifySheet.open;
 
 // What the app's toolbar and menu offer: if it's possible right now, and doing it
 const COMMANDS = {
@@ -175,7 +175,7 @@ function step(index, dx, dy) {
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function onKey(event) {
-  if (preferences.open) return; // the keys are for what's in it
+  if (preferences.open || spotifySheet.open) return; // the keys are for what's in it
   if (event.key === 'Escape') return drag ? cancelDrag() : leaveSettings();
   if (event.metaKey || event.ctrlKey || event.altKey || drag || !store.canChange) return;
   const item = document.activeElement.closest('.place, .row');
@@ -422,6 +422,7 @@ function render() {
   renderLibrary(widgets, drag);
   renderSettings(selectedWidget(), store.choices, store.canChange, changeSetting);
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
+  renderAccounts(store.accounts);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -441,6 +442,13 @@ makePreferences({
   onUpdate: () => sidebox.updateFirmware(),
   onClose: render,
 });
+// Afterwards the page reads what the Mac has now, so that the row doesn't show the old account for a moment
+makeAccounts({
+  onConnect: (clientId) => sidebox.connectSpotify(clientId).then(() => store.read()),
+  onDisconnect: () => sidebox.disconnectSpotify().then(() => store.read()),
+  onOpen: (url) => sidebox.open(url),
+  onSheet: render,
+});
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
 makeLibrary();
@@ -454,7 +462,7 @@ new ResizeObserver(([{ contentRect }]) => {
 
 onImage = render;
 if (window.sidebox) {
-  sidebox.onchange = () => store.read();
+  sidebox.onchange = () => { store.read(); }; // the Mac waits for nothing
   sidebox.oncommand = (name) => store.afterReading(COMMANDS[name].run);
   store.read();
 } else {

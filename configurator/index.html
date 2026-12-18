@@ -48,7 +48,7 @@
 </main>
 
 <!-- The settings of the sidebox itself. Enter presses Done, and Esc closes it too. -->
-<dialog class="preferences" id="preferences" aria-labelledby="preferences-title">
+<dialog class="sheet" id="preferences" aria-labelledby="preferences-title">
   <form method="dialog">
     <h2 id="preferences-title">Settings</h2>
     <div class="box">
@@ -105,11 +105,59 @@
   </form>
 </dialog>
 
+<!-- Connecting a Spotify account, from the player's settings. account.js has the rest of the text, and
+     shows it. Enter presses Connect, and Esc cancels. -->
+<dialog class="sheet connect" id="spotify" aria-labelledby="spotify-title" aria-describedby="spotify-intro">
+  <form>
+    <h2 id="spotify-title"></h2>
+    <p class="intro" id="spotify-intro"></p>
+    <ol class="box steps">
+      <li class="setting first-time">
+        <div class="text">
+          <span>Open Spotify’s developer dashboard</span>
+          <p>Sign in with your usual Spotify account.</p>
+        </div>
+        <button class="tool" type="button" tabindex="0" data-url="https://developer.spotify.com/dashboard">Open dashboard…</button>
+      </li>
+      <li class="setting first-time">
+        <div class="text">
+          <span>Create an app</span>
+          <p>Click <b>Create app</b> and enter any name and description. Add this Redirect URI, accept the terms and click <b>Save</b>.</p>
+          <div class="redirect">
+            <code>sidebox://spotify</code>
+            <button class="tool copy" type="button" tabindex="0">Copy</button>
+          </div>
+        </div>
+      </li>
+      <li class="setting">
+        <div class="text">
+          <span class="first-time">Paste the Client ID</span>
+          <p class="first-time">On your app’s page, go to <b>Settings › Basic information</b> and copy the Client ID.</p>
+          <label class="field">Client ID
+            <input name="client_id" placeholder="Paste your Client ID here" spellcheck="false" autocomplete="off" tabindex="0">
+          </label>
+        </div>
+      </li>
+    </ol>
+    <p class="next"></p>
+    <p class="problem" role="alert"></p>
+    <div class="buttons">
+      <button class="tool cancel" type="button" tabindex="0">Cancel</button>
+      <button class="tool done" tabindex="0" autofocus></button>
+    </div>
+    <div class="notes">
+      <p>Requires Spotify Premium. Sidebox can only see and change your Liked Songs. You’ll need to reconnect every 180 days.</p>
+      <p>Disconnecting only forgets your login on this Mac. To remove access, go to <a href="https://www.spotify.com/account/apps/">Manage apps</a> in Spotify and click Remove access.</p>
+    </div>
+  </form>
+</dialog>
+
 <script src="room.js"></script>
 <script src="images.js"></script>
 <script src="widgets.js"></script>
 <script src="store.js"></script>
 <script src="library.js"></script>
+<script src="account.js"></script>
 <script src="settings.js"></script>
 <script src="preferences.js"></script>
 <script src="editor.js"></script>

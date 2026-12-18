@@ -35,7 +35,10 @@ CATALOG.player = {
   },
 };
 
-EDITOR.player = { name: 'Player', about: 'Controls Spotify' };
+EDITOR.player = {
+  name: 'Player', about: 'Controls Spotify',
+  settings: [{ rows: [{ kind: 'account', account: 'spotify', label: 'Spotify account' }] }],
+};
 
 // Also for the backdrop
 function coverUrl({ bg, sun, band, dot }) {

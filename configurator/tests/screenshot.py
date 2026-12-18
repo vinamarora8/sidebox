@@ -6,6 +6,7 @@ Run it from the top of the repo:
     configurator/tests/screenshot.py out.png
     configurator/tests/screenshot.py out.png --dark --select github
     configurator/tests/screenshot.py out.png --layout sim/layouts/copies.json --scene not_saved
+    configurator/tests/screenshot.py out.png --select player --scene spotify_expired
 
 It doesn't need the Mac app or the helper: the page talks to the fake Mac from the tests. What the
 app puts over the page isn't in the picture: the window's buttons, the title and the toolbar. There
@@ -53,6 +54,13 @@ const SAMPLE_HASH = '5272226bc56b'.padEnd(64, '0');
 const OLDER_HASH = '80653975481c'.padEnd(64, '1');
 """
 
+# A Spotify account, as the Mac has it
+SPOTIFY = """
+const SAMPLE_ACCOUNT = {
+  name: 'Alex Rivera', clientId: '3f9a1c27d84b4e6f9b0c5d2e7a8f1b46', expired: false,
+};
+"""
+
 # What happens on the Mac once the page is open
 SCENES = {
     "connected": "",
@@ -83,6 +91,23 @@ SCENES = {
         sidebox.oncommand('preferences');
     """,
     "behind": "sidebox.look.active = false; sidebox.onlook()",
+    "spotify_connected": "mac.state.accounts = { spotify: SAMPLE_ACCOUNT }; sidebox.onchange()",
+    "spotify_expired": """
+        mac.state.accounts = { spotify: { ...SAMPLE_ACCOUNT, expired: true } };
+        sidebox.onchange();
+    """,
+    "spotify_sheet": "openSpotifySheet()",
+    "spotify_error": """
+        mac.fail = 'Sign-in canceled. If Spotify showed an error, check your app\u2019s '
+          + 'Client ID and Redirect URI, then try again.';
+        openSpotifySheet();
+        clientIdField.value = SAMPLE_ACCOUNT.clientId;
+        connectButton.click();
+    """,
+    "spotify_reconnect": """
+        mac.state.accounts = { spotify: { ...SAMPLE_ACCOUNT, expired: true } };
+        store.read().then(openSpotifySheet);
+    """,
 }
 
 
@@ -100,7 +125,7 @@ def show(page: Page, state: dict, scene: str, select: str | None) -> None:
     open_page(page, **state, choices=CHOICES)
     if select:
         page.locator(f""".place[data-key$=',"{select}"]']""").click()
-    page.evaluate(f"{{ {ICONS} {HASHES} {SCENES[scene]} }}")
+    page.evaluate(f"{{ {ICONS} {HASHES} {SPOTIFY} {SCENES[scene]} }}")
     page.wait_for_timeout(100)  # until the page has heard about it
     page.wait_for_function("!store.updating")
 
@@ -136,7 +161,9 @@ def main() -> None:
         choices=SCENES,
         default="connected",
         help="not_saved: saving failed. behind: another window is in front. mistake: the file had "
-        "none when it was opened, but now it has. preferences: the sidebox's own settings are open",
+        "none when it was opened, but now it has. preferences: the sidebox's own settings are "
+        "open. spotify_*: the player's account (with --select player) or the sheet that connects "
+        "it",
     )
     args = parser.parse_args()
 
