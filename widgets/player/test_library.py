@@ -26,6 +26,7 @@ class WebApi:
     def __init__(self) -> None:
         self.liked: set[str] = set()
         self.calls: list[str] = []  # e.g. "GET contains spotify:track:..." or "token"
+        self.client_id = "client"  # of the Spotify app. Another one is a deleted app
         self.refresh_token = "refresh-1"  # the one it takes
         self.rotates = False  # refreshing gives a new refresh token, and the old one stops working
         self.expires_in = 3600
@@ -64,7 +65,9 @@ class WebApi:
         assert headers["Content-Type"] == "application/x-www-form-urlencoded"
         form = {key: value for key, (value,) in parse_qs(body.decode()).items()}
         assert form["grant_type"] == "refresh_token"
-        assert form["client_id"] == "client"
+        if form["client_id"] != self.client_id:
+            error = {"error": "invalid_client", "error_description": "Invalid client"}
+            return 400, json.dumps(error).encode()
         if form["refresh_token"] != self.refresh_token:
             error = {"error": "invalid_grant", "error_description": "Refresh token revoked"}
             return 400, json.dumps(error).encode()
@@ -156,8 +159,12 @@ def test_a_new_refresh_token_is_saved(library: Library, api: WebApi, file: Path)
     assert Library(file, api).contains(TRACK) is False
 
 
-def test_an_expired_login_is_marked_in_the_file(library: Library, api: WebApi, file: Path):
-    api.refresh_token = "another"
+@pytest.mark.parametrize("ended", ["refresh_token", "client_id"])
+def test_an_expired_login_is_marked_in_the_file(
+    library: Library, api: WebApi, file: Path, ended: str
+):
+    """After 180 days or when access was removed, and when the Spotify app was deleted."""
+    setattr(api, ended, "another")
     with pytest.raises(NoAccount):
         library.contains(TRACK)
     saved = json.loads(file.read_text())

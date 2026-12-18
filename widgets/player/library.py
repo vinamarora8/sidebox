@@ -33,6 +33,10 @@ TOKEN_URL = "https://accounts.spotify.com/api/token"
 LIBRARY_URL = "https://api.spotify.com/v1/me/library"
 TIMEOUT_S = 10.0
 EARLY_S = 60.0  # get a new access token this long before the old one expires
+# What Spotify says once the login is no good anymore, so the user has to log in again: after 180
+# days or when they removed the app's access (invalid_grant), or deleted their Spotify app
+# (invalid_client)
+LOGIN_ENDED = ("invalid_grant", "invalid_client")
 
 # (method, url, headers, body) -> (HTTP status, body). Tests replace it.
 Http = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
@@ -154,8 +158,7 @@ class Library:
         headers = {"Content-Type": "application/x-www-form-urlencoded"}
         body = urllib.parse.urlencode(form).encode()
         status, answer = self.request("POST", TOKEN_URL, headers, body)
-        if status == 400 and error_of(answer) == "invalid_grant":
-            # Expired after 180 days, or the user removed the app's access
+        if status != 200 and error_of(answer) in LOGIN_ENDED:
             self.save(account, {"expired": True}, drop="refresh_token")
             raise NoAccount()
         if status != 200:
