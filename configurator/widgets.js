@@ -35,8 +35,7 @@ const nameOf = (widget) => (isKnown(widget) ? textsOf(widget).name : `${widget.t
 // These are only for known ones
 const aboutOf = (widget) => textsOf(widget).about;
 const settingsOf = (widget) => EDITOR[widget.type].settings ?? []; // the groups
-// The ones in the layout: an account is the same for all widgets, and only the Mac has it
-const rowsOf = (widget) => settingsOf(widget).flatMap((group) => group.rows).filter(({ kind }) => kind !== 'account');
+const rowsOf = (widget) => settingsOf(widget).flatMap((group) => group.rows);
 
 // Whether one of its switches is on. Anything else than true and false is the default, like in the helper.
 function isOn(widget, name) {

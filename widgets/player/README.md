@@ -15,14 +15,7 @@ The helper reads Spotify through AppleScript, once a second and right away when 
 
 ## Settings
 
-| In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
-|---|---|---|---|
-| **Spotify account** | None | Not connected | For liking songs. **Connect…** walks you through making your own Spotify app, which takes ~2 minutes, then logs in to it |
-
-- The account isn't in the layout: it's the same for every player. The Mac app keeps it in `spotify.json`, next to the layout file (see "Accounts" in [`configurator/README.md`](../../configurator/README.md#the-connection-to-the-mac)).
-- It needs Spotify Premium.
-- The login expires after 180 days. Then the row says so, and **Reconnect…** logs in again with the same app. If you deleted that app, **Create a new one** in the sheet shows all the steps again.
-- **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).
+None. The Spotify account for liking songs is the same for every player, so it's connected in Sidebox's Settings (see [`configurator/`](../../configurator/README.md#what-it-does)).
 
 ## Protocol
 

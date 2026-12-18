@@ -68,7 +68,7 @@ function makeGroup({ title, rows }, onChange) {
   return group;
 }
 
-const makeLine = { switch: makeSwitch, menu: makeMenu, color: makeColors, image: makeImage, account: makeAccount };
+const makeLine = { switch: makeSwitch, menu: makeMenu, color: makeColors, image: makeImage };
 
 // The label with its control, and below that the details, if it has any
 function makeSetting(setting, onChange) {

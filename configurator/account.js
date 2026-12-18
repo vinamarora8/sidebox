@@ -1,8 +1,10 @@
-// The Spotify account that the helper likes songs with: its row in the player's settings, and the sheet that
-// connects it. The Mac logs in and keeps it, and editor.js passes that on.
+// The Spotify account that the helper likes songs with: its row in Settings, and the sheet that connects
+// it. The Mac logs in and keeps it, and editor.js passes that on.
 
 'use strict';
 
+const accountRow = document.getElementById('spotify-account');
+const accountButton = accountRow.querySelector('button');
 const spotifySheet = document.getElementById('spotify');
 const clientIdField = spotifySheet.querySelector('[name=client_id]');
 const sheetProblem = spotifySheet.querySelector('.problem');
@@ -16,21 +18,22 @@ const CLIENT_ID = /^[0-9a-f]{32}$/i;
 
 let account = null;     // as the Mac has it: null, or { name, clientId, expired }
 let connecting = false; // while Spotify's login is open
-let accountActions;     // what makeAccounts() got
+let onConnectSpotify;   // what makeAccounts() got
 
 // `onConnect(clientId)` resolves once it's connected, or rejects with what to tell the user.
-// `onOpen(url)` opens a web page. `onSheet()` is called when the sheet opens or closes.
-function makeAccounts({ onConnect, onDisconnect, onOpen, onSheet }) {
-  accountActions = { onConnect, onDisconnect, onSheet };
-  spotifySheet.addEventListener('close', onSheet);
+// `onOpen(url)` opens a web page.
+function makeAccounts({ onConnect, onDisconnect, onOpen }) {
+  onConnectSpotify = onConnect;
+  accountButton.addEventListener('click', () => (account && !account.expired ? onDisconnect() : openSpotifySheet()));
   spotifySheet.querySelector('form').addEventListener('submit', (event) => {
     event.preventDefault(); // or it would close
     connectSpotify();
   });
-  cancelButton.addEventListener('click', () => spotifySheet.close());
+  cancelButton.addEventListener('click', closeSpotifySheet);
   newApp.querySelector('button').addEventListener('click', startOver);
   spotifySheet.addEventListener('cancel', (event) => {
-    if (connecting) event.preventDefault(); // Esc. The login has a Cancel of its own
+    event.preventDefault(); // Esc: back to Settings, like Cancel
+    if (!connecting) closeSpotifySheet(); // the login has a Cancel of its own
   });
   copyButton.addEventListener('click', async () => {
     await navigator.clipboard.writeText(spotifySheet.querySelector('code').textContent);
@@ -44,36 +47,15 @@ function makeAccounts({ onConnect, onDisconnect, onOpen, onSheet }) {
   }
 }
 
-// A row in the settings: the button, and what the account is up to below it
-function makeAccount({ label }) {
-  const line = document.createElement('div');
-  line.className = 'line account';
-  const details = makeHint('');
-  details.id = 'account-details';
-  const button = makeButton('', () => (account && !account.expired ? accountActions.onDisconnect() : openSpotifySheet()));
-  button.setAttribute('aria-describedby', details.id);
-  line.append(label, button);
-  return [line, details];
-}
-
 // `accounts` are the ones that the Mac has, by name
 function renderAccounts(accounts) {
   account = accounts.spotify ?? null;
-  renderAccountRows();
-}
-
-function renderAccountRows() {
   const [action, details] = accountText();
-  for (const line of settings.querySelectorAll('.account')) {
-    const button = line.querySelector('button');
-    button.textContent = action;
-    button.disabled = connecting;
-    line.nextElementSibling.textContent = details;
-  }
+  accountButton.textContent = action;
+  accountRow.querySelector('p').textContent = details;
 }
 
 function accountText() {
-  if (connecting) return ['Connecting…', 'Finish signing in with Spotify.'];
   if (!account) return ['Connect…', 'Like songs from the sidebox.'];
   if (account.expired) return ['Reconnect…', 'Your Spotify login has expired.'];
   return ['Disconnect', `Connected as ${account.name}`];
@@ -81,13 +63,21 @@ function accountText() {
 
 // Once it expired, the Mac still has the Client ID. So the sheet only asks to log in again. It doesn't say
 // why: after 180 days, or because access was removed on Spotify's site.
+//
+// The sheet takes the place of Settings until it closes, and then Settings is back: one sheet at a time, like
+// on the Mac. Two dialogs on top of each other would darken the page twice.
 function openSpotifySheet() {
   showSteps(Boolean(account));
   if (account) clientIdField.value = account.clientId;
   copyButton.textContent = 'Copy';
   sheetProblem.textContent = '';
+  preferences.close();
   spotifySheet.showModal();
-  accountActions.onSheet();
+}
+
+function closeSpotifySheet() {
+  spotifySheet.close();
+  preferences.showModal();
 }
 
 // `again`: only the Client ID, to log in to the same Spotify app. Without it, all the steps to make one.
@@ -128,8 +118,8 @@ async function connectSpotify() {
   setConnecting(true);
   connectButton.textContent = 'Connecting…';
   try {
-    await accountActions.onConnect(clientId);
-    spotifySheet.close();
+    await onConnectSpotify(clientId);
+    closeSpotifySheet();
   } catch (error) {
     sheetProblem.textContent = error.message;
   } finally {
@@ -141,5 +131,4 @@ async function connectSpotify() {
 function setConnecting(on) {
   connecting = on;
   for (const control of [connectButton, cancelButton, clientIdField]) control.disabled = on;
-  renderAccountRows();
 }

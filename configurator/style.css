@@ -128,8 +128,7 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .tool:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .tool:active { background: color-mix(in srgb, var(--ink) 22%, transparent); }
 .tool:disabled { background: var(--button); color: color-mix(in srgb, currentColor 42%, transparent); }
-.image .remove, .account .tool { margin-left: auto; }
-.account { white-space: nowrap; } /* it just fits, also with Reconnect… */
+.image .remove { margin-left: auto; }
 .image .remove[hidden] + .choose { margin-left: auto; }
 
 /* Like the accent colors in System Settings: the chosen one has a white dot */
@@ -208,10 +207,10 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .connect .link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .new-app { margin: 8px 0 0; color: var(--ink-dim); font-size: 11px; }
 
-/* With Firmware and Helper too, keep the whole dialog below the title bar. */
+/* With Firmware, Helper and the account too, keep the whole dialog below the title bar. */
 @media (max-height: 580px) {
   .sheet { top: var(--title-bar); max-height: calc(100vh - var(--title-bar) - 12px); padding-block: 16px; }
-  .sheet .setting { min-height: 54px; padding-block: 6px; }
+  .sheet .setting { min-height: 50px; padding-block: 6px; }
   .sheet .box + .box { margin-top: 8px; }
 }
 

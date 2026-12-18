@@ -60,6 +60,7 @@ function changePreference(name, value) {
   if (store.canChange) change({ ...store.layout, [name]: value });
 }
 
+// Also for a link to them, e.g. in a widget's settings
 function openPreferences() {
   if (!canOpenPreferences() || drag) return;
   preferences.showModal();
@@ -447,7 +448,6 @@ makeAccounts({
   onConnect: (clientId) => sidebox.connectSpotify(clientId).then(() => store.read()),
   onDisconnect: () => sidebox.disconnectSpotify().then(() => store.read()),
   onOpen: (url) => sidebox.open(url),
-  onSheet: render,
 });
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);

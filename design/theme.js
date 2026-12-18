@@ -37,9 +37,9 @@ const CATALOG = {};
 //                       and a URL for an image. An image is null if there is none, and so is a menu that has
 //                       its options from the Mac
 //
-// A row's `kind` is 'switch', 'menu', 'color', 'image' or 'account'. Its `name` is the field in the widget's
-// `settings` in the layout, which the README.md next to the script lists. `details` go below it, for what its
-// `label` can't say.
+// A row's `kind` is 'switch', 'menu', 'color' or 'image'. Its `name` is the field in the widget's `settings` in the
+// layout, which the README.md next to the script lists. `details` go below it, for what its `label` can't
+// say.
 //
 // A switch is on until it's turned off, or the other way around with `offByDefault`.
 //
@@ -55,10 +55,6 @@ const CATALOG = {};
 // { top_shows: 'off' }.
 //
 // An image is one of the user's own.
-//
-// An account is one that the Mac app logs in to for the helper, like { account: 'spotify' }. It has no `name`,
-// since it isn't in the layout: it's the same for every widget that shows it. Only its `label` is up to the
-// design, the rest is in configurator/account.js.
 const EDITOR = {};
 
 // Make a widget. It's a box of its own (`element`) that can go anywhere: the page only has to

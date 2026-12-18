@@ -101,12 +101,22 @@
         <button class="tool" type="button" tabindex="0" aria-describedby="helper-details"></button>
       </div>
     </div>
+    <!-- The same for every widget that needs it. account.js fills it in. -->
+    <div class="box">
+      <div class="setting" id="spotify-account">
+        <div class="text">
+          <span>Spotify account</span>
+          <p id="spotify-account-details"></p>
+        </div>
+        <button class="tool" type="button" tabindex="0" aria-describedby="spotify-account-details"></button>
+      </div>
+    </div>
     <button class="tool done" tabindex="0" autofocus>Done</button>
   </form>
 </dialog>
 
-<!-- Connecting a Spotify account, from the player's settings. account.js has the rest of the text, and
-     shows it. Enter presses Connect, and Esc cancels. -->
+<!-- Connecting a Spotify account, from Settings. account.js has the rest of the text, and shows it.
+     Enter presses Connect, and Esc cancels. -->
 <dialog class="sheet connect" id="spotify" aria-labelledby="spotify-title" aria-describedby="spotify-intro">
   <form>
     <h2 id="spotify-title"></h2>
@@ -158,9 +168,9 @@
 <script src="widgets.js"></script>
 <script src="store.js"></script>
 <script src="library.js"></script>
-<script src="account.js"></script>
 <script src="settings.js"></script>
 <script src="preferences.js"></script>
+<script src="account.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

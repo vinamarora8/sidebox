@@ -18,7 +18,6 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. what the badges of a GitHub button count. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
-- The player's settings have a **Spotify account**, for liking songs. **Connect…** opens a sheet that walks you through making your own Spotify app, then opens Spotify's login. The account isn't in the layout, so undo and Reset leave it alone. See [`widgets/player/`](../widgets/player/README.md#settings).
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu. Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
@@ -28,6 +27,10 @@ The page only works in the app: in a browser, it just says so. To work on it, us
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
   - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
+  - **Spotify account:** for liking songs. It's the same for every player, so it's here and not in the player's settings. **Connect…** opens a sheet in place of Settings, which walks you through making your own Spotify app (~2 minutes), then opens Spotify's login. Once that sheet closes, Settings is back. The account isn't in the layout, so undo and Reset leave it alone.
+    - It needs Spotify Premium.
+    - The login expires after 180 days. Then the row says so, and **Reconnect…** logs in again with the same app. If you deleted that app, **Create a new one** in the sheet shows all the steps again.
+    - **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).
 - **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
 The layout file can also be edited by hand, so a few things are about not getting in the way of that:
@@ -71,7 +74,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
-- **`account.js`:** the Spotify account in the player's settings, and the sheet that connects it.
+- **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
 - **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.
@@ -149,7 +152,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 ```
 
 - The app writes all of it when you connect or reconnect, and deletes it when you disconnect. Nothing else.
-- The helper keeps the access tokens in memory. When Spotify sends a new `refresh_token`, the helper saves it, since the old one stops working. When Spotify doesn't take it anymore (`invalid_grant`: 180 days are over, or you removed the access on Spotify's site; `invalid_client`: you deleted your Spotify app), the helper leaves it out and sets `expired` to `true`. Then the player's settings say so.
+- The helper keeps the access tokens in memory. When Spotify sends a new `refresh_token`, the helper saves it, since the old one stops working. When Spotify doesn't take it anymore (`invalid_grant`: 180 days are over, or you removed the access on Spotify's site; `invalid_client`: you deleted your Spotify app), the helper leaves it out and sets `expired` to `true`. Then Settings says so.
 - The app also counts the 180 from `connected_at` itself, since the helper only notices when it asks Spotify: not while it's stopped or nothing plays.
 - Both replace the file in one go.
 
@@ -184,11 +187,11 @@ configurator/tests/screenshot.py out.png
 configurator/tests/screenshot.py out.png --dark --select github              # with its settings
 configurator/tests/screenshot.py out.png --layout sim/layouts/flipped.json   # any layout file
 configurator/tests/screenshot.py out.png --scene not_saved
-configurator/tests/screenshot.py out.png --select player --scene spotify_sheet
+configurator/tests/screenshot.py out.png --scene spotify_sheet
 ```
 
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_connected` or `spotify_expired` (the account in the player's settings, with `--select player`), or `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_connected` or `spotify_expired` (the account in the same dialog), or `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it, opened from there). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 
