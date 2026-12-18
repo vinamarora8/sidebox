@@ -18,6 +18,7 @@ logged.
 
 import json
 import os
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -174,11 +175,10 @@ class Library:
         if self.load().get("refresh_token") != account["refresh_token"]:
             return
         new = {key: value for key, value in {**account, **changes}.items() if key != drop}
-        temporary = self.file.with_name(f"{self.file.name}.new")
         try:
-            # Only the user may read it, also while it's being written
-            temporary.unlink(missing_ok=True)
-            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            # Only the user may read it, also while it's being written (mkstemp makes it 0600). Not
+            # the name the Mac app writes through, in case both write at once.
+            fd, temporary = tempfile.mkstemp(dir=self.file.parent, prefix=f".{self.file.name}.")
             with os.fdopen(fd, "w", encoding="utf-8") as out:
                 json.dump(new, out, indent=2)
             os.replace(temporary, self.file)
