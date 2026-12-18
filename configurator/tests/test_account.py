@@ -247,8 +247,9 @@ def test_after_a_reconnect_all_steps_again(open_settings):
 # --- Not in a widget's settings -----------------------------------------------------------------
 
 
-def test_the_player_has_no_settings(open_editor):
+def test_not_in_the_players_settings(open_editor):
+    """Only the like button, which needs it."""
     editor = open_editor(accounts={"spotify": ACCOUNT})
     editor.click("Player")
-    expect(editor.settings).to_contain_text("This widget has no settings.")
+    expect(editor.settings.get_by_role("switch")).to_have_count(1)
     expect(editor.settings.get_by_role("button")).to_have_count(0)

@@ -13,7 +13,7 @@ def usage(editor: Editor) -> list[str]:
 
 
 def test_claude_usage_left_or_used(open_editor):
-    """The only switch that's off by default."""
+    """A switch that's off by default."""
     editor = open_editor()
     left, used = ["58%", "39%", "72%"], ["42%", "61%", "28%"]
     assert usage(editor) == left

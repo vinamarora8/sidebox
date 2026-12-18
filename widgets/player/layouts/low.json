@@ -1,0 +1,5 @@
+{
+  "widgets": [
+    {"type": "player", "x": 24, "y": 374, "w": 532, "h": 322, "settings": {"show_like": true}}
+  ]
+}

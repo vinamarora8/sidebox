@@ -320,7 +320,7 @@ function describe(widget) {
 }
 
 function makePlace(widget) {
-  const { face, refresh } = makeFace(widget, store.choices);
+  const { face, refresh } = makeFace(widget, store.choices, store.accounts);
   const place = document.createElement('div');
   place.className = 'place';
   place.dataset.key = keyOf(widget);
@@ -354,7 +354,7 @@ function renderScreen(widgets) {
     if (!shown.has(key)) shown.set(key, makePlace(widget));
     const { place, refresh } = shown.get(key);
     shown.get(key).widget = widget;
-    refresh(widget, store.choices);
+    refresh(widget, store.choices, store.accounts);
     place.classList.toggle('selected', key === selected);
     const held = Boolean(drag?.mover) && drag.key === key;
     place.classList.toggle('held', held);
@@ -421,7 +421,7 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
-  renderSettings(selectedWidget(), store.choices, store.canChange, changeSetting);
+  renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, changeSetting, openPreferences);
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
 }
@@ -452,7 +452,7 @@ makeAccounts({
 
 $('backdrop').style.backgroundImage = coverUrl(TRACKS[samplePlayer().track].cover);
 makeLibrary();
-setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget, store.choices)), 1000); // the clock
+setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget, store.choices, store.accounts)), 1000); // the clock
 // style.css makes the sidebox as big as fits. The board in it has a fixed size, so scale it along.
 new ResizeObserver(([{ contentRect }]) => {
   const scale = contentRect.width / SCREEN_PX;
