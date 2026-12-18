@@ -172,7 +172,7 @@ def test_reconnect(open_player):
     editor.button("Reconnect…").click()
     expect(sheet(editor).locator("h2")).to_have_text("Reconnect to Spotify")
     expect(sheet(editor).locator(".intro")).to_have_text(
-        "Spotify logins expire after 180 days. Your Client ID is saved."
+        "Your Spotify login has ended. Your Client ID is saved."
     )
     expect(sheet(editor).locator("li:visible")).to_have_count(1)
     expect(sheet(editor).get_by_text("Paste the Client ID")).to_be_hidden()

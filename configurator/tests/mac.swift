@@ -295,6 +295,15 @@ enum Test {
             to: spotify.file, options: .atomic)
         await expect("expired", shown, "Alex,abc,true")
 
+        // Also once 180 days have passed, before the helper notices
+        let old = Int(Date.now.timeIntervalSince1970 - Spotify.lifetime) - 60
+        let outlived =
+            ["client_id": "abc", "name": "Alex", "connected_at": old, "expired": false]
+            as [String: Any]
+        try JSONSerialization.data(withJSONObject: outlived).write(
+            to: spotify.file, options: .atomic)
+        await expect("outlived", shown, "Alex,abc,true")
+
         try await run("await sidebox.disconnectSpotify()")
         check("forgotten", !FileManager.default.fileExists(atPath: spotify.file.path))
         await expect("not connected", "JSON.stringify(store.accounts)", "{}")

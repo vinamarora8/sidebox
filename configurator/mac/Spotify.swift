@@ -17,6 +17,8 @@ final class Spotify: NSObject {
     }
 
     static let redirect = "sidebox://spotify"
+    /// Spotify ends a login this long after it, and refreshing doesn't make it last longer
+    static let lifetime: TimeInterval = 180 * 24 * 60 * 60
     private static let scopes = "user-library-read user-library-modify"
 
     let file: URL
@@ -35,7 +37,14 @@ final class Spotify: NSObject {
         else { return nil }
         return Account(
             name: fields["name"] as? String ?? "", clientId: clientId,
-            expired: fields["expired"] as? Bool ?? false)
+            expired: fields["expired"] as? Bool ?? false || Self.outlived(fields["connected_at"]))
+    }
+
+    /// The helper only finds out that a login ended when it asks Spotify, which it doesn't do while
+    /// it's stopped or nothing plays. So count the days here too.
+    private static func outlived(_ connectedAt: Any?) -> Bool {
+        guard let connectedAt = connectedAt as? Double else { return false }
+        return Date.now.timeIntervalSince1970 - connectedAt > lifetime
     }
 
     /// Opens Spotify's login, and keeps the account once the user agreed. Throws a SpotifyError,

@@ -77,13 +77,14 @@ function accountText() {
   return ['Disconnect', `Connected as ${account.name}`];
 }
 
-// Once it expired, the Mac still has the Client ID. So the sheet only asks to log in again.
+// Once it expired, the Mac still has the Client ID. So the sheet only asks to log in again. It doesn't say
+// why: after 180 days, or because access was removed on Spotify's site.
 function openSpotifySheet() {
   const again = Boolean(account);
   const verb = again ? 'Reconnect' : 'Connect';
   spotifySheet.querySelector('h2').textContent = `${verb} to Spotify`;
   spotifySheet.querySelector('.intro').textContent = again
-    ? 'Spotify logins expire after 180 days. Your Client ID is saved.'
+    ? 'Your Spotify login has ended. Your Client ID is saved.'
     : 'To like songs from the sidebox, you’ll need to create a Spotify app once.';
   for (const step of spotifySheet.querySelectorAll('.first-time')) step.hidden = again;
   if (again) clientIdField.value = account.clientId;
