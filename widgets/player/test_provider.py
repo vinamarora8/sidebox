@@ -1,10 +1,19 @@
-"""The Spotify provider: playback controls, opening Spotify and what the board is told."""
+"""The Spotify provider: playback controls, opening Spotify, Liked Songs and what the board is
+told."""
+
+import logging
+from concurrent.futures import Future
+from pathlib import Path
 
 import pytest
 from sidebox_host.applescript import compile_script
 
 from widgets.player import provider as spotify
-from widgets.player.provider import NOT_AUTHORIZED, OPEN_TIMEOUT_S, Spotify
+from widgets.player.library import Library, LibraryError
+from widgets.player.provider import LIKED_POLL_S, NOT_AUTHORIZED, OPEN_TIMEOUT_S, Spotify
+from widgets.player.test_library import ACCOUNT, WebApi, write
+
+TRACK = "spotify:track:6rqhFgbbKwnb9MLmUQDhG6"
 
 EMPTY = {"active": False, "opening": False, "denied": False}
 OPENING = {"active": False, "opening": True, "denied": False}
@@ -28,15 +37,42 @@ class Board:
         self.images.append(topic)
 
 
-class Mac:
-    """A Mac with Spotify on it, and the provider running like in the helper's main loop."""
+class Worker:
+    """Stands in for the provider's worker thread: runs what it was given when told to."""
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def __init__(self) -> None:
+        self.waiting: list[tuple[Future, tuple]] = []
+
+    def submit(self, call, *args) -> Future:
+        future: Future = Future()
+        self.waiting.append((future, (call, *args)))
+        return future
+
+    def run(self) -> None:
+        waiting, self.waiting = self.waiting, []
+        for future, (call, *args) in waiting:
+            try:
+                future.set_result(call(*args))
+            except LibraryError as e:
+                future.set_exception(e)
+
+
+class Mac:
+    """A Mac with Spotify on it, and the provider running like in the helper's main loop. Spotify's
+    Web API answers right away."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, account: Path) -> None:
         self.now = 100.0
         self.player: str | None = None  # Spotify's player state, None: nothing loaded
+        self.track = TRACK  # the id of what's loaded
         self.loads = True  # whether Spotify loads the last song once it's open
         self.opened = 0  # how often it was
+        self.api = WebApi()
+        self.account = account  # no file: no account
+        monkeypatch.setattr(spotify, "ACCOUNT", account)
         self.provider = Spotify()
+        self.provider.library = Library(account, self.api)
+        self.worker = self.provider.worker = Worker()
         self.board = Board()
         monkeypatch.setattr(spotify.time, "monotonic", lambda: self.now)
         monkeypatch.setattr(spotify.subprocess, "Popen", self.open)
@@ -54,8 +90,8 @@ class Mac:
         if self.player is None:
             return None
         if script is self.provider.poll_script:
-            return [self.player, "84000", "id"]
-        return ["id", "Low Tide", "Marlowe Park", "221000", "https://cover"]
+            return [self.player, "84000", self.track]
+        return [self.track, "Low Tide", "Marlowe Park", "221000", "https://cover"]
 
     def tell(self, script) -> None:
         if self.player is None:
@@ -68,16 +104,32 @@ class Mac:
     def tap_play(self) -> None:
         self.provider.on_action(self.board, "spotify.play_pause", {})
 
+    def tap_heart(self, liked: bool) -> None:
+        self.provider.on_action(self.board, "spotify.like", {"liked": liked})
+
+    def connect(self) -> None:
+        write(self.account, ACCOUNT)
+
     def wait(self, seconds: float) -> None:
         end = self.now + seconds
         while self.now < end:
             self.now += 0.02
+            self.worker.run()
             self.provider.tick(self.board, self.now)
 
 
 @pytest.fixture
-def mac(monkeypatch: pytest.MonkeyPatch) -> Mac:
-    return Mac(monkeypatch)
+def mac(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Mac:
+    return Mac(monkeypatch, tmp_path / "spotify.json")
+
+
+@pytest.fixture
+def playing(mac: Mac) -> Mac:
+    """A song plays, and an account is connected."""
+    mac.connect()
+    mac.player = "playing"
+    mac.wait(1.1)
+    return mac
 
 
 def test_nothing_loaded(mac: Mac):
@@ -202,3 +254,134 @@ def test_read_scripts_pass_on_that_they_are_denied(monkeypatch: pytest.MonkeyPat
     provider.denied = False
     assert provider.run(script) is None
     assert provider.denied
+
+
+# --- Liked Songs ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("liked", [False, True])
+def test_liked(playing: Mac, liked: bool):
+    if liked:
+        playing.api.liked.add(TRACK)
+    playing.track = "spotify:track:another"  # it's asked when a song comes on
+    playing.wait(1.1)
+    assert playing.board.state["liked"] is False
+    playing.track = TRACK
+    playing.wait(1.1)
+    assert playing.board.state["liked"] is liked
+
+
+def test_not_known_until_asked(playing: Mac):
+    playing.track = "spotify:track:another"
+    playing.provider.refresh(playing.board)
+    assert "liked" not in playing.board.state
+    playing.wait(0.1)
+    assert playing.board.state["liked"] is False
+
+
+def test_like_and_unlike(playing: Mac):
+    playing.tap_heart(True)
+    assert playing.board.state["liked"] is True  # at once
+    playing.wait(0.1)
+    assert playing.api.liked == {TRACK}
+    assert playing.board.state["liked"] is True
+
+    playing.tap_heart(False)
+    assert playing.board.state["liked"] is False
+    playing.wait(0.1)
+    assert playing.api.liked == set()
+    assert playing.api.calls[-4:] == [
+        f"PUT library {TRACK}",
+        f"GET contains {TRACK}",
+        f"DELETE library {TRACK}",
+        f"GET contains {TRACK}",
+    ]
+
+
+def test_an_older_answer_does_not_undo_a_like(playing: Mac):
+    playing.now += LIKED_POLL_S
+    playing.provider.refresh(playing.board)  # asks again, but doesn't have the answer yet
+    playing.tap_heart(True)
+    playing.worker.run()
+    playing.provider.tick(playing.board, playing.now)
+    assert playing.board.state["liked"] is True
+    assert playing.api.calls[-3:] == [
+        f"GET contains {TRACK}",
+        f"PUT library {TRACK}",
+        f"GET contains {TRACK}",
+    ]
+
+
+def test_likes_made_in_spotify_show_up(playing: Mac):
+    playing.api.liked.add(TRACK)
+    playing.wait(LIKED_POLL_S - 2)
+    assert playing.board.state["liked"] is False
+    playing.wait(3)  # at the next poll after that
+    assert playing.board.state["liked"] is True
+
+
+@pytest.mark.parametrize(
+    "track", ["spotify:episode:4rOoJ6Egrf8K2IrywzwOMk", "spotify:local:::Song:200"]
+)
+def test_no_heart_for_episodes_and_local_files(playing: Mac, track: str):
+    playing.track = track
+    playing.wait(1.1)
+    assert "liked" not in playing.board.state
+    playing.tap_heart(True)
+    playing.wait(0.1)
+    assert [call for call in playing.api.calls if track in call] == []
+
+
+def test_no_account(mac: Mac):
+    mac.player = "playing"
+    mac.wait(LIKED_POLL_S + 1)
+    assert mac.board.state["active"]
+    assert "liked" not in mac.board.state
+    mac.tap_heart(True)
+    mac.wait(0.1)
+    assert mac.api.calls == []
+
+
+def test_connecting_and_disconnecting(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.connect()
+    mac.wait(1.1)
+    assert mac.board.state["liked"] is False
+    mac.account.unlink()
+    mac.wait(1.1)
+    assert "liked" not in mac.board.state
+
+
+def test_an_expired_login_hides_the_heart(playing: Mac):
+    playing.api.refresh_token = "another"
+    playing.provider.library.token = ""
+    playing.wait(LIKED_POLL_S + 1)
+    assert "liked" not in playing.board.state
+
+
+def test_offline_keeps_what_it_knew_and_says_so_once(
+    playing: Mac, caplog: pytest.LogCaptureFixture
+):
+    playing.api.liked.add(TRACK)
+    playing.api.offline = True
+    with caplog.at_level(logging.WARNING):
+        playing.wait(3 * LIKED_POLL_S)
+    assert playing.board.state["liked"] is False
+    assert len([r for r in caplog.records if "can't reach Spotify" in r.message]) == 1
+
+
+def test_a_like_that_fails_goes_back(playing: Mac):
+    playing.api.offline = True
+    playing.tap_heart(True)
+    assert playing.board.state["liked"] is True
+    playing.wait(0.1)
+    assert playing.board.state["liked"] is False
+
+
+@pytest.mark.parametrize("liked", [None, 1, "true"])
+def test_ignore_invalid_likes(playing: Mac, liked):
+    calls = len(playing.api.calls)
+    playing.provider.on_action(playing.board, "spotify.like", {"liked": liked})
+    playing.wait(0.1)
+    assert playing.api.calls[calls:] == []
