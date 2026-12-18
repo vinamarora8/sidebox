@@ -134,7 +134,7 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **Increase Contrast** makes the colors in `look` stronger. The page adds clear edges, which it finds out about with `prefers-contrast`. Nothing has to be done for Reduce Transparency: the page is never see-through.
 
-**Cmd-Z** is only in the app's menu. The page sees the keys first if it has the focus, so it must not undo by itself: that would be twice. While the panel to choose an image is in front, the Edit menu does nothing.
+**Cmd-Z** is only in the app's menu. The page sees the keys first if it has the focus, so it must not undo by itself: that would be twice. While the panel to choose an image is in front, the Edit menu does nothing. Cut, Copy, Paste and Select All are in the Edit menu too, for the text fields in the page: without them, their keys don't get there.
 
 **The layout file:** the app reads and saves it with the helper's own code, `host/sidebox_host/layout_file.py`, so the rules for it are only in one place. Sidebox runs that with its own Python. Sidebox Dev runs it with `/usr/bin/python3` (3.9), so that file can't use anything newer or any packages. Saving replaces the file in one go, since the helper reads it 10 times a second.
 

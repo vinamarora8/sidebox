@@ -61,6 +61,7 @@ enum Test {
         try await spotifyAccount()
         try await commandsFollowThePage()
         try await undoWithTheKeyboard()
+        try await keysInATextField()
         try await connection()
         editor.helper = .stopped
         await expect("stopped", { window.subtitle }, "Helper stopped (start from settings)")
@@ -361,6 +362,30 @@ enum Test {
             // So it was the page's turn first, and that changes nothing
             await expect("keys that the page got", "heard", "2")
         }
+    }
+
+    /// Cmd-V goes the same way as Cmd-A, through the Edit menu. That one leaves the clipboard alone.
+    static func keysInATextField() async throws {
+        try await run(
+            """
+            const field = document.querySelector('#spotify [name=client_id]');
+            field.value = 'abc';
+            document.getElementById('spotify').showModal();
+            field.focus();
+            field.setSelectionRange(3, 3);
+            """)
+        window.makeFirstResponder(editor.view)
+        // What AppKit does with Cmd-A in the key window. This one never is: it stays out of sight.
+        let item = window.commands.menu.items.first { $0.keyEquivalent == "a" }
+        check(
+            "Select All in the menu, for the focus",
+            item?.title == "Select All" && item?.target == nil)
+        NSApp.sendAction(item!.action!, to: window.firstResponder, from: item)
+        let selected =
+            "(({ selectionStart: from, selectionEnd: to }) => `${from}-${to}`)"
+            + "(document.querySelector('#spotify [name=client_id]'))"
+        await expect("Cmd-A in the Client ID", selected, "0-3")
+        try await run("document.getElementById('spotify').close()")
     }
 
     static func connection() async throws {
