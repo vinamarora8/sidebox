@@ -116,6 +116,7 @@ tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has 
 - Sidebox installs and updates its bundled helper on launch. To try changes to helper code (also a `provider.py`), use `host/login-item.sh dev` from this checkout, then `host/login-item.sh restart` after further changes. Check with `status`. To run it in a terminal, `stop` it first. Only one helper may talk to the board. Both `dev` and `stop` last until `start` or the next login. Tests must never register an agent or touch the installed helper.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against the editor (`configurator/tests/screenshot.py`). The first is for how a widget behaves and which states it has, the second for how it looks among the others, on the grid and with its settings. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
+- Releases follow `RELEASE.md`. An agent can do the steps up to a draft release; a human reviews and publishes it.
 
 ## Commands
 
