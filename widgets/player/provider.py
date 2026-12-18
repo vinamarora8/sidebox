@@ -1,6 +1,6 @@
 """Spotify: now playing + playback controls, through the desktop app's AppleScript interface.
 
-Topics: spotify.state, spotify.art, spotify.backdrop.
+Topics: spotify.state, spotify.liked (one per player), spotify.art, spotify.backdrop.
 Actions: spotify.play_pause / next / prev / seek / like.
 
 State is polled once a second, and immediately whenever Spotify posts its
@@ -19,6 +19,7 @@ Whether a track is in Liked Songs comes from Spotify's Web API instead (library.
 account that the user connected in the Mac app. A call takes 100-500ms, so they run on a worker
 thread, one at a time, and the loop picks up the answers. It asks when a track comes on, every
 LIKED_POLL_S (for likes made in Spotify itself), when the account changes, and right after a like.
+Only while a player has the heart turned on in its settings (`show_like`): otherwise nobody asks.
 """
 
 import io
@@ -188,6 +189,14 @@ class Spotify(Provider):
         self.next_liked_poll = 0.0
         self.account_stamp: tuple | None = None  # of the account's file, the last time we asked
         self.last_library_error = ""
+        self.show_like: dict[str, bool] = {}  # whether each player has a heart, by its name
+
+    def on_settings(self, widgets: list[dict]) -> None:
+        self.show_like = {
+            widget["name"]: widget.get("settings", {}).get("show_like") is True
+            for widget in widgets
+        }
+        self.next_poll = 0.0  # show it right away
 
     def on_connect(self, board: Link) -> None:
         self.sent_art_url = None
@@ -199,7 +208,8 @@ class Spotify(Provider):
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         if action == "spotify.like":
-            self.like(board, msg.get("liked"))
+            if self.show_like.get(msg.get("widget")):  # only from a player with a heart
+                self.like(board, msg.get("liked"))
             return
         script = self.commands.get(action)
         if action == "spotify.seek":
@@ -245,6 +255,9 @@ class Spotify(Provider):
 
     def keep_asking(self) -> None:
         """Ask whether the track is liked, if it's time to."""
+        if not any(self.show_like.values()):
+            self.liked_uri, self.liked = "", None  # it may be old once a heart is back
+            return
         uri = self.track_id or ""
         if not uri.startswith(LIKABLE) or any(asking.uri == uri for asking in self.asking):
             return
@@ -294,8 +307,6 @@ class Spotify(Provider):
         self.active = state["active"]
         if self.active:
             self.keep_asking()
-            if self.liked is not None and self.liked_uri == self.track_id:
-                state["liked"] = self.liked
         self.next_poll = time.monotonic() + (
             POLL_S if self.open_deadline is None else OPENING_POLL_S
         )
@@ -309,6 +320,7 @@ class Spotify(Provider):
             self.last_desc = desc
 
         board.send("spotify.state", **state)
+        self.send_liked(board)
         if not state["active"]:
             self.sent_art_url = None  # the board drops its art
         elif board.connected and art_url and art_url != self.sent_art_url:
@@ -318,6 +330,13 @@ class Spotify(Provider):
                 _send_image(board, "spotify.art", art(cover), ART_SIDE)
                 _send_image(board, "spotify.backdrop", backdrop(cover), BACKDROP_SIDE)
                 self.sent_art_url = art_url
+
+    def send_liked(self, board: Link) -> None:
+        """Each player's heart, after every spotify.state: it may have guessed wrong after a tap."""
+        known = self.active and self.liked is not None and self.liked_uri == self.track_id
+        for name, show in self.show_like.items():
+            liked = {"liked": self.liked} if show and known else {}
+            board.send("spotify.liked", widget=name, **liked)
 
     def keep_opening(self, state: dict) -> dict:
         """One more try to get Spotify to play. Returns what to tell the board meanwhile."""

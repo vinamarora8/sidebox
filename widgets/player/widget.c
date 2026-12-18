@@ -1,6 +1,6 @@
 // Player (Spotify): album art, track info, progress and playback controls.
 //
-// Topics: spotify.state, spotify.art.
+// Topics: spotify.state, spotify.liked, spotify.art.
 // Actions: spotify.play_pause / next / prev / seek / like.
 // See README.md.
 //
@@ -50,7 +50,8 @@ LV_IMAGE_DECLARE(heart_full);
 #define STATE_SEEKING LV_STATE_USER_2 // on the bar and elapsed time during a drag
 #define STATE_LIKABLE LV_STATE_USER_3 // on the artist, while the heart is there
 
-#define LIKED_UNKNOWN (-1) // the Mac doesn't know (no Spotify account), so there's no heart
+// No heart: it's turned off, there's no Spotify account, or the Mac doesn't know
+#define LIKED_UNKNOWN (-1)
 
 /* --- Motion ------------------------------------------------------------------------------ */
 
@@ -234,7 +235,7 @@ static bool guessing(const player_t *player)
     return player->guessed && lv_tick_elaps(player->guess_tick) < GUESS_MS;
 }
 
-// The heart flips on tap too, and the Mac's next spotify.state confirms it
+// The heart flips on tap too, and the Mac's next spotify.liked confirms it
 static void guess_like(player_t *player, bool liked)
 {
     lv_subject_set_int(player->liked, liked);
@@ -299,10 +300,9 @@ static void on_state(player_t *player, const cJSON *msg)
     bool new_artist = set_text(&player->artist, ui_json_str(msg, "artist", ""));
     if (new_title || new_artist) {
         slide_track_in(player->track_text, track_change_direction(player));
-        player->like_guessed = false; // that was about the last track
-    }
-    if (!guessing_like(player)) {
-        lv_subject_set_int(player->liked, liked_in(msg));
+        // A guess was about the last track. What's next comes with spotify.liked.
+        player->like_guessed = false;
+        lv_subject_set_int(player->liked, LIKED_UNKNOWN);
     }
 
     uint32_t duration = LV_MAX(0, ui_json_int(msg, "duration_ms", 0));
@@ -321,10 +321,20 @@ static void on_state(player_t *player, const cJSON *msg)
     refresh_progress(player);
 }
 
+// Comes right after every spotify.state
+static void on_liked(player_t *player, const cJSON *msg)
+{
+    if (!guessing_like(player)) {
+        lv_subject_set_int(player->liked, liked_in(msg));
+    }
+}
+
 static void on_message(void *state, const char *topic, const cJSON *msg)
 {
     if (strcmp(topic, "spotify.state") == 0) {
         on_state(state, msg);
+    } else if (strcmp(topic, "spotify.liked") == 0) {
+        on_liked(state, msg);
     }
 }
 

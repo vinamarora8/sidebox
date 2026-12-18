@@ -21,17 +21,27 @@ DENIED = {"active": False, "opening": False, "denied": True}
 
 
 class Board:
-    """Stands in for Link: remembers the latest state and which images it was sent."""
+    """Stands in for Link: remembers the latest state, each player's heart, and which images it was
+    sent."""
 
     connected = True
 
     def __init__(self) -> None:
         self.state: dict = {}
+        self.hearts: dict[str, dict] = {}  # the last spotify.liked of each player, by its name
         self.images: list[str] = []
 
     def send(self, topic: str, **fields) -> None:
+        if topic == "spotify.liked":
+            self.hearts[fields.pop("widget")] = fields
+            return
         assert topic == "spotify.state"
+        assert "liked" not in fields  # it's each player's own
         self.state = fields
+
+    def liked(self, name: str = "player") -> bool | None:
+        """What the player's heart shows. None: there's none."""
+        return self.hearts[name].get("liked")
 
     def send_blob(self, topic: str, data: bytes, **fields) -> None:
         self.images.append(topic)
@@ -74,6 +84,7 @@ class Mac:
         self.provider.library = Library(account, self.api)
         self.worker = self.provider.worker = Worker()
         self.board = Board()
+        self.provider.on_settings([{"name": "player", "settings": {"show_like": True}}])
         monkeypatch.setattr(spotify.time, "monotonic", lambda: self.now)
         monkeypatch.setattr(spotify.subprocess, "Popen", self.open)
         monkeypatch.setattr(self.provider, "run", self.run)
@@ -104,8 +115,8 @@ class Mac:
     def tap_play(self) -> None:
         self.provider.on_action(self.board, "spotify.play_pause", {})
 
-    def tap_heart(self, liked: bool) -> None:
-        self.provider.on_action(self.board, "spotify.like", {"liked": liked})
+    def tap_heart(self, liked: bool, widget: str = "player") -> None:
+        self.provider.on_action(self.board, "spotify.like", {"liked": liked, "widget": widget})
 
     def connect(self) -> None:
         write(self.account, ACCOUNT)
@@ -120,6 +131,7 @@ class Mac:
 
 @pytest.fixture
 def mac(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Mac:
+    """With a player that has the heart turned on."""
     return Mac(monkeypatch, tmp_path / "spotify.json")
 
 
@@ -265,29 +277,29 @@ def test_liked(playing: Mac, liked: bool):
         playing.api.liked.add(TRACK)
     playing.track = "spotify:track:another"  # it's asked when a song comes on
     playing.wait(1.1)
-    assert playing.board.state["liked"] is False
+    assert playing.board.liked() is False
     playing.track = TRACK
     playing.wait(1.1)
-    assert playing.board.state["liked"] is liked
+    assert playing.board.liked() is liked
 
 
 def test_not_known_until_asked(playing: Mac):
     playing.track = "spotify:track:another"
     playing.provider.refresh(playing.board)
-    assert "liked" not in playing.board.state
+    assert playing.board.liked() is None
     playing.wait(0.1)
-    assert playing.board.state["liked"] is False
+    assert playing.board.liked() is False
 
 
 def test_like_and_unlike(playing: Mac):
     playing.tap_heart(True)
-    assert playing.board.state["liked"] is True  # at once
+    assert playing.board.liked() is True  # at once
     playing.wait(0.1)
     assert playing.api.liked == {TRACK}
-    assert playing.board.state["liked"] is True
+    assert playing.board.liked() is True
 
     playing.tap_heart(False)
-    assert playing.board.state["liked"] is False
+    assert playing.board.liked() is False
     playing.wait(0.1)
     assert playing.api.liked == set()
     assert playing.api.calls[-4:] == [
@@ -304,7 +316,7 @@ def test_an_older_answer_does_not_undo_a_like(playing: Mac):
     playing.tap_heart(True)
     playing.worker.run()
     playing.provider.tick(playing.board, playing.now)
-    assert playing.board.state["liked"] is True
+    assert playing.board.liked() is True
     assert playing.api.calls[-3:] == [
         f"GET contains {TRACK}",
         f"PUT library {TRACK}",
@@ -315,9 +327,9 @@ def test_an_older_answer_does_not_undo_a_like(playing: Mac):
 def test_likes_made_in_spotify_show_up(playing: Mac):
     playing.api.liked.add(TRACK)
     playing.wait(LIKED_POLL_S - 2)
-    assert playing.board.state["liked"] is False
+    assert playing.board.liked() is False
     playing.wait(3)  # at the next poll after that
-    assert playing.board.state["liked"] is True
+    assert playing.board.liked() is True
 
 
 @pytest.mark.parametrize(
@@ -326,7 +338,7 @@ def test_likes_made_in_spotify_show_up(playing: Mac):
 def test_no_heart_for_episodes_and_local_files(playing: Mac, track: str):
     playing.track = track
     playing.wait(1.1)
-    assert "liked" not in playing.board.state
+    assert playing.board.liked() is None
     playing.tap_heart(True)
     playing.wait(0.1)
     assert [call for call in playing.api.calls if track in call] == []
@@ -336,7 +348,7 @@ def test_no_account(mac: Mac):
     mac.player = "playing"
     mac.wait(LIKED_POLL_S + 1)
     assert mac.board.state["active"]
-    assert "liked" not in mac.board.state
+    assert mac.board.liked() is None
     mac.tap_heart(True)
     mac.wait(0.1)
     assert mac.api.calls == []
@@ -347,17 +359,17 @@ def test_connecting_and_disconnecting(mac: Mac):
     mac.wait(1.1)
     mac.connect()
     mac.wait(1.1)
-    assert mac.board.state["liked"] is False
+    assert mac.board.liked() is False
     mac.account.unlink()
     mac.wait(1.1)
-    assert "liked" not in mac.board.state
+    assert mac.board.liked() is None
 
 
 def test_an_expired_login_hides_the_heart(playing: Mac):
     playing.api.refresh_token = "another"
     playing.provider.library.token = ""
     playing.wait(LIKED_POLL_S + 1)
-    assert "liked" not in playing.board.state
+    assert playing.board.liked() is None
 
 
 def test_offline_keeps_what_it_knew_and_says_so_once(
@@ -367,16 +379,16 @@ def test_offline_keeps_what_it_knew_and_says_so_once(
     playing.api.offline = True
     with caplog.at_level(logging.WARNING):
         playing.wait(3 * LIKED_POLL_S)
-    assert playing.board.state["liked"] is False
+    assert playing.board.liked() is False
     assert len([r for r in caplog.records if "can't reach Spotify" in r.message]) == 1
 
 
 def test_a_like_that_fails_goes_back(playing: Mac):
     playing.api.offline = True
     playing.tap_heart(True)
-    assert playing.board.state["liked"] is True
+    assert playing.board.liked() is True
     playing.wait(0.1)
-    assert playing.board.state["liked"] is False
+    assert playing.board.liked() is False
 
 
 @pytest.mark.parametrize("liked", [None, 1, "true"])
@@ -385,3 +397,57 @@ def test_ignore_invalid_likes(playing: Mac, liked):
     playing.provider.on_action(playing.board, "spotify.like", {"liked": liked})
     playing.wait(0.1)
     assert playing.api.calls[calls:] == []
+
+
+# --- Which players have a heart -------------------------------------------------------------------
+
+
+def test_heart_is_off_by_default(playing: Mac):
+    playing.provider.on_settings([{"name": "player"}, {"name": "player-2", "settings": {}}])
+    playing.wait(1.1)
+    assert playing.board.liked("player") is None
+    assert playing.board.liked("player-2") is None
+
+
+def test_only_players_with_the_heart_get_it(playing: Mac):
+    playing.provider.on_settings(
+        [{"name": "player"}, {"name": "player-2", "settings": {"show_like": True}}]
+    )
+    playing.wait(1.1)
+    assert playing.board.liked("player") is None
+    assert playing.board.liked("player-2") is False
+
+
+def test_no_web_api_without_a_heart(mac: Mac):
+    mac.provider.on_settings([{"name": "player", "settings": {"show_like": False}}])
+    mac.connect()
+    mac.player = "playing"
+    mac.wait(2 * LIKED_POLL_S)
+    assert mac.board.liked() is None
+    mac.tap_heart(True)
+    mac.wait(0.1)
+    assert mac.api.calls == []
+
+
+def test_turning_it_on_asks_again(playing: Mac):
+    """What it knew may be old by then."""
+    playing.provider.on_settings([{"name": "player"}])
+    playing.wait(1.1)
+    playing.api.liked.add(TRACK)
+    playing.provider.on_settings([{"name": "player", "settings": {"show_like": True}}])
+    playing.wait(0.1)
+    assert playing.board.liked() is True
+
+
+def test_only_a_player_with_the_heart_likes(playing: Mac):
+    playing.provider.on_settings(
+        [{"name": "player"}, {"name": "player-2", "settings": {"show_like": True}}]
+    )
+    playing.wait(1.1)
+    calls = len(playing.api.calls)
+    playing.tap_heart(True, widget="player")
+    playing.wait(0.1)
+    assert playing.api.calls[calls:] == []
+    playing.tap_heart(True, widget="player-2")
+    playing.wait(0.1)
+    assert playing.api.liked == {TRACK}

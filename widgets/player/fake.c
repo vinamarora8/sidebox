@@ -1,7 +1,8 @@
 // The fake Mac's Spotify. A track is playing, also in scenes that are about something else.
 // Scenes: paused, long (too long for every line), idle (nothing is loaded), no_access (macOS keeps
 // the helper out of Spotify), ending (the next track starts on its own, 300ms in), liked (the third
-// track, which is in Liked Songs), no_account (no Spotify account to ask, so no heart)
+// track, which is in Liked Songs), no_account (no Spotify account to ask, so no heart). A player
+// only has a heart with `show_like` in its settings.
 //
 // --art replaces every track's cover, and --backdrop what's behind everything. The tracks' own
 // backdrops are rendered by the real helper's code during the build. For another cover:
@@ -177,7 +178,18 @@ static void send_backdrop(void)
     }
 }
 
-// The track and playback state, then the images if the track changed
+// Whether the track is in Liked Songs, if this player has a heart
+static void send_liked_to(const char *widget, const cJSON *settings)
+{
+    cJSON *msg = new_message("spotify.liked", widget);
+    bool show = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(settings, "show_like"));
+    if (track && !no_account && show) {
+        cJSON_AddBoolToObject(msg, "liked", liked[track_index()]);
+    }
+    deliver(msg);
+}
+
+// The track and playback state, each player's heart, then the images if the track changed
 static void send_state(void)
 {
     cJSON *msg = new_message("spotify.state", NULL);
@@ -191,11 +203,9 @@ static void send_state(void)
         cJSON_AddStringToObject(msg, "artist", track->artist);
         cJSON_AddNumberToObject(msg, "duration_ms", track->duration_ms);
         cJSON_AddNumberToObject(msg, "position_ms", position());
-        if (!no_account) {
-            cJSON_AddBoolToObject(msg, "liked", liked[track_index()]);
-        }
     }
     deliver(msg);
+    for_each_widget("player", send_liked_to);
     if (track != sent_art) {
         sent_art = track;
         send_art();
@@ -286,6 +296,7 @@ static void on_action(const char *action, const cJSON *msg)
 const fake_t fake_player = {
     .name = "spotify",
     .widgets = (const char *const[]){ "player", NULL },
+    .settings = "{\"show_like\": true}", // for its heart
     .scenes =
         (const fake_scene_t[]){
             { "paused", start_paused },
