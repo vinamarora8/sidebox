@@ -9,9 +9,9 @@ const settings = document.getElementById('settings');
 let madeFor = null;
 
 // Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
-// all widgets. `onChange(widget, name, value)` changes a setting. Without a value, it goes back to not
-// being set.
-function renderSettings(widget, choices, canChange, onChange) {
+// all widgets, and `accounts` are the ones that it has. `onChange(widget, name, value)` changes a setting.
+// Without a value, it goes back to not being set.
+function renderSettings(widget, choices, accounts, canChange, onChange) {
   const key = widget ? keyOf(widget) : '';
   if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange));
   madeFor = key;
@@ -23,7 +23,7 @@ function renderSettings(widget, choices, canChange, onChange) {
   for (const input of settings.querySelectorAll('[type=radio]')) input.checked = input.value === optionOf(widget, input.name);
   for (const group of settings.querySelectorAll('.image')) renderImage(group, widget.settings?.[group.dataset.name]);
   for (const control of settings.querySelectorAll('input, select, button')) {
-    control.disabled = !canChange || isUseless(widget, control.name);
+    control.disabled = !canChange || isUseless(widget, control.name) || lacksAccount(widget, control.name, accounts);
   }
 }
 

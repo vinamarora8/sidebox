@@ -21,8 +21,9 @@ const OPEN_MS = 1000;        // about how long Spotify takes to open and start p
 // `track` is null when Spotify is closed or has nothing loaded. With `denied`, that's because macOS
 // doesn't let the helper control it.
 // `direction` is which way the last track change went: +1 next, -1 previous.
-// `liked`: whether the track is in Liked Songs, null when the Mac doesn't know (no Spotify account)
-const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1, denied: false, liked: false });
+// `liked`: whether the track is in Liked Songs. null means no heart: it's turned off in the settings, there's
+// no Spotify account, or the Mac doesn't know yet.
+const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1, denied: false, liked: null });
 
 CATALOG.player = {
   title: 'Player',
@@ -30,15 +31,24 @@ CATALOG.player = {
     playing: [{ type: 'player', state: samplePlayer() }],
     seeking: [{ type: 'player', state: { ...samplePlayer(), previewMs: 143000 } }],
     paused: [{ type: 'player', state: { ...samplePlayer(), playing: false } }],
+    'not liked': [{ type: 'player', state: { ...samplePlayer(), liked: false } }],
     liked: [{ type: 'player', state: { ...samplePlayer(), track: 2, liked: true } }],
-    'no account': [{ type: 'player', state: { ...samplePlayer(), liked: null } }],
     'nothing loaded': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null } }],
     'opening Spotify': [{ type: 'player', state: { ...samplePlayer(), track: null } }],
     'no access': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null, denied: true } }],
   },
 };
 
-EDITOR.player = { name: 'Player', about: 'Controls Spotify' };
+EDITOR.player = {
+  name: 'Player', about: 'Controls Spotify',
+  settings: [{
+    rows: [{
+      kind: 'switch', name: 'show_like', label: 'Show like button', offByDefault: true, needs: 'spotify',
+      details: 'Needs a connected Spotify account.',
+    }],
+  }],
+  stateOf: ({ show_like }) => ({ ...samplePlayer(), liked: show_like ? false : null }),
+};
 
 // Also for the backdrop
 function coverUrl({ bg, sun, band, dot }) {

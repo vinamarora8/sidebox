@@ -28,6 +28,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
   - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
   - **Spotify account:** for liking songs. It's the same for every player, so it's here and not in the player's settings. **Connect…** opens a sheet in place of Settings, which walks you through making your own Spotify app (~2 minutes), then opens Spotify's login. Once that sheet closes, Settings is back. The account isn't in the layout, so undo and Reset leave it alone.
+    - The player's **Show like button** is grayed out until it's connected, and the player only shows its heart with both.
     - It needs Spotify Premium.
     - The login expires after 180 days. Then the row says so, and **Reconnect…** logs in again with the same app. If you deleted that app, **Create a new one** in the sheet shows all the steps again.
     - **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).

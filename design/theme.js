@@ -54,6 +54,9 @@ const CATALOG = {};
 // `uselessWhen` grays out a setting while another one has a value that it does nothing with, e.g.
 // { top_shows: 'off' }.
 //
+// `needs` grays out a setting while the Mac doesn't have an account that it needs, or its login expired, e.g.
+// 'spotify'. It keeps its value meanwhile, but a switch counts as off in stateOf().
+//
 // An image is one of the user's own.
 const EDITOR = {};
 
