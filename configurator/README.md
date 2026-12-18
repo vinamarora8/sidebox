@@ -135,7 +135,17 @@ In the app, `Editor.swift` makes this object. Layouts go through it as text: Web
 
 **`choices`:** the helper writes them to `choices.json`, next to the layout file, whenever they change (`host/sidebox_host/choices.py`). The app only reads that file. Without one, or if it can't be read, there are no choices.
 
-**Changes from outside:** the app looks at the layout file's date and at `choices.json` twice a second.
+**Accounts:** some widgets need an account, which only the app can log in to, since that needs a window. The app keeps it for the helper in a file next to the layout file, which only you can read (`0600`). For Spotify, that's `spotify.json`:
+
+```json
+{"client_id": "…", "refresh_token": "…", "name": "Display Name", "connected_at": 1766000000, "expired": false}
+```
+
+- The app writes all of it when you connect or reconnect, and deletes it when you disconnect. Nothing else.
+- The helper keeps the access tokens in memory. When Spotify sends a new `refresh_token`, the helper saves it, since the old one stops working. When Spotify doesn't take it anymore (`invalid_grant`), the helper leaves it out and sets `expired` to `true`. Then the player's settings say so.
+- Both replace the file in one go.
+
+**Changes from outside:** the app looks at the layout file's date, `choices.json` and `spotify.json` twice a second.
 
 **`connected`:** the helper holds a lock on `connected.lock`, next to the layout file, for as long as it's connected to the sidebox. macOS releases it when the helper exits, also after a crash, so it's always right. The helper empties the file before taking the lock. When the board answers [`firmware.status`](../docs/protocol.md#firmware-updates), the helper writes the hash into it, or `-` for a reply without one. The app only reads it while locked.
 
