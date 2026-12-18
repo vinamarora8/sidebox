@@ -12,6 +12,7 @@ const firmwareRow = preferences.querySelector('#firmware');
 const updateFirmware = firmwareRow.querySelector('button');
 const helperRow = preferences.querySelector('#helper');
 const startHelper = helperRow.querySelector('button');
+let canUpdate = false; // as of the last render, which can come before a click is done
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
 function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) {
@@ -23,7 +24,7 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) 
       try {
         await run();
       } finally {
-        button.disabled = false;
+        button.disabled = button === updateFirmware && !canUpdate;
       }
     });
   }
@@ -37,7 +38,8 @@ function renderPreferences(layout, canChange, helper, connected, firmware) {
 
   firmwareRow.hidden = !firmware;
   if (firmware) {
-    updateFirmware.hidden = !firmware.available;
+    canUpdate = Boolean(firmware.available && !firmware.progress);
+    updateFirmware.disabled = !canUpdate;
     firmwareRow.querySelector('p').textContent = firmware.progress ??
       (firmware.available ? 'Update available' : 'Up to date');
   }
