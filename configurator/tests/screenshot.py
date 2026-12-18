@@ -47,6 +47,12 @@ bakery.icon = workspaceIconUrl(WORKSPACE_ICONS.bakery);
 sidebox.onchange();
 """
 
+# For the Firmware row: as long as real ones, with what the page shows first
+HASHES = """
+const SAMPLE_HASH = '5272226bc56b'.padEnd(64, '0');
+const OLDER_HASH = '80653975481c'.padEnd(64, '1');
+"""
+
 # What happens on the Mac once the page is open
 SCENES = {
     "connected": "",
@@ -55,12 +61,12 @@ SCENES = {
     "mistake": "mac.state.error = 'clock and claude overlap'; sidebox.onchange()",
     "preferences": "sidebox.oncommand('preferences')",
     "firmware_current": """
-        mac.state.firmware = { available: false, board: '5272226bc56b0000000000000000000000000000000000000000000000000000', app: '5272226bc56b0000000000000000000000000000000000000000000000000000' };
+        mac.state.firmware = { available: false, board: SAMPLE_HASH, app: SAMPLE_HASH };
         sidebox.onchange();
         sidebox.oncommand('preferences');
     """,
     "firmware_available": """
-        mac.state.firmware = { available: true, board: '80653975481c1111111111111111111111111111111111111111111111111111', app: '5272226bc56b0000000000000000000000000000000000000000000000000000' };
+        mac.state.firmware = { available: true, board: OLDER_HASH, app: SAMPLE_HASH };
         sidebox.onchange();
         sidebox.oncommand('preferences');
     """,
@@ -94,7 +100,7 @@ def show(page: Page, state: dict, scene: str, select: str | None) -> None:
     open_page(page, **state, choices=CHOICES)
     if select:
         page.locator(f""".place[data-key$=',"{select}"]']""").click()
-    page.evaluate(f"{{ {ICONS} {SCENES[scene]} }}")
+    page.evaluate(f"{{ {ICONS} {HASHES} {SCENES[scene]} }}")
     page.wait_for_timeout(100)  # until the page has heard about it
     page.wait_for_function("!store.updating")
 

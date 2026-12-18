@@ -15,6 +15,10 @@ SIDES = {
     270: "Cable at the bottom",
 }
 
+# Firmware hashes, as long as real ones. The page shows their first 12 characters
+APP = "5272226bc56b".ljust(64, "0")
+OLD = "80653975481c".ljust(64, "1")
+
 
 @pytest.fixture
 def open_dialog(open_editor):
@@ -233,7 +237,7 @@ def test_firmware_on_connect_and_after_an_update(open_dialog):
     row = editor.preferences.locator("#firmware")
     button = row.get_by_role("button", name="Update")
     expect(row).to_be_hidden()  # no reply yet, or Sidebox Dev
-    editor.mac("mac.state.firmware = {available: true, board: '80653975481c1111111111111111111111111111111111111111111111111111', app: '5272226bc56b0000000000000000000000000000000000000000000000000000'}")
+    editor.mac(f"mac.state.firmware = {{available: true, board: '{OLD}', app: '{APP}'}}")
     editor.expect_status("Connected · Firmware update available")
     expect(row).to_contain_text("Update available: 80653975481c → 5272226bc56b")
     expect(button).to_be_enabled()
@@ -244,15 +248,15 @@ def test_firmware_on_connect_and_after_an_update(open_dialog):
     expect(editor.preferences.locator("#helper")).to_be_hidden()
     editor.mac("mac.state.firmware = {progress: 'Checking firmware…'}")
     editor.expect_status("Checking firmware…")
-    editor.mac("""
+    editor.mac(f"""
         mac.state.connected = true;
-        mac.state.helper = {kind: 'sidebox'};
-        mac.state.firmware = {available: false, board: '5272226bc56b0000000000000000000000000000000000000000000000000000', app: '5272226bc56b0000000000000000000000000000000000000000000000000000'};
+        mac.state.helper = {{kind: 'sidebox'}};
+        mac.state.firmware = {{available: false, board: '{APP}', app: '{APP}'}};
     """)
     editor.expect_status("Connected")
     expect(row).to_contain_text("Up to date: 5272226bc56b")
     expect(button).to_be_disabled()
-    editor.mac("mac.state.connected = false; mac.state.firmware = {app: '5272226bc56b0000000000000000000000000000000000000000000000000000'}")
+    editor.mac(f"mac.state.connected = false; mac.state.firmware = {{app: '{APP}'}}")
     expect(row).to_contain_text("Not connected")
     expect(button).to_be_disabled()
     editor.mac("mac.state.connected = true")
@@ -262,7 +266,8 @@ def test_firmware_on_connect_and_after_an_update(open_dialog):
 
 def test_dev_helper_can_update_and_retry(open_dialog):
     editor = open_dialog(
-        helper={"kind": "dev", "checkout": "/code"}, firmware={"available": True, "app": "5272226bc56b0000000000000000000000000000000000000000000000000000"}
+        helper={"kind": "dev", "checkout": "/code"},
+        firmware={"available": True, "app": APP},
     )
     expect(editor.preferences.locator("#firmware")).to_contain_text(
         "Update available: older firmware → 5272226bc56b"
@@ -277,10 +282,10 @@ def test_dev_helper_can_update_and_retry(open_dialog):
     assert editor.preferences.bounding_box()["y"] > 52
     button.click()
     editor.expect_status("Sending firmware (42%)")
-    editor.mac("""
+    editor.mac(f"""
         mac.state.connected = true;
-        mac.state.helper = {kind: 'dev', checkout: '/code'};
-        mac.state.firmware = {available: true, app: '5272226bc56b0000000000000000000000000000000000000000000000000000'};
+        mac.state.helper = {{kind: 'dev', checkout: '/code'}};
+        mac.state.firmware = {{available: true, app: '{APP}'}};
     """)
     editor.expect_status("Connected · Dev helper")
     expect(button).to_be_enabled()
