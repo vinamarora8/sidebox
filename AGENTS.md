@@ -102,7 +102,7 @@ tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has 
 - Shared look goes in `theme.c`; reuse it before adding styles. Widget-specific styles stay in the widget.
 - `sim/lv_conf.h` mirrors `firmware/sdkconfig.defaults` for LVGL's color format and refresh period. All fonts come from `tools/make-fonts.py`. A widget names its Font Awesome icons itself, with `THEME_ICON()` (see `ui/theme.h`), and the builds put them into the fonts. `LV_SYMBOL_*` doesn't build.
 - Firmware settings go in `firmware/sdkconfig.defaults`, also to try one out. The build makes `firmware/sdkconfig` from it and replaces it all the time, so changes made there or with `idf.py menuconfig` don't last.
-- All worktrees share two build caches: `ccache`, and the simulator's LVGL in `~/Library/Caches/sidebox`. Never edit that LVGL: it would change every worktree's simulator, with no error. If a build acts weird, see "Build caches" in the README.
+- All worktrees share two build caches: `ccache`, and the simulator's LVGL in `~/Library/Caches/sidebox`. Never edit that LVGL: it would change every worktree's simulator, with no error. If a build acts weird, see [Build caches](docs/development.md#build-caches).
 - **Docs don't list or count the widgets**, also not `widgets/README.md`. A list goes stale with every new widget, and the folders already are one. One of them as an example is fine.
 - No dead code, commented-out code or speculative abstractions. Delete instead.
 - Code should read well: short functions, comments that say *why*, names over comments.

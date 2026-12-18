@@ -7,7 +7,7 @@ configurator/mac/build.sh    # builds the firmware too, puts Sidebox into ~/Appl
 open ~/Applications/Sidebox.app
 ```
 
-Opening Sidebox also installs the [Mac helper](../README.md#the-mac-helper).
+Opening Sidebox also installs the [Mac helper](../docs/development.md#mac-helper).
 
 The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are drawn by their [design](../design/README.md), so this folder has to stay next to `design/` and `widgets/`.
 
@@ -47,6 +47,26 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.
 - While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
 
+## Editing the layout by hand
+
+Sidebox saves your layout in `~/Library/Application Support/sidebox/layout.json`. If you haven't made a change yet, the helper uses the [default layout](../host/sidebox_host/default_layout.json). To start from a copy, run these commands from the root of the repo. The `-n` keeps an existing layout intact.
+
+```bash
+mkdir -p "$HOME/Library/Application Support/sidebox"
+cp -n host/sidebox_host/default_layout.json "$HOME/Library/Application Support/sidebox/layout.json"
+```
+
+The board updates whenever you save `layout.json`.
+
+- `x` and `y` give a widget's top left corner in pixels on the 720×720 screen. Keep `w` and `h` as they are. Each widget has one size.
+- Leave a widget out to hide it. See [its folder](../widgets/) for the settings it accepts.
+- Set `"rotation": 90` alongside `"widgets"` to turn the picture clockwise for a cable at the top. Use `0` for the right, `180` for the left or `270` for the bottom.
+- Set `"show_fps": true` at the same level to show the FPS counter. It counts only frames where something changed.
+
+If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Run `host/login-item.sh logs` to see what's wrong. Remove the file to go back to the default.
+
+See [an example with the widgets rearranged](../sim/layouts/flipped.json) and the [layout format](../docs/protocol.md#layout).
+
 ## Two apps
 
 `build.sh` can build the app in two ways. Both can be installed at the same time.
@@ -65,7 +85,7 @@ The layout file can also be edited by hand, so a few things are about not gettin
 - The About window shows the commit that the app was built from.
 - A change to the Swift code needs a new build for both.
 - To use another layout file: `open -a "Sidebox Dev" --args -layout FILE` (quit it first, if it's open).
-- Building needs Apple's developer tools (`xcode-select --install`), and [uv](https://docs.astral.sh/uv/) and [ESP-IDF](../README.md#setup-macos-one-time) for Sidebox. Sidebox runs on its own. Sidebox Dev needs the developer tools at runtime too.
+- Building needs Apple's developer tools (`xcode-select --install`), and [uv](https://docs.astral.sh/uv/) and [ESP-IDF](../README.md#1-install-the-tools) for Sidebox. Sidebox runs on its own. Sidebox Dev needs the developer tools at runtime too.
 
 ## Files
 
