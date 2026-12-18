@@ -85,6 +85,16 @@
         <input type="checkbox" role="switch" id="show_fps" name="show_fps" tabindex="0" aria-describedby="show_fps-details">
       </div>
     </div>
+    <!-- The same for every widget that needs it. account.js fills it in. -->
+    <div class="box">
+      <div class="setting" id="spotify-account">
+        <div class="text">
+          <span>Spotify account</span>
+          <p id="spotify-account-details"></p>
+        </div>
+        <button class="tool" type="button" tabindex="0" aria-describedby="spotify-account-details"></button>
+      </div>
+    </div>
     <div class="box" hidden>
       <div class="setting" id="firmware" hidden>
         <div class="text">
@@ -99,16 +109,6 @@
           <p id="helper-details"></p>
         </div>
         <button class="tool" type="button" tabindex="0" aria-describedby="helper-details"></button>
-      </div>
-    </div>
-    <!-- The same for every widget that needs it. account.js fills it in. -->
-    <div class="box">
-      <div class="setting" id="spotify-account">
-        <div class="text">
-          <span>Spotify account</span>
-          <p id="spotify-account-details"></p>
-        </div>
-        <button class="tool" type="button" tabindex="0" aria-describedby="spotify-account-details"></button>
       </div>
     </div>
     <button class="tool done" tabindex="0" autofocus>Done</button>
