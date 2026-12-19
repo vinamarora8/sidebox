@@ -60,11 +60,13 @@ def test_open_and_close(open_dialog, key):
 
 
 def test_it_fits_into_the_smallest_window(open_dialog):
-    editor = open_dialog()
+    """Also with all of its rows, without scrolling."""
+    editor = open_dialog(helper={"kind": "stopped"}, connected=False, firmware={"app": APP})
     editor.page.set_viewport_size(SMALLEST)
     box = editor.preferences.bounding_box()
     assert box["y"] > 52  # the title bar
     assert box["y"] + box["height"] < SMALLEST["height"]
+    assert editor.preferences.evaluate("(dialog) => dialog.scrollHeight <= dialog.clientHeight")
 
 
 def test_not_while_dragging(open_editor):
@@ -90,6 +92,8 @@ def test_keys_are_not_for_the_widget_behind_it(open_editor):
 def test_with_the_keyboard(open_dialog):
     """From Done, which has the focus at first, backwards through all of it."""
     editor = open_dialog()
+    editor.page.keyboard.press("Shift+Tab")
+    expect(editor.preferences.get_by_role("button", name="Connect…")).to_be_focused()
     editor.page.keyboard.press("Shift+Tab")
     editor.page.keyboard.press("Space")
     editor.page.keyboard.press("Shift+Tab")

@@ -4,6 +4,7 @@
 /*
  *   x:  0 ............... 252 | 280 .............. 532      (532 x 322)
  *       album art               title, artist               y   5..131
+ *                                     heart  476..532      y  88..144, 45..101 under a one-line title
  *       (y 0..252)            prev  play/pause  next        y 156..252
  *       seek bar (touch area y 252..328)                    y 284..290, 264..290 while dragging
  *       times                                               y 298..318
@@ -19,6 +20,12 @@
 /* 2 lines at most, and a longer title ends in "...". A word wider than the column breaks. */
 .track-title { line-height: 1.08; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; text-wrap: balance; }
 .track-artist { line-height: 1.3; margin-top: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Liked Songs: on the artist's line, at the column's right end, centered on the line's middle (the
+ * artist's is 116px down, or 73px under a one-line title). The artist gives it 52px of room. */
+.like { position: absolute; left: 476px; top: 88px; width: 56px; height: 56px; }
+.like.one-line { top: 45px; }
+.like svg { position: absolute; left: 12px; top: 12px; }
+.track.likable .track-artist { margin-right: 52px; }
 .seek-zone { position: absolute; left: 0; top: 252px; width: 532px; height: 76px; }
 .seek { position: absolute; left: 0; bottom: 32px; width: 532px; height: 6px; overflow: hidden; }
 .seek-fill { height: 100%; } /* width = position / duration, set by design.js */
@@ -47,6 +54,13 @@
 .times { color: var(--text-dim); }
 
 .play { background-color: #fff; color: var(--on-white); }
+
+/* Not liked: an outline in the artist's color. Liked: filled in Spotify's green. There's no heart
+ * while nothing is loaded, or when the Mac has no Spotify account to ask. */
+.heart-outline { color: var(--text-dim); }
+.heart-full { color: var(--green); }
+.like.on .heart-outline, .like:not(.on) .heart-full { opacity: 0; }
+.like[hidden] { display: none; }
 /* play/pause shows one icon at a time; the other waits small and invisible */
 .icon-play, .player:not(.playing) .icon-pause { opacity: 0; transform: scale(0.6); }
 .player:not(.playing) .icon-play { opacity: 1; transform: scale(1); }
@@ -62,7 +76,11 @@
 
 /* ---- Motion --------------------------------------------------------------------------- */
 
-.skip.pressed { background-color: rgba(255, 255, 255, 0.14); }
+.skip.pressed, .like.pressed { background-color: rgba(255, 255, 255, 0.14); }
+
+/* Liking pops the heart. Unliking just switches it. */
+@keyframes like-pop { from { transform: scale(0.6); } }
+.like svg.pop { animation: like-pop 340ms var(--spring-soft) both; }
 
 /* play/pause: the new icon pops in place. No rotation. */
 .play svg { transition: opacity 140ms, transform 280ms var(--spring-soft); }

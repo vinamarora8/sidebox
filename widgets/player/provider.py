@@ -1,7 +1,7 @@
 """Spotify: now playing + playback controls, through the desktop app's AppleScript interface.
 
-Topics: spotify.state, spotify.art.
-Actions: spotify.play_pause / next / prev / seek.
+Topics: spotify.state, spotify.liked (one per player), spotify.art.
+Actions: spotify.play_pause / next / prev / seek / like.
 Also the cover of what's loaded as `artwork`, which the helper shows behind everything.
 
 State is polled once a second, and immediately whenever Spotify posts its
@@ -15,6 +15,14 @@ With nothing loaded, play_pause opens Spotify. It loads the last song in about a
 until then.
 
 macOS asks once for permission to control Spotify (Privacy & Security > Automation).
+
+Whether a track is in Liked Songs comes from Spotify's Web API instead (library.py), with the
+account that the user connected in the Mac app. A call takes 100-500ms, so they run on a worker
+thread, one at a time, and the loop picks up the answers. Spotify allows only so many calls a day,
+so it asks only when a track comes on and when the account changes, and again RETRY_S after a call
+that failed. After a 429 that's only the library telling us to wait, without calling Spotify. Not
+every so often: a like made in Spotify itself shows up with the next track. Only while a player has
+the heart turned on in its settings (`show_like`): otherwise nobody asks.
 """
 
 import io
@@ -23,6 +31,8 @@ import subprocess
 import time
 import urllib.request
 from collections import OrderedDict
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
+from dataclasses import dataclass
 
 import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
@@ -33,11 +43,21 @@ from sidebox_host.pixels import rgb565
 from sidebox_host.providers.base import Provider
 from sidebox_host.text import board_text
 
+from widgets.player.library import (
+    ACCOUNT,
+    Library,
+    LibraryError,
+    NoAccount,
+    stamp_of,
+)
+
 ART_SIDE = 252  # px; must match ART_SIDE in widget.c
 POLL_S = 1.0
 OPENING_POLL_S = 0.1  # while Spotify is opening
 OPEN_TIMEOUT_S = 10.0  # if it doesn't play by then, it won't (logged out, nothing played yet, ...)
 NOT_AUTHORIZED = -1743  # AppleScript error: the user hasn't allowed controlling Spotify
+RETRY_S = 60.0  # after a call about Liked Songs that failed: offline, ...
+LIKABLE = "spotify:track:"  # what a track's id starts with. Not episodes, ads or local files
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +132,34 @@ def art(cover: Image.Image) -> bytes:
     return rgb565(np.asarray(cover))
 
 
+def is_liked(library: Library, uri: str) -> bool | None:
+    """On the worker thread. None: there's no account to ask."""
+    try:
+        return library.contains(uri)
+    except NoAccount:
+        return None
+
+
+def set_liked(library: Library, uri: str, liked: bool) -> bool | None:
+    """On the worker thread. What it is now, if Spotify took it."""
+    try:
+        library.set_liked(uri, liked)
+    except NoAccount:
+        return None
+    return liked
+
+
+@dataclass
+class Asking:
+    """A call about whether a track is liked, on the worker thread: is_liked() or set_liked()."""
+
+    future: Future[bool | None]
+    uri: str
+    like: bool  # it's a like or an unlike from the board
+    before: bool | None  # what it was before that like: what to go back to if it fails
+    stale: bool = False  # a like came after it, so its answer may be old
+
+
 class Spotify(Provider):
     name = "spotify"
     widgets = ("player",)
@@ -139,6 +187,22 @@ class Spotify(Provider):
         self.next_poll = 0.0
         self.last_desc = ""
         self.denied = False  # macOS doesn't let the helper control Spotify
+        self.library = Library(ACCOUNT)
+        self.worker: Executor = ThreadPoolExecutor(max_workers=1)
+        self.asking: list[Asking] = []  # in the order they finish
+        self.liked_uri = ""  # the track that `liked` is about
+        self.liked: bool | None = None  # None: we don't know, so the board shows no heart
+        self.ask_again: float | None = None  # after a failed call; None: only for another track
+        self.account_stamp: tuple | None = None  # of the account's file, the last time we asked
+        self.last_library_error = ""
+        self.show_like: dict[str, bool] = {}  # whether each player has a heart, by its name
+
+    def on_settings(self, widgets: list[dict]) -> None:
+        self.show_like = {
+            widget["name"]: widget.get("settings", {}).get("show_like") is True
+            for widget in widgets
+        }
+        self.next_poll = 0.0  # show it right away
 
     @property
     def artwork(self) -> Image.Image | None:
@@ -150,10 +214,14 @@ class Spotify(Provider):
         self.refresh(board)
 
     def tick(self, board: Link, now: float) -> None:
-        if _changed or now >= self.next_poll:
+        if self.take_answers() or _changed or now >= self.next_poll:
             self.refresh(board)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
+        if action == "spotify.like":
+            if self.show_like.get(msg.get("widget")):  # only from a player with a heart
+                self.like(board, msg.get("liked"))
+            return
         script = self.commands.get(action)
         if action == "spotify.seek":
             position = msg.get("position_ms")
@@ -174,6 +242,68 @@ class Spotify(Provider):
             self.tell(script)
         self.refresh(board)  # report the new state right away
 
+    def like(self, board: Link, liked: object) -> None:
+        """Add the track to Liked Songs or take it out. Shows it right away, like the board."""
+        uri = self.track_id
+        if (
+            type(liked) is not bool
+            or not self.active
+            or self.liked is None
+            or uri != self.liked_uri
+        ):
+            return  # the board had no heart to tap
+        log.info("spotify.like %s", liked)
+        for asking in self.asking:
+            asking.stale = asking.stale or asking.uri == uri
+        self.ask(uri, set_liked, liked, before=self.liked)
+        self.liked = liked
+        self.refresh(board)
+
+    def ask(self, uri: str, call, *args, before: bool | None = None) -> None:
+        future = self.worker.submit(call, self.library, uri, *args)
+        self.asking.append(Asking(future, uri, like=call is set_liked, before=before))
+        self.ask_again = None
+
+    def keep_asking(self) -> None:
+        """Ask whether the track is liked, if it's time to."""
+        if not any(self.show_like.values()):
+            self.liked_uri, self.liked = "", None  # it may be old once a heart is back
+            return
+        uri = self.track_id or ""
+        if not uri.startswith(LIKABLE) or any(asking.uri == uri for asking in self.asking):
+            return
+        stamp = stamp_of(self.library.file)
+        if uri != self.liked_uri:
+            self.liked_uri, self.liked = uri, None
+        elif stamp == self.account_stamp and (
+            self.ask_again is None or time.monotonic() < self.ask_again
+        ):
+            return
+        self.account_stamp = stamp
+        self.ask(uri, is_liked)
+
+    def take_answers(self) -> bool:
+        """Whether the track's `liked` changed with the calls that finished."""
+        changed = False
+        while self.asking and self.asking[0].future.done():
+            asking = self.asking.pop(0)
+            try:
+                liked = asking.future.result()
+                self.last_library_error = ""
+            except LibraryError as e:
+                if str(e) != self.last_library_error:  # say it once, not every RETRY_S
+                    log.warning("Liked Songs: %s", e)
+                self.last_library_error = str(e)
+                if asking.uri == self.liked_uri:
+                    self.ask_again = time.monotonic() + RETRY_S
+                if not asking.like:
+                    continue  # keep what we knew
+                liked = asking.before
+            if asking.uri == self.liked_uri and not asking.stale and liked != self.liked:
+                self.liked = liked
+                changed = True
+        return changed
+
     def toggle_opening(self) -> None:
         if self.open_deadline is None:
             subprocess.Popen(OPEN)  # without waiting for it to be open
@@ -190,6 +320,8 @@ class Spotify(Provider):
         if self.open_deadline is not None:
             state = self.keep_opening(state)
         self.active = state["active"]
+        if self.active:
+            self.keep_asking()
         self.next_poll = time.monotonic() + (
             POLL_S if self.open_deadline is None else OPENING_POLL_S
         )
@@ -203,6 +335,7 @@ class Spotify(Provider):
             self.last_desc = desc
 
         board.send("spotify.state", **state)
+        self.send_liked(board)
         if not state["active"]:
             self.sent_art_url = None  # the board drops its art
             self.cover = None
@@ -216,6 +349,13 @@ class Spotify(Provider):
                 )
             # Fetched again on the next poll if it failed
             self.sent_art_url = art_url if self.cover is not None else None
+
+    def send_liked(self, board: Link) -> None:
+        """Each player's heart, after every spotify.state: it may have guessed wrong after a tap."""
+        known = self.active and self.liked is not None and self.liked_uri == self.track_id
+        for name, show in self.show_like.items():
+            liked = {"liked": self.liked} if show and known else {}
+            board.send("spotify.liked", widget=name, **liked)
 
     def keep_opening(self, state: dict) -> dict:
         """One more try to get Spotify to play. Returns what to tell the board meanwhile."""

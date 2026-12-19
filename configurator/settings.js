@@ -8,13 +8,19 @@ const settings = document.getElementById('settings');
 // a switch keeps the focus after it was pressed.
 let madeFor = null;
 
+// What a setting says while an account that it `needs` is missing, by its name in `accounts`
+const ACCOUNT_NAMES = { spotify: 'Spotify' };
+
 // Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
-// all widgets. `onChange(widget, name, value)` changes a setting. Without a value, it goes back to not
-// being set.
-function renderSettings(widget, choices, canChange, onChange) {
+// all widgets, and `accounts` are the ones that it has. `onChange(widget, name, value)` changes a setting.
+// Without a value, it goes back to not being set. `onPreferences()` opens Settings, which has the accounts.
+function renderSettings(widget, choices, accounts, canChange, onChange, onPreferences) {
   const key = widget ? keyOf(widget) : '';
   if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange));
   madeFor = key;
+  for (const note of settings.querySelectorAll('[data-needs]')) {
+    renderNeeds(note, lacksAccount(widget, note.dataset.name, accounts), onPreferences);
+  }
   for (const input of settings.querySelectorAll('[role=switch]')) input.checked = isOn(widget, input.name);
   for (const select of settings.querySelectorAll('select')) {
     if (rowOf(widget, select.name).options) select.value = optionOf(widget, select.name);
@@ -23,8 +29,18 @@ function renderSettings(widget, choices, canChange, onChange) {
   for (const input of settings.querySelectorAll('[type=radio]')) input.checked = input.value === optionOf(widget, input.name);
   for (const group of settings.querySelectorAll('.image')) renderImage(group, widget.settings?.[group.dataset.name]);
   for (const control of settings.querySelectorAll('input, select, button')) {
-    control.disabled = !canChange || isUseless(widget, control.name);
+    control.disabled = !canChange || isUseless(widget, control.name) || lacksAccount(widget, control.name, accounts);
   }
+}
+
+// While the account is missing, the line below the setting says where to connect it, in place of its details
+function renderNeeds(note, missing, onPreferences) {
+  if (note.classList.contains('missing') === missing) return; // or a link with the focus would be gone
+  note.classList.toggle('missing', missing);
+  if (!missing) return note.replaceChildren(note.dataset.details);
+  const link = makeButton('Settings', onPreferences);
+  link.className = 'link';
+  note.replaceChildren(`Connect your ${ACCOUNT_NAMES[note.dataset.needs]} account in `, link, '.');
 }
 
 // A menu with the Mac's options. The first one is always the one for no value.
@@ -40,8 +56,9 @@ function renderMenu(select, offered, value) {
   select.value = current;
 }
 
+// The first control that can have the focus: a switch that needs an account may not
 function focusSettings() {
-  settings.querySelector('input, select')?.focus();
+  settings.querySelector(':is(input, select, button):enabled:not([hidden])')?.focus();
 }
 
 function makeSettings(widget, onChange) {
@@ -70,14 +87,15 @@ function makeGroup({ title, rows }, onChange) {
 
 const makeLine = { switch: makeSwitch, menu: makeMenu, color: makeColors, image: makeImage };
 
-// The label with its control, and below that the details, if it has any
+// The label with its control, and below that the details, if it has any. renderNeeds() changes them.
 function makeSetting(setting, onChange) {
   const row = document.createElement('div');
   row.className = 'setting';
   row.append(...makeLine[setting.kind](setting, onChange));
-  if (setting.details) {
-    const text = makeHint(setting.details); // not in the label, or it would be part of the control's name
+  if (setting.details || setting.needs) {
+    const text = makeHint(setting.details ?? ''); // not in the label, or it would be part of the control's name
     text.id = `${setting.name}-details`;
+    if (setting.needs) Object.assign(text.dataset, { name: setting.name, needs: setting.needs, details: text.textContent });
     row.querySelector('input, select').setAttribute('aria-describedby', text.id);
     row.append(text);
   }

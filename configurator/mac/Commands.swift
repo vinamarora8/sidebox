@@ -29,6 +29,17 @@ final class Commands: NSObject {
     private func fillMenu() {
         menu.addItem(makeItem(.undo, key: "z"))
         menu.addItem(.separator())
+        // For the page's text fields, e.g. to paste a Client ID: a key like Cmd-V only gets to one
+        // through the menu. Without a target, they go to whatever has the focus.
+        let text = [
+            ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
+            ("Paste", #selector(NSText.paste(_:)), "v"),
+            ("Select All", #selector(NSText.selectAll(_:)), "a"),
+        ]
+        for (title, action, key) in text {
+            menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+        }
+        menu.addItem(.separator())
         menu.addItem(makeItem(.reset))  // no shortcut, so that it doesn't happen by accident
     }
 

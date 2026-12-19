@@ -1,6 +1,8 @@
 // The fake Mac's Spotify. A track is playing, also in scenes that are about something else.
 // Scenes: paused, long (too long for every line), idle (nothing is loaded), no_access (macOS keeps
-// the helper out of Spotify), ending (the next track starts on its own, 300ms in)
+// the helper out of Spotify), ending (the next track starts on its own, 300ms in), liked (the third
+// track, which is in Liked Songs), no_account (no Spotify account to ask, so no heart). A player
+// only has a heart with `show_like` in its settings.
 //
 // --art replaces every track's cover, and --backdrop what's behind everything while a track is
 // loaded. The tracks' own backdrops are rendered by the real helper's code during the build. For
@@ -69,6 +71,8 @@ static bool no_access;
 static bool opening; // Spotify is being opened, and will play
 static uint32_t opening_start;
 static const track_t *sent_art; // the track whose art was sent last
+static bool liked[TRACK_COUNT]; // which tracks are in Liked Songs. The long one is the first one
+static bool no_account;
 
 static void start_paused(void)
 {
@@ -90,6 +94,17 @@ static void start_without_access(void)
 {
     track = NULL;
     no_access = true;
+}
+
+static void start_liked(void)
+{
+    track = &tracks[2];
+    liked[2] = true;
+}
+
+static void start_without_account(void)
+{
+    no_account = true;
 }
 
 static void start_ending(void)
@@ -164,7 +179,18 @@ static const char *artwork(void)
     return backdrop_path ? backdrop_path : of_track;
 }
 
-// The track and playback state, then the images if the track changed
+// Whether the track is in Liked Songs, if this player has a heart
+static void send_liked_to(const char *widget, const cJSON *settings)
+{
+    cJSON *msg = new_message("spotify.liked", widget);
+    bool show = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(settings, "show_like"));
+    if (track && !no_account && show) {
+        cJSON_AddBoolToObject(msg, "liked", liked[track_index()]);
+    }
+    deliver(msg);
+}
+
+// The track and playback state, each player's heart, then the images if the track changed
 static void send_state(void)
 {
     cJSON *msg = new_message("spotify.state", NULL);
@@ -180,6 +206,7 @@ static void send_state(void)
         cJSON_AddNumberToObject(msg, "position_ms", position());
     }
     deliver(msg);
+    for_each_widget("player", send_liked_to);
     if (track != sent_art) {
         sent_art = track;
         send_art();
@@ -233,6 +260,13 @@ static void tick(bool beat)
 
 static void on_action(const char *action, const cJSON *msg)
 {
+    if (strcmp(action, "spotify.like") == 0) {
+        if (track && !no_account) {
+            liked[track_index()] = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(msg, "liked"));
+            changed = true;
+        }
+        return;
+    }
     if (!track) { // all the UI can do then is play_pause, and a second one calls it off
         opening = !opening;
         opening_start = now_ms();
@@ -262,6 +296,7 @@ static void on_action(const char *action, const cJSON *msg)
 const fake_t fake_player = {
     .name = "spotify",
     .widgets = (const char *const[]){ "player", NULL },
+    .settings = "{\"show_like\": true}", // for its heart
     .scenes =
         (const fake_scene_t[]){
             { "paused", start_paused },
@@ -269,6 +304,8 @@ const fake_t fake_player = {
             { "idle", start_idle },
             { "no_access", start_without_access },
             { "ending", start_ending },
+            { "liked", start_liked },
+            { "no_account", start_without_account },
             // The helper isn't running in these, and a track that ends would send something
             { "waiting", start_idle },
             { "fonts", start_idle },

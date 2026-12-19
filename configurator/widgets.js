@@ -61,6 +61,13 @@ function optionOf(widget, name) {
 const isUseless = (widget, name) => Object.entries(rowOf(widget, name)?.uselessWhen ?? {})
   .some(([other, value]) => optionOf(widget, other) === value);
 
+// Whether a setting needs an account that the Mac doesn't have, or whose login expired. `accounts` are the
+// ones that it has, by name.
+function lacksAccount(widget, name, accounts) {
+  const needs = rowOf(widget, name)?.needs;
+  return Boolean(needs) && (!accounts[needs] || accounts[needs].expired);
+}
+
 // The option that was chosen in a menu with the Mac's. One that it doesn't offer only has its `value`.
 function chosenOf(widget, name, choices) {
   const value = widget.settings?.[name];
@@ -69,9 +76,9 @@ function chosenOf(widget, name, choices) {
 }
 
 // What stateOf() in the design gets: all its settings by name, also the ones that aren't in the layout
-function valuesOf(widget, choices) {
+function valuesOf(widget, choices, accounts) {
   const valueOf = {
-    switch: (name) => isOn(widget, name),
+    switch: (name) => isOn(widget, name) && !lacksAccount(widget, name, accounts),
     menu: (name) => (rowOf(widget, name).options ? optionOf(widget, name) : chosenOf(widget, name, choices)),
     color: (name) => optionOf(widget, name),
     image: (name) => imageUrl(widget.settings?.[name]),
@@ -91,16 +98,17 @@ function cornerOf(face) {
 }
 
 // The widget itself, only to look at. One that the design doesn't have is a box with its name.
-// refresh(widget, choices) shows its settings of now, and what changes by itself: the time. `choices` is
-// what the Mac says there is to choose from, for all widgets.
-function makeFace(widget, choices) {
+// refresh(widget, choices, accounts) shows its settings of now, and what changes by itself: the time.
+// `choices` is what the Mac says there is to choose from, for all widgets, and `accounts` are the ones that it
+// has.
+function makeFace(widget, choices, accounts) {
   if (isKnown(widget)) {
     const { stateOf } = EDITOR[widget.type];
-    const state = stateOf && { ...stateOf(valuesOf(widget, choices)) }; // without one, it shows its sample data
+    const state = stateOf && { ...stateOf(valuesOf(widget, choices, accounts)) }; // without one, it shows its sample data
     const { element, render } = createWidget(widget.type, { id: widget.id, state });
     element.inert = true;
-    const refresh = (now, nowChoices) => {
-      if (stateOf) Object.assign(state, stateOf(valuesOf(now, nowChoices)));
+    const refresh = (now, nowChoices, nowAccounts) => {
+      if (stateOf) Object.assign(state, stateOf(valuesOf(now, nowChoices, nowAccounts)));
       render();
     };
     return { face: element, refresh };

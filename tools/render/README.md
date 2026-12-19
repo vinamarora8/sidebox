@@ -8,7 +8,7 @@ It renders on the GPU of a Mac. It uses Blender, but there's nothing to install:
 
 Everything here runs from the top of the repo.
 
-1. Get a picture for the screen. It can be any square image, e.g. a screenshot from the [simulator](../../README.md#simulator):
+1. Get a picture for the screen. It can be any square image, e.g. a screenshot from the [simulator](../../docs/development.md#simulator):
    ```bash
    sim/build/sidebox-sim --layout host/sidebox_host/default_layout.json --time 2026-12-15T09:41:00 --screenshot screen.png
    ```

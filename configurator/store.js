@@ -15,6 +15,7 @@ class Store {
   helper = { kind: 'sidebox' };
   firmware = null;
   choices = {};         // what the menus in the settings offer (see README.md)
+  accounts = {};        // the ones that the Mac has for the helper, by name
   saveError = '';
   fileError = '';       // what's wrong with the file. Only a reset is possible until it's fixed
 
@@ -72,10 +73,11 @@ class Store {
 
   /* --- To and from the Mac --- */
 
-  // Both wait for their turn, so that an answer is never older than what was saved last
+  // Both wait for their turn, so that an answer is never older than what was saved last. Resolves once
+  // it's read.
   read() {
     this.#reads += 1;
-    this.#enqueue(() => this.#read().finally(() => { this.#reads -= 1; }));
+    return this.#enqueue(() => this.#read().finally(() => { this.#reads -= 1; }));
   }
 
   // Do something to the layout that's in the file now, not to one that an answer is about to replace
@@ -97,6 +99,7 @@ class Store {
 
   #enqueue(task) {
     this.#queue = this.#queue.then(task).catch(reportError);
+    return this.#queue;
   }
 
   async #read() {
@@ -104,14 +107,15 @@ class Store {
     try {
       state = await this.#mac.get();
     } catch (error) {
-      const { connected, helper, firmware, defaultLayout, choices } = this;
-      state = { connected, helper, firmware, defaultLayout, choices, error: error.message };
+      const { connected, helper, firmware, defaultLayout, choices, accounts } = this;
+      state = { connected, helper, firmware, defaultLayout, choices, accounts, error: error.message };
     }
     this.connected = state.connected;
     this.helper = state.helper;
     this.firmware = state.firmware;
     this.defaultLayout = state.defaultLayout;
     this.choices = state.choices;
+    this.accounts = state.accounts;
     this.fileError = state.error ?? '';
     if (this.fileError) {
       this.#onFile = null;

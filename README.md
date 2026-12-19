@@ -3,257 +3,97 @@
 sidebox
 </h1>
 
-A desk companion for the Mac.
+A touchscreen macropad and live dashboard for your Mac.
 
-[Quick start](#quick-start) · [How it's built](#how-its-built) · [Simulator](#simulator) · [Widgets](widgets/) · [Design](design/README.md) · [Protocol](docs/protocol.md) · [Troubleshooting](docs/troubleshooting.md)
+[Quick start](#quick-start) · [Using Sidebox](#using-sidebox) · [Updating](#updating) · [Troubleshooting](docs/troubleshooting.md) · [Development](docs/development.md)
 
 <img src="assets/hero.jpg" width="100%" alt="The sidebox on a desk, next to a keyboard">
 
-Built on the Waveshare **ESP32-P4-WIFI6-Touch-LCD-4B** (4" 720x720 touch display). The goal is a macropad with small live displays.
-
-Its widgets show things from the Mac (e.g. what's playing), and control it when you touch them (e.g. to mute the microphone). You choose the ones you want and where they go in the [Mac app](configurator/README.md). What each of them does, needs and can be set to is in its folder in [`widgets/`](widgets/).
+See what's playing, adjust the volume or mute your mic without switching windows. Choose the widgets in the Mac app and drag them where you want them on the 4″ screen.
 
 ## Quick start
 
-You need a Mac with macOS 26 or newer and Apple's developer tools (`xcode-select --install`), the board ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)), a USB-C cable, and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Some widgets also need an app or a login on the Mac: see their folders in [`widgets/`](widgets/).
+You'll need a Mac running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)) and one **USB-C data cable**. You'll use the board's **USB TO UART** port for the first flash, then move the cable to **USB OTG** for everyday use.
 
-1. Clone this repo: `git clone https://github.com/vinamarora8/sidebox.git && cd sidebox`
-2. Plug the board's **USB TO UART** port into the Mac and flash the firmware. This is a one-time step per board, but it needs ESP-IDF (~10 minutes and ~2GB to install): see [Setup](#setup-macos-one-time) and [Build and flash](#build-and-flash).
-3. Plug the **USB OTG** port into the Mac. That's all the board needs day to day: it's powered over this port and talks to the Mac through it. The UART cable is only needed for logs and [a few special cases](#first-time-over-uart).
-4. Build and open Sidebox. This also builds the firmware, so keep ESP-IDF installed. Sidebox installs the [Mac helper](#the-mac-helper) on first launch.
-   ```bash
-   configurator/mac/build.sh
-   open ~/Applications/Sidebox.app
-   ```
-5. When macOS asks whether the helper may do something (e.g. control Spotify), click **Allow**.
+### 1. Install the tools
 
-Within a few seconds the board switches from "Waiting for the Mac" to the widgets. If it doesn't, see [Troubleshooting](docs/troubleshooting.md#waiting-for-the-mac).
+You'll build Sidebox from source. If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
 
-## How it's built
-
-The board is a smart display for a helper app running on the Mac. The helper gathers data (Spotify, the clock, ...) and sends it to the board over USB; the board sends back what you tap. See [`docs/protocol.md`](docs/protocol.md).
-
-Each feature has a folder in [`widgets/`](widgets/README.md), with two halves:
-
-- **A widget on the board** (`widget.c`), or a few, written with [LVGL](https://lvgl.io). The UI is plain LVGL with no board-specific code, so it also runs in a desktop simulator.
-- **A provider in the helper** (`provider.py`) that publishes the feature's topics and handles its actions.
-
-| Directory | What's in it |
-|---|---|
-| [`widgets/`](widgets/README.md) | The widgets: a folder for each feature, with its design, code, tests and docs |
-| `ui/` | The board's UI around the widgets: shell, backdrop, shared theme |
-| `firmware/` | ESP-IDF app: display and USB bring-up, protocol framing, firmware updates |
-| `host/` | The Mac helper and the firmware update command (a uv project) |
-| `sim/` | Desktop simulator for the board's UI |
-| [`design/`](design/README.md) | The design as a web page: what the widgets share, and a catalog of them |
-| [`configurator/`](configurator/README.md) | The Mac app to choose the widgets and move them around, and the page that it shows |
-| `docs/` | Protocol spec, troubleshooting |
-| `tools/check.sh` | Runs everything: lint, format, all tests, firmware build |
-| `tools/make-fonts.py` | Converts the design's fonts and its symbols (play, next, ...) for LVGL (run by the builds) |
-| `tools/make-inter.py` | Makes the design's text font from the original Inter (only to change or update it) |
-| `tools/make-images.py` | Converts the design's drawn icons for LVGL (run by the builds) |
-| `tools/make-backdrops.py` | Renders the blurred backdrop for a cover, like the helper does (run by the simulator's build) |
-| [`tools/render/`](tools/render/README.md) | Renders the picture at the top of this page |
-
-## Hardware
-
-- ESP32-P4 (32MB PSRAM in package), ESP32-C6 co-processor for Wi-Fi 6 / BLE
-- 4" 720x720 IPS, ST7703 over 2-lane MIPI-DSI
-- GT911 capacitive touch (I2C on GPIO7/8)
-- ES8311 codec + mic, microSD, 2x USB-C
-
-The board has two USB-C ports, and either one can power it:
-
-- **USB OTG** (native USB 2.0 HS): the link to the Mac helper, and all you need day to day. Shows up as `sidebox`: a serial port, plus a HID device reserved for the macropad.
-- **USB TO UART** (a CH343P bridge): logs, and flashing when an update over OTG can't do it. Shows up as `USB Single Serial`.
-
-Docs: [Waveshare wiki](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [BSP](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b).
-
-## Setup (macOS, one time)
+Run these commands once on your Mac. ESP-IDF, the toolkit for the board, takes about 10 minutes and 2 GB to install.
 
 ```bash
-brew install uv node cmake ninja dfu-util ccache sdl2-compat clang-format
-mkdir -p ~/esp && cd ~/esp
-git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git
-cd esp-idf && ./install.sh esp32p4
+brew install uv node cmake ninja dfu-util
+mkdir -p ~/esp
+git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf
+~/esp/esp-idf/install.sh esp32p4
 ```
 
-This takes ~10 minutes and ~2GB of disk. No serial driver is needed on macOS: the board shows up as `/dev/cu.usbmodem*`.
-
-**Note:** The first build converts the UI's fonts, which takes a few seconds. That step runs [`tools/make-fonts.py`](tools/make-fonts.py) with `uv` and `node`, and downloads its two dependencies the first time.
-
-## Build and flash
+### 2. Build the Mac app and firmware
 
 ```bash
-. ~/esp/esp-idf/export.sh   # in every new shell
-idf.py -C firmware build
+git clone https://github.com/vinamarora8/sidebox.git
+cd sidebox
 ```
 
-The first build takes a few minutes since it compiles all of ESP-IDF and LVGL. Full builds after that are faster, also in other worktrees, since both builds reuse compiled files through `ccache` (see [`tools/ccache.cmake`](tools/ccache.cmake)).
-
-**Note:** Firmware settings go in `firmware/sdkconfig.defaults`, also to try one out. The build generates `firmware/sdkconfig` from it and replaces it whenever something changed, so changes made there or with `idf.py menuconfig` don't last.
-
-**Note:** Our board has ESP32-P4 chip revision v1.3, so `sdkconfig.defaults` sets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` (ESP-IDF 5.5 targets v3.x by default). For a v3.x board, remove that line and rebuild.
-
-### First time: over UART
-
-A new board needs this once. It puts everything on the board, including the firmware:
+If you're unsure which firmware settings your board needs, [check the chip revision](docs/firmware.md#esp32-p4-chip-revision) before building.
 
 ```bash
-idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash monitor   # Ctrl+] to quit the monitor
+configurator/mac/build.sh
 ```
 
-Use the **USB TO UART** port here. Its name depends on the board (ours is `/dev/cu.usbmodem5C930130471`): it's the `/dev/cu.usbmodem*` that shows up with only the UART cable plugged in. Opening this port also resets the board.
+The first build takes a few minutes. It puts Sidebox in `~/Applications` and builds the firmware you'll flash next.
 
-If the board isn't detected in download mode, hold **BOOT**, tap **RESET**, release **BOOT**, then flash again.
+### 3. Flash the board once
 
-After that, you only need to flash over UART again:
-
-- if the board's firmware is from before updates over OTG
-- after a change to `firmware/partitions.csv` or the bootloader's config
-- to rescue a board that can't be updated anymore
-
-### After that: over OTG
-
-Sidebox comes with the firmware. If the board runs a different build, Sidebox asks once each time you open it, or when you plug the board in. Choose **Update**, or **Later** and click **Update** in Settings when you're ready. With a checkout's helper, only the button is there. Sidebox Dev comes without firmware.
-
-Keep the **USB OTG** cable plugged in. It takes ~25 seconds to send the firmware, restart and check that it works. The updater stops the background helper and brings the same one back, even if the update fails. Quitting Sidebox waits for that.
-
-To send the last build from a checkout, build first and run
+Connect **USB TO UART** to your Mac. In the same Terminal window, find the board's serial port.
 
 ```bash
-uv run --project host sidebox-otg-update
+. ~/esp/esp-idf/export.sh
+python -m serial.tools.list_ports -v
 ```
 
-**If the new firmware doesn't work**, the board goes back to the previous one, and the updater says so. "Works" means that it keeps showing what the Mac sends for 10 seconds. If it crashes before that, the previous firmware is back right away; if it hangs or never connects, after a minute. Bugs that only show up later (or only with the real helper, since just the layout and the clock are sent during the check) aren't caught. The board can then usually still be updated.
-
-## The Mac helper
-
-Sidebox comes with the helper, Python and its packages (~80MB in all). After building it you can move the repo or delete it. The first time you open Sidebox, it registers the helper with macOS (`SMAppService`). You can quit Sidebox. `launchd` starts the helper at login and restarts it if it exits.
-
-To update it, quit Sidebox, run `configurator/mac/build.sh` again and open Sidebox. Only a change to the helper or what it needs restarts it. If you stopped it or are using a checkout's helper, it waits until the next start. To uninstall it, choose **Sidebox → Uninstall Helper…**. Opening Sidebox again installs it again.
-
-The helper finds the board by its USB name and reconnects after a reboot or when you plug it back in. Logs go to `~/Library/Logs/sidebox-host.log`.
-
-### Working on the helper
+Look for **USB Single Serial**. Replace the example path below with the `/dev/cu.usbmodem…` path above that description. If you're unsure, unplug the board, check which port disappears and plug it back in.
 
 ```bash
-host/login-item.sh status    # which helper is running, and from where
-host/login-item.sh dev       # use this checkout, also to switch worktrees
-host/login-item.sh restart   # after editing the checkout's code
-host/login-item.sh logs      # follow the log
-host/login-item.sh stop      # stop either helper
-host/login-item.sh start     # use Sidebox's helper again
+idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash
 ```
 
-Both `dev` and `stop` last until `start` or the next login. The gear in either app also lets you switch back. To run the helper in a terminal, stop the background one first. Only one helper can talk to the board.
+If the board won't enter download mode, hold **BOOT**, tap **RESET**, release **BOOT** and run the flash command again.
+
+### 4. Switch to USB OTG and open Sidebox
+
+Move the cable to **USB OTG**. This port powers the screen and carries data both ways.
 
 ```bash
-host/login-item.sh stop
-uv run --project host sidebox-host
+open ~/Applications/Sidebox.app
 ```
 
-**What the widgets need:** some only work with a permission, an app or a login on the Mac. The README in each folder in [`widgets/`](widgets/) says what it needs, and how the helper gets its data.
+Sidebox installs a background helper on first launch. If macOS asks for permission to control an app you want to use, such as Spotify, click **Allow**.
 
-**Note:** The board's fonts only cover ASCII for now, so the helper strips accents (`Beyoncé` -> `Beyonce`) and replaces other characters with `?`.
+Within a few seconds, Sidebox should say **Connected** and the widgets should appear on the board. If the screen still says **Waiting for the Mac**, [check the cable and helper](docs/troubleshooting.md#waiting-for-the-mac).
 
-### Choosing the widgets and moving them around
+## Using Sidebox
 
-The Sidebox app shows the screen in a window. Drag a widget there, and it moves on the board. On the left is every widget there is: drag one in, or drag others out. Click a widget to see its settings on the right, e.g. which badges the GitHub button shows. See [`configurator/README.md`](configurator/README.md) for what else it does, and for the version to work on the page with.
+Drag a widget from the left sidebar onto the screen. The default layout is full, so drop it on a widget of the same size to replace it, or drag one off the screen to make room. Click a widget to change its settings. Changes appear on the board as you make them.
 
-**If the sidebox stands another way round,** open the app's settings (the gear at the top, or Cmd-,) and choose the button that looks like it does from the front: its cable comes out on the right, at the top, on the left or at the bottom. The sidebox restarts to turn the picture, a second after the last click. If the screen ever freezes while it's turned, see [Troubleshooting](docs/troubleshooting.md#the-screen-freezes-while-its-turned).
+- **Rotate the screen** in Settings (the gear). Choose the picture that matches where the cable comes out. The board restarts to turn the picture. If [the screen freezes](docs/troubleshooting.md#the-screen-freezes-while-its-turned), turn it back to upright.
+- **Check what a widget needs** in its [folder](widgets/). Some need an app, a permission or a login on the Mac.
+- **Quit Sidebox** when you're done editing. The helper keeps running and starts at login. To remove it, choose **Sidebox → Uninstall Helper…**. Opening Sidebox installs it again.
 
-**To see how fast the screen draws,** turn on the FPS counter there. It's in the top right corner of the sidebox's screen, and only counts frames where something changed.
+See the [Mac app guide](configurator/README.md#what-it-does) for keyboard shortcuts, accounts and [editing the layout by hand](configurator/README.md#editing-the-layout-by-hand).
 
-**By hand:** where the widgets go is in a file on the Mac, which the app saves to. You can also edit it yourself. If there is none yet, start from a copy of the default layout:
+## Updating
+
+To update to the latest code on `main`, quit Sidebox and run these commands from your `sidebox` folder. Keep ESP-IDF installed for future builds.
 
 ```bash
-cp host/sidebox_host/default_layout.json ~/Library/Application\ Support/sidebox/layout.json
+git pull --ff-only
+configurator/mac/build.sh
+open ~/Applications/Sidebox.app
 ```
 
-Then edit the copy. The board follows as soon as you save it.
-
-- `x` and `y` are a widget's top left corner, in board pixels. The screen is 720x720.
-- Leave a widget out to hide it.
-- `"rotation": 90`, next to `"widgets"`, turns the picture by 90 degrees clockwise, for when the cable is at the top. 180 is for the left, and 270 for the bottom.
-- `"show_fps": true`, also next to `"widgets"`, shows the FPS counter.
-- Keep `w` and `h` as they are, since every widget has only one size for now.
-- If there's a mistake in the file (bad JSON, widgets that overlap or go off the screen), the board keeps the last good layout, and `host/login-item.sh logs` says what's wrong.
-- Delete the file to go back to the default.
-
-`sim/layouts/flipped.json` is an example with everything somewhere else. See [`layout`](docs/protocol.md#layout) for the details.
-
-## Simulator
-
-The simulator runs the board's UI in a 720x720 window, fed by a fake helper, so UI work doesn't need a flash cycle:
-
-```bash
-cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
-sim/build/sidebox-sim --scene paused                       # see `sidebox-sim --help` for scenes
-uv run --project host tools/make-backdrops.py cover.png backdrop.png
-sim/build/sidebox-sim --art cover.png --backdrop backdrop.png   # any PNG as the album art
-sim/build/sidebox-sim --scene long --screenshot out.png    # render one frame to a PNG, no window
-sim/build/sidebox-sim --swipe 400,360,180,360 --tap 556,438 --screenshot out.png
-# ^ scripted touches before the screenshot; prints each action (e.g. "action: spotify.next")
-sim/build/sidebox-sim --touch 556,438,200,60 --screenshot out.png
-# ^ hold for 200ms, let go, screenshot 60ms later: catches an animation midway
-sim/build/sidebox-sim --time 2026-12-14T09:59:59 --wait 550 --screenshot out.png
-# ^ start the clock at this time, let 550ms pass: catches 9:59 turning into 10:00
-sim/build/sidebox-sim --drag 80,400,80,267,1000 --screenshot out.png
-# ^ drag the volume rail up over 1s (optional: hold still for that many ms, then UP_MS as in --touch)
-sim/build/sidebox-sim --layout sim/layouts/flipped.json --tap 416,368 --screenshot out.png
-# ^ move the widgets around (any layout file), then tap: play/pause is somewhere else now
-```
-
-The first configure downloads LVGL into `~/Library/Caches/sidebox`, which all worktrees share; rebuilds take a couple of seconds. It uses the same LVGL version (read from `firmware/dependencies.lock`) and RGB565 color format as the board, so what you see is what the board shows.
-
-**Note:** `sim/lv_conf.h` mirrors a few settings from `firmware/sdkconfig.defaults` (LVGL's color format and refresh period), so a change to one of those goes in both.
-
-## Build caches
-
-All worktrees share two caches, so a new one doesn't start from scratch. Neither needs regular cleaning:
-
-- **Compiled files** (`ccache`), used by both builds. It deletes old files itself once it reaches its size limit (5GB by default).
-- **The simulator's LVGL and cJSON**, in `~/Library/Caches/sidebox/<name>-<version>`. Don't edit these: a change there ends up in every worktree's simulator. Old versions are never deleted (LVGL is ~300MB each), so remove them when you want the space.
-
-If something seems off:
-
-- **The simulator and the board behave differently, or only the simulator's build fails** (e.g. undefined symbols when linking): the shared LVGL may have been edited, or be missing files. The board has its own copy, in `firmware/managed_components/`. `git -C ~/Library/Caches/sidebox/lvgl-v<version> status` should show no changes. If it does, delete `~/Library/Caches/sidebox`: the next configure downloads it again.
-- **The build can't find `ccache`:** it was uninstalled after the build folder was made. Delete `sim/build` and `firmware/build`.
-
-To reset both caches, run this while nothing is building. It also clears `ccache` for your other projects:
-
-```bash
-rm -rf ~/Library/Caches/sidebox && ccache -C
-```
+Sidebox updates its helper and offers to update the firmware if it differs. Leave **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still need UART](docs/firmware.md#when-to-flash-over-uart).
 
 ## Development
 
-- Every change goes through a branch and a PR.
-- While working, run the tests for what you're changing (see below).
-- Run `tools/check.sh` before pushing, unless only `.md` files changed (`--fix` applies formatting). It checks the formatting, runs all the tests and builds the firmware. Takes ~1 minute.
-- `AGENTS.md` has the architecture rules both humans and coding agents follow (`CLAUDE.md` just imports it).
-
-### Tests
-
-Each part has its own:
-
-```bash
-uv run --project host pytest host/tests                    # the helper, ~5s
-uv run --project host pytest sim/tests                     # the board's UI, in the simulator, ~20s
-uv run --project host pytest sim/tests -k player           # only the player, ~6s
-uv run --project host pytest sim/tests -k "drag and rail"  # only tests with these words in their name
-uv run --project host pytest sim/tests -n 8                # 8 at a time instead of 4: ~10s, but a busy Mac
-```
-
-The ones for the editor and the Mac app are in [its README](configurator/README.md#tests).
-
-A widget's own tests are in its folder, and run with the others: see [Testing one widget](widgets/README.md#testing-one-widget).
-
-The simulator's tests build it first, so they never run an old one. Most of them play scripted touches and check which actions the UI sends, or that two runs end on the same screen. If those don't, the test says where both screenshots are. They also render every scene to `sim/build/screens/`. Nothing checks those: they are for looking at.
-
-**Note:** Warnings in our own code are errors in the simulator's build.
-
-## Changing the logo
-
-The logo is `assets/icon.svg`. The "waiting" screen shows `assets/logo_240.png`, which is the same logo rendered at 240px and dithered, since the screen's 16-bit color shows rings in the glow otherwise. Replace it with any PNG and rebuild: it is embedded in the firmware as-is and decoded into PSRAM at boot (see `firmware/main/png_image.c`).
+The [development guide](docs/development.md) explains how Sidebox works, how to run the simulator without a board and how to test your changes.

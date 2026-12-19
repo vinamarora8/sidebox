@@ -5,17 +5,25 @@ What's playing in Spotify: the album art, title, artist and a progress bar, with
 - **Seek** by sliding anywhere along the bar, even while paused. The bar grows upwards and the elapsed time shows where you'll land. Lift to seek. A tap does nothing. If the song or layout changes under your finger, the drag is canceled.
 - **Previous** works like Spotify's own button: it restarts the track, unless you're in its first 3 seconds.
 - **Play** opens Spotify if nothing is loaded there, and goes on with the last song. The button shows pause until the song is there. It goes back to play if the song doesn't come within 10 seconds, or if you tap it again.
+- **Like** with the heart on the artist's line: it adds the song to your Liked Songs, or takes it out. It's filled in green when the song is in there. A song you like in Spotify itself shows up with the next song. It's off by default: turn on **Show like button** in the player's settings, with a Spotify account connected. Only for songs: there's no heart for podcasts or local files.
 
 ## What it needs
 
 - The Spotify desktop app.
 - Permission to control Spotify. macOS asks for it the first time that the helper runs. Without it, the player says "No access to Spotify", and its controls do nothing. To change it later, go to System Settings > Privacy & Security > Automation.
+- For the heart: a Spotify account, connected in Settings in the Mac app. Without one, there's no heart, also with **Show like button** on.
 
 The helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. The buttons are run in Spotify directly (not as system media keys, which macOS may send to another app).
 
+AppleScript can't like songs, so the heart uses Spotify's Web API, with your account. The Mac app keeps it in `spotify.json`, next to the layout file, and the helper refreshes its token there. The helper asks whether a song is in Liked Songs when it comes on, and not again after that: Spotify only allows so many calls a day. When a call fails, it asks again a minute later. When Spotify says there were too many calls (429), it makes none until Spotify's `Retry-After` is over, which can be hours, and logs until when. Meanwhile there's no heart. It doesn't ask at all while no player has the heart turned on.
+
 ## Settings
 
-None.
+| In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
+|---|---|---|---|
+| **Show like button** | `show_like` | `false` | The heart on the artist's line. Grayed out while no Spotify account is connected, or its login expired: then there's no heart, whatever it's set to, and the line below it links to Settings |
+
+The Spotify account is the same for every player, so it's connected in Sidebox's Settings (see [`configurator/`](../../configurator/README.md#what-it-does)).
 
 ## Protocol
 
@@ -35,6 +43,7 @@ This part is for working on the code. What the files in this folder are for is i
 | `spotify.next` | | Next track |
 | `spotify.prev` | | Restart the track, or go to the previous one if this one has just started |
 | `spotify.seek` | `position_ms` | Set the position in the loaded track, in whole milliseconds from 0 through `duration_ms`. Sent once on release. Leaves play/pause alone |
+| `spotify.like` | `liked` | Add the loaded track to Liked Songs (`true`), or take it out (`false`). Only from a player with a heart. The board shows it at once; the next `spotify.liked` confirms it |
 
 ### Topics
 
@@ -55,6 +64,17 @@ Sent on every change and at least once a second.
   - `opening`: true while the helper is opening Spotify to play (see `spotify.play_pause`).
   - `denied`: true when macOS doesn't let the helper control Spotify.
 - Text is ASCII only for now (the board's fonts don't cover more); the helper folds accents.
+
+#### `spotify.liked`
+
+Sent to each player right after every `spotify.state`, since each can have the heart turned on or off.
+
+```json
+{"topic": "spotify.liked", "widget": "player-2", "liked": false}
+```
+
+- `widget`: the player's [name](../../docs/protocol.md#layout).
+- `liked`: whether the track is in Liked Songs. Left out when that player gets no heart: its `show_like` is off, there's no Spotify account, nothing is loaded, it's an episode or a local file, or the helper hasn't asked yet, or couldn't (offline, too many calls).
 
 #### `spotify.art` (BLOB)
 
