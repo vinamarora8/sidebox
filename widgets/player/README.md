@@ -5,7 +5,7 @@ What's playing in Spotify: the album art, title, artist and a progress bar, with
 - **Seek** by sliding anywhere along the bar, even while paused. The bar grows upwards and the elapsed time shows where you'll land. Lift to seek. A tap does nothing. If the song or layout changes under your finger, the drag is canceled.
 - **Previous** works like Spotify's own button: it restarts the track, unless you're in its first 3 seconds.
 - **Play** opens Spotify if nothing is loaded there, and goes on with the last song. The button shows pause until the song is there. It goes back to play if the song doesn't come within 10 seconds, or if you tap it again.
-- **Like** with the heart on the artist's line: it adds the song to your Liked Songs, or takes it out. It's filled in green when the song is in there, also if you liked it in Spotify itself. It's off by default: turn on **Show like button** in the player's settings, with a Spotify account connected. Only for songs: there's no heart for podcasts or local files.
+- **Like** with the heart on the artist's line: it adds the song to your Liked Songs, or takes it out. It's filled in green when the song is in there. A song you like in Spotify itself shows up with the next song. It's off by default: turn on **Show like button** in the player's settings, with a Spotify account connected. Only for songs: there's no heart for podcasts or local files.
 
 ## What it needs
 
@@ -15,7 +15,7 @@ What's playing in Spotify: the album art, title, artist and a progress bar, with
 
 The helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. The buttons are run in Spotify directly (not as system media keys, which macOS may send to another app).
 
-AppleScript can't like songs, so the heart uses Spotify's Web API, with your account. The Mac app keeps it in `spotify.json`, next to the layout file, and the helper refreshes its token there. The helper asks whether a song is in Liked Songs when it comes on, and every 30 seconds after that (for songs you like in Spotify itself). It doesn't ask at all while no player has the heart turned on.
+AppleScript can't like songs, so the heart uses Spotify's Web API, with your account. The Mac app keeps it in `spotify.json`, next to the layout file, and the helper refreshes its token there. The helper asks whether a song is in Liked Songs when it comes on, and not again after that: Spotify only allows so many calls a day. When a call fails, it asks again a minute later. When Spotify says there were too many calls (429), it makes none until Spotify's `Retry-After` is over, which can be hours, and logs until when. Meanwhile there's no heart. It doesn't ask at all while no player has the heart turned on.
 
 ## Settings
 
@@ -74,7 +74,7 @@ Sent to each player right after every `spotify.state`, since each can have the h
 ```
 
 - `widget`: the player's [name](../../docs/protocol.md#layout).
-- `liked`: whether the track is in Liked Songs. Left out when that player gets no heart: its `show_like` is off, there's no Spotify account, nothing is loaded, it's an episode or a local file, or the helper hasn't asked yet.
+- `liked`: whether the track is in Liked Songs. Left out when that player gets no heart: its `show_like` is off, there's no Spotify account, nothing is loaded, it's an episode or a local file, or the helper hasn't asked yet, or couldn't (offline, too many calls).
 
 #### `spotify.art` (BLOB)
 

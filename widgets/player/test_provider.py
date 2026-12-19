@@ -2,6 +2,7 @@
 told."""
 
 import logging
+import re
 from concurrent.futures import Future
 from pathlib import Path
 
@@ -10,8 +11,8 @@ from sidebox_host.applescript import compile_script
 
 from widgets.player import provider as spotify
 from widgets.player.library import Library, LibraryError
-from widgets.player.provider import LIKED_POLL_S, NOT_AUTHORIZED, OPEN_TIMEOUT_S, Spotify
-from widgets.player.test_library import ACCOUNT, WebApi, write
+from widgets.player.provider import NOT_AUTHORIZED, OPEN_TIMEOUT_S, RETRY_S, Spotify
+from widgets.player.test_library import ACCOUNT, TOO_MANY, WebApi, write
 
 TRACK = "spotify:track:6rqhFgbbKwnb9MLmUQDhG6"
 
@@ -72,7 +73,8 @@ class Mac:
     Web API answers right away."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, account: Path) -> None:
-        self.now = 100.0
+        self.now = 100.0  # time.monotonic()
+        self.slept = 0.0  # time.time() goes on while the Mac sleeps, time.monotonic() doesn't
         self.player: str | None = None  # Spotify's player state, None: nothing loaded
         self.track = TRACK  # the id of what's loaded
         self.loads = True  # whether Spotify loads the last song once it's open
@@ -86,6 +88,7 @@ class Mac:
         self.board = Board()
         self.provider.on_settings([{"name": "player", "settings": {"show_like": True}}])
         monkeypatch.setattr(spotify.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(spotify.time, "time", lambda: self.now + self.slept)
         monkeypatch.setattr(spotify.subprocess, "Popen", self.open)
         monkeypatch.setattr(self.provider, "run", self.run)
         monkeypatch.setattr(self.provider, "tell", self.tell)
@@ -302,33 +305,29 @@ def test_like_and_unlike(playing: Mac):
     assert playing.board.liked() is False
     playing.wait(0.1)
     assert playing.api.liked == set()
-    assert playing.api.calls[-4:] == [
-        f"PUT library {TRACK}",
-        f"GET contains {TRACK}",
-        f"DELETE library {TRACK}",
-        f"GET contains {TRACK}",
-    ]
+    assert playing.board.liked() is False
+    assert playing.api.calls[-2:] == [f"PUT library {TRACK}", f"DELETE library {TRACK}"]
 
 
 def test_an_older_answer_does_not_undo_a_like(playing: Mac):
-    playing.now += LIKED_POLL_S
+    playing.connect()  # another account
     playing.provider.refresh(playing.board)  # asks again, but doesn't have the answer yet
     playing.tap_heart(True)
     playing.worker.run()
     playing.provider.tick(playing.board, playing.now)
     assert playing.board.liked() is True
-    assert playing.api.calls[-3:] == [
-        f"GET contains {TRACK}",
-        f"PUT library {TRACK}",
-        f"GET contains {TRACK}",
-    ]
+    assert playing.api.calls[-2:] == [f"GET contains {TRACK}", f"PUT library {TRACK}"]
 
 
-def test_likes_made_in_spotify_show_up(playing: Mac):
-    playing.api.liked.add(TRACK)
-    playing.wait(LIKED_POLL_S - 2)
+def test_likes_made_in_spotify_show_up_with_the_next_song(playing: Mac):
+    """Spotify allows only so many calls a day, so it doesn't ask every so often."""
+    calls = len(playing.api.calls)
+    playing.api.liked |= {TRACK, "spotify:track:next"}
+    playing.wait(10 * RETRY_S)
     assert playing.board.liked() is False
-    playing.wait(3)  # at the next poll after that
+    assert len(playing.api.calls) == calls
+    playing.track = "spotify:track:next"
+    playing.wait(1.1)
     assert playing.board.liked() is True
 
 
@@ -346,7 +345,7 @@ def test_no_heart_for_episodes_and_local_files(playing: Mac, track: str):
 
 def test_no_account(mac: Mac):
     mac.player = "playing"
-    mac.wait(LIKED_POLL_S + 1)
+    mac.wait(RETRY_S + 1)
     assert mac.board.state["active"]
     assert mac.board.liked() is None
     mac.tap_heart(True)
@@ -368,19 +367,42 @@ def test_connecting_and_disconnecting(mac: Mac):
 def test_an_expired_login_hides_the_heart(playing: Mac):
     playing.api.refresh_token = "another"
     playing.provider.library.token = ""
-    playing.wait(LIKED_POLL_S + 1)
+    playing.track = "spotify:track:next"
+    playing.wait(1.1)
     assert playing.board.liked() is None
 
 
-def test_offline_keeps_what_it_knew_and_says_so_once(
-    playing: Mac, caplog: pytest.LogCaptureFixture
-):
-    playing.api.liked.add(TRACK)
+def test_offline_asks_again_later_and_says_so_once(playing: Mac, caplog: pytest.LogCaptureFixture):
     playing.api.offline = True
+    playing.track = "spotify:track:next"
     with caplog.at_level(logging.WARNING):
-        playing.wait(3 * LIKED_POLL_S)
-    assert playing.board.liked() is False
+        playing.wait(3 * RETRY_S)
+    assert playing.board.liked() is None
     assert len([r for r in caplog.records if "can't reach Spotify" in r.message]) == 1
+    playing.api.offline = False
+    playing.wait(RETRY_S)
+    assert playing.board.liked() is False
+
+
+def test_too_many_calls(playing: Mac, caplog: pytest.LogCaptureFixture):
+    """Spotify said to wait an hour: no calls until then, also when the song changes. The hour
+    also passes while the Mac sleeps."""
+    playing.api.answer, playing.api.headers = TOO_MANY, {"Retry-After": "3600"}
+    playing.track = "spotify:track:next"
+    with caplog.at_level(logging.WARNING):
+        playing.wait(1.1)
+        calls = len(playing.api.calls)
+        playing.track = "spotify:track:after"
+        playing.wait(2 * RETRY_S)
+    assert playing.board.liked() is None
+    assert len(playing.api.calls) == calls
+    (warning,) = [r.message for r in caplog.records if "429" in r.message]  # said once, with when
+    assert re.fullmatch(r"Liked Songs: Spotify said 429 .*: no calls until \w+ \d\d:\d\d", warning)
+
+    playing.api.answer, playing.api.headers = None, {}
+    playing.slept += 3600
+    playing.wait(RETRY_S + 1)
+    assert playing.board.liked() is False
 
 
 def test_a_like_that_fails_goes_back(playing: Mac):
@@ -422,7 +444,7 @@ def test_no_web_api_without_a_heart(mac: Mac):
     mac.provider.on_settings([{"name": "player", "settings": {"show_like": False}}])
     mac.connect()
     mac.player = "playing"
-    mac.wait(2 * LIKED_POLL_S)
+    mac.wait(2 * RETRY_S)
     assert mac.board.liked() is None
     mac.tap_heart(True)
     mac.wait(0.1)
