@@ -19,9 +19,9 @@ Whether a track is in Liked Songs comes from Spotify's Web API instead (library.
 account that the user connected in the Mac app. A call takes 100-500ms, so they run on a worker
 thread, one at a time, and the loop picks up the answers. Spotify allows only so many calls a day,
 so it asks only when a track comes on and when the account changes, and again RETRY_S after a call
-that failed (or once Spotify lets us again, after a 429). Not every so often: a like made in Spotify
-itself shows up with the next track. Only while a player has the heart turned on in its settings
-(`show_like`): otherwise nobody asks.
+that failed. After a 429 that's only the library telling us to wait, without calling Spotify. Not
+every so often: a like made in Spotify itself shows up with the next track. Only while a player has
+the heart turned on in its settings (`show_like`): otherwise nobody asks.
 """
 
 import io
@@ -48,7 +48,6 @@ from widgets.player.library import (
     Library,
     LibraryError,
     NoAccount,
-    RateLimited,
     stamp_of,
 )
 
@@ -293,8 +292,7 @@ class Spotify(Provider):
                     log.warning("Liked Songs: %s", e)
                 self.last_library_error = str(e)
                 if asking.uri == self.liked_uri:
-                    until = e.until if isinstance(e, RateLimited) else 0.0
-                    self.ask_again = max(time.monotonic() + RETRY_S, until)
+                    self.ask_again = time.monotonic() + RETRY_S
                 if not asking.like:
                     continue  # keep what we knew
                 liked = asking.before

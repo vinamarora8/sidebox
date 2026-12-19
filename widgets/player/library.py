@@ -16,6 +16,9 @@ Spotify answers 429 when we call too often, with how long to wait in Retry-After
 once the app used up its calls for the day. Until then this makes no calls at all, since more of
 them could make it longer.
 
+Both that and the access token's expiry go by the time of day, not time.monotonic(): on macOS, that
+stops while the Mac sleeps, and Spotify's don't.
+
 Every call can take a while, so the provider makes them on a worker thread. Tokens are never
 logged.
 """
@@ -58,7 +61,7 @@ class LibraryError(Exception):
 
 
 class RateLimited(LibraryError):
-    """Too many calls: Spotify wants none until `until` (time.monotonic())."""
+    """Too many calls: Spotify wants none until `until` (time.time())."""
 
     def __init__(self, message: str, until: float) -> None:
         super().__init__(message)
@@ -102,7 +105,7 @@ def rate_limited(retry_after: str | None) -> RateLimited:
         seconds = DEFAULT_WAIT_S
     until = datetime.now() + timedelta(seconds=seconds)
     message = f"Spotify said 429 Too many requests: no calls until {until:%a %H:%M}"
-    return RateLimited(message, time.monotonic() + seconds)
+    return RateLimited(message, time.time() + seconds)
 
 
 class Library:
@@ -114,7 +117,7 @@ class Library:
         self.stamp: tuple | None = None  # of the file when it was read
         self.account: dict = {}
         self.token = ""
-        self.token_expires = 0.0  # time.monotonic()
+        self.token_expires = 0.0  # time.time()
         self.rate_limited: RateLimited | None = None  # the last 429, while it lasts
 
     def contains(self, uri: str) -> bool:
@@ -145,7 +148,7 @@ class Library:
     def request(
         self, method: str, url: str, headers: dict[str, str], body: bytes | None
     ) -> tuple[int, bytes]:
-        if self.rate_limited and time.monotonic() < self.rate_limited.until:
+        if self.rate_limited and time.time() < self.rate_limited.until:
             raise RateLimited(str(self.rate_limited), self.rate_limited.until)
         try:
             status, answer_headers, answer = self.send(method, url, headers, body)
@@ -158,7 +161,7 @@ class Library:
 
     def access_token(self) -> str:
         account = self.read_account()
-        if not self.token or time.monotonic() >= self.token_expires - EARLY_S:
+        if not self.token or time.time() >= self.token_expires - EARLY_S:
             self.refresh(account)
         return self.token
 
@@ -201,7 +204,7 @@ class Library:
         try:
             token = json.loads(answer)
             self.token = token["access_token"]
-            self.token_expires = time.monotonic() + float(token["expires_in"])
+            self.token_expires = time.time() + float(token["expires_in"])
         except (ValueError, KeyError, TypeError) as e:
             raise LibraryError(f"can't read Spotify's token: {e}") from e
         new_refresh_token = token.get("refresh_token")

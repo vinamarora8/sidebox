@@ -73,7 +73,8 @@ class Mac:
     Web API answers right away."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, account: Path) -> None:
-        self.now = 100.0
+        self.now = 100.0  # time.monotonic()
+        self.slept = 0.0  # time.time() goes on while the Mac sleeps, time.monotonic() doesn't
         self.player: str | None = None  # Spotify's player state, None: nothing loaded
         self.track = TRACK  # the id of what's loaded
         self.loads = True  # whether Spotify loads the last song once it's open
@@ -87,6 +88,7 @@ class Mac:
         self.board = Board()
         self.provider.on_settings([{"name": "player", "settings": {"show_like": True}}])
         monkeypatch.setattr(spotify.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(spotify.time, "time", lambda: self.now + self.slept)
         monkeypatch.setattr(spotify.subprocess, "Popen", self.open)
         monkeypatch.setattr(self.provider, "run", self.run)
         monkeypatch.setattr(self.provider, "tell", self.tell)
@@ -383,7 +385,8 @@ def test_offline_asks_again_later_and_says_so_once(playing: Mac, caplog: pytest.
 
 
 def test_too_many_calls(playing: Mac, caplog: pytest.LogCaptureFixture):
-    """Spotify said to wait an hour: no calls until then, also when the song changes."""
+    """Spotify said to wait an hour: no calls until then, also when the song changes. The hour
+    also passes while the Mac sleeps."""
     playing.api.answer, playing.api.headers = TOO_MANY, {"Retry-After": "3600"}
     playing.track = "spotify:track:next"
     with caplog.at_level(logging.WARNING):
@@ -397,8 +400,8 @@ def test_too_many_calls(playing: Mac, caplog: pytest.LogCaptureFixture):
     assert re.fullmatch(r"Liked Songs: Spotify said 429 .*: no calls until \w+ \d\d:\d\d", warning)
 
     playing.api.answer, playing.api.headers = None, {}
-    playing.now += 3600
-    playing.wait(1.1)
+    playing.slept += 3600
+    playing.wait(RETRY_S + 1)
     assert playing.board.liked() is False
 
 

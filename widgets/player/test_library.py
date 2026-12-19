@@ -136,7 +136,7 @@ def test_the_access_token_is_kept_until_shortly_before_it_expires(
     library: Library, api: WebApi, monkeypatch: pytest.MonkeyPatch
 ):
     now = 1000.0
-    monkeypatch.setattr(spotify_library.time, "monotonic", lambda: now)
+    monkeypatch.setattr(spotify_library.time, "time", lambda: now)
     library.contains(TRACK)
     now += 3600 - 61
     library.contains(TRACK)
@@ -260,9 +260,10 @@ TOO_MANY = (429, b'{"error": {"status": 429, "message": "Too many requests"}}')
 
 
 def test_too_many_calls(library: Library, api: WebApi, monkeypatch: pytest.MonkeyPatch):
-    """Spotify said to wait an hour: no calls until then."""
+    """Spotify said to wait an hour: no calls until then. Also while the Mac sleeps, which
+    time.monotonic() would leave out."""
     now = 1000.0
-    monkeypatch.setattr(spotify_library.time, "monotonic", lambda: now)
+    monkeypatch.setattr(spotify_library.time, "time", lambda: now)
     api.answer, api.headers = TOO_MANY, {"Retry-After": "3600"}
     with pytest.raises(RateLimited, match="429 Too many requests: no calls until"):
         library.contains(TRACK)
@@ -291,7 +292,7 @@ def test_how_long_to_wait(
     retry_after: str | None,
     seconds: float,
 ):
-    monkeypatch.setattr(spotify_library.time, "monotonic", lambda: 1000.0)
+    monkeypatch.setattr(spotify_library.time, "time", lambda: 1000.0)
     api.answer = TOO_MANY
     api.headers = {} if retry_after is None else {"Retry-After": retry_after}
     with pytest.raises(RateLimited) as error:
