@@ -17,9 +17,11 @@ macOS asks once for permission to control Spotify (Privacy & Security > Automati
 
 Whether a track is in Liked Songs comes from Spotify's Web API instead (library.py), with the
 account that the user connected in the Mac app. A call takes 100-500ms, so they run on a worker
-thread, one at a time, and the loop picks up the answers. It asks when a track comes on, every
-LIKED_POLL_S (for likes made in Spotify itself), when the account changes, and right after a like.
-Only while a player has the heart turned on in its settings (`show_like`): otherwise nobody asks.
+thread, one at a time, and the loop picks up the answers. Spotify allows only so many calls a day,
+so it asks only when a track comes on and when the account changes, and again RETRY_S after a call
+that failed (or once Spotify lets us again, after a 429). Not every so often: a like made in Spotify
+itself shows up with the next track. Only while a player has the heart turned on in its settings
+(`show_like`): otherwise nobody asks.
 """
 
 import io
@@ -41,14 +43,21 @@ from sidebox_host.pixels import rgb565
 from sidebox_host.providers.base import Provider
 from sidebox_host.text import board_text
 
-from widgets.player.library import ACCOUNT, Library, LibraryError, NoAccount, stamp_of
+from widgets.player.library import (
+    ACCOUNT,
+    Library,
+    LibraryError,
+    NoAccount,
+    RateLimited,
+    stamp_of,
+)
 
 ART_SIDE = 252  # px; must match ART_SIDE in widget.c
 POLL_S = 1.0
 OPENING_POLL_S = 0.1  # while Spotify is opening
 OPEN_TIMEOUT_S = 10.0  # if it doesn't play by then, it won't (logged out, nothing played yet, ...)
 NOT_AUTHORIZED = -1743  # AppleScript error: the user hasn't allowed controlling Spotify
-LIKED_POLL_S = 30.0  # how often to ask again whether the track is liked
+RETRY_S = 60.0  # after a call about Liked Songs that failed: offline, ...
 LIKABLE = "spotify:track:"  # what a track's id starts with. Not episodes, ads or local files
 
 log = logging.getLogger(__name__)
@@ -137,12 +146,12 @@ def is_liked(library: Library, uri: str) -> bool | None:
 
 
 def set_liked(library: Library, uri: str, liked: bool) -> bool | None:
-    """On the worker thread. Then asks, for what it turned out to be."""
+    """On the worker thread. What it is now, if Spotify took it."""
     try:
         library.set_liked(uri, liked)
     except NoAccount:
         return None
-    return is_liked(library, uri)
+    return liked
 
 
 @dataclass
@@ -186,7 +195,7 @@ class Spotify(Provider):
         self.asking: list[Asking] = []  # in the order they finish
         self.liked_uri = ""  # the track that `liked` is about
         self.liked: bool | None = None  # None: we don't know, so the board shows no heart
-        self.next_liked_poll = 0.0
+        self.ask_again: float | None = None  # after a failed call; None: only for another track
         self.account_stamp: tuple | None = None  # of the account's file, the last time we asked
         self.last_library_error = ""
         self.show_like: dict[str, bool] = {}  # whether each player has a heart, by its name
@@ -251,7 +260,7 @@ class Spotify(Provider):
     def ask(self, uri: str, call, *args, before: bool | None = None) -> None:
         future = self.worker.submit(call, self.library, uri, *args)
         self.asking.append(Asking(future, uri, like=call is set_liked, before=before))
-        self.next_liked_poll = time.monotonic() + LIKED_POLL_S
+        self.ask_again = None
 
     def keep_asking(self) -> None:
         """Ask whether the track is liked, if it's time to."""
@@ -264,7 +273,9 @@ class Spotify(Provider):
         stamp = stamp_of(self.library.file)
         if uri != self.liked_uri:
             self.liked_uri, self.liked = uri, None
-        elif stamp == self.account_stamp and time.monotonic() < self.next_liked_poll:
+        elif stamp == self.account_stamp and (
+            self.ask_again is None or time.monotonic() < self.ask_again
+        ):
             return
         self.account_stamp = stamp
         self.ask(uri, is_liked)
@@ -278,9 +289,12 @@ class Spotify(Provider):
                 liked = asking.future.result()
                 self.last_library_error = ""
             except LibraryError as e:
-                if str(e) != self.last_library_error:  # say it once, not every LIKED_POLL_S
+                if str(e) != self.last_library_error:  # say it once, not every RETRY_S
                     log.warning("Liked Songs: %s", e)
                 self.last_library_error = str(e)
+                if asking.uri == self.liked_uri:
+                    until = e.until if isinstance(e, RateLimited) else 0.0
+                    self.ask_again = max(time.monotonic() + RETRY_S, until)
                 if not asking.like:
                     continue  # keep what we knew
                 liked = asking.before

@@ -12,6 +12,10 @@ new refresh token (the old one then stops working), or when the login expired: t
 that. The user can connect, reconnect or disconnect at any time, so the file is read again when it
 changes.
 
+Spotify answers 429 when we call too often, with how long to wait in Retry-After: seconds, or hours
+once the app used up its calls for the day. Until then this makes no calls at all, since more of
+them could make it longer.
+
 Every call can take a while, so the provider makes them on a worker thread. Tokens are never
 logged.
 """
@@ -23,7 +27,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from sidebox_host.layout_file import LAYOUT
@@ -32,14 +37,16 @@ ACCOUNT = LAYOUT.parent / "spotify.json"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
 LIBRARY_URL = "https://api.spotify.com/v1/me/library"
 TIMEOUT_S = 10.0
+DEFAULT_WAIT_S = 60.0  # after a 429 without a Retry-After
+MAX_WAIT_S = 24 * 3600.0  # the longest Retry-After we take: the limit is per day
 EARLY_S = 60.0  # get a new access token this long before the old one expires
 # What Spotify says once the login is no good anymore, so the user has to log in again: after 180
 # days or when they removed the app's access (invalid_grant), or deleted their Spotify app
 # (invalid_client)
 LOGIN_ENDED = ("invalid_grant", "invalid_client")
 
-# (method, url, headers, body) -> (HTTP status, body). Tests replace it.
-Http = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
+# (method, url, headers, body) -> (HTTP status, headers, body). Tests replace it.
+Http = Callable[[str, str, dict[str, str], bytes | None], tuple[int, Mapping[str, str], bytes]]
 
 
 class NoAccount(Exception):
@@ -50,13 +57,23 @@ class LibraryError(Exception):
     """Spotify can't be reached, or said no. Not about the account: try again later."""
 
 
-def http(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
+class RateLimited(LibraryError):
+    """Too many calls: Spotify wants none until `until` (time.monotonic())."""
+
+    def __init__(self, message: str, until: float) -> None:
+        super().__init__(message)
+        self.until = until
+
+
+def http(
+    method: str, url: str, headers: dict[str, str], body: bytes | None
+) -> tuple[int, Mapping[str, str], bytes]:
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
-            return response.status, response.read()
+            return response.status, response.headers, response.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.read()
+        return e.code, e.headers, e.read()
 
 
 def stamp_of(file: Path) -> tuple[int, int, int] | None:
@@ -77,6 +94,17 @@ def error_of(body: bytes) -> str:
     return error.get("message", "") if isinstance(error, dict) else str(error or "")
 
 
+def rate_limited(retry_after: str | None) -> RateLimited:
+    """What a 429 means: how long to wait, also as a time of day for the log."""
+    try:
+        seconds = min(max(0.0, float(retry_after or "")), MAX_WAIT_S)
+    except ValueError:
+        seconds = DEFAULT_WAIT_S
+    until = datetime.now() + timedelta(seconds=seconds)
+    message = f"Spotify said 429 Too many requests: no calls until {until:%a %H:%M}"
+    return RateLimited(message, time.monotonic() + seconds)
+
+
 class Library:
     """The user's Liked Songs. Only use it from one thread at a time."""
 
@@ -87,6 +115,7 @@ class Library:
         self.account: dict = {}
         self.token = ""
         self.token_expires = 0.0  # time.monotonic()
+        self.rate_limited: RateLimited | None = None  # the last 429, while it lasts
 
     def contains(self, uri: str) -> bool:
         """Whether a track (`spotify:track:...`) is in Liked Songs."""
@@ -116,10 +145,16 @@ class Library:
     def request(
         self, method: str, url: str, headers: dict[str, str], body: bytes | None
     ) -> tuple[int, bytes]:
+        if self.rate_limited and time.monotonic() < self.rate_limited.until:
+            raise RateLimited(str(self.rate_limited), self.rate_limited.until)
         try:
-            return self.send(method, url, headers, body)
+            status, answer_headers, answer = self.send(method, url, headers, body)
         except OSError as e:  # offline, timeouts, ...
             raise LibraryError(f"can't reach Spotify: {e}") from e
+        if status == 429:
+            self.rate_limited = rate_limited(answer_headers.get("Retry-After"))
+            raise self.rate_limited
+        return status, answer
 
     def access_token(self) -> str:
         account = self.read_account()

@@ -8,7 +8,15 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from widgets.player import library as spotify_library
-from widgets.player.library import TOKEN_URL, Library, LibraryError, NoAccount
+from widgets.player.library import (
+    DEFAULT_WAIT_S,
+    MAX_WAIT_S,
+    TOKEN_URL,
+    Library,
+    LibraryError,
+    NoAccount,
+    RateLimited,
+)
 
 TRACK = "spotify:track:6rqhFgbbKwnb9MLmUQDhG6"
 ACCOUNT = {
@@ -33,10 +41,15 @@ class WebApi:
         self.access_token = ""  # the one it takes
         self.offline = False
         self.answer: tuple[int, bytes] | None = None  # to every call to the library
+        self.headers: dict[str, str] = {}  # of every answer
 
     def __call__(
         self, method: str, url: str, headers: dict, body: bytes | None
-    ) -> tuple[int, bytes]:
+    ) -> tuple[int, dict[str, str], bytes]:
+        status, answer = self.reply(method, url, headers, body)
+        return status, self.headers, answer
+
+    def reply(self, method: str, url: str, headers: dict, body: bytes | None) -> tuple[int, bytes]:
         if self.offline:
             raise OSError("The Internet connection appears to be offline")
         if url == TOKEN_URL:
@@ -241,6 +254,49 @@ def test_offline(library: Library, api: WebApi):
     api.offline = True
     with pytest.raises(LibraryError, match="can't reach Spotify"):
         library.contains(TRACK)
+
+
+TOO_MANY = (429, b'{"error": {"status": 429, "message": "Too many requests"}}')
+
+
+def test_too_many_calls(library: Library, api: WebApi, monkeypatch: pytest.MonkeyPatch):
+    """Spotify said to wait an hour: no calls until then."""
+    now = 1000.0
+    monkeypatch.setattr(spotify_library.time, "monotonic", lambda: now)
+    api.answer, api.headers = TOO_MANY, {"Retry-After": "3600"}
+    with pytest.raises(RateLimited, match="429 Too many requests: no calls until"):
+        library.contains(TRACK)
+    calls = len(api.calls)
+
+    api.answer, api.headers = None, {}
+    now += 3599
+    with pytest.raises(RateLimited) as error:
+        library.set_liked(TRACK, True)
+    assert error.value.until == 1000 + 3600
+    assert len(api.calls) == calls
+
+    now += 2
+    library.set_liked(TRACK, True)
+    assert api.liked == {TRACK}
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "seconds"),
+    [("120", 120), (None, DEFAULT_WAIT_S), ("soon", DEFAULT_WAIT_S), ("1e9", MAX_WAIT_S)],
+)
+def test_how_long_to_wait(
+    library: Library,
+    api: WebApi,
+    monkeypatch: pytest.MonkeyPatch,
+    retry_after: str | None,
+    seconds: float,
+):
+    monkeypatch.setattr(spotify_library.time, "monotonic", lambda: 1000.0)
+    api.answer = TOO_MANY
+    api.headers = {} if retry_after is None else {"Retry-After": retry_after}
+    with pytest.raises(RateLimited) as error:
+        library.contains(TRACK)
+    assert error.value.until == 1000 + seconds
 
 
 def test_tokens_are_not_in_errors(library: Library, api: WebApi, file: Path):
