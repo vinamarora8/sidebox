@@ -227,7 +227,7 @@ BROKEN = {
     "not a number": (widgets({**CLOCK, "extra": float("nan")}), "clock has a field that isn't"),
     "settings aren't an object": (widgets({**CLOCK, "settings": 1}), "settings of clock"),
     "nested too deeply": (b"[" * 100_000, "not valid JSON"),
-    "too long for the board": (widgets({**CLOCK, "extra": "x" * 4096}), "too long"),
+    "too long for the board": (widgets({**CLOCK, "extra": "x" * MAX_JSON_LEN}), "too long"),
     "off the left": (widgets({**CLOCK, "x": -1}), "clock isn't completely on the screen"),
     "off the top": (widgets({**CLOCK, "y": -1}), "clock isn't completely on the screen"),
     "off the right": (widgets({**CLOCK, "x": 469}), "clock isn't completely on the screen"),

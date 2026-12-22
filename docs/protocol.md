@@ -16,7 +16,7 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
 
 | `type` | Payload | Direction |
 |---|---|---|
-| `0x01` JSON | A UTF-8 JSON object (max 4 KiB) | both |
+| `0x01` JSON | A UTF-8 JSON object (max 32 KiB, which is enough for up to ~250 widgets in a [layout](#layout)) | both |
 | `0x02` BLOB | `hdr_len:u32le`, a JSON header (`hdr_len` bytes), then binary data (max 1 MiB in all) | Mac → board |
 
 - **Mac → board** messages carry a `"topic"`: `{"topic": "spotify.state", ...}`. A BLOB's header carries the topic, the binary data is e.g. pixels.
@@ -71,7 +71,7 @@ What the board does with it:
 **The layout file:** the helper takes the layout from `~/Library/Application Support/sidebox/layout.json`, which is this message without its `topic`, plus the widgets' settings and an optional `background` object. The Mac app in `configurator/` saves to it too. `host/sidebox_host/layout_file.py` has the rules for it. The helper checks the file 10 times a second, so the board follows right after a save.
 
 - Without a file it sends the default layout, `host/sidebox_host/default_layout.json`.
-- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), a `show_fps` other than `true` or `false`, two with the same `name`, and more than fits in a message (4 KiB, with all the names in it).
+- A file with a mistake is ignored, and the helper's log says why. The board keeps the last good layout, or gets the default one if there hasn't been any since the helper started. Mistakes are: bad JSON, a widget without a `type` or without whole numbers for `x`, `y`, `w` and `h`, one that isn't completely on the screen, two that overlap, a `rotation` other than 0, 90, 180 or 270 (without one it's 0), a `show_fps` other than `true` or `false`, two with the same `name`, and more than fits in a message (32 KiB, with all the names in it).
 - When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one. One with another `name` is, like for the board.
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
 

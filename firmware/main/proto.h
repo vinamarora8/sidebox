@@ -9,5 +9,5 @@
 #define PROTO_BLOB 0x02 // payload: hdr_len:u32le, JSON header, binary data
 
 #define PROTO_HDR_LEN      7 // magic (2) + type (1) + len (4)
-#define PROTO_JSON_MAX_LEN 4096
+#define PROTO_JSON_MAX_LEN (32 * 1024)
 #define PROTO_BLOB_MAX_LEN (1024 * 1024)
