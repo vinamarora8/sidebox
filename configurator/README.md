@@ -18,6 +18,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. what the badges of a GitHub button count. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
+  - Click the **Player** to turn **Use blurred artwork** on or off. All players share this choice. Turning it off keeps the cover on the player alone. The editor shows a sample track.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu. Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
@@ -49,6 +50,7 @@ The board updates whenever you save `layout.json`.
 - Leave a widget out to hide it. See [its folder](../widgets/) for the settings it accepts.
 - Set `"rotation": 90` alongside `"widgets"` to turn the picture clockwise for a cable at the top. Use `0` for the right, `180` for the left or `270` for the bottom.
 - Set `"show_fps": true` at the same level to show the FPS counter. It counts only frames where something changed.
+- Set `"background": {"artwork": false}` at the same level to keep the cover on the player alone.
 
 If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Run `host/login-item.sh logs` to see what's wrong. Remove the file to go back to the default.
 

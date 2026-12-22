@@ -63,8 +63,8 @@ class Helper:
         self.save(PLAYER, MUTE)
         self.layout = Layout(file)
 
-    def save(self, *widgets: dict) -> None:
-        self.file.write_text(json.dumps({"widgets": widgets}))
+    def save(self, *widgets: dict, **fields) -> None:
+        self.file.write_text(json.dumps({"widgets": widgets, **fields}))
 
     def update(self, *widgets: dict) -> list[str]:
         """What the board gets on the next turn of the loop, after the file has these widgets."""
@@ -145,3 +145,20 @@ def test_the_first_provider_with_art_wins(tmp_path: Path, music: Music):
     music.cover = None
     helper.update()
     assert helper.backdrop.shown is other.cover
+
+
+def test_turn_artwork_off_and_back_on(
+    helper: Helper, music: Music, monkeypatch: pytest.MonkeyPatch
+):
+    assert helper.update() == ["image"]
+    helper.save(PLAYER, background={"artwork": False})
+    with monkeypatch.context() as patch:
+        patch.setattr(backdrops, "blurred", lambda cover: pytest.fail("artwork is off"))
+        assert helper.update() == [f"color {COLOR}"]
+        music.cover = Image.new("RGB", (4, 4), "blue")
+        assert helper.update() == []
+        helper.backdrop.on_connect()
+        assert helper.update() == [f"color {COLOR}"]
+    helper.save(PLAYER, background={"artwork": True})
+    assert helper.update() == ["image"]
+    assert helper.backdrop.shown is music.cover

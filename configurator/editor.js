@@ -54,10 +54,14 @@ function reset() {
   store.reset();
 }
 
-// A field that's about the sidebox itself. The page looks the same with any of them: it stays upright,
-// for example, however the picture is turned.
+// A field that's about the sidebox itself.
 function changePreference(name, value) {
   if (store.canChange) change({ ...store.layout, [name]: value });
+}
+
+// One field of the background. The others stay, also the ones that aren't used right now.
+function changeBackground(name, value) {
+  changePreference('background', { ...store.layout?.background, [name]: value });
 }
 
 // Also for a link to them, e.g. in a widget's settings
@@ -420,11 +424,17 @@ function render() {
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
-  $('backdrop').style.backgroundImage = artworkOf(widgets ?? []);
   renderLibrary(widgets, drag);
-  renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, changeSetting, openPreferences);
+  const useArtwork = store.layout?.background?.artwork ?? true;
+  renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, {
+    onChange: changeSetting,
+    onPreferences: openPreferences,
+    useArtwork,
+    onArtwork: (value) => store.afterReading(() => changeBackground('artwork', value)),
+  });
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
+  $('backdrop').style.backgroundImage = useArtwork ? artworkOf(widgets ?? []) : '';
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };

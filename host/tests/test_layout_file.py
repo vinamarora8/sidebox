@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from sidebox_host.layout_file import DEFAULT, load, to_text
+from sidebox_host.layout_file import DEFAULT, LayoutError, load, message, parse, to_text
 
 HOST = Path(__file__).parents[1]
 DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
@@ -77,3 +77,24 @@ def test_save_follows_a_link(file: Path, tmp_path: Path):
 def test_saved_files_look_like_the_default_one():
     assert to_text(DEFAULT_LAYOUT) == DEFAULT.read_text()
     assert json.loads(to_text({"widgets": []})) == {"widgets": []}
+
+
+def test_background_stays_on_the_mac(file: Path):
+    layout = {"widgets": [], "background": {"artwork": False}}
+    assert run("save", file, layout).returncode == 0
+    assert load(file) == layout
+    assert "background" not in message(layout)
+
+
+@pytest.mark.parametrize(
+    "background",
+    [
+        None,
+        [],
+        {"artwork": 1},
+        {"artwork": "false"},
+    ],
+)
+def test_invalid_background(background):
+    with pytest.raises(LayoutError, match="background"):
+        parse(json.dumps({"widgets": [], "background": background}).encode())
