@@ -1,3 +1,5 @@
+from PIL import Image
+
 from sidebox_host.choices import Choices
 from sidebox_host.link import Link
 
@@ -19,6 +21,16 @@ class Provider:
         """What settings of your `widgets` can be set to, where only the Mac knows. The Mac app
         offers these (see choices.py). They can change at any time."""
         return {}
+
+    @property
+    def artwork(self) -> Image.Image | None:
+        """Art for the backdrop, behind all widgets, e.g. the cover of what's playing. None if
+        there is none right now. The helper shows it blurred while one of your `widgets` is on the
+        screen, and a color otherwise (see backdrop.py).
+
+        Keep the same object while it's the same art: a new one is blurred and sent to the board
+        again (~1MB). It's read all the time, so don't compute it here."""
+        return None
 
     def on_settings(self, widgets: list[dict]) -> None:
         """Your widgets in the layout, each with its `name`, and its `settings` if it has any.

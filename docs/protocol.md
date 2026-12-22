@@ -1,6 +1,6 @@
 # Board ↔ Mac protocol
 
-The board and the Mac helper talk over the board's **USB OTG** port, which shows up on the Mac as a serial port named `sidebox`. This doc has what all features share: [framing](#framing), the [layout](#layout), the [heartbeat](#heartbeat) and [firmware updates](#firmware-updates).
+The board and the Mac helper talk over the board's **USB OTG** port, which shows up on the Mac as a serial port named `sidebox`. This doc has what all features share: [framing](#framing), the [layout](#layout), the [backdrop](#backdrop), the [heartbeat](#heartbeat) and [firmware updates](#firmware-updates).
 
 Each feature has a README in its folder in [`widgets/`](../widgets/README.md), with the rest: its widgets, their settings, its actions (board → Mac) and its topics (Mac → board). For a new one, copy any of them. Nothing in here has to change.
 
@@ -28,7 +28,7 @@ frame := 0xA5 0x5A  type:u8  len:u32le  payload[len]
     ```json
     {"action": "macro.run", "id": "lock", "widget": "lock-2"}
     ```
-- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`widgets/<feature>/widget.c`) and its actions by one helper provider (`provider.py`, next to it). There are two exceptions: [`layout`](#layout) is for the UI as a whole, so `ui/ui.c` handles it on the board and the main loop (`app.py`) on the Mac, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
+- Topics and actions are namespaced by feature (`spotify.*`). Each feature's topics are handled by its widgets on the board (`widgets/<feature>/widget.c`) and its actions by one helper provider (`provider.py`, next to it). There are three exceptions: [`layout`](#layout) and [`backdrop.*`](#backdrop) are for the UI as a whole, so `ui/` handles them on the board and the main loop (`app.py`) on the Mac, and `firmware.*` is about the board itself (see [Firmware updates](#firmware-updates)).
 - When the helper (re)connects it resends every topic's current value, so the board never has to ask. It does the same for one feature when a widget of it is added to the [layout](#layout).
 
 Implementations: `firmware/main/link.c` (board), `host/sidebox_host/protocol.py` (Mac).
@@ -91,6 +91,29 @@ What the board does with it:
 ```
 
 They stay on the Mac. The helper gives them to the provider that the widget belongs to (`on_settings()` in `host/sidebox_host/providers/base.py`), and the provider then sends the board what to show. If two widgets of a kind can have to show something else, each gets its own topic, with its name in `widget`. Each feature's README has the settings of its widgets.
+
+## Backdrop
+
+What's behind the widgets: a full-screen image, or a solid color. The helper decides which, and the board shows what it gets last. Both topics are for no widget, so they never have a `widget`.
+
+| Topic | Fields | What the board does |
+|---|---|---|
+| `backdrop.color` | `color`: `"#rrggbb"` | Drops the image, and fills the screen with the nearest color that its 16-bit panel has |
+| `backdrop.image` (BLOB) | `w`, `h`: 720, `format`: `"rgb565"` | Shows the pixels as they are: `w*h` RGB565, little-endian (1,036,800 bytes, which just fits in the 1 MiB a BLOB may have) |
+
+```json
+{"topic": "backdrop.color", "color": "#07080b"}
+```
+
+```json
+{"topic": "backdrop.image", "w": 720, "h": 720, "format": "rgb565"}
+```
+
+- The board starts out with `#07080b` (`THEME_SCREEN` in `ui/theme.h`), and the waiting screen hides it until there is a layout. A color that isn't `#` and six hex digits is ignored with a warning.
+- The helper sends one of them when it connects, and again whenever its choice changes. It's always one of these:
+  - **Artwork:** if a provider offers some (`artwork` in `host/sidebox_host/providers/base.py`) while one of its widgets is in the layout, it's blurred and darkened (`host/sidebox_host/backdrop.py`), then sent as `backdrop.image`. Like `.backdrop` in `design/theme.css`, and dithered so the gradients stay smooth in 16-bit color. If several do, the first provider's wins. Right now only `spotify` offers any: the cover of what's loaded, also while paused.
+  - **Otherwise,** `backdrop.color` with `#07080b`, the color of `.screen` in `design/theme.css`. So the art goes away as soon as the last widget that offered it leaves the layout, or its provider has none, and it comes back when one is added again.
+- No art is rendered or sent while no provider that offers some has a widget in the layout.
 
 ## Heartbeat
 

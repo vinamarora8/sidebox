@@ -27,6 +27,8 @@
 // widgets/*/layouts/. A `rotation` in it is only printed (`rotation: 90`): the picture stays
 // upright. So is `show_fps` (`show_fps: true`), since the counter is the board's own. Unlike the
 // real helper, names that are missing stay that way.
+// The backdrop is chosen like the real helper does: the art of a fake that has a widget in the
+// layout (`artwork` in fake.h), or else the color.
 // --write-pairs only writes layouts: for every kind of widget that the board has, one with two of
 // it (DIR/player.json, DIR/macro-mic.json), and one where those have traded places (DIR/swapped/).
 // sim/tests/test_copies.py tests every widget with them.
@@ -265,6 +267,55 @@ static void change_layout(const char *path)
         }
     }
     cJSON_Delete(before);
+}
+
+/* --- Backdrop --------------------------------------------------------------------------- */
+
+#define BACKDROP_COLOR "#07080b" // COLOR in host/sidebox_host/backdrop.py
+
+static bool in_layout(const fake_t *fake)
+{
+    const cJSON *widget;
+    cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
+    {
+        if (is_for(fake, text_of(widget, "type"))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The art of the first fake that has some, and a widget on the screen. NULL: none
+static const char *backdrop_art(void)
+{
+    for (const fake_t *const *fake = fakes; *fake; fake++) {
+        const char *art = (*fake)->artwork && in_layout(*fake) ? (*fake)->artwork() : NULL;
+        if (art) {
+            return art;
+        }
+    }
+    return NULL;
+}
+
+static char backdrop_shown[512]; // the art's path or the color, "": the board doesn't know yet
+
+// Like Backdrop.update() in the helper: tells the board when it changes
+static void update_backdrop(void)
+{
+    const char *art = backdrop_art();
+    const char *want = art ? art : BACKDROP_COLOR;
+    if (strcmp(want, backdrop_shown) == 0) {
+        return;
+    }
+    snprintf(backdrop_shown, sizeof(backdrop_shown), "%s", want);
+    static uint16_t pixels[SCREEN * SCREEN];
+    if (!art) {
+        cJSON *msg = new_message("backdrop.color", NULL);
+        cJSON_AddStringToObject(msg, "color", BACKDROP_COLOR);
+        deliver(msg);
+    } else if (png_pixels(art, SCREEN, pixels)) {
+        send_image("backdrop.image", NULL, pixels, SCREEN, false);
+    }
 }
 
 // Prints `action: NAME key=value ...`
@@ -654,6 +705,7 @@ int main(int argc, char **argv)
         for (const fake_t *const *fake = fakes; *fake; fake++) {
             (*fake)->send();
         }
+        update_backdrop();
     }
 
     uint32_t last_beat = now_ms();
@@ -671,6 +723,9 @@ int main(int argc, char **argv)
             if ((*fake)->tick) {
                 (*fake)->tick(beat);
             }
+        }
+        if (helper_running) {
+            update_backdrop(); // after them, like in the helper
         }
         sleep_ms(LV_CLAMP(1, idle, 2)); // never 0, or simulated time would stand still
     }

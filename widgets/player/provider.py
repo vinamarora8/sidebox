@@ -1,7 +1,8 @@
 """Spotify: now playing + playback controls, through the desktop app's AppleScript interface.
 
-Topics: spotify.state, spotify.liked (one per player), spotify.art, spotify.backdrop.
+Topics: spotify.state, spotify.liked (one per player), spotify.art.
 Actions: spotify.play_pause / next / prev / seek / like.
+Also the cover of what's loaded as `artwork`, which the helper shows behind everything.
 
 State is polled once a second, and immediately whenever Spotify posts its
 "PlaybackStateChanged" notification, so play/pause and track changes show up right away.
@@ -37,7 +38,6 @@ import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
 from PIL import Image
 from sidebox_host.applescript import compile_script
-from sidebox_host.backdrop import BACKDROP_SIDE, backdrop
 from sidebox_host.link import Link
 from sidebox_host.pixels import rgb565
 from sidebox_host.providers.base import Provider
@@ -132,10 +132,6 @@ def art(cover: Image.Image) -> bytes:
     return rgb565(np.asarray(cover))
 
 
-def _send_image(board: Link, topic: str, pixels: bytes, side: int) -> None:
-    board.send_blob(topic, pixels, w=side, h=side, format="rgb565")
-
-
 def is_liked(library: Library, uri: str) -> bool | None:
     """On the worker thread. None: there's no account to ask."""
     try:
@@ -178,8 +174,10 @@ class Spotify(Provider):
         NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_(
             self.observer, "playbackChanged:", "com.spotify.client.PlaybackStateChanged", None
         )
-        # Covers, not the images made from them: a backdrop is 1MB, and takes only ~11ms to render
+        # Covers, not the images made from them. The same object for the same URL, which tells the
+        # backdrop that it's the same art
         self.cover_cache: OrderedDict[str, Image.Image] = OrderedDict()
+        self.cover: Image.Image | None = None  # of what's loaded, if it could be fetched
         self.sent_art_url: str | None = None
         self.track_id: str | None = None
         self.track: dict = {}  # the current track's fields in spotify.state
@@ -206,8 +204,13 @@ class Spotify(Provider):
         }
         self.next_poll = 0.0  # show it right away
 
+    @property
+    def artwork(self) -> Image.Image | None:
+        return self.cover
+
     def on_connect(self, board: Link) -> None:
         self.sent_art_url = None
+        self.cover = None  # or it would stay, if the track has no art by now
         self.refresh(board)
 
     def tick(self, board: Link, now: float) -> None:
@@ -335,13 +338,17 @@ class Spotify(Provider):
         self.send_liked(board)
         if not state["active"]:
             self.sent_art_url = None  # the board drops its art
-        elif board.connected and art_url and art_url != self.sent_art_url:
-            cover = self.fetch_cover(art_url)
-            if cover is not None:
-                # The art first: it's what you look at, and the backdrop takes longer to arrive
-                _send_image(board, "spotify.art", art(cover), ART_SIDE)
-                _send_image(board, "spotify.backdrop", backdrop(cover), BACKDROP_SIDE)
-                self.sent_art_url = art_url
+            self.cover = None
+        elif board.connected and art_url != self.sent_art_url:
+            # Without a URL, there's no art to show behind everything (yet). The player keeps
+            # what it has
+            self.cover = self.fetch_cover(art_url) if art_url else None
+            if self.cover is not None:
+                board.send_blob(
+                    "spotify.art", art(self.cover), w=ART_SIDE, h=ART_SIDE, format="rgb565"
+                )
+            # Fetched again on the next poll if it failed
+            self.sent_art_url = art_url if self.cover is not None else None
 
     def send_liked(self, board: Link) -> None:
         """Each player's heart, after every spotify.state: it may have guessed wrong after a tap."""

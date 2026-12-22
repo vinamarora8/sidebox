@@ -1,5 +1,5 @@
-// The album art, blurred, behind every widget. Not a widget itself: it's always there, and always
-// fills the screen. The shell (ui.c) calls it directly.
+// What's behind every widget: an image or a color, both from the Mac. Not a widget itself: it's
+// always there, and always fills the screen. The shell (ui.c) calls it directly.
 #pragma once
 
 #include "ui.h"

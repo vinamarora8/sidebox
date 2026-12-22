@@ -78,6 +78,8 @@ class Mac:
         self.player: str | None = None  # Spotify's player state, None: nothing loaded
         self.track = TRACK  # the id of what's loaded
         self.loads = True  # whether Spotify loads the last song once it's open
+        self.art_url = "https://cover"  # of the loaded track, "" while Spotify has none
+        self.covers = {"https://cover": "cover"}  # what can be fetched
         self.opened = 0  # how often it was
         self.api = WebApi()
         self.account = account  # no file: no account
@@ -92,9 +94,8 @@ class Mac:
         monkeypatch.setattr(spotify.subprocess, "Popen", self.open)
         monkeypatch.setattr(self.provider, "run", self.run)
         monkeypatch.setattr(self.provider, "tell", self.tell)
-        monkeypatch.setattr(self.provider, "fetch_cover", lambda url: url)
+        monkeypatch.setattr(self.provider, "fetch_cover", self.covers.get)
         monkeypatch.setattr(spotify, "art", lambda cover: b"")
-        monkeypatch.setattr(spotify, "backdrop", lambda cover: b"")
         self.provider.on_connect(self.board)
 
     def open(self, command: list[str]) -> None:
@@ -105,7 +106,7 @@ class Mac:
             return None
         if script is self.provider.poll_script:
             return [self.player, "84000", self.track]
-        return [self.track, "Low Tide", "Marlowe Park", "221000", "https://cover"]
+        return [self.track, "Low Tide", "Marlowe Park", "221000", self.art_url]
 
     def tell(self, script) -> None:
         if self.player is None:
@@ -226,12 +227,12 @@ def test_ignore_seek_without_a_song(mac: Mac, monkeypatch):
 def test_art_is_sent_again_after_nothing_was_loaded(mac: Mac):
     mac.player = "playing"
     mac.wait(3)
-    assert mac.board.images == ["spotify.art", "spotify.backdrop"]
+    assert mac.board.images == ["spotify.art"]
     mac.player = None
     mac.wait(1.1)
     mac.player = "playing"
     mac.wait(1.1)
-    assert mac.board.images == ["spotify.art", "spotify.backdrop"] * 2
+    assert mac.board.images == ["spotify.art"] * 2
 
 
 def test_art_is_sent_again_when_the_player_is_added(mac: Mac):
@@ -239,7 +240,60 @@ def test_art_is_sent_again_when_the_player_is_added(mac: Mac):
     mac.wait(3)
     mac.provider.on_connect(mac.board)
     mac.wait(3)
-    assert mac.board.images == ["spotify.art", "spotify.backdrop"] * 2
+    assert mac.board.images == ["spotify.art"] * 2
+
+
+# --- The art behind everything -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("player", ["playing", "paused"])
+def test_artwork_while_a_track_is_loaded(mac: Mac, player):
+    assert mac.provider.artwork is None
+    mac.player = player
+    mac.wait(1.1)
+    assert mac.provider.artwork == "cover"
+
+
+def test_no_artwork_once_nothing_is_loaded(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.player = None
+    mac.wait(1.1)
+    assert mac.provider.artwork is None
+
+
+def test_no_artwork_for_a_track_without_art(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.art_url = ""
+    mac.provider.track_id = None  # another track
+    mac.wait(1.1)
+    assert mac.provider.artwork is None
+    assert mac.board.images == ["spotify.art"]  # the player keeps what it has
+
+    mac.art_url = "https://cover"  # back to the first one
+    mac.wait(1.1)
+    assert mac.provider.artwork == "cover"
+
+
+def test_no_artwork_after_reconnecting_to_a_track_without_art(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.art_url = ""
+    mac.provider.track_id = None  # another track
+    mac.provider.on_connect(mac.board)
+    assert mac.provider.artwork is None
+
+
+def test_no_artwork_while_the_cover_cant_be_fetched(mac: Mac):
+    mac.art_url = "https://offline"
+    mac.player = "playing"
+    mac.wait(1.1)
+    assert mac.provider.artwork is None
+    mac.covers["https://offline"] = "fetched later"
+    mac.wait(1.1)
+    assert mac.provider.artwork == "fetched later"
+    assert mac.board.images == ["spotify.art"]
 
 
 def test_denied(monkeypatch: pytest.MonkeyPatch):

@@ -32,6 +32,10 @@ const isKnown = ({ type, id }) => Object.hasOwn(EDITOR, type) &&
 const textsOf = ({ type, id }) => EDITOR[type].each?.[id] ?? EDITOR[type];
 const nameOf = (widget) => (isKnown(widget) ? textsOf(widget).name : `${widget.type} ${widget.id ?? ''}`.trim());
 
+// What's behind the widgets: the art of the first one that has some, like the helper's backdrop.py. ''
+// without any, which shows the color of the screen.
+const artworkOf = (widgets) => widgets.filter(isKnown).map(({ type }) => EDITOR[type].artwork).find(Boolean) ?? '';
+
 // These are only for known ones
 const aboutOf = (widget) => textsOf(widget).about;
 const settingsOf = (widget) => EDITOR[widget.type].settings ?? []; // the groups

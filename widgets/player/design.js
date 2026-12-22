@@ -41,6 +41,7 @@ CATALOG.player = {
 
 EDITOR.player = {
   name: 'Player', about: 'Controls Spotify',
+  artwork: coverUrl(TRACKS[samplePlayer().track].cover),
   settings: [{
     rows: [{ kind: 'switch', name: 'show_like', label: 'Show like button', offByDefault: true, needs: 'spotify' }],
   }],
