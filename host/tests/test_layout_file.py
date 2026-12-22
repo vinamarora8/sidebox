@@ -80,7 +80,7 @@ def test_saved_files_look_like_the_default_one():
 
 
 def test_background_stays_on_the_mac(file: Path):
-    layout = {"widgets": [], "background": {"artwork": False}}
+    layout = {"widgets": [], "background": {"artwork": False, "color": "#Fa401a"}}
     assert run("save", file, layout).returncode == 0
     assert load(file) == layout
     assert "background" not in message(layout)
@@ -93,6 +93,10 @@ def test_background_stays_on_the_mac(file: Path):
         [],
         {"artwork": 1},
         {"artwork": "false"},
+        {"color": 123456},
+        {"color": "123456"},
+        {"color": "#aabbcg"},
+        {"color": "#12345678"},
     ],
 )
 def test_invalid_background(background):

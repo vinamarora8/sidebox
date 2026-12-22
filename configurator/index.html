@@ -49,8 +49,8 @@
 
 <!-- The settings of the sidebox itself. Enter presses Done, and Esc closes it too. -->
 <dialog class="sheet" id="preferences" aria-labelledby="preferences-title">
-  <form method="dialog">
-    <h2 id="preferences-title">Settings</h2>
+  <h2 id="preferences-title">Settings</h2>
+  <form method="dialog" id="preferences-form">
     <div class="box">
       <div class="setting">
         <div class="text">
@@ -85,6 +85,15 @@
         <input type="checkbox" role="switch" id="show_fps" name="show_fps" tabindex="0" aria-describedby="show_fps-details">
       </div>
     </div>
+    <div class="box">
+      <div class="setting">
+        <div class="text">
+          <label for="color">Background</label>
+          <p id="color-details">Shown when artwork is unavailable or turned off in the player’s settings.</p>
+        </div>
+        <input type="color" id="color" name="color" tabindex="0" aria-describedby="color-details">
+      </div>
+    </div>
     <!-- The same for every widget that needs it. account.js fills it in. -->
     <div class="box">
       <div class="setting" id="spotify-account">
@@ -111,8 +120,8 @@
         <button class="tool" type="button" tabindex="0" aria-describedby="helper-details"></button>
       </div>
     </div>
-    <button class="tool done" tabindex="0" autofocus>Done</button>
   </form>
+  <button form="preferences-form" class="tool done" tabindex="0" autofocus>Done</button>
 </dialog>
 
 <!-- Connecting a Spotify account, from Settings. account.js has the rest of the text, and shows it.
@@ -171,6 +180,7 @@
 <script src="settings.js"></script>
 <script src="preferences.js"></script>
 <script src="account.js"></script>
+<script src="background.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

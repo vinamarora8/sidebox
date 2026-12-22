@@ -15,6 +15,7 @@ const board = $('board');
 
 const store = new Store(window.sidebox, {
   onReplaced() {
+    cancelColorPreview();
     cancelDrag();
     notice = '';
   },
@@ -434,7 +435,8 @@ function render() {
   });
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
-  $('backdrop').style.backgroundImage = useArtwork ? artworkOf(widgets ?? []) : '';
+  const art = useArtwork ? artworkOf(widgets ?? []) : '';
+  renderBackground(store.layout?.background?.color, art, store.canChange);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -460,6 +462,7 @@ makeAccounts({
   onDisconnect: () => sidebox.disconnectSpotify().then(() => store.read()),
   onOpen: (url) => sidebox.open(url),
 });
+makeBackground((color) => store.afterReading(() => changeBackground('color', color)));
 
 makeLibrary();
 setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget, store.choices, store.accounts)), 1000); // the clock

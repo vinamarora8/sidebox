@@ -75,7 +75,7 @@ What the board does with it:
 - When a widget is added that wasn't in the layout before, the helper resends the current value of all topics of its feature, right after the `layout`. Some are otherwise only sent on a change, so a new widget could stay empty for a long time. A widget that only moves, or gets other settings, isn't a new one. One with another `name` is, like for the board.
 - The helper doesn't know which widgets and sizes the board has, so it passes on everything else about a widget as it is, except for its `settings`. Other fields can only be text, whole numbers, booleans or `null`.
 
-**Background.** The Mac keeps `background` out of the layout message. With `"artwork": true` (the default), the backdrop shows blurred artwork when a player is on the screen and a cover is available. With `false`, the player still shows the cover. An invalid background setting makes the layout file invalid.
+**Background.** The Mac keeps `background` out of the layout message. With `"artwork": true` (the default), the backdrop shows blurred artwork when a player is on the screen and a cover is available. With `false`, the player still shows the cover. When the artwork is off or unavailable, `color` sets the screen color as `"#rrggbb"` (default `"#07080b"`). An invalid background setting makes the layout file invalid.
 
 **Names:** a widget only needs a `name` in the file if there are several of its kind. Without one (or with `""`), it's named after its kind: its `type`, plus `-` and its `id` if it has one (`clock`, `macro-mic`). These count too, so nothing else can be named `clock` while there's a clock without a name. The helper fills them in for the board and the providers, but never writes them into the file. The Mac app only writes one for a widget that you add there, if its kind's name is taken. So this is a file with two GitHub buttons:
 
@@ -114,7 +114,7 @@ What's behind the widgets: a full-screen image, or a solid color. The helper dec
 - The board starts out with `#07080b` (`THEME_SCREEN` in `ui/theme.h`), and the waiting screen hides it until there is a layout. A color that isn't `#` and six hex digits is ignored with a warning.
 - The helper sends one of them when it connects, and again whenever its choice changes. It's always one of these:
   - **Artwork:** if `background.artwork` is on and a provider offers some (`artwork` in `host/sidebox_host/providers/base.py`) while one of its widgets is in the layout, it's blurred and darkened (`host/sidebox_host/backdrop.py`), then sent as `backdrop.image`. Like `.backdrop` in `design/theme.css`, and dithered so the gradients stay smooth in 16-bit color. If several do, the first provider's wins. Right now only `spotify` offers any: the cover of what's loaded, also while paused.
-  - **Otherwise,** `backdrop.color` with `#07080b`, the color of `.screen` in `design/theme.css`. So the art goes away as soon as the last widget that offered it leaves the layout, or its provider has none, and it comes back when one is added again.
+  - **Otherwise,** `backdrop.color` with `background.color`. It defaults to `#07080b`, the color of `.screen` in `design/theme.css`. So the art goes away as soon as the last widget that offered it leaves the layout, or its provider has none, and it comes back when one is added again.
 - The helper skips rendering and sending full-screen art while the switch is off or no provider with art has a widget in the layout.
 
 ## Heartbeat

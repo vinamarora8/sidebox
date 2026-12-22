@@ -74,11 +74,15 @@
   width: 720px;
   height: 720px;
   overflow: hidden;
-  background-color: #07080b; /* only shows if there is no art */
+  /* The Mac blends the edges of blurred artwork into the same near-black, whatever color
+   * the user chose for the screen without artwork. */
+  --default-background: #07080b;
+  background-color: var(--default-background);
 }
+.screen.without-art { background-color: var(--screen-color, var(--default-background)); }
 .screen, .widget { user-select: none; -webkit-user-select: none; }
 
-/* The art behind everything, blurred. Not a widget: it's always there. It is bigger than the
+/* The optional art behind everything, blurred. It is bigger than the
  * screen so its soft edges stay out of view. On the board this is a finished image from the Mac
  * (see README). */
 .backdrop { position: absolute; inset: -96px; background-size: cover; filter: blur(90px) brightness(0.4) saturate(1.2); }

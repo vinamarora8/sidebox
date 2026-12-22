@@ -39,20 +39,21 @@ class Backdrop:
 
     def update(self, board: Link, layout: Layout, providers: list[Provider]) -> None:
         """Call this all the time, after the providers' turn. Cheap while nothing changed."""
+        if not board.connected:
+            return
         background = layout.current.get("background", {})
         art = artwork(layout, providers) if background.get("artwork", True) else None
-        want = COLOR if art is None else art
-        # The same cover is the same object: providers keep what they offer until it changes
-        if want is self.shown or not board.connected:
-            return
         if art is None:
-            board.send("backdrop.color", color=COLOR)
-        else:
+            color = background.get("color", COLOR)
+            if color != self.shown:
+                board.send("backdrop.color", color=color)
+                self.shown = color
+        elif art is not self.shown:  # providers keep the same object until the cover changes
             pixels = blurred(art)  # ~11ms
             board.send_blob(
                 "backdrop.image", pixels, w=BACKDROP_SIDE, h=BACKDROP_SIDE, format="rgb565"
             )
-        self.shown = want
+            self.shown = art
 
 
 def artwork(layout: Layout, providers: list[Provider]) -> Image.Image | None:
