@@ -1,6 +1,6 @@
 [project]
 name = "sidebox-host"
-version = "0.0.4"
+version = "0.0.5"
 description = "Mac helper for sidebox: feeds the board data and runs its actions"
 requires-python = ">=3.11"
 dependencies = [
