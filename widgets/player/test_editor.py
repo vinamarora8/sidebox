@@ -1,11 +1,11 @@
-"""The player's settings: the like button, which needs a Spotify account. The account itself is in
-Settings (configurator/tests/test_account.py)."""
+"""The player's like button and shared artwork switch. The Spotify account itself is in Settings
+(configurator/tests/test_account.py)."""
 
 import json
 import re
 
 import pytest
-from editor import Editor
+from editor import SMALLEST, Editor, click_at, without
 from fake_mac import DEFAULT_LAYOUT
 from playwright.sync_api import expect
 
@@ -126,6 +126,8 @@ def test_no_heart_by_default(open_editor):
 
 # --- Artwork behind the widgets ---
 
+ARTWORK = "Use blurred artwork"
+NO_ARTWORK = DEFAULT_LAYOUT | {"background": {"artwork": False}}
 PLAYER = {"type": "player", "x": 24, "y": 24, "w": 532, "h": 322}
 TWO_PLAYERS = {"widgets": [PLAYER, {**PLAYER, "name": "player-2", "y": 374}]}
 
@@ -155,3 +157,73 @@ def test_art_stays_while_one_of_two_players_is_left(open_editor):
     editor.page.mouse.up()
     assert len(editor.file["widgets"]) == 1
     expect_art(editor, True)
+
+
+def test_artwork_switch_is_only_in_the_player_sidebar(open_player):
+    editor = open_player()
+    editor.page.set_viewport_size(SMALLEST)
+    switch = editor.switch(ARTWORK)
+    expect(switch).to_be_in_viewport()
+    expect(switch).to_be_checked()
+    editor.run("preferences")
+    expect(editor.preferences).to_be_visible()
+    expect(editor.preferences.locator("[name=artwork]")).to_have_count(0)
+    editor.page.keyboard.press("Escape")
+    editor.click("Clock")
+    expect(switch).to_have_count(0)
+
+
+def test_artwork_without_a_spotify_account_and_undo(open_player):
+    editor = open_player()
+    switch = editor.switch(ARTWORK)
+    switch.click()
+    expect(switch).not_to_be_checked()
+    assert editor.file == NO_ARTWORK
+    expect_art(editor, False)
+    expect(editor.page.locator(".place .player .art-img")).not_to_have_css(
+        "background-image", "none"
+    )
+    editor.run("undo")
+    expect(switch).to_be_checked()
+    expect_art(editor, True)
+    assert editor.file == DEFAULT_LAYOUT
+
+
+def test_both_players_change_the_same_background(open_editor):
+    editor = open_editor(TWO_PLAYERS, accounts={"spotify": ACCOUNT})
+    click_at(editor, TWO_PLAYERS["widgets"][1])
+    switch = editor.switch(ARTWORK)
+    switch.click()
+    assert editor.file == TWO_PLAYERS | {"background": {"artwork": False}}
+    click_at(editor, PLAYER)
+    expect(switch).not_to_be_checked()
+    switch.click()
+    assert editor.file == TWO_PLAYERS | {"background": {"artwork": True}}
+    click_at(editor, TWO_PLAYERS["widgets"][1])
+    expect(switch).to_be_checked()
+    expect_art(editor, True)
+
+
+def test_artwork_choice_survives_removing_the_last_player_and_reset(open_player):
+    editor = open_player(layout=NO_ARTWORK)
+    editor.place(PLAYER_NAME).focus()
+    editor.page.keyboard.press("Delete")
+    assert editor.file == without(NO_ARTWORK, ("player", None))
+    editor.run("reset")
+    assert editor.file == NO_ARTWORK
+    editor.click(PLAYER_NAME)
+    expect(editor.switch(ARTWORK)).not_to_be_checked()
+    expect_art(editor, False)
+
+
+def test_artwork_follows_the_file_and_preserves_other_settings(open_player):
+    editor = open_player(ACCOUNT)
+    layout = with_like() | {"background": {"future": 1, "artwork": False}}
+    editor.mac(f"mac.state.layout = {json.dumps(layout)}")
+    switch = editor.switch(ARTWORK)
+    expect(switch).not_to_be_checked()
+    expect_art(editor, False)
+    switch.click()
+    assert editor.file == with_like() | {"background": {"future": 1, "artwork": True}}
+    editor.mac("mac.state.error = 'not valid JSON'")
+    expect(switch).to_be_disabled()

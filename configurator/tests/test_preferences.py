@@ -80,10 +80,11 @@ def test_with_the_keyboard(open_dialog):
     editor = open_dialog()
     editor.page.keyboard.press("Shift+Tab")
     expect(editor.preferences.get_by_role("button", name="Connect…")).to_be_focused()
-    for key in ("Shift+Tab", "Space", "Shift+Tab", "Space", "Shift+Tab", "ArrowRight"):
-        editor.page.keyboard.press(key)
-    background = {"background": {"artwork": False}}
-    assert editor.file == DEFAULT_LAYOUT | background | {"show_fps": True, "rotation": 90}
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("Space")
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("ArrowRight")
+    assert editor.file == DEFAULT_LAYOUT | {"show_fps": True, "rotation": 90}
     expect(side(editor, 90)).to_be_focused()
 
 

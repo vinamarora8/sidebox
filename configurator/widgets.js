@@ -34,7 +34,7 @@ const nameOf = (widget) => (isKnown(widget) ? textsOf(widget).name : `${widget.t
 
 // What's behind the widgets: the art of the first one that has some, like the helper's backdrop.py. ''
 // without any, which shows the color of the screen.
-const artworkOf = (widgets) => widgets.filter(isKnown).map(({ type }) => EDITOR[type].artwork).find(Boolean) ?? '';
+const artworkOf = (widgets) => widgets.filter(isKnown).map(({ type }) => EDITOR[type].artwork?.image).find(Boolean) ?? '';
 
 // These are only for known ones
 const aboutOf = (widget) => textsOf(widget).about;

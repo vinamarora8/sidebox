@@ -426,11 +426,17 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgets ?? []);
   renderLibrary(widgets, drag);
-  renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, changeSetting, openPreferences);
+  const useArtwork = store.layout?.background?.artwork ?? true;
+  renderSettings(selectedWidget(), store.choices, store.accounts, store.canChange, {
+    onChange: changeSetting,
+    onPreferences: openPreferences,
+    useArtwork,
+    onArtwork: (value) => store.afterReading(() => changeBackground('artwork', value)),
+  });
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
-  renderBackground(store.layout, store.canChange);
-  renderArt(store.layout, widgets ?? []);
+  const art = useArtwork ? artworkOf(widgets ?? []) : '';
+  renderBackground(store.layout?.background?.color, art, store.canChange);
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -456,7 +462,7 @@ makeAccounts({
   onDisconnect: () => sidebox.disconnectSpotify().then(() => store.read()),
   onOpen: (url) => sidebox.open(url),
 });
-makeBackground((name, value) => store.afterReading(() => changeBackground(name, value)));
+makeBackground((color) => store.afterReading(() => changeBackground('color', color)));
 
 makeLibrary();
 setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget, store.choices, store.accounts)), 1000); // the clock
