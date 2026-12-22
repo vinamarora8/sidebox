@@ -16,6 +16,7 @@ ONE_HEART = "--layout widgets/player/layouts/one_heart.json"  # like PLAYERS, bu
 # Alone, and its art can be tapped and swiped (`art_controls`)
 ART = "--layout widgets/player/layouts/art_controls.json"  # where it is in the default layout
 ONE_ART = "--layout widgets/player/layouts/one_art.json"  # like PLAYERS, but not on player-2's
+ONE_ART_PAGES = "--layout widgets/player/layouts/one_art_pages.json"  # player-2 is on the next page
 
 # The middle of the heart, in the default layout: under a title with one line, and with two
 HEART = "668,307"
@@ -142,6 +143,13 @@ def test_no_controls_on_the_art_by_default(sim):
 def test_only_one_of_two_players_with_controls_on_its_art(sim):
     assert sim.actions(f"{ONE_ART} --tap 150,150") == ["spotify.play_pause"]
     assert sim.actions(f"{ONE_ART} --tap 290,500 --swipe 400,500,180,500") == []
+
+
+def test_without_controls_a_swipe_on_the_art_turns_the_page(sim):
+    to_page_2 = f"{ONE_ART_PAGES} --swipe 430,650,130,650 --wait 400"
+    assert sim.actions(f"{to_page_2} --tap 150,150") == []
+    back = "--swipe 60,150,270,150 --wait 400"
+    assert sim.actions(f"{to_page_2} {back} --tap 290,360") == ["spotify.play_pause"]
 
 
 def test_turning_the_controls_on_the_art_on_and_off(sim):

@@ -48,6 +48,7 @@ cp -n host/sidebox_host/default_layout.json "$HOME/Library/Application Support/s
 The board updates whenever you save `layout.json`.
 
 - `x` and `y` give a widget's top left corner in pixels on the 720×720 screen. Keep `w` and `h` as they are. Each widget has one size.
+- Add `"page": 1` to a widget to put it on the second page, `"page": 2` for the third, and so on. Swipe sideways on the sidebox to get there. Widgets without a `page` are on the first one.
 - Leave a widget out to hide it. See [its folder](../widgets/) for the settings it accepts.
 - Set `"rotation": 90` alongside `"widgets"` to turn the picture clockwise for a cable at the top. Use `0` for the right, `180` for the left or `270` for the bottom.
 - Set `"show_fps": true` at the same level to show the FPS counter. It counts only frames where something changed.

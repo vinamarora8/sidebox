@@ -50,6 +50,7 @@ A folder, its widgets and its provider each have a name, and these can all be di
 - **The folder's name** is also in `design/list.js` and in `fake_<folder>`. It has to work as a name in C and in Python, so no hyphens.
 - **A widget's `type`** is the same in `widget.c`, `design.js` (`WIDGETS`, `CATALOG` and `EDITOR`), the class in `design.css`, `widgets` in `provider.py`, `.widgets` in `fake.c`, and every layout.
 - **The provider's `name`** is the same in `provider.py` and `fake.c`, and its topics and actions start with it. No other provider has it.
+- **A part that's dragged itself,** like a seek bar, has `data-own-drags` in `design.js` and `UI_FLAG_OWN_DRAGS` in `widget.c`. Without them, a sideways drag on it goes to another page.
 
 The design and the code also say two things twice. The editor's tests compare them for every widget, and say which one is different:
 

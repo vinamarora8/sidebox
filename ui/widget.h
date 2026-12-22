@@ -33,7 +33,7 @@ typedef struct {
     // the size `w` x `h`. The widget's top left corner is (0, 0), wherever on the screen that is.
     // The Mac sends all its topics right after this.
     //
-    // The shell moves `root` when the Mac says so, and deletes it when the copy leaves the screen,
+    // The shell moves `root` when the Mac says so, and deletes it when the copy leaves the layout,
     // also in the middle of a touch. That touch then ends with LV_EVENT_INDEV_RESET: no
     // LV_EVENT_RELEASED, no LV_EVENT_CLICKED.
     void (*create)(lv_obj_t *root, void *state);
@@ -54,6 +54,11 @@ typedef struct {
 
 // Every widget in widgets/, with a NULL at the end. The build makes this list (see widgets.cmake).
 extern const ui_widget_t *const ui_widgets[];
+
+// For lv_obj_set_user_flag(), on what's dragged itself, like a rail or a seek bar: a sideways swipe
+// that starts there is its own, and doesn't go to another page (see pager.h). Everywhere else, a
+// swipe ends the touch with LV_EVENT_INDEV_RESET.
+#define UI_FLAG_OWN_DRAGS 0
 
 // Send {"action": action, ...params} to the Mac helper, with the name of the copy it comes from.
 // `obj` says which one that is: its `root`, or any object in it. `params` is an object or NULL; it

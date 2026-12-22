@@ -332,6 +332,7 @@ static void build_rail(lv_obj_t *root, rail_t *rail)
     lv_obj_t *zone = theme_cont(root); // the touch area, wider than the rail
     lv_obj_set_pos(zone, -ZONE_OUT, -ZONE_OUT);
     lv_obj_set_size(zone, 150, 570);
+    lv_obj_set_user_flag(zone, UI_FLAG_OWN_DRAGS, true);
     lv_obj_set_state_trickle(zone, true); // the rail shows that the zone is pressed
     lv_obj_bind_bool(zone, s_available, set_enabled);
     lv_obj_add_event_cb(zone, rail_event_cb, LV_EVENT_ALL, rail);

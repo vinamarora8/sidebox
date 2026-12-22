@@ -202,6 +202,86 @@ def test_tap_on_the_art_only_with_its_controls_on(page: Page, catalog, state, lo
     expect(catalog.log).to_have_text([re.compile(f"^{log}")])
 
 
+# --- Pages --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def pages(page: Page, catalog):
+    page.set_viewport_size({"width": 1280, "height": 960})
+    catalog.open("pages")
+    return page.locator(".pages")
+
+
+def swipe(pages, start: tuple[int, int], dx: int, dy: int = 0) -> None:
+    box, mouse = pages.bounding_box(), pages.page.mouse
+    x, y = box["x"] + start[0], box["y"] + start[1]
+    mouse.move(x, y)
+    mouse.down()
+    mouse.move(x + dx, y + dy, steps=8)
+    mouse.up()
+
+
+def expect_page(pages, number: int) -> None:
+    """It has landed, and the dots say so."""
+    expect(pages.locator(".strip")).to_have_css(
+        "transform", f"matrix(1, 0, 0, 1, {-720 * number}, 0)"
+    )
+    on = pages.locator(".dots i").evaluate_all("(all) => all.map((dot) => dot.className)")
+    assert on == ["on" if i == number else "" for i in range(3)]
+
+
+EMPTY = (430, 570)  # between two widgets on the first page
+
+
+def test_first_page_has_a_link_to_the_pages(page: Page, catalog) -> None:
+    page.get_by_role("link", name="Pages").click()
+    expect_page(page.locator(".pages"), 0)
+
+
+def test_swipe_to_a_page_and_back(pages) -> None:
+    swipe(pages, EMPTY, -300)
+    expect_page(pages, 1)
+    swipe(pages, EMPTY, -300)
+    expect_page(pages, 2)
+    swipe(pages, EMPTY, -300)  # there's nothing after it
+    expect_page(pages, 2)
+    swipe(pages, EMPTY, 250)
+    expect_page(pages, 1)
+
+
+def test_swipe_up_and_down_stays(pages) -> None:
+    swipe(pages, EMPTY, -300, -400)
+    expect_page(pages, 0)
+
+
+@pytest.mark.parametrize("start", [(556, 228), (640, 640)], ids=["play", "slack"])
+def test_swipe_from_a_button_does_not_press_it(catalog, pages, start) -> None:
+    swipe(pages, start, -300)
+    expect_page(pages, 1)
+    expect(pages.locator(".btn.pressed")).to_have_count(0)
+    expect(catalog.log).to_have_text(["none yet: touch something"])
+
+
+@pytest.mark.parametrize(
+    ("start", "action"),
+    [((400, 150), "spotify.next"), ((600, 312), "spotify.seek"), ((80, 300), "volume.set")],
+    ids=["art", "seek", "rail"],
+)
+def test_own_drags_stay_on_the_page(page: Page, catalog, pages, start, action) -> None:
+    page.evaluate("players[0].artControls = true; render()")
+    swipe(pages, start, -220, -60)
+    expect_page(pages, 0)
+    expect(catalog.log).to_have_text([re.compile(f"^{re.escape(action)}")])
+
+
+def test_art_without_controls_turns_the_page(page: Page, catalog, pages) -> None:
+    box = pages.bounding_box()
+    page.mouse.click(box["x"] + 300, box["y"] + 150)
+    swipe(pages, (400, 150), -220)
+    expect_page(pages, 1)
+    expect(catalog.log).to_have_text(["none yet: touch something"])
+
+
 def test_player_without_a_song_has_no_art_behind_it(catalog) -> None:
     catalog.open("player")
     player = catalog.state("nothing loaded")
