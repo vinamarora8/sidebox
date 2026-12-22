@@ -6,6 +6,7 @@ Run it from the top of the repo:
     configurator/tests/screenshot.py out.png
     configurator/tests/screenshot.py out.png --dark --select github
     configurator/tests/screenshot.py out.png --layout sim/layouts/copies.json --scene not_saved
+    configurator/tests/screenshot.py out.png --layout sim/layouts/pages.json --page 2
     configurator/tests/screenshot.py out.png --scene spotify_expired
     configurator/tests/screenshot.py out.png --select player --scene spotify_account
 
@@ -133,10 +134,12 @@ def read(file: Path) -> dict:
         return {"layout": None, "error": str(e)}
 
 
-def show(page: Page, state: dict, scene: str, select: str | None) -> None:
+def show(page: Page, state: dict, scene: str, number: int, select: str | None) -> None:
     page.set_default_timeout(5000)
     page.clock.set_fixed_time(TIME)
     open_page(page, **state, choices=CHOICES)
+    if number > 1:
+        page.get_by_role("button", name=f"Page {number} of").click()
     if select:
         page.locator(f""".place[data-key$=',"{select}"]']""").click()
     page.evaluate(f"{{ {ICONS} {HASHES} {SPOTIFY} {SCENES[scene]} }}")
@@ -165,6 +168,9 @@ def main() -> None:
         help="a layout file instead of the default layout. If it has a mistake, the page says so",
     )
     parser.add_argument(
+        "--page", type=int, default=1, metavar="NUMBER", help="which page to show, counted from 1"
+    )
+    parser.add_argument(
         "--select",
         metavar="NAME",
         help="click a widget, to see its settings. NAME is its name in the layout: github, "
@@ -185,7 +191,7 @@ def main() -> None:
     with sync_playwright() as playwright:
         browser = launch(playwright)
         page = browser.new_page(viewport=WINDOW, color_scheme="dark" if args.dark else "light")
-        show(page, state, args.scene, args.select)
+        show(page, state, args.scene, args.page, args.select)
         page.screenshot(path=args.png, animations="disabled")  # the clock's digits have rolled in
         browser.close()
 

@@ -67,7 +67,8 @@ class Store {
   // The default layout, with the fields that it doesn't have kept from the current one
   #afterReset() {
     const now = new Map(this.layout?.widgets.map((widget) => [keyOf(widget), widget]));
-    const widgets = this.defaultLayout.widgets.map((widget) => ({ ...now.get(keyOf(widget)), ...widget }));
+    const widgets = this.defaultLayout.widgets.map((widget) =>
+      onPage({ ...now.get(keyOf(widget)), ...widget }, pageOf(widget))); // no `page` means the first one
     return { ...this.defaultLayout, ...this.layout, widgets };
   }
 

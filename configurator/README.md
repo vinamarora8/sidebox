@@ -13,9 +13,15 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 
 ## What it does
 
-- Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go anywhere off the screen, and the widget is gone. Press Esc, and nothing changes.
+- Drag a widget, and the others move out of the way. A dashed outline shows where it will land. Let go anywhere off the screen, except on the row of pages, and the widget is gone. Press Esc, and nothing changes.
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
-- The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
+- The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen. Or it goes on another page.
+- **Pages** are in the row below the screen, as small pictures. You swipe between them on the sidebox, and dots at the bottom of its screen show which one it is.
+  - Click one to show it, drag it sideways to move it, or click + for a new one. There can be 10.
+  - Drag a widget onto one to move it there. It goes wherever there's room. To choose the place, hold it there for a moment: the page opens.
+  - With more than one page, and while no widget is selected, the sidebar on the right has **Remove page**. Clicking a page also gets you there. Its widgets go with it, and Undo brings them back.
+  - A new page isn't saved until there's a widget on it. Until then, it's gone if you change the file by hand.
+  - The library says which pages a widget is on.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. what the badges of a GitHub button count. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
   - Click the **Player** to turn **Use blurred artwork** on or off. All players share this choice. Turning it off keeps the cover on the player alone. The editor shows a sample track.
@@ -34,7 +40,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
     - It needs Spotify Premium.
     - The login expires after 180 days. Then the row says so, and **Reconnect…** logs in again with the same app. If you deleted that app, **Create a new one** in the sheet shows all the steps again.
     - **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).
-- **Reset** goes back to the default layout. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
+- **Reset** goes back to the default layout, which has one page. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
 
 ## Editing the layout by hand
 
@@ -62,7 +68,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 
 - Opening the page never changes the file. A layout that isn't on the grid is shown as it is. The first move puts everything on the grid.
 - Several widgets of a kind are told apart by their [`name`](../docs/protocol.md#layout) in the file, and each has its own place and settings. The page gives a new one a name only if it needs one: the first that no other widget has, out of `github-2`, `github-3`, ... It never changes the names of the others.
-- The library has one row for all widgets of a kind. Delete on a row takes off the one that's selected, or else the first one in the file.
+- The library has one row for all widgets of a kind. Delete on a row takes off the one that's selected, or else the first one in the file that's on the page you see.
 - A setting that isn't in its menu is shown as it is in the file, e.g. the id of a Slack workspace that you left. It stays until you choose another one.
 - Fields that the page doesn't know stay in the file.
 - A widget that the page doesn't know is a box with its name. You can move, remove or replace it like any other widget. It isn't in the library, so use Undo to bring it back.
@@ -97,7 +103,8 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`look.js`:** gives the page the colors of the Mac, and makes room for the title bar. The page is the background of the whole window, so it also draws both sidebars.
 - **`editor.js`:** what the user does (dragging, keyboard, the app's commands), and showing the screen.
 - **`library.js`:** the sidebar with all the widgets.
-- **`settings.js`:** the sidebar with the settings of the widget that was clicked.
+- **`settings.js`:** the sidebar with the settings of the widget that was clicked, or else of the page.
+- **`pages.js`:** the row of pages below the screen, and what happens to the layout when they change.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
 - **`background.js`:** what's behind the widgets: its part of that dialog and the preview on the screen.
@@ -212,10 +219,12 @@ The widget you drop is fixed, and `room.js` looks for the cheapest way to place 
 configurator/tests/screenshot.py out.png
 configurator/tests/screenshot.py out.png --dark --select github              # with its settings
 configurator/tests/screenshot.py out.png --layout sim/layouts/flipped.json   # any layout file
+configurator/tests/screenshot.py out.png --layout sim/layouts/pages.json --page 2
 configurator/tests/screenshot.py out.png --scene not_saved
 configurator/tests/screenshot.py out.png --scene spotify_sheet
 ```
 
+- `--page`: the page to show, counted from 1.
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
 - `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_account` or `spotify_account_expired` (for the settings that need it, with `--select player`), `spotify_connected` or `spotify_expired` (the account in the same dialog), or `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it, opened from there). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 

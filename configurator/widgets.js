@@ -25,6 +25,11 @@ function withFreeName({ name: _, ...widget }, others) {
   return { ...widget, name: `${kindName}-${number}` };
 }
 
+// Which page it's on, counted from 0. The first one is left out of the layout, so one with a single page is the
+// same as from before there were pages.
+const pageOf = (widget) => widget.page ?? 0;
+const onPage = ({ page: _, ...widget }, page) => (page ? { ...widget, page } : widget);
+
 // Whether the design has it
 const isKnown = ({ type, id }) => Object.hasOwn(EDITOR, type) &&
   (EDITOR[type].each ? Object.hasOwn(EDITOR[type].each, id) : id === undefined);
