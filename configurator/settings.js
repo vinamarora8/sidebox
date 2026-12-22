@@ -14,14 +14,17 @@ const ACCOUNT_NAMES = { spotify: 'Spotify' };
 // Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
 // all widgets, and `accounts` are the ones that it has. `onChange(widget, name, value)` changes a setting.
 // Without a value, it goes back to not being set. `onPreferences()` opens Settings, which has the accounts.
-function renderSettings(widget, choices, accounts, canChange, onChange, onPreferences) {
+// A widget that supplies artwork also gets the switch for the whole screen, shared by all copies.
+function renderSettings(widget, choices, accounts, canChange, { onChange, onPreferences, useArtwork, onArtwork }) {
   const key = widget ? keyOf(widget) : '';
-  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange));
+  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange, onArtwork));
   madeFor = key;
   for (const note of settings.querySelectorAll('[data-needs]')) {
     renderNeeds(note, lacksAccount(widget, note.dataset.name, accounts), onPreferences);
   }
-  for (const input of settings.querySelectorAll('[role=switch]')) input.checked = isOn(widget, input.name);
+  for (const input of settings.querySelectorAll('[role=switch]')) {
+    input.checked = input.name === 'background.artwork' ? useArtwork : isOn(widget, input.name);
+  }
   for (const select of settings.querySelectorAll('select')) {
     if (rowOf(widget, select.name).options) select.value = optionOf(widget, select.name);
     else renderMenu(select, choices[widget.type]?.[select.name] ?? [], widget.settings?.[select.name]);
@@ -61,13 +64,19 @@ function focusSettings() {
   settings.querySelector(':is(input, select, button):enabled:not([hidden])')?.focus();
 }
 
-function makeSettings(widget, onChange) {
+function makeSettings(widget, onChange, onArtwork) {
   if (!widget) return [makeHint('Click a widget to see its settings.')];
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
   const groups = isKnown(widget) ? settingsOf(widget) : [];
-  if (!groups.length) return [title, makeHint('This widget has no settings.')];
-  return [title, ...groups.map((group) => makeGroup(group, (name, value) => onChange(widget, name, value)))];
+  const boxes = groups.map((group) => makeGroup(group, (name, value) => onChange(widget, name, value)));
+  const artwork = isKnown(widget) && EDITOR[widget.type].artwork;
+  if (artwork) {
+    const row = { kind: 'switch', name: 'background.artwork', label: artwork.label, details: artwork.details };
+    boxes.push(makeGroup({ title: 'Background', rows: [row] }, (_, value) => onArtwork(value)));
+  }
+  if (!boxes.length) boxes.push(makeHint('This widget has no settings.'));
+  return [title, ...boxes];
 }
 
 // A box with a row per setting

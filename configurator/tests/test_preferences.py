@@ -20,6 +20,20 @@ APP = "5272226bc56b".ljust(64, "0")
 OLD = "80653975481c".ljust(64, "1")
 
 
+@pytest.fixture
+def open_dialog(open_editor):
+    """The editor, with the dialog in front."""
+
+    def open_it(*args, **state) -> Editor:
+        editor = open_editor(*args, **state)
+        editor.settle()
+        editor.run("preferences")
+        expect(editor.preferences).to_be_visible()
+        return editor
+
+    return open_it
+
+
 def side(editor: Editor, rotation: int):
     return editor.preferences.get_by_role("radio", name=SIDES[rotation])
 
@@ -80,10 +94,11 @@ def test_with_the_keyboard(open_dialog):
     editor = open_dialog()
     editor.page.keyboard.press("Shift+Tab")
     expect(editor.preferences.get_by_role("button", name="Connect…")).to_be_focused()
-    for key in ("Shift+Tab", "Space", "Shift+Tab", "Space", "Shift+Tab", "ArrowRight"):
-        editor.page.keyboard.press(key)
-    background = {"background": {"artwork": False}}
-    assert editor.file == DEFAULT_LAYOUT | background | {"show_fps": True, "rotation": 90}
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("Space")
+    editor.page.keyboard.press("Shift+Tab")
+    editor.page.keyboard.press("ArrowRight")
+    assert editor.file == DEFAULT_LAYOUT | {"show_fps": True, "rotation": 90}
     expect(side(editor, 90)).to_be_focused()
 
 
@@ -185,7 +200,6 @@ def test_dev_helper(open_dialog):
     expect(editor.preferences.get_by_text(checkout)).to_be_visible()
     editor.page.set_viewport_size(SMALLEST)
     button = editor.preferences.get_by_role("button", name="Use Sidebox\u2019s helper")
-    button.scroll_into_view_if_needed()
     expect(button).to_be_in_viewport()
     editor.mac("mac.state.connected = false")
     editor.expect_status("Not connected · Dev helper")
@@ -265,7 +279,6 @@ def test_dev_helper_can_update_and_retry(open_dialog):
     editor.page.set_viewport_size(SMALLEST)
     editor.expect_status("Connected · Dev helper")
     button = editor.preferences.get_by_role("button", name="Update")
-    button.scroll_into_view_if_needed()
     expect(button).to_be_in_viewport()
     # Both about the Mac's side, so in one box
     expect(editor.preferences.locator("#firmware + #helper")).to_be_visible()

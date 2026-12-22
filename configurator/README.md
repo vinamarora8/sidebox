@@ -18,14 +18,14 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. what the badges of a GitHub button count. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
+  - Click the **Player** to turn **Use blurred artwork** on or off. All players share this choice. Turning it off keeps the cover on the player alone. The editor shows a sample track.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
 - The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu. Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
 - Under the window's title is the **status**. "Connected" or "Not connected" has " · Dev helper" after it when a checkout's helper is running. "Helper stopped (start from settings)" means there's no background helper and the board isn't connected either. "Updating…" and "Not saved" take precedence.
-- **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation, the FPS counter and the background are saved right away and can be undone. Enter or Esc closes it. In a small window, what's between its title and Done scrolls.
+- **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation and the FPS counter are saved right away and can be undone. Enter or Esc closes it.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
-  - **Use blurred Spotify artwork:** while a song is loaded, its cover is behind the widgets, blurred. It's on by default. Turning it off leaves the cover on the player. The switch is only there while a player is on the screen, but it keeps its value: the next player gets it too. The screen in the editor always has a song loaded, so it shows the art whenever the switch is on and there's a player.
   - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
   - **Spotify account:** for liking songs. It's the same for every player, so it's here and not in the player's settings. **Connect…** opens a sheet in place of Settings, which walks you through making your own Spotify app (~2 minutes), then opens Spotify's login. Once that sheet closes, Settings is back. The account isn't in the layout, so undo and Reset leave it alone.
@@ -98,7 +98,6 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
-- **`background.js`:** what's behind the widgets: its part of that dialog, and the art on the screen.
 - **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
 - **`store.js`:** the layout: changing it, undo, and keeping it in step with the file. It doesn't know that there is a page.

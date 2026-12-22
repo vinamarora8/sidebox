@@ -248,8 +248,9 @@ def test_after_a_reconnect_all_steps_again(open_settings):
 
 
 def test_not_in_the_players_settings(open_editor):
-    """Only the like button, which needs it."""
+    """Connecting and disconnecting stay in the main Settings dialog."""
     editor = open_editor(accounts={"spotify": ACCOUNT})
     editor.click("Player")
-    expect(editor.settings.get_by_role("switch")).to_have_count(1)
+    expect(editor.settings).not_to_contain_text(ACCOUNT["name"])
+    expect(editor.switch("Show like button")).to_be_enabled()
     expect(editor.settings.get_by_role("button")).to_have_count(0)

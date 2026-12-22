@@ -41,7 +41,11 @@ CATALOG.player = {
 
 EDITOR.player = {
   name: 'Player', about: 'Controls Spotify',
-  artwork: coverUrl(TRACKS[samplePlayer().track].cover),
+  artwork: {
+    image: coverUrl(TRACKS[samplePlayer().track].cover),
+    label: 'Use blurred artwork',
+    details: 'Show the album cover behind the widgets. This applies to all players.',
+  },
   settings: [{
     rows: [{ kind: 'switch', name: 'show_like', label: 'Show like button', offByDefault: true, needs: 'spotify' }],
   }],
