@@ -17,7 +17,9 @@ You'll need a Mac running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Tou
 
 ### 1. Install the tools
 
-A new board needs its first firmware from a build on your Mac, so you'll build Sidebox from source. After that, you can [update](#updating) without building. If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
+For the first flash, you'll need to build the firmware from source on your Mac. Once the board runs Sidebox, the Mac app can [update it](#updating) for you.
+
+If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
 
 Run these commands once on your Mac. ESP-IDF, the toolkit for the board, takes about 10 minutes and 2 GB to install.
 
@@ -84,30 +86,42 @@ See the [Mac app guide](configurator/README.md#what-it-does) for keyboard shortc
 
 ## Updating
 
-Every release has a disk image with the Mac app, the helper and the firmware, for Macs with Apple silicon. You don't need ESP-IDF or a checkout for it.
+Each [release](https://github.com/vinamarora8/sidebox/releases/latest) includes `Sidebox.dmg`, a disk image with the Mac app, the helper and the firmware. You'll need a Mac with Apple silicon running macOS 26 or newer. You can update without ESP-IDF or a copy of the source code.
 
-1. Quit Sidebox. If you built it yourself, delete `~/Applications/Sidebox.app`, so there aren't two.
-2. Download the latest release with the [GitHub CLI](https://cli.github.com/) and open it.
+**Setting up a new board?** Follow the [Quick start](#quick-start) for the first flash.
+
+1. Quit Sidebox. If you built it from source, delete the copy in `~/Applications` (the Applications folder in your home folder).
+2. Download and open the latest disk image. The repository is private, so sign in to the [GitHub CLI](https://cli.github.com/) with an account that has access.
+
    ```bash
    gh release download --repo vinamarora8/sidebox --pattern Sidebox.dmg --dir /tmp --clobber
    open /tmp/Sidebox.dmg
    ```
-3. Drag Sidebox onto Applications, and replace the one that's there. Then open it from Applications.
 
-> [!NOTE]
-> Sidebox isn't notarized by Apple, so macOS blocks a copy that a browser downloaded. If you didn't use `gh`, run `xattr -dr com.apple.quarantine /Applications/Sidebox.app` before you open it.
+3. Drag Sidebox onto the **Applications** shortcut. Click **Replace** if prompted.
+4. **If you downloaded the disk image in a browser**, run the command below before opening Sidebox. Apple hasn't notarized Sidebox, so macOS blocks browser downloads. You should be able to skip this step if you used `gh`.
 
-Sidebox updates its helper and offers to update the firmware if it differs. Leave **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still need UART](docs/firmware.md#when-to-flash-over-uart).
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Sidebox.app
+   ```
+
+5. Open Sidebox from `/Applications`.
 
 ### From source
 
-To update to the latest code on `main` instead, quit Sidebox and run these commands from your `sidebox` folder. They put it into `~/Applications`, so delete the copy in `/Applications` if you have one. Keep ESP-IDF installed for future builds.
+The latest code on `main` can be newer than the latest release. To build it, keep ESP-IDF installed and quit Sidebox. If you installed Sidebox from the disk image, delete `/Applications/Sidebox.app` so you don't end up with two copies.
+
+Run these commands from your `sidebox` folder on the `main` branch.
 
 ```bash
 git pull --ff-only
 configurator/mac/build.sh
 open ~/Applications/Sidebox.app
 ```
+
+### After either update
+
+When you open the new version, Sidebox updates its helper automatically. If the firmware on the board differs from the one in the app, Sidebox offers to update it. Keep **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still require USB TO UART](docs/firmware.md#when-to-flash-over-uart).
 
 ## Development
 
