@@ -22,10 +22,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # Like "Install the tools" in the README. The runner has the other tools
-      - name: Install uv and ESP-IDF
+      # Like "Install the tools" in the README. The runner has the other tools. ccache is for the
+      # firmware's hash: the paths in the binary, and so its hash, are different without it.
+      - name: Install uv, ccache and ESP-IDF
         run: |
-          brew install uv
+          brew install uv ccache
           git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 \
               https://github.com/espressif/esp-idf.git ~/esp/esp-idf
           ~/esp/esp-idf/install.sh esp32p4
