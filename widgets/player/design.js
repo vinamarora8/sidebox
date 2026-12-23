@@ -23,7 +23,10 @@ const OPEN_MS = 1000;        // about how long Spotify takes to open and start p
 // `direction` is which way the last track change went: +1 next, -1 previous.
 // `liked`: whether the track is in Liked Songs. null means no heart: it's turned off in the settings, there's
 // no Spotify account, or the Mac doesn't know yet.
-const samplePlayer = () => ({ playing: true, track: 0, positionMs: 84000, direction: 1, denied: false, liked: null });
+// `artControls`: whether the art can be tapped and swiped. It's off by default.
+const samplePlayer = () => ({
+  playing: true, track: 0, positionMs: 84000, direction: 1, denied: false, liked: null, artControls: false,
+});
 
 CATALOG.player = {
   title: 'Player',
@@ -31,6 +34,7 @@ CATALOG.player = {
     playing: [{ type: 'player', state: samplePlayer() }],
     seeking: [{ type: 'player', state: { ...samplePlayer(), previewMs: 143000 } }],
     paused: [{ type: 'player', state: { ...samplePlayer(), playing: false } }],
+    'controls on the art': [{ type: 'player', state: { ...samplePlayer(), artControls: true } }],
     'not liked': [{ type: 'player', state: { ...samplePlayer(), liked: false } }],
     liked: [{ type: 'player', state: { ...samplePlayer(), track: 2, liked: true } }],
     'nothing loaded': [{ type: 'player', state: { ...samplePlayer(), playing: false, track: null } }],
@@ -47,9 +51,17 @@ EDITOR.player = {
     details: 'Show the album cover behind the widgets. This applies to all players.',
   },
   settings: [{
-    rows: [{ kind: 'switch', name: 'show_like', label: 'Show like button', offByDefault: true, needs: 'spotify' }],
+    rows: [
+      { kind: 'switch', name: 'show_like', label: 'Show like button', offByDefault: true, needs: 'spotify' },
+      {
+        kind: 'switch', name: 'art_controls', label: 'Swiping on album art', offByDefault: true,
+        details: 'Swipe the art to skip tracks, and tap it to play or pause.',
+      },
+    ],
   }],
-  stateOf: ({ show_like }) => ({ ...samplePlayer(), liked: show_like ? false : null }),
+  stateOf: ({ show_like, art_controls }) => ({
+    ...samplePlayer(), liked: show_like ? false : null, artControls: art_controls,
+  }),
 };
 
 // Also for the backdrop
@@ -154,8 +166,8 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   onTap(find('.next'), () => skip(+1));
   onTap(find('.prev'), () => skip(-1));
 
-  // The art is one big button: tap to play or pause, swipe sideways to skip. A swipe may end off
-  // the art, a tap may not.
+  // With its controls on, the art is one big button: tap to play or pause, swipe sideways to skip.
+  // A swipe may end off the art, a tap may not.
   let startX = null;
   art.addEventListener('pointerdown', (event) => {
     startX = event.clientX;
@@ -259,7 +271,8 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
     element.classList.toggle('playing', state.playing);
     element.classList.toggle('idle', !track);
     find('.prev').disabled = find('.next').disabled = !track;
-    find('.play').disabled = art.disabled = !track && state.denied;
+    find('.play').disabled = !track && state.denied;
+    art.disabled = find('.play').disabled || !state.artControls;
     like.hidden = !track || state.liked === null;
     find('.track').classList.toggle('likable', !like.hidden);
     like.classList.toggle('on', Boolean(state.liked));

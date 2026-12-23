@@ -22,19 +22,23 @@ DENIED = {"active": False, "opening": False, "denied": True}
 
 
 class Board:
-    """Stands in for Link: remembers the latest state, each player's heart, and which images it was
-    sent."""
+    """Stands in for Link: remembers the latest state, each player's heart, whether its art has
+    controls, and which images it was sent."""
 
     connected = True
 
     def __init__(self) -> None:
         self.state: dict = {}
         self.hearts: dict[str, dict] = {}  # the last spotify.liked of each player, by its name
+        self.art_controls: dict[str, bool] = {}  # by the player's name
         self.images: list[str] = []
 
     def send(self, topic: str, **fields) -> None:
         if topic == "spotify.liked":
             self.hearts[fields.pop("widget")] = fields
+            return
+        if topic == "spotify.art_controls":
+            self.art_controls[fields["widget"]] = fields["on"]
             return
         assert topic == "spotify.state"
         assert "liked" not in fields  # it's each player's own
@@ -527,3 +531,23 @@ def test_only_a_player_with_the_heart_likes(playing: Mac):
     playing.tap_heart(True, widget="player-2")
     playing.wait(0.1)
     assert playing.api.liked == {TRACK}
+
+
+# --- Controls on the art -------------------------------------------------------------------------
+
+
+def test_art_controls(mac: Mac):
+    """Each player has its own, also while nothing is loaded. They're off by default."""
+    mac.connect()
+    mac.provider.on_settings(
+        [
+            {"name": "player", "settings": {"art_controls": True}},
+            {"name": "player-2", "settings": {"art_controls": "yes"}},
+            {"name": "player-3"},
+        ]
+    )
+    mac.wait(0.1)
+    assert mac.board.art_controls == {"player": True, "player-2": False, "player-3": False}
+    mac.provider.on_settings([{"name": "player"}])
+    mac.wait(0.1)
+    assert mac.board.art_controls["player"] is False

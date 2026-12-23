@@ -1,6 +1,6 @@
 // Player (Spotify): album art, track info, progress and playback controls.
 //
-// Topics: spotify.state, spotify.liked, spotify.art.
+// Topics: spotify.state, spotify.liked, spotify.art_controls, spotify.art.
 // Actions: spotify.play_pause / next / prev / seek / like.
 // See README.md.
 //
@@ -131,6 +131,7 @@ typedef struct {
     int32_t press_x; // where the finger landed on the art
 
     lv_obj_t *root;
+    lv_obj_t *art_box;
     lv_obj_t *art_image;
     lv_obj_t *track_text; // title and artist
     lv_obj_t *title_label, *artist_label;
@@ -329,12 +330,20 @@ static void on_liked(player_t *player, const cJSON *msg)
     }
 }
 
+// Without them, a finger goes through the art, as if it weren't there
+static void on_art_controls(player_t *player, const cJSON *msg)
+{
+    lv_obj_set_clickable(player->art_box, ui_json_bool(msg, "on", false));
+}
+
 static void on_message(void *state, const char *topic, const cJSON *msg)
 {
     if (strcmp(topic, "spotify.state") == 0) {
         on_state(state, msg);
     } else if (strcmp(topic, "spotify.liked") == 0) {
         on_liked(state, msg);
+    } else if (strcmp(topic, "spotify.art_controls") == 0) {
+        on_art_controls(state, msg);
     }
 }
 
@@ -573,9 +582,9 @@ static void play_button(lv_obj_t *parent, player_t *player)
     lv_obj_add_style(play, &st_icon_shown, STATE_PAUSED);
 }
 
-// The art is one big button: tap to play or pause, swipe sideways to skip. LVGL's own gestures
-// go by speed, so this compares where the finger landed and where it let go instead. A swipe may
-// end off the art, a tap may not.
+// With its controls on, the art is one big button: tap to play or pause, swipe sideways to skip.
+// LVGL's own gestures go by speed, so this compares where the finger landed and where it let go
+// instead. A swipe may end off the art, a tap may not.
 static void art_touch_cb(lv_event_t *e)
 {
     player_t *player = lv_event_get_user_data(e);
@@ -606,6 +615,8 @@ static void build_art(lv_obj_t *parent, player_t *player)
 {
     lv_obj_t *box = place(theme_cont(parent), 0, 0, ART_SIDE, ART_SIDE);
     lv_obj_add_style(box, &st_art, 0);
+    lv_obj_set_clickable(box, false); // until the Mac says that it has controls
+    player->art_box = box;
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, player);
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_RELEASED, player);
     lv_obj_bind_bool(box, player->denied, lv_obj_set_disabled);

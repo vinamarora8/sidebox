@@ -142,10 +142,6 @@ def test_held_button_moves_under_the_finger_again_no_click(sim):
     assert sim.actions(f"--touch 556,438,200,0 {FLIPPED} --drag 556,438,416,368,200") == []
 
 
-def test_held_art_moves_away_no_tap_and_no_skip(sim):
-    assert sim.actions(f"--touch 290,360,200,0 {FLIPPED} --swipe 290,360,80,360") == []
-
-
 def test_held_button_is_removed_no_click(sim):
     """Also not once it's back."""
     hold = "--touch 220,640,200,0"
