@@ -1,6 +1,6 @@
 """Spotify: now playing + playback controls, through the desktop app's AppleScript interface.
 
-Topics: spotify.state, spotify.liked (one per player), spotify.art.
+Topics: spotify.state, spotify.liked and spotify.art_controls (one per player), spotify.art.
 Actions: spotify.play_pause / next / prev / seek / like.
 Also the cover of what's loaded as `artwork`, which the helper shows behind everything.
 
@@ -196,10 +196,15 @@ class Spotify(Provider):
         self.account_stamp: tuple | None = None  # of the account's file, the last time we asked
         self.last_library_error = ""
         self.show_like: dict[str, bool] = {}  # whether each player has a heart, by its name
+        self.art_controls: dict[str, bool] = {}  # whether its art can be tapped and swiped
 
     def on_settings(self, widgets: list[dict]) -> None:
         self.show_like = {
             widget["name"]: widget.get("settings", {}).get("show_like") is True
+            for widget in widgets
+        }
+        self.art_controls = {
+            widget["name"]: widget.get("settings", {}).get("art_controls") is True
             for widget in widgets
         }
         self.next_poll = 0.0  # show it right away
@@ -336,6 +341,8 @@ class Spotify(Provider):
 
         board.send("spotify.state", **state)
         self.send_liked(board)
+        for name, on in self.art_controls.items():
+            board.send("spotify.art_controls", widget=name, on=on)
         if not state["active"]:
             self.sent_art_url = None  # the board drops its art
             self.cover = None

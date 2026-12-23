@@ -189,6 +189,19 @@ def test_rail_can_be_touched_around_it(page: Page, catalog, view: str, x: int, y
     expect(catalog.log).to_have_text(['volume.set {"level":72}'])
 
 
+@pytest.mark.parametrize(
+    ("state", "log"),
+    [("playing", "none yet: touch something"), ("controls on the art", "spotify.play_pause")],
+)
+def test_tap_on_the_art_only_with_its_controls_on(page: Page, catalog, state, log) -> None:
+    catalog.open("player")
+    art = catalog.state(state).locator(".art")
+    art.scroll_into_view_if_needed()
+    box = art.bounding_box()
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    expect(catalog.log).to_have_text([re.compile(f"^{log}")])
+
+
 def test_player_without_a_song_has_no_art_behind_it(catalog) -> None:
     catalog.open("player")
     player = catalog.state("nothing loaded")

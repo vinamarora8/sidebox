@@ -190,7 +190,16 @@ static void send_liked_to(const char *widget, const cJSON *settings)
     deliver(msg);
 }
 
-// The track and playback state, each player's heart, then the images if the track changed
+// Whether this player's art can be tapped and swiped
+static void send_art_controls_to(const char *widget, const cJSON *settings)
+{
+    cJSON *msg = new_message("spotify.art_controls", widget);
+    cJSON *on = cJSON_GetObjectItemCaseSensitive(settings, "art_controls");
+    cJSON_AddBoolToObject(msg, "on", cJSON_IsTrue(on));
+    deliver(msg);
+}
+
+// The track and playback state, what's set for each player, then the images if the track changed
 static void send_state(void)
 {
     cJSON *msg = new_message("spotify.state", NULL);
@@ -207,6 +216,7 @@ static void send_state(void)
     }
     deliver(msg);
     for_each_widget("player", send_liked_to);
+    for_each_widget("player", send_art_controls_to);
     if (track != sent_art) {
         sent_art = track;
         send_art();
@@ -296,7 +306,7 @@ static void on_action(const char *action, const cJSON *msg)
 const fake_t fake_player = {
     .name = "spotify",
     .widgets = (const char *const[]){ "player", NULL },
-    .settings = "{\"show_like\": true}", // for its heart
+    .settings = "{\"show_like\": true, \"art_controls\": true}", // everything that it has
     .scenes =
         (const fake_scene_t[]){
             { "paused", start_paused },

@@ -4,15 +4,18 @@ import pytest
 from PIL import Image
 from simulator import DEFAULT, FEW, FLIPPED, pair, swapped_pair
 
-PLAYERS = pair("player")  # both with their hearts
+PLAYERS = pair("player")  # both with everything that can be turned on
 PLAYERS_SWAPPED = swapped_pair("player")
 NO_PLAYER = "--layout widgets/player/layouts/no-player.json"  # the default one, without it
 ONE_OF_TWO = "--layout widgets/player/layouts/one-of-two.json"  # the first one of PLAYERS
 # Alone, with its heart turned on (`show_like`)
 LIKE = "--layout widgets/player/layouts/like.json"  # where it is in the default layout
 LOW = "--layout widgets/player/layouts/low.json"  # in the bottom left corner
-HIGH = "--layout widgets/player/layouts/flipped.json"  # where it is in FLIPPED
+HIGH = "--layout widgets/player/layouts/flipped.json"  # where it is in FLIPPED, also with its art
 ONE_HEART = "--layout widgets/player/layouts/one_heart.json"  # like PLAYERS, but player-2 has none
+# Alone, and its art can be tapped and swiped (`art_controls`)
+ART = "--layout widgets/player/layouts/art_controls.json"  # where it is in the default layout
+ONE_ART = "--layout widgets/player/layouts/one_art.json"  # like PLAYERS, but not on player-2's
 
 # The middle of the heart, in the default layout: under a title with one line, and with two
 HEART = "668,307"
@@ -105,35 +108,55 @@ def test_drag_from_a_button_onto_the_art(sim):
 
 
 def test_tap_on_the_art(sim):
-    assert sim.actions("--tap 290,360") == ["spotify.play_pause"]
+    assert sim.actions(f"{ART} --tap 290,360") == ["spotify.play_pause"]
 
 
 def test_swipe_the_art_left(sim):
-    assert sim.actions("--swipe 400,360,180,360") == ["spotify.next"]
+    assert sim.actions(f"{ART} --swipe 400,360,180,360") == ["spotify.next"]
 
 
 def test_swipe_the_art_right(sim):
-    assert sim.actions("--swipe 180,360,400,360") == ["spotify.prev"]
+    assert sim.actions(f"{ART} --swipe 180,360,400,360") == ["spotify.prev"]
 
 
 def test_small_wobble_on_the_art_is_a_tap(sim):
-    assert sim.actions("--swipe 290,360,319,364") == ["spotify.play_pause"]
+    assert sim.actions(f"{ART} --swipe 290,360,319,364") == ["spotify.play_pause"]
 
 
 def test_short_drag_on_the_art_is_a_skip(sim):
-    assert sim.actions("--swipe 290,360,259,364") == ["spotify.next"]
+    assert sim.actions(f"{ART} --swipe 290,360,259,364") == ["spotify.next"]
 
 
 def test_swipe_that_ends_off_the_art(sim):
-    assert sim.actions("--swipe 180,360,20,360") == ["spotify.next"]
+    assert sim.actions(f"{ART} --swipe 180,360,20,360") == ["spotify.next"]
+
+
+def test_held_art_moves_away_no_tap_and_no_skip(sim):
+    assert sim.actions(f"{ART} --touch 290,360,200,0 {HIGH} --swipe 290,360,80,360") == []
+
+
+def test_no_controls_on_the_art_by_default(sim):
+    assert sim.actions("--tap 290,360 --swipe 400,360,180,360") == []
+
+
+def test_only_one_of_two_players_with_controls_on_its_art(sim):
+    assert sim.actions(f"{ONE_ART} --tap 150,150") == ["spotify.play_pause"]
+    assert sim.actions(f"{ONE_ART} --tap 290,500 --swipe 400,500,180,500") == []
+
+
+def test_turning_the_controls_on_the_art_on_and_off(sim):
+    # At once, for a player that's there already
+    tap = "--wait 100 --tap 290,360"
+    assert sim.actions(f"{LIKE} --wait 100 {ART} {tap}") == ["spotify.play_pause"]
+    assert sim.actions(f"{ART} --wait 100 {LIKE} {tap}") == []
 
 
 def test_drag_off_the_art_but_not_sideways(sim):
-    assert sim.actions("--swipe 290,360,290,560") == []
+    assert sim.actions(f"{ART} --swipe 290,360,290,560") == []
 
 
 def test_tap_on_the_edge_of_the_art_while_the_title_slides_in_over_it(sim):
-    assert sim.actions("--tap 656,438 --touch 456,438,80,32 --touch 412,300,16,240") == [
+    assert sim.actions(f"{ART} --tap 656,438 --touch 456,438,80,32 --touch 412,300,16,240") == [
         "spotify.next",
         "spotify.prev",
         "spotify.play_pause",
@@ -207,7 +230,7 @@ def test_nothing_playing_play_button(sim):
 
 
 def test_nothing_playing_tap_on_the_empty_art(sim):
-    assert sim.actions("--scene idle --tap 290,360") == ["spotify.play_pause"]
+    assert sim.actions(f"--scene idle {ART} --tap 290,360") == ["spotify.play_pause"]
 
 
 def test_nothing_playing_a_second_tap_calls_it_off(sim):
@@ -222,7 +245,7 @@ def test_nothing_playing_calling_it_off_leaves_the_empty_player(sim):
 
 
 def test_nothing_playing_no_skipping(sim):
-    options = "--scene idle --tap 456,438 --tap 656,438 --swipe 400,360,180,360"
+    options = f"--scene idle {ART} --tap 456,438 --tap 656,438 --swipe 400,360,180,360"
     assert sim.actions(options) == []
 
 
@@ -235,7 +258,7 @@ def test_nothing_playing_skipping_works_once_spotify_plays(sim):
 
 def test_no_access_to_spotify_no_controls(sim):
     taps = "--tap 556,438 --tap 290,360 --tap 656,438"
-    assert sim.actions(f"--scene no_access {taps} --swipe 400,360,180,360") == []
+    assert sim.actions(f"--scene no_access {ART} {taps} --swipe 400,360,180,360") == []
 
 
 # --- Somewhere else, and two of them ------------------------------------------------------------
@@ -250,7 +273,7 @@ def test_flipped_buttons(sim):
 
 
 def test_flipped_tap_and_swipe_on_the_art(sim):
-    assert sim.actions(f"{FLIPPED} --tap 150,290 --swipe 260,290,40,290") == [
+    assert sim.actions(f"{HIGH} --tap 150,290 --swipe 260,290,40,290") == [
         "spotify.play_pause",
         "spotify.next",
     ]

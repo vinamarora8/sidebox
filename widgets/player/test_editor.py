@@ -1,5 +1,5 @@
-"""The player's like button and shared artwork switch. The Spotify account itself is in Settings
-(configurator/tests/test_account.py)."""
+"""The player's like button, the controls on its art, and the shared artwork switch. The Spotify
+account itself is in Settings (configurator/tests/test_account.py)."""
 
 import json
 import re
@@ -122,6 +122,21 @@ def test_no_heart_by_default(open_editor):
     editor = open_editor(accounts={"spotify": ACCOUNT})
     expect(heart(editor)).to_be_hidden()
     expect(editor.row(PLAYER_NAME).locator(".like")).to_be_hidden()
+
+
+def test_art_controls(open_player):
+    """They're off by default, and don't need an account."""
+    editor = open_player()
+    switch = editor.switch("Swiping on album art")
+    expect(switch).to_be_enabled()
+    expect(switch).not_to_be_checked()
+    switch.click()
+    [player] = [w for w in editor.file["widgets"] if w["type"] == "player"]
+    assert player["settings"] == {"art_controls": True}
+    switch.click()
+    expect(switch).not_to_be_checked()
+    [player] = [w for w in editor.file["widgets"] if w["type"] == "player"]
+    assert player["settings"] == {"art_controls": False}
 
 
 # --- Artwork behind the widgets ---

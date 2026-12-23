@@ -1,0 +1,5 @@
+{
+  "widgets": [
+    {"type": "player", "x": 164, "y": 234, "w": 532, "h": 322, "settings": {"art_controls": true}}
+  ]
+}
