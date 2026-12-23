@@ -1,0 +1,55 @@
+# Builds Sidebox, with the helper and the firmware in it, and attaches it to a release once that's
+# published. A PR that changes this file builds it too, and keeps the zip with the run for a day.
+name: Release
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  sidebox:
+    runs-on: xcode-27  # GitHub's name for its macOS 27 runner, for Apple silicon
+    timeout-minutes: 45
+    permissions:
+      contents: write  # to attach the zip
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Like "Install the tools" in the README. The runner has the other tools
+      - name: Install uv and ESP-IDF
+        run: |
+          brew install uv
+          git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 \
+              https://github.com/espressif/esp-idf.git ~/esp/esp-idf
+          ~/esp/esp-idf/install.sh esp32p4
+
+      - name: Build
+        run: configurator/mac/build.sh "$RUNNER_TEMP"
+
+      # ditto keeps what the app's signature needs, unlike zip
+      - name: Zip
+        run: |
+          ditto -c -k --keepParent "$RUNNER_TEMP/Sidebox.app" Sidebox.zip
+          hash=$(cut -c1-12 "$RUNNER_TEMP/Sidebox.app/Contents/Resources/firmware/hash")
+          echo "Firmware: \`$hash\`" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" Sidebox.zip --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Keep with the run
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          path: Sidebox.zip
+          retention-days: 1
