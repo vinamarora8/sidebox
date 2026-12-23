@@ -17,7 +17,7 @@ You'll need a Mac running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Tou
 
 ### 1. Install the tools
 
-You'll build Sidebox from source. If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
+A new board needs its first firmware from a build on your Mac, so you'll build Sidebox from source. After that, you can [update](#updating) without building. If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
 
 Run these commands once on your Mac. ESP-IDF, the toolkit for the board, takes about 10 minutes and 2 GB to install.
 
@@ -84,15 +84,30 @@ See the [Mac app guide](configurator/README.md#what-it-does) for keyboard shortc
 
 ## Updating
 
-To update to the latest code on `main`, quit Sidebox and run these commands from your `sidebox` folder. Keep ESP-IDF installed for future builds.
+Every release has a disk image with the Mac app, the helper and the firmware, for Macs with Apple silicon. You don't need ESP-IDF or a checkout for it.
+
+1. Quit Sidebox. If you built it yourself, delete `~/Applications/Sidebox.app`, so there aren't two.
+2. Download the latest release with the [GitHub CLI](https://cli.github.com/) and open it.
+   ```bash
+   gh release download --repo vinamarora8/sidebox --pattern Sidebox.dmg --dir /tmp --clobber
+   open /tmp/Sidebox.dmg
+   ```
+3. Drag Sidebox onto Applications, and replace the one that's there. Then open it from Applications.
+
+> [!NOTE]
+> Sidebox isn't notarized by Apple, so macOS blocks a copy that a browser downloaded. If you didn't use `gh`, run `xattr -dr com.apple.quarantine /Applications/Sidebox.app` before you open it.
+
+Sidebox updates its helper and offers to update the firmware if it differs. Leave **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still need UART](docs/firmware.md#when-to-flash-over-uart).
+
+### From source
+
+To update to the latest code on `main` instead, quit Sidebox and run these commands from your `sidebox` folder. They put it into `~/Applications`, so delete the copy in `/Applications` if you have one. Keep ESP-IDF installed for future builds.
 
 ```bash
 git pull --ff-only
 configurator/mac/build.sh
 open ~/Applications/Sidebox.app
 ```
-
-Sidebox updates its helper and offers to update the firmware if it differs. Leave **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still need UART](docs/firmware.md#when-to-flash-over-uart).
 
 ## Development
 

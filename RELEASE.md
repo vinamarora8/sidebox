@@ -19,18 +19,6 @@ How we make a release, e.g. `v0.0.4`. Once it's published, [a workflow](.github/
 - One sentence on what's new.
 - **What's new:** a bullet per feature, with its PRs: "**Slack buttons:** open a workspace... (#96, #97)".
 - **Firmware:** its hash (`5272226bc56b`), so you can tell if your board runs it.
-- **To install:** a link to the Quick start at this tag. A new board still has to be flashed from a checkout once.
-- **If you're updating from v0.0.3:** usually "Install the new Sidebox and open it. It updates the helper, and asks to update the firmware.", with the [steps](#installing-the-disk-image). Check the [cases that need a UART flash](docs/firmware.md#when-to-flash-over-uart), and say so if one applies.
+- **To install:** a link to the Quick start at this tag.
+- **If you're updating from v0.0.3:** a link to [Updating](README.md#updating) at this tag, and whether the firmware changed. Check the [cases that need a UART flash](docs/firmware.md#when-to-flash-over-uart), and say so if one applies.
 - **Full changelog:** `https://github.com/vinamarora8/sidebox/compare/v0.0.3...v0.0.4`
-
-## Installing the disk image
-
-1. Quit Sidebox. If you've built it before, delete `~/Applications/Sidebox.app`, so there aren't two.
-2. Download the disk image and open it.
-   ```bash
-   gh release download v0.0.4 --repo vinamarora8/sidebox --pattern Sidebox.dmg --dir /tmp --clobber
-   open /tmp/Sidebox.dmg
-   ```
-3. Drag Sidebox onto Applications, and replace the one that's there. Eject the disk image and open Sidebox from Applications.
-
-Sidebox isn't notarized by Apple, so macOS blocks a copy that a browser downloaded. If you didn't use `gh`, run `xattr -dr com.apple.quarantine /Applications/Sidebox.app` before you open it. It needs a Mac with Apple silicon.
