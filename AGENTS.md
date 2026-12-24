@@ -56,7 +56,8 @@ configurator/     The editor: a page to choose the widgets, move them around and
   look.js           The page's part of the window: the Mac's colors, and room for the title bar
   editor.js         The page: dragging, keyboard, commands, showing the screen
   library.js        The sidebar with all the widgets, on the screen or not
-  settings.js       The sidebar with the settings of the widget that was clicked
+  settings.js       The sidebar with the settings of the widget that was clicked, or else of the page
+  pages.js          The row of pages below the screen
   preferences.js    The dialog with the settings of the sidebox itself: rotation, FPS counter
   widgets.js        The widgets in a layout: telling them apart, what's set, how to show one
   images.js         The user's own images: making them small, showing them

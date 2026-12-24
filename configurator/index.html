@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="../design/theme.css">
 <script src="../design/theme.js"></script>
 <script src="../design/list.js"></script>
+<script src="../design/pages.js"></script>
 
 <link rel="stylesheet" href="style.css">
 <script src="look.js"></script>
@@ -29,12 +30,15 @@
       <!-- 720x720 board pixels, scaled by editor.js to fit the window. It puts the widgets in it. -->
       <div class="board" id="board">
         <div class="screen"><div class="backdrop" id="backdrop"></div></div>
+        <div class="dots" id="dots"></div>
         <div class="slot" id="slot" aria-hidden="true"></div>
       </div>
     </div>
 
     <footer class="foot">
       <span id="message" role="status"></span>
+      <!-- pages.js adds the pages, before the button for a new one -->
+      <nav class="page-row" id="pages" aria-label="Pages"><button class="page add" tabindex="0" title="New page" aria-label="New page">+</button></nav>
       <!-- tabindex: without it, WebKit skips buttons when tabbing -->
       <button class="tool" id="retry" tabindex="0" hidden>Try again</button>
       <span class="spoken" id="spoken" role="status"></span>
@@ -175,6 +179,7 @@
 <script src="room.js"></script>
 <script src="images.js"></script>
 <script src="widgets.js"></script>
+<script src="pages.js"></script>
 <script src="store.js"></script>
 <script src="library.js"></script>
 <script src="settings.js"></script>
