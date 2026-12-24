@@ -86,26 +86,17 @@ See the [Mac app guide](configurator/README.md#what-it-does) for keyboard shortc
 
 ## Updating
 
-Each [release](https://github.com/vinamarora8/sidebox/releases/latest) includes `Sidebox.dmg`, a disk image with the Mac app, the helper and the firmware. You'll need a Mac with Apple silicon running macOS 26 or newer. You can update without ESP-IDF or a copy of the source code.
+`Sidebox.dmg` is a disk image with the Mac app, the helper and the firmware. You'll need a Mac with Apple silicon running macOS 26 or newer. You can update without ESP-IDF or a copy of the source code.
 
 **Setting up a new board?** Follow the [Quick start](#quick-start) for the first flash.
 
 1. Quit Sidebox. If you built it from source, delete the copy in `~/Applications` (the Applications folder in your home folder).
-2. Download and open the latest disk image. The repository is private, so sign in to the [GitHub CLI](https://cli.github.com/) with an account that has access.
+2. Go to the [latest release](https://github.com/vinamarora8/sidebox/releases/latest). Under **Assets**, click `Sidebox.dmg` to download it.
+3. Open `Sidebox.dmg` and drag Sidebox onto the **Applications** shortcut. Click **Replace** if prompted.
+4. Open Sidebox from **Applications**. Apple hasn't notarized Sidebox, so macOS blocks it the first time. Close the warning.
+5. Go to **System Settings > Privacy & Security** and scroll down to **Security**. Click **Open Anyway** and enter your Mac login password to confirm.
 
-   ```bash
-   gh release download --repo vinamarora8/sidebox --pattern Sidebox.dmg --dir /tmp --clobber
-   open /tmp/Sidebox.dmg
-   ```
-
-3. Drag Sidebox onto the **Applications** shortcut. Click **Replace** if prompted.
-4. **If you downloaded the disk image in a browser**, run the command below before opening Sidebox. Apple hasn't notarized Sidebox, so macOS blocks browser downloads. You should be able to skip this step if you used `gh`.
-
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Sidebox.app
-   ```
-
-5. Open Sidebox from `/Applications`.
+[Open Anyway](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) is available for about an hour after you try to open Sidebox. You may need to repeat steps 4 and 5 for each new version.
 
 ### From source
 
