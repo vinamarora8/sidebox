@@ -47,7 +47,7 @@ class Board:
 def provider(monkeypatch) -> Claude:
     monkeypatch.setattr(claude, "datetime", Clock)  # or the pace would move
     provider = Claude()
-    provider.usage = USAGE
+    provider.usage.value = USAGE
     return provider
 
 

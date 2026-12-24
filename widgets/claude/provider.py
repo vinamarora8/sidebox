@@ -14,11 +14,11 @@ import logging
 import os
 import shutil
 import subprocess
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sidebox_host.link import Link
+from sidebox_host.providers.fetched import Fetched, FetchError
 from sidebox_host.providers.per_widget import PerWidget
 
 POLL_S = 5 * 60.0  # the numbers move over minutes, and Claude's usage endpoint is rate limited
@@ -48,10 +48,6 @@ class Usage:
 UNKNOWN = Usage(percent_left={}, resets_at={})
 
 log = logging.getLogger(__name__)
-
-
-class FetchError(Exception):
-    """Couldn't get the usage (logged out, offline, rate limited, ...)."""
 
 
 def fetch_usage() -> Usage:
@@ -136,44 +132,15 @@ class Claude(PerWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.usage = UNKNOWN
-        self.worker = ThreadPoolExecutor(max_workers=1)
-        self.fetch: Future[Usage] | None = None  # the one in progress
-        self.next_poll = 0.0
-        self.expires = 0.0  # when to stop showing `usage`, unless a fetch succeeds
-        self.last_error = ""
+        self.usage = Fetched("Claude usage", fetch_usage, UNKNOWN, poll_s=POLL_S, keep_s=KEEP_S)
 
     def tick(self, board: Link, now: float) -> None:
-        self.poll_claude(board, now)
+        before = self.usage.value.percent_left
+        self.usage.update(board, now)
+        if self.usage.value.percent_left != before:
+            log.info("percent left: %s", self.usage.value.percent_left)
         self.send_changes(board)  # also without new numbers: the pace moves on its own
 
-    def poll_claude(self, board: Link, now: float) -> None:
-        if self.fetch is None:
-            if board.connected and now >= self.next_poll:
-                self.fetch = self.worker.submit(fetch_usage)
-        elif self.fetch.done():
-            fetch, self.fetch = self.fetch, None
-            self.next_poll = now + POLL_S
-            self.update(self.result(fetch, now))
-
-    def result(self, fetch: Future[Usage], now: float) -> Usage:
-        """The fetched usage, or if that failed, the last one for up to KEEP_S."""
-        try:
-            usage = fetch.result()
-        except FetchError as e:
-            if str(e) != self.last_error:  # say it once, not every POLL_S
-                log.warning("could not fetch Claude usage: %s", e)
-            self.last_error = str(e)
-            return self.usage if now < self.expires else UNKNOWN
-        self.last_error = ""
-        self.expires = now + KEEP_S
-        return usage
-
-    def update(self, usage: Usage) -> None:
-        if usage.percent_left != self.usage.percent_left:
-            log.info("percent left: %s", usage.percent_left)
-        self.usage = usage
-
     def send_to(self, board: Link, name: str, settings: dict) -> None:
-        message = usage_message(self.usage, datetime.now(UTC), settings)
+        message = usage_message(self.usage.value, datetime.now(UTC), settings)
         self.send_if_new(board, name, "claude.usage", **message)

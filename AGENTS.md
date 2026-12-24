@@ -32,7 +32,8 @@ host/             Mac helper (uv project). Sidebox installs it as a launchd agen
   sidebox_host/layout.py               The layout. The only thing in the helper that reads its file
   sidebox_host/backdrop.py             What's behind the widgets: a provider's art (blurred) or a color
   sidebox_host/providers/              base.py is the provider interface: settings in, topics out, actions
-                                       in. __init__.py finds every widget's provider
+                                       in. __init__.py finds every widget's provider. per_widget.py
+                                       and fetched.py are for what several of them do
   sidebox_host/layout_file.py          Where the layout file is, and what may be in it. The Mac app runs
                                        this too. Sidebox Dev uses macOS's Python 3.9: no packages, nothing newer
   sidebox_host/connected.py            A lock that tells the app if the board is connected and which firmware it runs

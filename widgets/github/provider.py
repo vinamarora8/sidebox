@@ -15,10 +15,10 @@ import os
 import re
 import shutil
 import subprocess
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 
 from sidebox_host.link import Link
+from sidebox_host.providers.fetched import Fetched, FetchError
 from sidebox_host.providers.per_widget import PerWidget
 
 POLL_S = 60.0  # what GitHub asks for, in its X-Poll-Interval header
@@ -74,10 +74,6 @@ class Badges:
     bottom_color: str
 
 
-class FetchError(Exception):
-    """Couldn't get the notifications (logged out, offline, ...)."""
-
-
 def fetch_notifications() -> Notifications:
     """Ask GitHub for the current numbers. Takes a while, so it runs on a worker thread."""
     unread = fetch_count(UNREAD)
@@ -125,25 +121,13 @@ class GitHub(PerWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.notifications = UNKNOWN
-        self.worker = ThreadPoolExecutor(max_workers=1)
-        self.fetch: Future[Notifications] | None = None  # the one in progress
-        self.next_poll = 0.0
-        self.expires = 0.0  # when to stop showing `notifications`, unless a fetch succeeds
-        self.last_error = ""
+        self.notifications = Fetched(
+            "GitHub notifications", fetch_notifications, UNKNOWN, poll_s=POLL_S, keep_s=KEEP_S
+        )
 
     def tick(self, board: Link, now: float) -> None:
-        self.poll_github(board, now)
+        self.notifications.update(board, now)
         self.send_changes(board)
-
-    def poll_github(self, board: Link, now: float) -> None:
-        if self.fetch is None:
-            if board.connected and now >= self.next_poll:
-                self.fetch = self.worker.submit(fetch_notifications)
-        elif self.fetch.done():
-            fetch, self.fetch = self.fetch, None
-            self.next_poll = now + POLL_S
-            self.notifications = self.result(fetch, now)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         if action != "github.open":
@@ -152,19 +136,6 @@ class GitHub(PerWidget):
         log.info("%s", msg)
         subprocess.Popen(["/usr/bin/open", WEB_PAGE])  # without waiting for the browser
 
-    def result(self, fetch: Future[Notifications], now: float) -> Notifications:
-        """The fetched numbers, or if that failed, the last ones for up to KEEP_S."""
-        try:
-            notifications = fetch.result()
-        except FetchError as e:
-            if str(e) != self.last_error:  # say it once, not every POLL_S
-                log.warning("could not fetch GitHub notifications: %s", e)
-            self.last_error = str(e)
-            return self.notifications if now < self.expires else UNKNOWN
-        self.last_error = ""
-        self.expires = now + KEEP_S
-        return notifications
-
     def badges(self, settings: dict) -> Badges:
         """The badges of a widget with these settings."""
 
@@ -172,10 +143,11 @@ class GitHub(PerWidget):
             value = settings.get(setting)
             return value if value in options else DEFAULTS[setting]
 
+        notifications = self.notifications.value
         return Badges(
-            top=self.notifications.count(get("top_shows", SHOWS)),
+            top=notifications.count(get("top_shows", SHOWS)),
             top_color=get("top_color", COLORS),
-            bottom=self.notifications.count(get("bottom_shows", SHOWS)),
+            bottom=notifications.count(get("bottom_shows", SHOWS)),
             bottom_color=get("bottom_color", COLORS),
         )
 
