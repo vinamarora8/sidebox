@@ -19,7 +19,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 
 from sidebox_host.link import Link
-from sidebox_host.providers.base import Provider
+from sidebox_host.providers.per_widget import PerWidget
 
 POLL_S = 60.0  # what GitHub asks for, in its X-Poll-Interval header
 KEEP_S = 10 * 60.0  # how long the last numbers stay up while fetching fails
@@ -119,28 +119,18 @@ def parse_count(response: str) -> int:
     return len(json.loads(body))  # everything fits on one page: there's one, or none
 
 
-class GitHub(Provider):
+class GitHub(PerWidget):
     name = "github"
     widgets = ("github",)
 
     def __init__(self) -> None:
-        self.settings: dict[str, dict] = {}  # of every widget, by its name
+        super().__init__()
         self.notifications = UNKNOWN
-        self.sent: dict[str, Badges] = {}  # the last ones each widget got, by its name
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.fetch: Future[Notifications] | None = None  # the one in progress
         self.next_poll = 0.0
         self.expires = 0.0  # when to stop showing `notifications`, unless a fetch succeeds
         self.last_error = ""
-
-    def on_settings(self, widgets: list[dict]) -> None:
-        self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
-        # The next widget may get the name of one that left
-        self.sent = {name: sent for name, sent in self.sent.items() if name in self.settings}
-
-    def on_connect(self, board: Link) -> None:
-        self.sent = {}
-        self.send_changes(board)
 
     def tick(self, board: Link, now: float) -> None:
         self.poll_github(board, now)
@@ -189,11 +179,5 @@ class GitHub(Provider):
             bottom_color=get("bottom_color", COLORS),
         )
 
-    def send_changes(self, board: Link) -> None:
-        """Send every widget its badges, if they aren't what it got last. New settings can change
-        them too."""
-        for name, settings in self.settings.items():
-            badges = self.badges(settings)
-            if badges != self.sent.get(name):
-                self.sent[name] = badges
-                board.send("github.notifications", widget=name, **asdict(badges))
+    def send_to(self, board: Link, name: str, settings: dict) -> None:
+        self.send_if_new(board, name, "github.notifications", **asdict(self.badges(settings)))
