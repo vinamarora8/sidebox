@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from sidebox_host.applescript import compile_script
 
 from widgets.player import provider as spotify
@@ -318,6 +319,18 @@ def test_no_cover_from_a_connection_that_drops():
     with HTTPServer(("127.0.0.1", 0), HalfACover) as server:
         threading.Thread(target=server.handle_request, daemon=True).start()
         assert Spotify().fetch_cover(f"http://127.0.0.1:{server.server_port}/cover") is None
+
+
+@pytest.mark.parametrize("error", [SyntaxError, Image.DecompressionBombError, OSError])
+def test_cover_that_isnt_an_image(monkeypatch: pytest.MonkeyPatch, error: type[Exception]):
+    """Pillow raises all kinds of errors for a broken one, and they would stop the whole helper."""
+
+    def fail(file: object) -> None:
+        raise error("broken")
+
+    monkeypatch.setattr(spotify.Image, "open", fail)
+    with pytest.raises(ValueError, match="isn't an image"):
+        spotify.read_cover(b"")
 
 
 def test_denied(monkeypatch: pytest.MonkeyPatch):

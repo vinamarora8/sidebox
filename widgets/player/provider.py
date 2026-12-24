@@ -125,7 +125,10 @@ def _compile_command(body: str) -> NSAppleScript:
 
 def read_cover(image_bytes: bytes) -> Image.Image:
     """Decode a cover, at the size of the art: enough for the backdrop too, and cheap to keep."""
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    try:
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    except Exception as e:  # there's no list of what a broken image can raise
+        raise ValueError("it isn't an image") from e
     return img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
 
 
