@@ -71,7 +71,7 @@ The [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-
 
 | Port | USB name | Use |
 |---|---|---|
-| USB OTG (native USB 2.0 HS) | `sidebox` | Serial link to the Mac helper and firmware updates. Also exposes a HID device reserved for the macropad |
+| USB OTG (native USB 2.0 HS) | `sidebox` | Serial link to the Mac helper and firmware updates |
 | USB TO UART (CH343P bridge) | `USB Single Serial` | First flash, recovery and logs |
 
 - ESP32-P4 with 32 MB of PSRAM and an ESP32-C6 co-processor for Wi-Fi 6 and BLE
