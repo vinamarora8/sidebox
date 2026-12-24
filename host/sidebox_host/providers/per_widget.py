@@ -34,8 +34,12 @@ class PerWidget(Provider):
         raise NotImplementedError
 
     def send_if_new(
-        self, board: Link, name: str, topic: str, image: bytes | None = None, **fields
+        self, board: Link, name: str, topic: str, image: bytes | None = None, /, **fields
     ) -> None:
+        """Send this widget a topic, unless it's what it got last. `image`: the pixels, for a BLOB.
+
+        Don't change a list or dict in `fields` afterwards, but pass a new one: what's compared is
+        the same object, so the change would never be sent."""
         if self.sent.get((name, topic)) == (image, fields):
             return
         self.sent[name, topic] = (image, fields)
