@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -114,3 +115,28 @@ def test_new_widget_with_the_name_of_one_that_left(provider):
     provider.on_settings([widget("claude")])
     provider.tick(board, 1)
     assert board.sent == 2 * [("claude", LEFT)]
+
+
+def test_one_fetch_for_all_widgets(monkeypatch, caplog: pytest.LogCaptureFixture):
+    caplog.set_level(logging.INFO)
+    fetches = []
+
+    def fetch() -> Usage:
+        fetches.append(1)
+        return USAGE
+
+    monkeypatch.setattr(claude, "fetch_usage", fetch)
+    monkeypatch.setattr(claude, "datetime", Clock)
+    provider, board = Claude(), Board()
+    board.connected = True
+    provider.on_settings([widget("claude"), widget("claude-2", show_used=True)])
+    provider.tick(board, 0)
+    provider.usage.running.result()
+    board.sent.clear()
+    provider.tick(board, 1)
+    provider.tick(board, 2)
+    assert fetches == [1]
+    assert board.sent == [("claude", LEFT), ("claude-2", USED)]
+    assert [record.message for record in caplog.records] == [
+        "percent left: {'session': 58, 'weekly': 100}"
+    ]

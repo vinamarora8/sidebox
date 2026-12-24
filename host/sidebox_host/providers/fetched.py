@@ -20,7 +20,8 @@ class Fetched(Generic[T]):
     """What a slow call returned last, in `value`. It runs every `poll_s` on a worker thread.
 
     While it raises a FetchError, the last value stays for up to `keep_s`. After that it's `unknown`
-    again, like before the first one.
+    again, like before the first one. Anything else that it raises stops the helper, so turn
+    whatever can go wrong into a FetchError.
     """
 
     def __init__(

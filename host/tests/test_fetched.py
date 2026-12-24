@@ -67,6 +67,17 @@ def test_no_call_without_a_board(fetched, worker):
     assert worker.calls == []
 
 
+def test_board_leaves_during_a_call(fetched, worker):
+    fetched.update(Board(), 0)
+    gone = Board()
+    gone.connected = False
+    worker.calls[0].set_result(3)
+    fetched.update(gone, 1)
+    assert fetched.value == 3
+    fetched.update(gone, 1 + POLL_S)
+    assert len(worker.calls) == 1
+
+
 def test_last_value_stays_for_a_while_when_it_fails(fetched, worker):
     finish(fetched, worker, 0, 3)
     finish(fetched, worker, KEEP_S - 1, FetchError("offline"))
@@ -79,8 +90,11 @@ def test_last_value_stays_for_a_while_when_it_fails(fetched, worker):
 
 def test_says_once_why_it_failed(fetched, worker, caplog: pytest.LogCaptureFixture):
     caplog.set_level(logging.WARNING)
-    results = [FetchError("offline"), FetchError("offline"), 3, FetchError("offline")]
-    for i, result in enumerate(results):
+    offline, logged_out = FetchError("offline"), FetchError("logged out")
+    for i, result in enumerate([offline, offline, logged_out, 3, logged_out]):
         finish(fetched, worker, i * POLL_S, result)
-    messages = [record.message for record in caplog.records]
-    assert messages == 2 * ["could not fetch the number: offline"]  # again after it worked
+    assert [record.message for record in caplog.records] == [
+        "could not fetch the number: offline",
+        "could not fetch the number: logged out",
+        "could not fetch the number: logged out",  # again after it worked
+    ]
