@@ -501,11 +501,6 @@ static void styles_init(void)
 
 /* --- Objects ----------------------------------------------------------------------------- */
 
-static void set_enabled(lv_obj_t *obj, bool enabled)
-{
-    lv_obj_set_disabled(obj, !enabled);
-}
-
 static void update_paused(lv_obj_t *obj, bool playing)
 {
     lv_obj_set_state(obj, STATE_PAUSED, !playing);
@@ -551,7 +546,7 @@ static void skip_button(lv_obj_t *parent, player_t *player, const theme_icon_t *
     lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
     lv_obj_add_style(btn, &st_button_off, LV_STATE_DISABLED);
     lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, player);
-    lv_obj_bind_bool(btn, player->active, set_enabled);
+    lv_obj_bind_bool(btn, player->active, theme_set_enabled);
 }
 
 static lv_obj_t *play_button_icon(lv_obj_t *btn, player_t *player, const theme_icon_t *icon)
@@ -830,7 +825,7 @@ static void build_seek(lv_obj_t *parent, player_t *player)
     player->seek_zone = zone;
     lv_obj_set_user_flag(zone, UI_FLAG_OWN_DRAGS, true);
     lv_obj_set_state_trickle(zone, true);
-    lv_obj_bind_bool(zone, player->active, set_enabled);
+    lv_obj_bind_bool(zone, player->active, theme_set_enabled);
     lv_obj_add_event_cb(zone, seek_touch_cb, LV_EVENT_ALL, player);
 
     lv_obj_t *bar = lv_bar_create(zone);

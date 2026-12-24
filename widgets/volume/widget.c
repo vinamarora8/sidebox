@@ -314,11 +314,6 @@ static void icon_styles_init(void)
 
 /* --- Objects ----------------------------------------------------------------------------- */
 
-static void set_enabled(lv_obj_t *obj, bool enabled)
-{
-    lv_obj_set_disabled(obj, !enabled);
-}
-
 // A container that leaves touches to its parent
 static lv_obj_t *untouchable(lv_obj_t *parent)
 {
@@ -334,7 +329,7 @@ static void build_rail(lv_obj_t *root, rail_t *rail)
     lv_obj_set_size(zone, 150, 570);
     lv_obj_set_user_flag(zone, UI_FLAG_OWN_DRAGS, true);
     lv_obj_set_state_trickle(zone, true); // the rail shows that the zone is pressed
-    lv_obj_bind_bool(zone, s_available, set_enabled);
+    lv_obj_bind_bool(zone, s_available, theme_set_enabled);
     lv_obj_add_event_cb(zone, rail_event_cb, LV_EVENT_ALL, rail);
 
     lv_obj_t *bar = untouchable(zone);
@@ -353,7 +348,7 @@ static void build_rail(lv_obj_t *root, rail_t *rail)
     lv_obj_add_style(shape, &st_fill_muted, LV_STATE_CHECKED);
     lv_obj_add_style(shape, &st_fill_fixed, LV_STATE_DISABLED);
     lv_obj_bind_checked(shape, s_muted);
-    lv_obj_bind_bool(shape, s_available, set_enabled);
+    lv_obj_bind_bool(shape, s_available, theme_set_enabled);
 
     rail->fill = fill;
     rail->shown_level = UNKNOWN;
@@ -431,7 +426,7 @@ static void build_mute_button(lv_obj_t *root)
 
     lv_obj_set_state_trickle(btn, true); // the icon changes color along with the button
     lv_obj_bind_checked(btn, s_muted);
-    lv_obj_bind_bool(btn, s_available, set_enabled);
+    lv_obj_bind_bool(btn, s_available, theme_set_enabled);
 }
 
 static void rail_create(lv_obj_t *root, void *state)

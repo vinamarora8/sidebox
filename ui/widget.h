@@ -14,6 +14,7 @@
 
 #include <stdbool.h>
 
+#include "json.h" // for on_message
 #include "ui.h"
 
 typedef struct {
@@ -64,8 +65,3 @@ extern const ui_widget_t *const ui_widgets[];
 // `obj` says which one that is: its `root`, or any object in it. `params` is an object or NULL; it
 // is consumed (its items move into the message).
 void ui_send_action(lv_obj_t *obj, const char *action, cJSON *params);
-
-// Reading message fields, with a fallback when the field is missing or has the wrong type
-const char *ui_json_str(const cJSON *obj, const char *key, const char *fallback);
-int32_t ui_json_int(const cJSON *obj, const char *key, int32_t fallback);
-bool ui_json_bool(const cJSON *obj, const char *key, bool fallback);

@@ -39,12 +39,9 @@
 #define THEME_OPA_SURFACE      THEME_OPA_GLASS(0.10f) // tiles
 #define THEME_OPA_TRACK        THEME_OPA_GLASS(0.16f) // the unfilled part of a bar
 #define THEME_OPA_RAIL         THEME_OPA_GLASS(0.13f) // the unfilled volume rail, glass buttons
-// Grid
-#define THEME_MARGIN   24 // screen edge to the nearest element
-#define THEME_GUTTER   28 // between neighbouring blocks
-#define THEME_TILE_PAD 20 // tile edge to the nearest ink inside it
 
-#define THEME_ROOM 24 // how far things may stick out of a theme_box(), on every side
+#define THEME_TILE_PAD 20 // tile edge to the nearest ink inside it
+#define THEME_ROOM     24 // how far things may stick out of a theme_box(), on every side
 
 // Colors of the look before design/. Each one goes away with its last user.
 #define THEME_BG        0x0b1220 // screen background (top of the gradient)
@@ -123,6 +120,9 @@ lv_obj_t *theme_button(lv_obj_t *parent, int32_t size, const theme_icon_t *icon)
 // A theme_button() on a see-through circle. White with a dark icon while it's LV_STATE_CHECKED
 // (on).
 lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const theme_icon_t *icon);
+
+// lv_obj_set_disabled() the other way round, for lv_obj_bind_bool() with whether something works
+void theme_set_enabled(lv_obj_t *obj, bool enabled);
 
 // How many there are of something: a badge in a `corner` (LV_ALIGN_*) of a glass button's square,
 // which puts it on the circle's edge. It follows `count`, and is hidden while that's 0. Above what

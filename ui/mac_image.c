@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "json.h"
+
 void mac_image_init(mac_image_t *image)
 {
     image->subject = lv_subject_create(LV_SUBJECT_TYPE_POINTER);

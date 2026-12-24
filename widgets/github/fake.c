@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "fake.h"
+#include "json.h"
 
 static int unread_count = 2, read_count = 6; // NOTIFICATIONS in design.js
 
@@ -32,7 +33,7 @@ static int count_of(const char *shows)
 // What's set, or else `by_default`
 static const char *setting(const cJSON *settings, const char *name, const char *by_default)
 {
-    const char *value = text_of(settings, name);
+    const char *value = ui_json_str(settings, name, "");
     return value[0] != '\0' ? value : by_default;
 }
 

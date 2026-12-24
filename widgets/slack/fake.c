@@ -6,6 +6,7 @@
 
 #include "fake.h"
 #include "image.h"
+#include "json.h"
 
 #define ICON_SIDE 68 // what the real helper sends (ICON_SIDE in widget.c)
 
@@ -48,7 +49,7 @@ static void send_unread_to(const char *widget, const cJSON *settings)
 static const icon_t *find_icon(const cJSON *settings)
 {
     for (size_t i = 0; i < ICON_COUNT; i++) {
-        if (strcmp(text_of(settings, "workspace"), icons[i].workspace) == 0) {
+        if (strcmp(ui_json_str(settings, "workspace", ""), icons[i].workspace) == 0) {
             return &icons[i];
         }
     }

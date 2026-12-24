@@ -9,9 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "json.h"
 #include "mac_image.h"
 #include "theme.h"
-#include "widget.h"
 
 #define BACKDROP_SIDE 720 // px; the whole screen. The helper sends it at this size
 
