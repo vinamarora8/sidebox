@@ -7,6 +7,11 @@
 
 static const char *TAG = "usb";
 
+// It's in sdkconfig.defaults. If esp_tinyusb renames that option, the build only warns, and the
+// board would have the default name
+_Static_assert(__builtin_strcmp(CONFIG_TINYUSB_DESC_PRODUCT_STRING, "sidebox") == 0,
+               "the Mac helper finds the board by this name");
+
 void usb_start(void)
 {
     // The high-speed OTG port, with esp_tinyusb's descriptors. Their strings are in
