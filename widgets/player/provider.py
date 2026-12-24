@@ -25,15 +25,11 @@ every so often: a like made in Spotify itself shows up with the next track. Only
 the heart turned on in its settings (`show_like`): otherwise nobody asks.
 """
 
-import io
 import logging
 import subprocess
 import time
-import urllib.request
-from collections import OrderedDict
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from http.client import HTTPException
 
 import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
@@ -44,6 +40,7 @@ from sidebox_host.pixels import rgb565
 from sidebox_host.providers.base import Provider
 from sidebox_host.text import board_text
 
+from widgets.player.covers import ART_SIDE, Covers
 from widgets.player.library import (
     ACCOUNT,
     Library,
@@ -52,7 +49,6 @@ from widgets.player.library import (
     stamp_of,
 )
 
-ART_SIDE = 252  # px; must match ART_SIDE in widget.c
 POLL_S = 1.0
 OPENING_POLL_S = 0.1  # while Spotify is opening
 OPEN_TIMEOUT_S = 10.0  # if it doesn't play by then, it won't (logged out, nothing played yet, ...)
@@ -123,12 +119,6 @@ def _compile_command(body: str) -> NSAppleScript:
     )
 
 
-def read_cover(image_bytes: bytes) -> Image.Image:
-    """Decode a cover, at the size of the art: enough for the backdrop too, and cheap to keep."""
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    return img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
-
-
 def art(cover: Image.Image) -> bytes:
     return rgb565(np.asarray(cover))
 
@@ -175,9 +165,7 @@ class Spotify(Provider):
         NSDistributedNotificationCenter.defaultCenter().addObserver_selector_name_object_(
             self.observer, "playbackChanged:", "com.spotify.client.PlaybackStateChanged", None
         )
-        # Covers, not the images made from them. The same object for the same URL, which tells the
-        # backdrop that it's the same art
-        self.cover_cache: OrderedDict[str, Image.Image] = OrderedDict()
+        self.covers = Covers()
         self.cover: Image.Image | None = None  # of what's loaded, if it could be fetched
         self.sent_art_url: str | None = None
         self.track_id: str | None = None
@@ -215,13 +203,13 @@ class Spotify(Provider):
         return self.cover
 
     def on_connect(self, board: Link) -> None:
-        self.sent_art_url = None
-        self.cover = None  # or it would stay, if the track has no art by now
+        self.drop_cover()  # it may be another track by now
         self.refresh(board)
 
     def tick(self, board: Link, now: float) -> None:
         if self.take_answers() or _changed or now >= self.next_poll:
             self.refresh(board)
+        self.update_art(board, now)
 
     def on_action(self, board: Link, action: str, msg: dict) -> None:
         if action == "spotify.like":
@@ -322,7 +310,7 @@ class Spotify(Provider):
         global _changed
         _changed = False
 
-        state, art_url = self.read()
+        state = self.read()
         if self.open_deadline is not None:
             state = self.keep_opening(state)
         self.active = state["active"]
@@ -344,19 +332,26 @@ class Spotify(Provider):
         self.send_liked(board)
         for name, on in self.art_controls.items():
             board.send("spotify.art_controls", widget=name, on=on)
-        if not state["active"]:
-            self.sent_art_url = None  # the board drops its art
-            self.cover = None
-        elif board.connected and art_url != self.sent_art_url:
-            # Without a URL, there's no art to show behind everything (yet). The player keeps
-            # what it has
-            self.cover = self.fetch_cover(art_url) if art_url else None
-            if self.cover is not None:
-                board.send_blob(
-                    "spotify.art", art(self.cover), w=ART_SIDE, h=ART_SIDE, format="rgb565"
-                )
-            # Fetched again on the next poll if it failed
-            self.sent_art_url = art_url if self.cover is not None else None
+
+    def update_art(self, board: Link, now: float) -> None:
+        """Send the loaded track's cover once it's here. Until then, the last one stays."""
+        if not self.active or not self.art_url:  # Spotify may not have filled it in yet
+            self.drop_cover()
+            return
+        if not board.connected or self.art_url == self.sent_art_url:
+            return
+        cover = self.covers.get(self.art_url, now)
+        if cover is not None:
+            board.send_blob("spotify.art", art(cover), w=ART_SIDE, h=ART_SIDE, format="rgb565")
+            self.sent_art_url, self.cover = self.art_url, cover
+        elif self.covers.failed == self.art_url:
+            self.drop_cover()
+
+    def drop_cover(self) -> None:
+        """Show no art behind everything, and send the next one, also if it's the same. The player
+        keeps what it has for as long as something is loaded."""
+        self.sent_art_url = None
+        self.cover = None
 
     def send_liked(self, board: Link) -> None:
         """Each player's heart, after every spotify.state: it may have guessed wrong after a tap."""
@@ -377,11 +372,11 @@ class Spotify(Provider):
         self.tell(self.play_script)
         return {"active": False, "opening": True, "denied": False}
 
-    def nothing_loaded(self) -> tuple[dict, None]:
-        return {"active": False, "opening": False, "denied": self.denied}, None
+    def nothing_loaded(self) -> dict:
+        return {"active": False, "opening": False, "denied": self.denied}
 
-    def read(self) -> tuple[dict, str | None]:
-        """Spotify's current state (as sent to the board) and artwork URL."""
+    def read(self) -> dict:
+        """Spotify's current state, as sent to the board."""
         polled = self.run(self.poll_script)
         if polled is None:
             return self.nothing_loaded()
@@ -399,13 +394,12 @@ class Spotify(Provider):
                 if polled is None:
                     return self.nothing_loaded()
                 player_state, position, _ = polled
-        state = {
+        return {
             "active": True,
             "playing": player_state == "playing",
             **self.track,
             "position_ms": int(position or 0),
         }
-        return state, self.art_url
 
     def read_track(self) -> bool:
         """Reread the current track's info. False if Spotify has nothing loaded."""
@@ -444,18 +438,3 @@ class Spotify(Provider):
             return None  # also when Spotify quit mid-call
         out = result.stringValue()
         return None if out == "none" else out.split(SEP)
-
-    def fetch_cover(self, url: str) -> Image.Image | None:
-        if url in self.cover_cache:
-            self.cover_cache.move_to_end(url)
-            return self.cover_cache[url]
-        try:
-            with urllib.request.urlopen(url, timeout=5) as resp:
-                cover = read_cover(resp.read())
-        except (OSError, HTTPException, ValueError) as e:  # network errors, bad image data
-            log.warning("could not fetch album art: %s", e)
-            return None
-        self.cover_cache[url] = cover
-        if len(self.cover_cache) > 16:
-            self.cover_cache.popitem(last=False)
-        return cover

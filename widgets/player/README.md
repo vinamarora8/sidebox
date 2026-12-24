@@ -91,7 +91,7 @@ Sent to each player right after every `spotify.state`, since each can have its o
 
 #### `spotify.art` (BLOB)
 
-Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false.
+Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false. The helper downloads the cover in the background, so with a bad connection it can come seconds after the track's `spotify.state`. Until then, the board keeps the last one.
 
 ```json
 {"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
