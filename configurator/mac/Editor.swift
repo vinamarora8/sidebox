@@ -11,7 +11,7 @@ final class Editor: NSObject {
 
     /// What the page can ask for, by the names that `bridge` has for it. Not `show`, which gets no
     /// answer.
-    private enum Call: String, CaseIterable {
+    enum Call: String, CaseIterable {
         case get, startHelper, updateFirmware, save, saveImage, image, connectSpotify,
             disconnectSpotify, open
     }
@@ -22,12 +22,13 @@ final class Editor: NSObject {
         var commands: Set<Command> = []  // the ones that are possible right now
     }
 
-    /// What `poll()` compares, to tell the page about any changes.
+    /// What `poll()` compares, to tell the page about any changes. Without defaults, so that
+    /// `current()` can't forget one.
     private struct Seen: Equatable {
-        var version: [Int] = []
-        var choices: NSDictionary = [:]
-        var connection: Connection?
-        var spotify: Spotify.Account?
+        let version: [Int]
+        let choices: NSDictionary
+        let connection: Connection?
+        let spotify: Spotify.Account?
     }
 
     let view: WKWebView
@@ -88,7 +89,7 @@ final class Editor: NSObject {
     private let connectedLock: URL
     private let choices: URL
     let spotify: Spotify
-    private var seen = Seen()
+    private var seen = Seen(version: [], choices: [:], connection: nil, spotify: nil)
 
     /// `root` has the same folders as the repo: configurator/, design/, widgets/ and host/. The
     /// images and the accounts are next to the layout file. `connectedLock` and `choices` are the
