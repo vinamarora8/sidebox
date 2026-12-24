@@ -52,3 +52,14 @@ CONFIG_TINYUSB_CDC_RX_BUFSIZE=8192
 # images (the backdrop is 1MB) slow to arrive, above all while something is animating.
 CONFIG_TINYUSB_CDC_EP_BUFSIZE=8192
 CONFIG_TINYUSB_HID_COUNT=1
+
+# The chip's pixel engine (PPA) draws what's plain, instead of the CPU: images that are only copied, like
+# the backdrop, and square areas in one color. It only takes buffers that start and end with a cache line
+# (64 bytes). LVGL's own are set here. The display's are the BSP's: 50 lines, which fits. If that changes,
+# plain images and areas are missing on the screen, with an error in the log.
+CONFIG_LV_USE_PPA=y
+CONFIG_LV_USE_PPA_IMG=y
+CONFIG_LV_DRAW_BUF_ALIGN=64
+
+# The C library copies memory faster than LVGL's own loop
+CONFIG_LV_USE_CLIB_STRING=y
