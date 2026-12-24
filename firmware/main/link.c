@@ -32,12 +32,11 @@ static struct {
     size_t hdr_got;
     uint8_t type;
     uint32_t len, got;
-    uint8_t *dst;
     uint32_t last_byte_ms;
 } rx;
 
-static char json_buf[PROTO_JSON_MAX_LEN];
-static uint8_t *blob_buf; // PSRAM, PROTO_BLOB_MAX_LEN; the UI copies what it keeps
+static uint8_t *payload; // of the frame that's arriving. PSRAM; the UI copies what it keeps
+#define PAYLOAD_MAX_LEN MAX(PROTO_JSON_MAX_LEN, PROTO_BLOB_MAX_LEN)
 static uint8_t usb_buf[CONFIG_TINYUSB_CDC_RX_BUFSIZE];
 
 static uint32_t now_ms(void)
@@ -57,9 +56,9 @@ static void put_u32le(uint8_t *p, uint32_t v)
 
 /* --- Handing out messages ---------------------------------------------------------------- */
 
-static void handle_json(const char *json, size_t len)
+static void handle_json(uint32_t len)
 {
-    cJSON *msg = cJSON_ParseWithLength(json, len);
+    cJSON *msg = cJSON_ParseWithLength((const char *)payload, len);
     if (!cJSON_IsObject(msg)) {
         ESP_LOGW(TAG, "dropping malformed JSON message");
         cJSON_Delete(msg);
@@ -74,7 +73,7 @@ static void handle_json(const char *json, size_t len)
     cJSON_Delete(msg);
 }
 
-static void handle_blob(const uint8_t *payload, uint32_t len)
+static void handle_blob(uint32_t len)
 {
     // payload: hdr_len:u32le, JSON header, binary data
     uint32_t hdr_len = len >= 4 ? get_u32le(payload) : 0;
@@ -104,9 +103,9 @@ static void frame_done(void)
 {
     if (rx.phase == RX_PAYLOAD) {
         if (rx.type == PROTO_JSON) {
-            handle_json(json_buf, rx.len);
+            handle_json(rx.len);
         } else {
-            handle_blob(blob_buf, rx.len);
+            handle_blob(rx.len);
         }
     }
     rx.phase = RX_MAGIC0;
@@ -117,15 +116,13 @@ static void begin_payload(void)
     rx.type = rx.hdr[0];
     rx.len = get_u32le(&rx.hdr[1]);
     rx.got = 0;
-    rx.dst = NULL;
-    if (rx.type == PROTO_JSON && rx.len <= PROTO_JSON_MAX_LEN) {
-        rx.dst = (uint8_t *)json_buf;
-    } else if (rx.type == PROTO_BLOB && rx.len <= PROTO_BLOB_MAX_LEN) {
-        rx.dst = blob_buf;
+    if ((rx.type == PROTO_JSON && rx.len <= PROTO_JSON_MAX_LEN) ||
+        (rx.type == PROTO_BLOB && rx.len <= PROTO_BLOB_MAX_LEN)) {
+        rx.phase = RX_PAYLOAD;
     } else {
         ESP_LOGW(TAG, "skipping frame type 0x%02x (%" PRIu32 " bytes)", rx.type, rx.len);
+        rx.phase = RX_SKIP;
     }
-    rx.phase = rx.dst ? RX_PAYLOAD : RX_SKIP;
     if (rx.len == 0) {
         frame_done();
     }
@@ -160,8 +157,8 @@ static void feed(const uint8_t *p, size_t n)
         case RX_PAYLOAD:
         case RX_SKIP: {
             size_t k = MIN(n, rx.len - rx.got);
-            if (rx.dst) {
-                memcpy(rx.dst + rx.got, p, k);
+            if (rx.phase == RX_PAYLOAD) {
+                memcpy(payload + rx.got, p, k);
             }
             rx.got += k, p += k, n -= k;
             if (rx.got == rx.len) {
@@ -219,8 +216,8 @@ void link_send(const cJSON *msg)
 
 void link_init(void)
 {
-    blob_buf = heap_caps_malloc(PROTO_BLOB_MAX_LEN, MALLOC_CAP_SPIRAM);
-    ESP_ERROR_CHECK(blob_buf ? ESP_OK : ESP_ERR_NO_MEM);
+    payload = heap_caps_malloc(PAYLOAD_MAX_LEN, MALLOC_CAP_SPIRAM);
+    ESP_ERROR_CHECK(payload ? ESP_OK : ESP_ERR_NO_MEM);
 
     const tinyusb_config_cdcacm_t acm = {
         .cdc_port = TINYUSB_CDC_ACM_0,

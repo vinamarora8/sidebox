@@ -9,7 +9,7 @@ BLOB = 0x02  # payload: hdr_len:u32le, JSON header, binary data
 
 _HEADER = struct.Struct("<2sBI")  # magic, type, len
 HEADER_LEN = _HEADER.size
-MAX_JSON_LEN = 4096
+MAX_JSON_LEN = 32 * 1024  # PROTO_JSON_MAX_LEN in firmware/main/proto.h
 
 
 def encode_json(msg: dict) -> bytes:
