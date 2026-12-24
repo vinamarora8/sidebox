@@ -23,7 +23,8 @@ const OPEN_MS = 1000;        // about how long Spotify takes to open and start p
 // `direction` is which way the last track change went: +1 next, -1 previous.
 // `liked`: whether the track is in Liked Songs. null means no heart: it's turned off in the settings, there's
 // no Spotify account, or the Mac doesn't know yet.
-// `artControls`: whether the art can be tapped and swiped. It's off by default.
+// `artControls`: whether the art can be tapped and swiped. It's off by default, so that a swipe goes to another
+// page there too.
 const samplePlayer = () => ({
   playing: true, track: 0, positionMs: 84000, direction: 1, denied: false, liked: null, artControls: false,
 });
@@ -84,7 +85,7 @@ function changeTrack(state, direction) {
 
 WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
   element.innerHTML = `
-    <button class="art" aria-label="Play or pause. Swipe sideways to skip">
+    <button class="art" data-own-drags aria-label="Play or pause. Swipe sideways to skip">
       <span class="art-img"></span>
       <!-- Font Awesome 5 solid at 72px -->
       <svg class="art-note" width="72" height="72" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M470.38 1.51L150.41 96A32 32 0 0 0 128 126.51v261.41A139 139 0 0 0 96 384c-53 0-96 28.66-96 64s43 64 96 64 96-28.66 96-64V214.32l256-75v184.61a138.4 138.4 0 0 0-32-3.93c-53 0-96 28.66-96 64s43 64 96 64 96-28.65 96-64V32a32 32 0 0 0-41.62-30.49z"/></svg>
@@ -103,7 +104,7 @@ WIDGETS.player = (element, { state = samplePlayer(), send, changed }) => {
     </button>
     <div class="seek" aria-hidden="true"><div class="seek-fill"></div></div>
     <div class="times"><span class="position"></span><span class="duration"></span></div>
-    <div class="seek-zone" role="slider" aria-label="Seek" tabindex="0" aria-valuemin="0"></div>
+    <div class="seek-zone" data-own-drags role="slider" aria-label="Seek" tabindex="0" aria-valuemin="0"></div>
 
     <!-- Transport. Icons are Font Awesome 5 solid at 36px. -->
     <div class="transport">

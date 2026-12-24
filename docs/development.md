@@ -53,7 +53,10 @@ sim/build/sidebox-sim --art cover.png --backdrop backdrop.png
 
 ```bash
 sim/build/sidebox-sim --scene long --screenshot out.png
-sim/build/sidebox-sim --layout widgets/player/layouts/art_controls.json --swipe 400,360,180,360 --tap 556,438 --screenshot out.png
+sim/build/sidebox-sim --tap 656,438 --tap 556,438 --screenshot out.png
+
+# Swipe to the second page, and wait until it's there
+sim/build/sidebox-sim --layout sim/layouts/pages.json --swipe 430,570,130,570 --wait 400 --screenshot out.png
 
 # Hold for 200 ms and capture the animation 60 ms after release.
 sim/build/sidebox-sim --touch 556,438,200,60 --screenshot out.png

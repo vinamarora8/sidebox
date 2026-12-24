@@ -2,9 +2,10 @@
 
 The sidebox's widgets as a working web page. It's the source of truth for how the UI looks and moves. The board's code follows it, not the other way around.
 
-The design is two things:
+The design is three things:
 
 - **What the widgets share:** the grid, colors, type, buttons and motion, in `theme.css` and `theme.js`.
+- **Pages of widgets:** how to swipe between them, in `pages.js` and `theme.css`.
 - **Each widget:** its script and stylesheet, `design.js` and `design.css` in its folder in [`widgets/`](../widgets/README.md).
 
 A widget's script also has what the [editor](../configurator/README.md) says about it: its name, what it does in a few words, and its settings. That isn't about how it looks, but this way everything that the two pages need to know about a widget is in one place.
@@ -24,10 +25,13 @@ There is no build step and no server. The first page of the catalog has one of e
 
 A widget's other states (muted, nothing playing, ...) are in its own view. To open it, click the name under the widget, or put it in the address: `index.html#player`. It's the name of the widget's folder. Touches change states there too, so after one a label can be wrong. A reload puts everything back.
 
+The last one on the first page is **Pages** (`index.html#pages`): a whole screen, with a few pages to swipe between.
+
 ## Files
 
 - **`theme.css`, `theme.js`:** what the widgets share: the tokens (grid, color, type), buttons, badges, tiles, and how a widget is made. Also the screen and its backdrop. Every length is in board pixels.
 - **`list.js`:** the list of widgets, by the names of their folders. The catalog and the editor load their files from it, and show them in its order.
+- **`pages.js`:** swiping between pages, and the dots that show which one it is.
 - **`index.html`, `app.js`:** the catalog, with the list of actions at the bottom.
 - **`fonts/`:** Inter Display, used for all text, Bebas Neue, used for the clock digits, and Font Awesome 5, which most of the board's icons are made from (the page has them as inline SVGs). Each comes with its license (SIL OFL 1.1).
 
@@ -83,6 +87,8 @@ There can be any number of the same widget, each with its own state. The comment
 - A button acts when the finger lifts, and only if it is still on the button (or within `SLOP_PX` of it). Dragging off cancels, dragging back presses it again.
 - What has an on and an off flips at once, without waiting for the Mac, e.g. play/pause.
 
+A sideways swipe anywhere goes to another page, if there is one. A button that it starts on isn't pressed. Only what's dragged itself keeps its swipes: the player's art (if it's turned on in its settings) and seek bar, and the volume rail. Those have `data-own-drags` in their scripts, and `UI_FLAG_OWN_DRAGS` on the board.
+
 Some widgets have more that's easy to miss, e.g. the volume rail is a *relative* drag. The comments in their scripts say so.
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.
@@ -100,7 +106,7 @@ Durations and curves are in the "Motion" section at the end of each stylesheet: 
 
 _Rule of thumb:_ things move only when touched or when something really changed. Nothing loops.
 
-Big images never move or scale, because the board is too slow for that (it takes ~14ms just to redraw a 240px image). On a track change the title and artist slide in, the new art fades in quickly, and the backdrop cuts. While paused, the art only dims.
+Big images never move or scale, because the board is too slow for that (it takes ~14ms just to redraw a 240px image). Pages are the exception: the board takes a picture of each when a swipe starts, and only moves those, at ~34 frames per second. Nothing on them changes until the page has landed. On a track change the title and artist slide in, the new art fades in quickly, and the backdrop cuts. While paused, the art only dims.
 
 The motion is deliberately plain for now. Richer versions were tried (the art sliding in, shrinking while paused, the backdrop cross-fading) and set aside until the basics run on the board.
 

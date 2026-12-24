@@ -1,6 +1,6 @@
 # sidebox: notes for agents
 
-A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. It's a macropad plus small displays (now playing, volume slider, date/time, ...), all visible at once on one dashboard. Where each widget goes comes from a file on the Mac. Features are designed as we go, so expect requests the current structure didn't anticipate.
+A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. It's a macropad plus small displays (now playing, volume slider, date/time, ...), on one or more pages to swipe between. Where each widget goes comes from a file on the Mac. Features are designed as we go, so expect requests the current structure didn't anticipate.
 
 ## Architecture
 
@@ -12,6 +12,7 @@ ui/               What's around the widgets on the board. Plain LVGL, no platfor
                   board and sim/
   ui.c              Shell: puts the widgets where the Mac says, routes messages, "waiting for the
                     Mac" screen
+  pager.c/.h        Pages: swiping between them, and the dots. The widgets don't know about it
   theme.c/.h        Shared colors, fonts, text styles, layout helpers
   backdrop.c/.h     What's behind the widgets: an image or a color, both chosen by the Mac. Not a
                     widget: it's always there
@@ -41,13 +42,14 @@ host/             Mac helper (uv project). Sidebox installs it as a launchd agen
 sim/              Desktop simulator for the board's UI, with a fake helper and scripted touches
   main.c          The display, the layout, the scripted touches and the main loop. No features
   fake.h          The interface of a feature's fake, and what it can use
-  tests/          pytest, on the simulator. test_screen.py is for the shell, test_copies.py for what
-                  goes for every widget, and simulator.py is what all tests share. suite.py adds the
-                  widgets' own
+  tests/          pytest, on the simulator. test_screen.py is for the shell, test_pages.py for
+                  swiping, test_copies.py for what goes for every widget, and simulator.py is what all
+                  tests share. suite.py adds the widgets' own
   layouts/        Layouts for the tests that aren't about one widget
 design/           The widgets as a working web page: a catalog with one of each, and a view per widget
                   with all its states
   theme.css/.js     What the widgets share: grid, colors, type, buttons, motion
+  pages.js          Swiping between pages of widgets, and the dots
   list.js           The list of widgets, which the catalog and the editor load them from
 configurator/     The editor: a page to choose the widgets, move them around and change their settings,
                   and the Mac app that shows it
@@ -94,9 +96,9 @@ tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has 
 - **Where the widgets go isn't design, it's data.** `host/sidebox_host/default_layout.json` is only a place to start from, so a new widget doesn't need a place in it to be designed or used.
 - `ui/` and every `widget.c` stay platform-free: no ESP-IDF, FreeRTOS or SDL includes. Anything platform-specific goes through `ui_platform_t`.
 - Widgets and providers don't know about each other; they only talk through topics and actions.
-- A widget doesn't know where it is either: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
+- A widget doesn't know where it is either, nor if its page is on the screen: that's in the layout, which the Mac sends and only `ui.c` reads. Inside a widget, (0, 0) is its own top left corner. What sticks out of its rectangle (a touch area, a pressed button) may do so by up to `THEME_ROOM`.
 - **Settings are applied on the Mac.** They are in a widget's `settings` in the layout file. The helper gives them to the provider that the widget belongs to (`widgets` and `on_settings()` in `providers/base.py`), and that sends the board what to show. Where settings can make two copies show something else, each gets its own topic, with its name in `widget` (see `widgets/github/provider.py`). The board never gets the settings, and a provider never reads the layout file.
-- The layout can change at any time, also while a finger is down: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`.
+- The layout can change at any time, also while a finger is down, and any touch can turn into a swipe to another page: a widget that keeps track of a touch has to handle `LV_EVENT_INDEV_RESET`. Something that's dragged itself keeps its swipes with `UI_FLAG_OWN_DRAGS` (`ui/widget.h`), and with `data-own-drags` in the design.
 - **A widget is built when it enters the layout and deleted when it leaves**, and there can be several of the same kind, which are told apart by their `name` (see "Names" in `docs/protocol.md`). So each copy keeps everything about itself in its `state` (see `ui/widget.h`), never in a `static`, and `destroy` gives back what LVGL doesn't delete along with its objects. The memory test in `sim/tests/test_copies.py` adds and removes two of every widget in `ui_widgets`, so a new one is in it by itself. If it only shows everything with certain `settings`, put those in its `fake.c`.
 - **A setting of the sidebox itself** (it's about no widget, like the FPS counter) is a field next to `widgets` in the layout file, and in the dialog that the gear opens. If only the firmware can do it, it goes through `ui_platform_t`.
 - The board gets plain pixels and stores nothing. Grids, margins and checking for overlaps are the Mac's business.

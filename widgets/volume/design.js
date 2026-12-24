@@ -31,7 +31,7 @@ EDITOR.mute = { name: 'Mute', about: 'Turns the sound off' };
 // landed. A stray touch therefore never jumps the volume, and a full sweep of the rail is 0-100.
 WIDGETS.rail = (element, { state = sampleVolume(), send, changed }) => {
   element.innerHTML = `
-    <button class="rail-zone" aria-label="Volume: drag up or down">
+    <button class="rail-zone" data-own-drags aria-label="Volume: drag up or down">
       <span class="rail-bar"><span class="rail-fill"></span></span>
     </button>`;
   const zone = element.querySelector('.rail-zone');

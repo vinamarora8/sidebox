@@ -2,6 +2,8 @@
 // routes messages from the Mac to them. A "waiting for the Mac" screen covers everything until
 // there is a layout, and while the helper isn't connected.
 //
+// The layout can have several pages of widgets. pager.c swipes between them.
+//
 // A widget is built when it enters the layout, and deleted when it leaves. One that only moves is
 // kept. There can be several of the same kind, and each of those copies has its own state. Widgets
 // don't know where they are or what's next to them.
@@ -11,6 +13,7 @@
 #include <string.h>
 
 #include "backdrop.h"
+#include "pager.h"
 #include "theme.h"
 #include "widget.h"
 
@@ -25,7 +28,7 @@ typedef struct {
 } copy_t;
 
 static const ui_platform_t *platform;
-static lv_obj_t *dashboard;   // holds the `root` of every copy, and nothing else
+static lv_obj_t *dashboard;   // all pages, side by side: each copy's `root`, and nothing else
 static cJSON *layout;         // `widgets` in the last `layout`, NULL until there is one
 static lv_subject_t *s_ready; // bool: there is a layout, and a message arrived in the last STALE_MS
 static uint32_t last_msg_tick;
@@ -129,6 +132,22 @@ static void remove_unused(void)
     }
 }
 
+static int32_t page_of(const cJSON *place)
+{
+    return LV_CLAMP(0, ui_json_int(place, "page", 0), MAX_PAGES - 1);
+}
+
+static int32_t page_count(void)
+{
+    int32_t count = 1;
+    const cJSON *place;
+    cJSON_ArrayForEach(place, layout)
+    {
+        count = LV_MAX(count, page_of(place) + 1);
+    }
+    return count;
+}
+
 static void show_widget(const cJSON *place)
 {
     const ui_widget_t *widget = find_widget(place);
@@ -145,7 +164,7 @@ static void show_widget(const cJSON *place)
     if (!copy) {
         copy = build_copy(widget, ui_json_str(place, "name", ""));
     }
-    theme_box_set_pos(copy->root, ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
+    pager_place(copy->root, page_of(place), ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
 }
 
 // For when what's under the finger is about to change. The widget it's on gets
@@ -206,6 +225,7 @@ static void on_layout(const cJSON *msg)
     {
         show_widget(place);
     }
+    pager_set_count(page_count());
 }
 
 /* --- Messages in and out ----------------------------------------------------------------- */
@@ -327,8 +347,10 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_scrollable(scr, false);
     lv_obj_set_style_bg_color(scr, lv_color_hex(THEME_SCREEN), 0);
 
-    backdrop_create(theme_box(scr, 0, 0, 720, 720)); // first, so it's behind the widgets
-    dashboard = theme_box(scr, 0, 0, 720, 720);
+    lv_obj_t *stage = theme_cont(scr);
+    lv_obj_set_size(stage, 720, 720);
+    backdrop_create(theme_box(stage, 0, 0, 720, 720)); // first, so it's behind the widgets
+    dashboard = pager_create(stage);
     build_waiting_screen(scr); // last, so it covers the widgets
     lv_timer_create(staleness_cb, 250, NULL);
 }
