@@ -33,6 +33,7 @@ import urllib.request
 from collections import OrderedDict
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from dataclasses import dataclass
+from http.client import HTTPException
 
 import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
@@ -451,7 +452,7 @@ class Spotify(Provider):
         try:
             with urllib.request.urlopen(url, timeout=5) as resp:
                 cover = read_cover(resp.read())
-        except (OSError, ValueError) as e:  # network errors, bad image data
+        except (OSError, HTTPException, ValueError) as e:  # network errors, bad image data
             log.warning("could not fetch album art: %s", e)
             return None
         self.cover_cache[url] = cover
