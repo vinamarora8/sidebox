@@ -162,4 +162,4 @@ tools/render/make.py screen.png out.png --width 1200 --samples 64   # product pi
 - Opening the UART port (e.g. to read logs) resets the board. The helper reconnects on its own.
 - ESP32-P4 chip revision v1.3, so `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`.
 - Fonts are ASCII-only: the helper folds text with `board_text()`.
-- LVGL isn't thread-safe. On the board, `ui_*` calls need `bsp_display_lock()` (link.c does it); LVGL callbacks already run with it held.
+- LVGL isn't thread-safe. On the board, `ui_*` calls need `bsp_display_lock()` (link.c does it), except for `ui_json_*`, which only read a message; LVGL callbacks already run with it held.

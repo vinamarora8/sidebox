@@ -57,7 +57,7 @@ The design and the code also say two things twice. The editor's tests compare th
 - **A widget's size** is the same in `design.css` and `widget.c`. The tests read `.w` and `.h` from the source, so each is a number, or a `#define` with one in the same file.
 - **A setting's `name`** in `design.js` is also a string in `provider.py`. The tests only look for the string, so they don't notice if it's only somewhere else in there. A menu's name, for example, is also in `choices`.
 
-**A number that `widget.c` or `fake.c` shares with the Python code**, like the size of an image, has the same name in all of them. The helper's tests then compare it (`host/tests/test_constants.py`). They only find a `#define` or a Python constant at the start of a line, with a number or a product of numbers.
+**A number that `widget.c` or `fake.c` shares with the Python code**, like the size of an image, has the same name in all of them. The helper's tests then compare it (`host/tests/test_constants.py`). They only find a `#define` or a Python constant at the start of a line, with a plain number or a product of them (`32 * 1024`). So write it like that: one with a type (`SIDE: int = 68`), a suffix (`68u`) or in hex can be missed.
 
 Nothing else about how a widget looks is compared, so [do that yourself](#comparing-it-with-its-design).
 

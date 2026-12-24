@@ -1,5 +1,5 @@
 // Reading the fields of a message or a layout, with a fallback when the field is missing or has
-// the wrong type
+// the wrong type. They don't use LVGL, so they don't need its lock
 #pragma once
 
 #include <stdbool.h>

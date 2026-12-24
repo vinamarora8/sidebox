@@ -28,6 +28,10 @@ SHARED = [
         ("firmware/main/proto.h", "PROTO_JSON_MAX_LEN"),
         ("host/sidebox_host/protocol.py", "MAX_JSON_LEN"),
     ],
+    [
+        ("ui/backdrop.c", "BACKDROP_SIDE"),
+        ("host/sidebox_host/backdrop.py", "BACKDROP_SIDE"),
+    ],
 ]
 
 
@@ -35,6 +39,12 @@ def numbers(file: str) -> dict[str, float]:
     """The constants in a file that are numbers."""
     found = CONSTANT.findall((REPO / file).read_text())
     return {name: math.prod(map(literal_eval, value.split(" * "))) for name, value in found}
+
+
+def defines(file: str, name: str) -> bool:
+    """Whether it has this constant, also if numbers() can't read it."""
+    definition = rf"^\s*(?:#\s*define\s+{name}\b|{name}\s*(?::|=(?!=)))"
+    return re.search(definition, (REPO / file).read_text(), re.M) is not None
 
 
 def shared_in_widgets() -> list[list[tuple[str, str]]]:
@@ -49,13 +59,16 @@ def shared_in_widgets() -> list[list[tuple[str, str]]]:
             if file.endswith(".py") and not Path(file).name.startswith("test_")
         }
         for name in sorted(set().union(*c.values()) & set().union(*python.values())):
-            shared.append([(file, name) for file, found in (c | python).items() if name in found])
+            shared.append([(file, name) for file in (*c, *python) if defines(file, name)])
     return shared
 
 
-@pytest.mark.parametrize("places", SHARED + shared_in_widgets(), ids=lambda places: places[0][1])
+@pytest.mark.parametrize(
+    "places", SHARED + shared_in_widgets(), ids=lambda places: ":".join(places[0])
+)
 def test_same_everywhere(places: list[tuple[str, str]]) -> None:
-    found = {f"{name} in {file}": numbers(file).get(name, "not found") for file, name in places}
-    assert len({*found.values()}) == 1, "\n" + "\n".join(
-        f"{place}: {value}" for place, value in found.items()
+    found = {f"{name} in {file}": numbers(file).get(name) for file, name in places}
+    assert None not in found.values() and len({*found.values()}) == 1, "\n" + "\n".join(
+        f"{place}: {'no number found' if value is None else value}"
+        for place, value in found.items()
     )
