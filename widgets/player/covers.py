@@ -23,7 +23,10 @@ log = logging.getLogger(__name__)
 
 def read_cover(image_bytes: bytes) -> Image.Image:
     """Decode a cover, at the size of the art: enough for the backdrop too, and cheap to keep."""
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    try:
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    except Exception as e:  # there's no list of what a broken image can raise
+        raise ValueError("it isn't an image") from e
     return img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
 
 
@@ -43,7 +46,7 @@ class Covers:
         self.covers: OrderedDict[str, Image.Image] = OrderedDict()
         self.url = ""  # of the last download
         self.fetch: Future[Image.Image] | None = None  # the download, while it's in progress
-        self.failed = ""  # the URL that didn't work the last time, until one does
+        self.failed = ""  # the URL that was asked for last, if its download failed
         self.retry_at = 0.0
         self.last_error = ""
 
@@ -52,10 +55,12 @@ class Covers:
         download, and tries again after it failed."""
         if self.fetch is not None and self.fetch.done():
             self.take(self.fetch, now)
+        if url != self.failed:
+            self.failed = ""
         if url in self.covers:
             self.covers.move_to_end(url)
             return self.covers[url]
-        if self.fetch is None and (url != self.failed or now >= self.retry_at):
+        if self.fetch is None and (not self.failed or now >= self.retry_at):
             self.url = url
             self.fetch = self.worker.submit(download, url)
         return None

@@ -166,7 +166,8 @@ class Spotify(Provider):
             self.observer, "playbackChanged:", "com.spotify.client.PlaybackStateChanged", None
         )
         self.covers = Covers()
-        self.cover: Image.Image | None = None  # of what's loaded, if it could be fetched
+        # Of what's loaded, if it could be fetched. The last one until then
+        self.cover: Image.Image | None = None
         self.sent_art_url: str | None = None
         self.track_id: str | None = None
         self.track: dict = {}  # the current track's fields in spotify.state
@@ -316,6 +317,8 @@ class Spotify(Provider):
         self.active = state["active"]
         if self.active:
             self.keep_asking()
+        if not self.active or not self.art_url:  # Spotify may not have filled it in yet
+            self.drop_cover()  # now: the next refresh() can come before the next update_art()
         self.next_poll = time.monotonic() + (
             POLL_S if self.open_deadline is None else OPENING_POLL_S
         )
@@ -335,10 +338,9 @@ class Spotify(Provider):
 
     def update_art(self, board: Link, now: float) -> None:
         """Send the loaded track's cover once it's here. Until then, the last one stays."""
-        if not self.active or not self.art_url:  # Spotify may not have filled it in yet
-            self.drop_cover()
+        if not self.active or not self.art_url or self.art_url == self.sent_art_url:
             return
-        if not board.connected or self.art_url == self.sent_art_url:
+        if not board.connected:
             return
         cover = self.covers.get(self.art_url, now)
         if cover is not None:

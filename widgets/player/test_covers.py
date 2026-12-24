@@ -95,7 +95,7 @@ def test_another_one_does_not_wait_for_the_one_that_failed(covers: Covers, worke
     worker.fail()
     covers.get("b", now=0)
     assert worker.urls == ["a", "b"]
-    assert covers.failed == "a"  # not b, which is on its way
+    assert covers.failed == ""  # b is on its way
 
 
 def test_keeps_the_ones_used_last(covers: Covers, worker: Worker):
@@ -172,6 +172,18 @@ def test_bad_answers(server):
     covers, cover = get(server)
     assert cover is None
     assert covers.failed == server.url
+
+
+@pytest.mark.parametrize("error", [SyntaxError, Image.DecompressionBombError, OSError])
+def test_cover_that_isnt_an_image(monkeypatch: pytest.MonkeyPatch, error: type[Exception]):
+    """Pillow raises all kinds of errors for a broken one, and they would stop the whole helper."""
+
+    def fail(file: object) -> None:
+        raise error("broken")
+
+    monkeypatch.setattr(module.Image, "open", fail)
+    with pytest.raises(ValueError, match="isn't an image"):
+        module.read_cover(b"")
 
 
 def test_does_not_wait_for_a_server_that_does_not_answer(monkeypatch: pytest.MonkeyPatch):

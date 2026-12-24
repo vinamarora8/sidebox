@@ -122,6 +122,7 @@ class Mac:
             self.player = "paused"
 
     def download(self, url: str) -> str:
+        assert url, "nothing to download"
         if url not in self.covers:
             raise OSError("offline")
         return self.covers[url]
@@ -323,6 +324,55 @@ def test_last_cover_stays_until_the_next_one_is_here(mac: Mac):
     mac.wait(0.1)
     assert mac.provider.artwork == "next"
     assert mac.board.images == ["spotify.art"] * 2
+
+
+def test_art_after_two_taps_at_once(mac: Mac):
+    """The loop handles both before the next tick. Spotify has nothing loaded for a moment, so the
+    board drops its art."""
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.player = None
+    mac.provider.refresh(mac.board)
+    assert mac.board.state == EMPTY
+    assert mac.provider.artwork is None
+    mac.player = "playing"
+    mac.provider.refresh(mac.board)
+    mac.wait(0.1)
+    assert mac.board.images == ["spotify.art"] * 2
+    assert mac.provider.artwork == "cover"
+
+
+def test_board_leaves_during_a_download(mac: Mac):
+    mac.covers["https://next"] = "next"
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.play_with_cover("https://next")
+    mac.provider.refresh(mac.board)
+    mac.provider.tick(mac.board, mac.now)  # starts the download
+    mac.board.connected = False
+    mac.wait(3)
+    assert mac.board.images == ["spotify.art"]
+    mac.board.connected = True
+    mac.provider.on_connect(mac.board)
+    mac.wait(3)
+    assert mac.board.images == ["spotify.art"] * 2
+    assert mac.provider.artwork == "next"
+
+
+def test_last_cover_stays_also_if_the_next_one_failed_before(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.play_with_cover("https://next")
+    mac.wait(1.1)  # offline
+    mac.play_with_cover("https://cover")
+    mac.wait(1.1)
+    mac.covers["https://next"] = "next"
+    mac.play_with_cover("https://next")
+    mac.provider.refresh(mac.board)
+    mac.provider.tick(mac.board, mac.now)  # starts the download
+    assert mac.provider.artwork == "cover"
+    mac.wait(0.1)
+    assert mac.provider.artwork == "next"
 
 
 def test_back_to_the_last_track_from_one_whose_cover_cant_be_fetched(mac: Mac):
