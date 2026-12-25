@@ -17,9 +17,10 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen. Or it goes on another page.
 - **Pages** are in the row below the screen, as small pictures. You swipe between them on the sidebox, and dots at the bottom of its screen show which one it is.
-  - Click one to show it, drag it sideways to move it, or click + for a new one. There can be 10.
+  - Click one to slide to it, drag it sideways to move it, or click + for a new one. There can be 10.
+  - Swipe sideways over the screen with two fingers to go to the next or previous one. The pages stay with your fingers until you lift them.
   - Drag a widget onto one to move it there. It goes wherever there's room. To choose the place, hold it there for a moment: the page opens.
-  - With more than one page, and while no widget is selected, the sidebar on the right has **Remove page**. Clicking a page also gets you there. Its widgets go with it, and Undo brings them back.
+  - With more than one page, point at one and click the cross on its corner to remove it. With the keyboard, Delete does that. Its widgets go with it, and Undo brings them back.
   - A new page isn't saved until there's a widget on it. Until then, it's gone if you change the file by hand.
   - The library says which pages a widget is on.
 - Tab goes from widget to widget, and the arrow keys move the one with the focus. Delete takes it off the screen. Enter in the library puts a new widget on the screen.
@@ -105,6 +106,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked, or else of the page.
 - **`pages.js`:** the row of pages below the screen, and what happens to the layout when they change.
+- **`swipe.js`:** moving to another page, with a swipe of two fingers over the screen or a click.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
 - **`setup.js`:** the sheet that sets up a new board.
@@ -152,6 +154,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `onlook()` | Set by the page. Call it after `look` was replaced by another one |
 | `show({ status, commands })` | Called by the page, to have something shown around it. Often with the same things as before |
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, an account expired, or the sidebox was plugged in or out, or a helper started or stopped. The page then calls `get()` again |
+| `onscroll({ phase, x, y, dx, dy, time })` | Set by the page. Call it for everything that's scrolled anywhere on the page, except for what the Mac adds after the fingers are lifted |
 | `oncommand(name)` | Set by the page. Call it to run one of the commands |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
@@ -170,6 +173,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
 - `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
+- For `onscroll()`, `phase` is `"start"`, `"move"`, `"end"` or `"cancel"` for fingers on a trackpad, and `"wheel"` for a mouse wheel. `x` and `y` are where the pointer is, and `dx` and `dy` how far it went, like in the browser's own events (CSS pixels). `time` is in ms, from any start. The page doesn't use the browser's events for swipes: they don't say when the fingers are lifted, and a separate call for that could overtake them while the page is busy.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
 - `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
 - If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware, accounts, setup }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).

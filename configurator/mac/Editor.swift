@@ -115,13 +115,9 @@ final class Editor: NSObject {
         self.choices = choices
 
         let configuration = WKWebViewConfiguration()
-        if forDevelopment {
-            // "Inspect Element" in the context menu. There is no official setting for it
-            configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
-            view = WKWebView(frame: .zero, configuration: configuration)
-        } else {
-            view = PlainWebView(frame: .zero, configuration: configuration)
-        }
+        // "Inspect Element" in the context menu. There is no official setting for it
+        configuration.preferences.setValue(forDevelopment, forKey: "developerExtrasEnabled")
+        view = PageView(hasMenu: forDevelopment, configuration: configuration)
         super.init()
         seen = current()
 
@@ -320,9 +316,48 @@ extension Editor: WKNavigationDelegate {
     }
 }
 
-/// Without the context menu, which is only good for "Reload".
-private final class PlainWebView: WKWebView {
+private final class PageView: WKWebView {
+    private let hasMenu: Bool
+
+    init(hasMenu: Bool, configuration: WKWebViewConfiguration) {
+        self.hasMenu = hasMenu
+        super.init(frame: .zero, configuration: configuration)
+    }
+
+    required init?(coder _: NSCoder) { fatalError("not in a nib") }
+
+    /// Except for "Inspect Element", it's only good for "Reload".
     override func willOpenMenu(_ menu: NSMenu, with _: NSEvent) {
-        menu.removeAllItems()
+        if !hasMenu { menu.removeAllItems() }
+    }
+
+    /// Also tells the page itself: WebKit doesn't say when the fingers are lifted. That can't be a call
+    /// next to WebKit's own events, since it could overtake them.
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        guard event.momentumPhase.isEmpty, let phase = Self.name(of: event.phase) else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let scale = event.hasPreciseScrollingDeltas ? 1 : Self.pixelsPerLine
+        evaluateJavaScript(
+            """
+            window.sidebox?.onscroll?.({
+              phase: '\(phase)', x: \(point.x), y: \(point.y), time: \(event.timestamp * 1000),
+              dx: \(-event.scrollingDeltaX * scale), dy: \(-event.scrollingDeltaY * scale),
+            })
+            """)
+    }
+
+    private static let pixelsPerLine = 40.0  // of a mouse wheel, as in WebKit
+
+    /// Nothing for fingers that only rest on the trackpad.
+    private static func name(of phase: NSEvent.Phase) -> String? {
+        switch phase {
+        case []: "wheel"
+        case .began: "start"
+        case .changed: "move"
+        case .ended: "end"
+        case .cancelled: "cancel"
+        default: nil
+        }
     }
 }

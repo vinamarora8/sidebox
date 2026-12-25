@@ -72,6 +72,7 @@ enum Test {
         await expect("started", { window.subtitle }, "Not connected")
         try await titleBarStaysOffTheSidebars()
         try await clicksInTheTitleBarMoveTheWindow()
+        try await swipesOnTheTrackpad()
         try await lookFollowsTheWindow()
         try await lookFollowsTheSystem()
         print("mac: all passed")
@@ -566,6 +567,55 @@ enum Test {
         // Once these are there, the others would be too
         await expect("only the clicks below are for the page", "pressed", "2")
         check("and they don't move the window", done.take() == [])
+    }
+
+    /// Everything in order and nothing twice, also if the page has no time for a while. What the Mac adds
+    /// after the fingers are lifted isn't for the page.
+    static func swipesOnTheTrackpad() async throws {
+        try write(
+            #"{"widgets": [\#(clock(x: 24)), \#(clock(x: 24).dropLast()), "name": "clock-2", "page": 1}]}"#
+        )
+        await expect("two pages", "document.querySelectorAll('.page:not(.add)').length", "2")
+        try await run(
+            """
+            window.phases = [];
+            const { onscroll } = sidebox;
+            sidebox.onscroll = (event) => { phases.push(event.phase); onscroll(event); };
+            """)
+        let middle = await page(
+            "(({ x, y, width, height }) => [x + width / 2, y + height / 2])(board.getBoundingClientRect())"
+        ).split(separator: ",").map { Double($0)! }
+        let point = NSPoint(x: middle[0], y: window.frame.height - middle[1])
+        editor.view.evaluateJavaScript(
+            "{ const end = performance.now() + 100; while (performance.now() < end); }",
+            completionHandler: nil)  // without waiting for it
+        scroll(0, .mayBegin, at: point)
+        scroll(4, .began, at: point)
+        for dx in [20, 100, 110] { scroll(dx, .changed, at: point) }
+        scroll(0, .ended, at: point)
+        for dx in [70, 50] { scroll(dx, momentum: .continuous, at: point) }
+        await expect("a swipe on a busy page", "page", "1")
+        scroll(1, at: point)
+        await expect("what it was told", "phases.join()", "start,move,move,move,end,wheel")
+        try FileManager.default.removeItem(at: layout)
+        await expect("back to the default", isDefault)
+    }
+
+    static func scroll(
+        _ dx: Int, _ phase: CGScrollPhase? = nil, momentum: CGMomentumScrollPhase = .none,
+        at point: NSPoint
+    ) {
+        let event = CGEvent(
+            scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0,
+            wheel2: Int32(-dx), wheel3: 0)!
+        event.setIntegerValueField(
+            .scrollWheelEventScrollPhase, value: Int64(phase?.rawValue ?? 0))
+        event.setIntegerValueField(
+            .scrollWheelEventMomentumPhase, value: Int64(momentum.rawValue))
+        event.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        // It has no window, so AppKit takes this for a point in ours. It counts from the top there
+        event.location = CGPoint(x: point.x, y: NSScreen.screens[0].frame.height - point.y)
+        editor.view.scrollWheel(with: NSEvent(cgEvent: event)!)
     }
 
     static func lookFollowsTheWindow() async throws {
