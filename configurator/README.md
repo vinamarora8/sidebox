@@ -18,7 +18,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen. Or it goes on another page.
 - **Pages** are in the row below the screen, as small pictures. You swipe between them on the sidebox, and dots at the bottom of its screen show which one it is.
   - Click one to slide to it, drag it sideways to move it, or click + for a new one. There can be 10.
-  - Swipe sideways over the screen with two fingers to go to the next or previous one.
+  - Swipe sideways over the screen with two fingers to go to the next or previous one. The pages stay with your fingers until you lift them.
   - Drag a widget onto one to move it there. It goes wherever there's room. To choose the place, hold it there for a moment: the page opens.
   - With more than one page, point at one and click the cross on its corner to remove it. With the keyboard, Delete does that. Its widgets go with it, and Undo brings them back.
   - A new page isn't saved until there's a widget on it. Until then, it's gone if you change the file by hand.
@@ -154,6 +154,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `onlook()` | Set by the page. Call it after `look` was replaced by another one |
 | `show({ status, commands })` | Called by the page, to have something shown around it. Often with the same things as before |
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, an account expired, or the sidebox was plugged in or out, or a helper started or stopped. The page then calls `get()` again |
+| `onfingers(areDown)` | Set by the page. Call it with `true` when fingers start to scroll on the trackpad, with `false` when they're lifted, and with `null` for a mouse wheel. The page only sees how far something scrolled, and the Mac goes on with that after they're lifted |
 | `oncommand(name)` | Set by the page. Call it to run one of the commands |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.

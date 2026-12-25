@@ -72,6 +72,7 @@ enum Test {
         await expect("started", { window.subtitle }, "Not connected")
         try await titleBarStaysOffTheSidebars()
         try await clicksInTheTitleBarMoveTheWindow()
+        try await fingersOnTheTrackpad()
         try await lookFollowsTheWindow()
         try await lookFollowsTheSystem()
         print("mac: all passed")
@@ -566,6 +567,33 @@ enum Test {
         // Once these are there, the others would be too
         await expect("only the clicks below are for the page", "pressed", "2")
         check("and they don't move the window", done.take() == [])
+    }
+
+    /// The page can't see that by itself. After they're lifted, the Mac goes on scrolling.
+    static func fingersOnTheTrackpad() async throws {
+        try await run("window.fingers = []; sidebox.onfingers = (areDown) => fingers.push(areDown)")
+        scroll(.began)
+        scroll(.changed)
+        scroll(.ended)
+        scroll(momentum: .begin)
+        scroll(momentum: .end)
+        await expect("down, and lifted", "JSON.stringify(fingers)", "[true,false]")
+        scroll(.mayBegin)
+        scroll(.cancelled)
+        scroll()
+        await expect("a mouse wheel", "JSON.stringify(fingers)", "[true,false,true,false,null]")
+        try await run("sidebox.onfingers = swipe.setFingers")
+    }
+
+    static func scroll(_ phase: CGScrollPhase? = nil, momentum: CGMomentumScrollPhase = .none) {
+        let event = CGEvent(
+            scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: -10,
+            wheel3: 0)!
+        event.setIntegerValueField(
+            .scrollWheelEventScrollPhase, value: Int64(phase?.rawValue ?? 0))
+        event.setIntegerValueField(
+            .scrollWheelEventMomentumPhase, value: Int64(momentum.rawValue))
+        editor.view.scrollWheel(with: NSEvent(cgEvent: event)!)
     }
 
     static func lookFollowsTheWindow() async throws {

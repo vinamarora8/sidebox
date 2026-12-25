@@ -309,8 +309,9 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 /* The pages next to each other. From the second one on, the strip is over the library, so only the widgets on it
  * can be pressed. */
 .board > .strip { position: absolute; inset: 0; pointer-events: none; }
-/* Pages stay inside the screen while they move */
+/* Pages stay inside the screen while they move, and aren't drawn again for every bit of it */
 .board.swiping { clip-path: inset(0 round 12px); }
+.board.swiping > .strip { will-change: transform; }
 
 /* One per widget. A bit of a drag can be off the screen, so these aren't in .screen, which cuts
  * off what sticks out. */

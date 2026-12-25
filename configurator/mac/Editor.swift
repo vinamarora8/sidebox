@@ -115,13 +115,9 @@ final class Editor: NSObject {
         self.choices = choices
 
         let configuration = WKWebViewConfiguration()
-        if forDevelopment {
-            // "Inspect Element" in the context menu. There is no official setting for it
-            configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
-            view = WKWebView(frame: .zero, configuration: configuration)
-        } else {
-            view = PlainWebView(frame: .zero, configuration: configuration)
-        }
+        // "Inspect Element" in the context menu. There is no official setting for it
+        configuration.preferences.setValue(forDevelopment, forKey: "developerExtrasEnabled")
+        view = PageView(hasMenu: forDevelopment, configuration: configuration)
         super.init()
         seen = current()
 
@@ -320,9 +316,32 @@ extension Editor: WKNavigationDelegate {
     }
 }
 
-/// Without the context menu, which is only good for "Reload".
-private final class PlainWebView: WKWebView {
+private final class PageView: WKWebView {
+    private let hasMenu: Bool
+    /// Whether they're on the trackpad. A mouse wheel has none.
+    private var fingersAreDown: Bool?
+
+    init(hasMenu: Bool, configuration: WKWebViewConfiguration) {
+        self.hasMenu = hasMenu
+        super.init(frame: .zero, configuration: configuration)
+    }
+
+    required init?(coder _: NSCoder) { fatalError("not in a nib") }
+
+    /// Except for "Inspect Element", it's only good for "Reload".
     override func willOpenMenu(_ menu: NSMenu, with _: NSEvent) {
-        menu.removeAllItems()
+        if !hasMenu { menu.removeAllItems() }
+    }
+
+    /// WebKit only tells the page how far something scrolled, and not when the fingers are lifted.
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        guard event.momentumPhase.isEmpty else { return }  // what comes after they're lifted
+        let areLifted = !event.phase.isDisjoint(with: [.ended, .cancelled])
+        let areDown = event.phase.isEmpty ? nil : !areLifted
+        guard areDown != fingersAreDown else { return }
+        fingersAreDown = areDown
+        evaluateJavaScript(
+            "window.sidebox?.onfingers?.(\(areDown.map(String.init) ?? "null"))")
     }
 }

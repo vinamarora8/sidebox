@@ -669,6 +669,7 @@ new ResizeObserver(([{ contentRect }]) => {
 onImage = render;
 if (window.sidebox) {
   sidebox.onchange = () => { store.read(); }; // the Mac waits for nothing
+  sidebox.onfingers = swipe.setFingers;
   sidebox.oncommand = (name) => store.afterReading(COMMANDS[name].run);
   store.read();
 } else {
