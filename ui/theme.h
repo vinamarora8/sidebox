@@ -40,6 +40,11 @@
 #define THEME_OPA_TRACK        THEME_OPA_GLASS(0.16f) // the unfilled part of a bar
 #define THEME_OPA_RAIL         THEME_OPA_GLASS(0.13f) // the unfilled volume rail, glass buttons
 
+// A panel is dark at this opacity: what's behind it shows a little, but not enough to get in the
+// way
+#define THEME_PANEL     0x181a21
+#define THEME_OPA_PANEL THEME_OPA(0.90f)
+
 #define THEME_TILE_PAD 20 // tile edge to the nearest ink inside it
 #define THEME_ROOM     24 // how far things may stick out of a theme_box(), on every side
 
@@ -105,6 +110,14 @@ lv_obj_t *theme_icon(lv_obj_t *parent, const theme_icon_t *icon);
 
 // Rounded, see-through box for a widget (clock, usage). The padding is up to the widget.
 lv_obj_t *theme_tile(lv_obj_t *parent);
+
+// The usual background of a panel (ui_panel_t in widget.h), filling `root`: a dark box, only
+// slightly see-through, so that text on it can be read whatever is behind it. The padding is up to
+// the widget.
+//
+// To fade a panel, animate the `opa` of its box. Not `opa_layered`: LVGL would draw all of it into
+// a buffer first, which is slow.
+lv_obj_t *theme_panel(lv_obj_t *root);
 
 // Whether the finger is on the object that got this touch event, or close enough to count
 bool theme_finger_on(lv_event_t *e);

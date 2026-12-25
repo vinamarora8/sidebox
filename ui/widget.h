@@ -53,6 +53,45 @@ typedef struct {
                     size_t len);
 } ui_widget_t;
 
+// A panel: more of a widget, over the others, for as long as someone uses it. For example a list,
+// or controls that need more room. The shell decides where it goes and when it closes. What it
+// looks like is up to the widget: by itself it's see-through, and nothing else on the screen
+// changes.
+typedef struct {
+    int32_t w, h; // board pixels. 672 is as wide and as tall as the screen's margins allow
+
+    // Build it inside `root`: a theme_box() with the size `w` x `h`, like the one of a widget.
+    // theme_panel() has the usual look. `state` is the one of the copy that opened it, which also
+    // still gets its messages. `widget` is where that copy is, from the panel's top left corner,
+    // for an animation that starts there.
+    void (*create)(lv_obj_t *root, void *state, const lv_area_t *widget);
+
+    // It closes. Start an animation that takes at most `closing_ms`: after that, the shell deletes
+    // the objects. Touches on the panel do nothing anymore. Optional: without it, leave
+    // `closing_ms` at 0.
+    void (*closing)(void *state);
+    uint32_t closing_ms;
+
+    // The objects are gone: forget the ones that you know, and delete what else belongs to the
+    // panel. That's always called, also if there was no time for `closing`. Optional.
+    void (*closed)(void *state);
+} ui_panel_t;
+
+// Open `panel` for the copy that `obj` is in. Only for a touch on it, but the finger can still be
+// down: that touch goes on as before, so a button can turn into something to drag.
+//
+// There's one panel at a time, so another one that's open is gone at once. This one closes by
+// itself after a touch around it or on nothing in it (which does nothing else), and after 10s
+// without any touch. It's gone at once, without `closing`, if the layout changes or the Mac doesn't
+// answer.
+//
+// `panel` has to stay valid, so make it a `static const`.
+void ui_open_panel(lv_obj_t *obj, const ui_panel_t *panel);
+
+// Close the panel of the copy that `obj` is in. `obj` can also be in the panel, and stays valid
+// until the event is over. Does nothing if it isn't open.
+void ui_close_panel(lv_obj_t *obj);
+
 // Every widget in widgets/, with a NULL at the end. The build makes this list (see widgets.cmake).
 extern const ui_widget_t *const ui_widgets[];
 

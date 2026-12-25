@@ -2,7 +2,8 @@
 // routes messages from the Mac to them. A "waiting for the Mac" screen covers everything until
 // there is a layout, and while the helper isn't connected.
 //
-// The layout can have several pages of widgets. pager.c swipes between them.
+// The layout can have several pages of widgets. pager.c swipes between them. A widget can also open
+// a panel over the others: that's in panel.c.
 //
 // A widget is built when it enters the layout, and deleted when it leaves. One that only moves is
 // kept. There can be several of the same kind, and each of those copies has its own state. Widgets
@@ -15,6 +16,7 @@
 #include "backdrop.h"
 #include "json.h"
 #include "pager.h"
+#include "panel.h"
 #include "theme.h"
 #include "widget.h"
 
@@ -29,8 +31,9 @@ typedef struct {
 } copy_t;
 
 static const ui_platform_t *platform;
-static lv_obj_t *dashboard;   // all pages, side by side: each copy's `root`, and nothing else
-static cJSON *layout;         // `widgets` in the last `layout`, NULL until there is one
+static lv_obj_t *dashboard; // all pages, side by side: each copy's `root`, and nothing else
+static lv_obj_t *panels;    // in front of them: the root of the panel that's open, if there is one
+static cJSON *layout;       // `widgets` in the last `layout`, NULL until there is one
 static lv_subject_t *s_ready; // bool: there is a layout, and a message arrived in the last STALE_MS
 static uint32_t last_msg_tick;
 
@@ -47,10 +50,10 @@ static copy_t *copy_at(uint32_t i)
     return lv_obj_get_user_data(lv_obj_get_child(dashboard, (int32_t)i));
 }
 
-// The copy that `obj` is in
-static const copy_t *copy_of(lv_obj_t *obj)
+// The copy that `obj` is in, or whose panel it's in
+static copy_t *copy_of(lv_obj_t *obj)
 {
-    while (lv_obj_get_parent(obj) != dashboard) {
+    while (lv_obj_get_parent(obj) != dashboard && lv_obj_get_parent(obj) != panels) {
         obj = lv_obj_get_parent(obj);
     }
     return lv_obj_get_user_data(obj);
@@ -220,6 +223,7 @@ static void on_layout(const cJSON *msg)
     layout = cJSON_Duplicate(places, true);
 
     drop_touches();
+    panel_drop();
     remove_unused();
     const cJSON *place;
     cJSON_ArrayForEach(place, layout)
@@ -296,12 +300,28 @@ void ui_send_action(lv_obj_t *obj, const char *action, cJSON *params)
     cJSON_Delete(msg);
 }
 
+/* --- Panels ------------------------------------------------------------------------------ */
+
+void ui_open_panel(lv_obj_t *obj, const ui_panel_t *panel)
+{
+    copy_t *copy = copy_of(obj);
+    panel_open(panel, copy->root, copy->state, copy);
+}
+
+void ui_close_panel(lv_obj_t *obj)
+{
+    if (panel_owner() == copy_of(obj)) {
+        panel_close();
+    }
+}
+
 /* --- Shell ------------------------------------------------------------------------------- */
 
 static void staleness_cb(lv_timer_t *t)
 {
     if (lv_subject_get_int(s_ready) && lv_tick_elaps(last_msg_tick) > STALE_MS) {
         lv_subject_set_int(s_ready, 0);
+        panel_drop(); // or it would still be there once the Mac is back
     }
 }
 
@@ -334,6 +354,7 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_size(stage, 720, 720);
     backdrop_create(theme_box(stage, 0, 0, 720, 720)); // first, so it's behind the widgets
     dashboard = pager_create(stage);
+    panels = panel_create(scr);
     build_waiting_screen(scr); // last, so it covers the widgets
     lv_timer_create(staleness_cb, 250, NULL);
 }

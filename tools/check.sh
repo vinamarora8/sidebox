@@ -21,7 +21,7 @@ trap 'wait; rm -rf "${LOGS:?}"' EXIT
 ruff() { uv run --project host ruff "$@" --config host/pyproject.toml; }
 PY_FILES="host tools configurator sim widgets"
 SWIFT_FILES=$(git ls-files -co --exclude-standard 'configurator/*.swift')
-C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c' 'sim/fake.h' 'sim/image.[ch]' 'sim/memory.[ch]')
+C_FILES=$(git ls-files -co --exclude-standard 'ui/*.[ch]' 'widgets/*.[ch]' 'firmware/main/*.[ch]' 'sim/main.c' 'sim/fake.h' 'sim/image.[ch]' 'sim/memory.[ch]' 'sim/opener.c')
 
 step "Lint and format"
 if ((FIX)); then

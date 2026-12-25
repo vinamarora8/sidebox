@@ -100,6 +100,30 @@ A PR for a widget stays in its folder, plus its line in `design/list.js`. If it 
 - **A new size for icons from Font Awesome:** it goes into `ICON_SIZES` in `tools/make-fonts.py`, `ui/fonts.cmake` and `ui/theme.h`. A new icon in one of the sizes that are there [stays in the folder](#an-icon-from-font-awesome).
 - **A place on the screen from the start:** that's in `host/sidebox_host/default_layout.json`. A widget works without one.
 
+## Opening a panel
+
+LVGL clips a widget to its own rectangle, plus a little room around it (`THEME_ROOM`). For anything bigger, like a list or a slider that appears while you hold a button, a widget opens a panel. It's an empty area on top of the other widgets, and what's in it is up to the widget:
+
+```c
+static const ui_panel_t panel = {
+    .w = 392,
+    .h = 322,
+    .create = create_panel, // builds it, with theme_panel() for the usual look
+    .closing = fade_out,    // optional: starts an animation
+    .closing_ms = 160,      // how long that takes
+    .closed = panel_closed, // optional: its objects are gone
+};
+
+ui_open_panel(button, &panel); // in an event of the widget
+```
+
+- **The shell** (`ui/panel.c`) puts it next to the widget, keeps touches from the widgets under it, and closes it: after a touch around it, or after 10 seconds without one. `ui_close_panel()` closes it from the code.
+- **The widget** decides everything about how it looks. A panel is see-through by itself, and it doesn't dim the others or hide the widget's button.
+- **It can be gone without `closing`,** e.g. when the layout changes. `closed` is always called, so forget the panel's objects there.
+- **Its messages** still go to `on_message()`, with the same `state`. So check there if the panel is open before you change its objects.
+
+The comments in [`ui/widget.h`](../ui/widget.h) have the details, and [`sim/opener.c`](../sim/opener.c) is a small example that only the simulator has.
+
 ## An icon from Font Awesome
 
 A widget names its icons at the top of its `widget.c`, each with its size and its codepoint:
