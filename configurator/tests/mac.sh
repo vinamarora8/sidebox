@@ -12,6 +12,7 @@ RESOURCES="$APP/Contents/Resources"
 # No checkout, activated environment, uv, or user packages. Importing doesn't open the port.
 env -i HOME="$DIR" "$RESOURCES/python/bin/python3" -I -B - "$PWD" <<'PYTHON'
 import hashlib
+import importlib.metadata
 import importlib.util
 import sys
 from pathlib import Path
@@ -31,6 +32,12 @@ assert MARK.is_file()
 providers = find()
 assert providers == app.ALL
 assert len(providers) == len(list(Path(sys.argv[1]).glob("widgets/*/provider.py"))) > 0
+assert (root / "LICENSE").is_file()
+licenses = (root / "THIRD_PARTY_LICENSES.txt").read_text()
+packages = [package.name for package in importlib.metadata.distributions()]
+assert packages
+for name in ("InterDisplay", "openssl", "FreeRTOS", "newlib", "lvgl", "FatFs", *packages):
+    assert name.lower() in licenses.lower(), f"no license for {name}"
 assert not any(importlib.util.find_spec(name) for name in ("pytest", "ruff", "playwright"))
 PYTHON
 if LC_ALL=C grep -arFl "$PWD" "$APP"; then echo "Checkout path in bundle"; exit 1; fi
