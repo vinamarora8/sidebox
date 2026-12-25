@@ -103,6 +103,9 @@ else
         mkdir -p "$folder"
         cp "$file" "$folder"
     done
+    cp "$REPO/LICENSE" "$RESOURCES"
+    "$RESOURCES/python/bin/python3" -I -B "$REPO/configurator/mac/licenses.py" \
+        "$RESOURCES" "$REPO/firmware/build" >"$RESOURCES/THIRD_PARTY_LICENSES.txt"
 fi
 
 codesign --force --sign - "$APP" 2>/dev/null

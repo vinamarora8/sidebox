@@ -70,6 +70,7 @@ configurator/     The editor: a page to choose the widgets, move them around and
                     native (Commands.swift), but what they do is up to the page. The page is the
                     background of the whole window, so it draws the sidebars
     pack.py         Packs Python, its packages and the helper, and makes the launch agent's plist
+    licenses.py     Collects the licenses of everything in Sidebox that others made, for the app
     Firmware.swift  Compares the firmware and runs the bundled updater
     Helper.swift    Registers and updates the agent. Both apps ask launchd which helper is loaded
   tests/            room.js runs in osascript, test_*.py in WebKit, mac.swift in a window that can't be

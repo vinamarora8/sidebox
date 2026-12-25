@@ -115,6 +115,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`mac/`:** the app, in Swift.
   - `App.swift` starts it, and has the menu bar.
   - `pack.py` puts the helper and Python in Sidebox and writes the agent's plist.
+  - `licenses.py` collects the licenses of what others made, for `THIRD_PARTY_LICENSES.txt` in Sidebox's `Contents/Resources`. The firmware's come from the source files that were linked into it, so a new component is in there by itself. If something has no license, the build stops and says what. `licenses/` has the texts that the bundled Python and some of its packages leave out.
   - `Helper.swift` installs, updates and uninstalls the agent. `Job.h` asks launchd which jobs are loaded.
   - `EditorWindow.swift` is the window, with the status under its title.
   - `TitleBar.swift` moves the window, where the page is under the title bar. It also keeps the title and the toolbar between the sidebars.
