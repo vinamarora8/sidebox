@@ -488,7 +488,7 @@ function moveTo(element, x, y) {
 // Where a page starts on the strip, in board pixels
 const startOf = (number) => number * PAGE_PX;
 
-// `widgets` are the ones on this page, and on the ones next to it while they move
+// `widgets` are the ones on this page, and on the ones that are next to it while they move
 function renderScreen(widgets) {
   const landing = widgets.find((widget) => drag?.target && keyOf(widget) === drag.key);
   // What's held is always there, also if it's not on the screen before or after
@@ -514,7 +514,7 @@ function renderScreen(widgets) {
       place.style.setProperty('--grab-y', `${drag.grabY}px`);
     }
     place.inert = !held && pageOf(widget) !== page; // it's only sliding by
-    place.style.left = `${startOf(held ? page : pageOf(widget))}px`; // what's held goes along to another page
+    place.style.left = `${startOf(held ? page : swipe.slotOf(pageOf(widget)))}px`; // what's held goes along to another page
     place.style.width = `${widget.w}px`;
     place.style.height = `${widget.h}px`;
     place.setAttribute('aria-label', held && !landing
@@ -580,7 +580,7 @@ function render() {
   renderSetup(store.setup, store.firmware); // first, since it can open: no commands then
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
-  renderScreen((widgets ?? []).filter((widget) => Math.abs(pageOf(widget) - page) <= (swipe.isOn() ? 1 : 0)));
+  renderScreen((widgets ?? []).filter((widget) => swipe.slotOf(pageOf(widget)) !== null));
   showDots($('dots'), pageCount(), page);
   const wasInRow = pageRow.contains(document.activeElement);
   renderPages(widgets, { page, count: pageCount(), target: drag?.target ? drag.overPage : null, canChange: store.canChange });
@@ -640,7 +640,7 @@ makeBackground((color) => store.afterReading(() => changeBackground('color', col
 const pageDrag = makePages({
   onOpen: (number) => {
     selected = null; // the sidebar is about the page then
-    openPage(number);
+    swipe.slideTo(number);
     // With the mouse, so without the ring and the hint that are for the keyboard. If the focus was in the row, it's there
     if (!pageRow.contains(document.activeElement)) pageButton(number).focus({ focusVisible: false });
   },

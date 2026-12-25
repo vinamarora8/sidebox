@@ -1,5 +1,6 @@
-// Swiping sideways over the screen with two fingers, to get to the next or previous page. The pages move along, as
-// they do with a finger on the sidebox: its numbers are from design/pages.js.
+// Moving from page to page. Swiping sideways over the screen with two fingers goes to the next or previous one, and
+// the pages move along, as they do with a finger on the sidebox: its numbers are from design/pages.js. Opening
+// another page with a click moves them too.
 //
 // The browser says how far something scrolled, but not when the fingers are lifted. After that the Mac even goes on
 // scrolling for up to a second or so, slower and slower. So a page turns as soon as it's been moved far enough, and
@@ -14,17 +15,28 @@ const MIN_SPEED_UP = 0.2; // and by at least this much (px per ms)
 
 // `strip` has the pages next to each other. `getPages()` gives { page, count } right now, and a count of 0 while there
 // can't be a swipe. `onTurn(page)` has to open that one, and `onChange` comes when the ones next to it are needed, or
-// not anymore. Returns { isOn, show, stop }: whether they are, putting the strip where it belongs, and ending a swipe
-// right away.
+// not anymore. Returns { slotOf, show, slideTo, stop }: where a page is on the strip right now, putting the strip
+// where it belongs, opening a page, and ending all of that right away.
 function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
   let on = false;      // the pages are moving, or landing
   let shift = 0;       // how far they are to the left of where they belong, in board pixels
   let swipe = null;    // { x, y, isSideways, spentAt, time, speed, slowest }. Once it's spent, the rest is ignored
+  let left = null;     // the page that a click left: { page, slot }
   let quiet = null;    // timers
   let landing = null;
 
   function show() {
     strip.style.transform = `translateX(${-(getPages().page * PAGE_PX + shift)}px)`;
+  }
+
+  // Counted in pages. Null if it's not needed. After a click, the page that was left is right next to the new one,
+  // wherever it really is: so it's always the same motion, and not all the pages in between.
+  function slotOf(number) {
+    const { page } = getPages();
+    if (number === page) return page;
+    if (!on) return null;
+    if (left) return number === left.page ? left.slot : null;
+    return Math.abs(number - page) === 1 ? number : null;
   }
 
   function setOn(isOn) {
@@ -37,8 +49,23 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     clearTimeout(landing);
     strip.classList.remove('landing');
     shift = px;
-    if (on) show();
-    else setOn(true);
+    if (on && !left) return show();
+    left = null;
+    setOn(true);
+  }
+
+  function slideTo(number) {
+    stop();
+    const from = getPages().page;
+    if (number === from) return onTurn(number);
+    const way = Math.sign(number - from);
+    left = { page: from, slot: number - way };
+    shift = -way * PAGE_PX;
+    on = true;
+    element.classList.add('swiping');
+    onTurn(number);
+    void strip.offsetWidth; // makes the browser notice where it starts
+    land();
   }
 
   // On the page that's open now
@@ -57,6 +84,7 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     clearTimeout(landing);
     if (swipe) swipe.spentAt ??= swipe.time;
     shift = 0;
+    left = null;
     strip.classList.remove('landing');
     setOn(false);
   }
@@ -122,5 +150,5 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
   }
 
   element.addEventListener('wheel', scroll, { passive: false });
-  return { isOn: () => on, show, stop };
+  return { slotOf, show, slideTo, stop };
 }

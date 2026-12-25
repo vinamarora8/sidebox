@@ -17,7 +17,7 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - The **library** on the left lists every widget, always in the same order. The ones on the screen are dimmed and say how many there are, and the others say what they do. Drag one onto the screen to add it. That always gives a new one with the default settings, so there can be several of each.
 - The default layout fills the whole screen, so there's no room to add something. But a new widget can be dropped on one of the same size, which is then off the screen. Or it goes on another page.
 - **Pages** are in the row below the screen, as small pictures. You swipe between them on the sidebox, and dots at the bottom of its screen show which one it is.
-  - Click one to show it, drag it sideways to move it, or click + for a new one. There can be 10.
+  - Click one to slide to it, drag it sideways to move it, or click + for a new one. There can be 10.
   - Swipe sideways over the screen with two fingers to go to the next or previous one.
   - Drag a widget onto one to move it there. It goes wherever there's room. To choose the place, hold it there for a moment: the page opens.
   - With more than one page, point at one and click the cross on its corner to remove it. With the keyboard, Delete does that. Its widgets go with it, and Undo brings them back.
@@ -106,7 +106,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`library.js`:** the sidebar with all the widgets.
 - **`settings.js`:** the sidebar with the settings of the widget that was clicked, or else of the page.
 - **`pages.js`:** the row of pages below the screen, and what happens to the layout when they change.
-- **`swipe.js`:** swiping over the screen with two fingers, to get to another page.
+- **`swipe.js`:** moving to another page, with a swipe of two fingers over the screen or a click.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
 - **`setup.js`:** the sheet that sets up a new board.

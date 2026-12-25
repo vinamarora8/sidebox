@@ -191,6 +191,27 @@ def test_widgets_are_in_their_places_when_a_page_opens(open_pages):
     assert running_animations(pages, "Clock") == []
 
 
+@pytest.mark.parametrize("source, target, way", [(1, 2, 1), (1, 3, 1), (3, 1, -1)])
+def test_click_slides_to_a_page(open_pages, source, target, way):
+    """Like a swipe, and as far as one: the pages in between don't come by."""
+    pages = open_pages()
+    pages.tab(source).click()
+    names = {1: "Clock", 2: LOCK_NAME, 3: CLAUDE_NAME}
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    pages.tab(target).click()
+    # All at once, since they're moving
+    x = pages.editor.page.evaluate("""() => Object.fromEntries(
+      [...document.querySelectorAll('.place')].map((place) => {
+        return [place.ariaLabel.split(':')[0], place.getBoundingClientRect().x];
+      }))""")
+    width = pages.editor.page.locator("#board").bounding_box()["width"]
+    assert x[names[target]] - x[names[source]] == pytest.approx(way * width, abs=1)
+    assert names[({1, 2, 3} - {source, target}).pop()] not in x
+    pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+    assert names[source] not in pages.editor.shown()
+    pages.expect(target, 3)
+
+
 def test_empty_page_says_what_to_do(open_pages):
     pages = open_pages()
     expect(pages.editor.message).to_contain_text("onto another page")

@@ -63,7 +63,7 @@ configurator/     The editor: a page to choose the widgets, move them around and
   library.js        The sidebar with all the widgets, on the screen or not
   settings.js       The sidebar with the settings of the widget that was clicked, or else of the page
   pages.js          The row of pages below the screen
-  swipe.js          Swiping over the screen with two fingers, to get to another page
+  swipe.js          Moving to another page: swiping over the screen with two fingers, or a click
   preferences.js    The dialog with the settings of the sidebox itself: rotation, FPS counter
   setup.js          The sheet that sets up a new board: which step it's at, and what each one shows
   widgets.js        The widgets in a layout: telling them apart, what's set, how to show one
