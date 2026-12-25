@@ -154,16 +154,21 @@ def test_settings_close_when_their_widget_goes_to_another_page(open_pages):
     expect(title).to_have_text(re.compile("^Page"))
 
 
-def test_small_window(open_pages):
+@pytest.mark.parametrize("width", [SMALLEST["width"], 1258])
+def test_small_window(open_pages, width):
     """All pages can be reached, and the message stays next to them."""
     pages = open_pages(TEN)
-    pages.editor.page.set_viewport_size(SMALLEST)
+    pages.editor.page.set_viewport_size(SMALLEST | {"width": width})
     screen = pages.editor.page.locator("#device").bounding_box()
     last, message = pages.add.bounding_box(), pages.editor.message.bounding_box()
     assert last["x"] + last["width"] <= screen["x"] + screen["width"] + 1
-    assert last["width"] >= 12
+    assert pages.tab(1).bounding_box()["x"] >= screen["x"]
+    assert last["width"] >= 22
     assert last["width"] == pytest.approx(last["height"], abs=0.5)
-    assert message["y"] + message["height"] <= SMALLEST["height"]
+    pages.tab(5).hover()
+    cross = pages.cross(5).bounding_box()
+    assert cross["width"] == 16
+    assert message["y"] + message["height"] <= cross["y"]
     pages.tab(10).click()
     pages.expect(10, 10)
 
@@ -176,6 +181,84 @@ def test_the_file_changes(open_pages):
     pages.expect(3, 3)
     pages.editor.mac(f"mac.state.layout = {json.dumps({'widgets': THREE['widgets'][:3]})}")
     pages.expect(2, 2)
+
+
+def test_widgets_are_in_their_places_when_a_page_opens(open_pages):
+    """They don't move there, and the digits of the clock don't roll in."""
+    pages = open_pages({"widgets": [LOCK, CLOCK | {"page": 1}]})
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    pages.tab(2).click()
+    assert running_animations(pages, "Clock") == []
+
+
+def test_empty_page_says_what_to_do(open_pages):
+    pages = open_pages()
+    expect(pages.editor.message).to_contain_text("onto another page")
+    pages.add.click()
+    expect(pages.editor.message).to_have_text(
+        "Drag a widget onto this page. The sidebox only shows it once it has one."
+    )
+    expect(pages.editor.settings).to_contain_text("This page is empty.")
+    pages.editor.row("Mute").focus()
+    pages.editor.page.keyboard.press("Enter")
+    expect(pages.editor.settings).to_contain_text("Click a widget to see its settings.")
+
+
+# --- With the keyboard --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("way", ["swipe", "reorder", "cross", "undo", "reset", "new page"])
+def test_focus_goes_along_with_the_page_on_the_screen(open_pages, way):
+    """Delete is never for a page that only has the number of the one with the focus."""
+    pages = open_pages()
+    pages.tab(3).click()
+    if way == "swipe":
+        swipe(pages, back(FLICK))
+        number = 2
+    elif way == "reorder":
+        drag_page(pages, pages.tab(3), pages.tab(1))
+        pages.mouse.up()
+        number = 1
+    elif way == "cross":
+        pages.remove(1)
+        number = 2
+    elif way == "undo":
+        pages.editor.page.keyboard.press("Delete")
+        pages.editor.run("undo")
+        number = 3
+    elif way == "reset":
+        pages.editor.run("reset")
+        number = 1
+    else:
+        pages.add.click()
+        number = 4
+    expect(pages.tab(number)).to_have_attribute("aria-current", "page")
+    expect(pages.tab(number)).to_be_focused()
+
+
+def test_keyboard_focus_on_a_page(open_pages):
+    """The message is about what Delete does then, and only that page is blue."""
+    pages = open_pages()
+    pages.editor.click(GITHUB_NAME)
+    pages.tab(2).focus()
+    pages.editor.page.keyboard.press("Tab")
+    expect(pages.tab(3)).to_be_focused()
+    expect(pages.editor.message).to_have_text(
+        "Press Enter to show this page, or Delete to remove it."
+    )
+    blue = pages.editor.style(".page:focus-visible", "outlineColor")
+    assert pages.editor.style(".page.on", "outlineColor") != blue
+    pages.editor.place(GITHUB_NAME).focus()
+    expect(pages.editor.message).to_contain_text("Press Delete or drag it")
+
+
+def test_holding_delete_removes_one_page(open_pages):
+    pages = open_pages()
+    pages.tab(3).focus()
+    pages.editor.page.keyboard.down("Delete")
+    for _ in range(3):
+        pages.editor.page.keyboard.down("Delete")  # repeats, since it's still down
+    pages.expect(1, 2)
 
 
 # --- Swiping with two fingers -------------------------------------------------------------------
@@ -256,6 +339,18 @@ def test_swipe_with_the_mouse_over_a_widget(open_pages):
     assert LOCK | {"page": 1, "y": 234} in pages.editor.file["widgets"]
 
 
+def test_click_right_after_a_swipe(open_pages):
+    """What's on it can be clicked while it lands. The page next to it can't get the focus."""
+    pages = open_pages()
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    scroll(pages, [80] * 4)
+    expect(pages.editor.place("Clock")).to_have_js_property("inert", True)
+    pages.editor.page.wait_for_timeout(100)  # nearly there
+    pages.editor.click(LOCK_NAME)
+    expect(pages.editor.settings.locator("h2")).to_have_text(LOCK_NAME)
+    expect(pages.editor.place("Clock")).to_have_count(0)
+
+
 def test_swipes_right_after_each_other(open_pages):
     """The second one starts before the first one stopped scrolling."""
     pages = open_pages()
@@ -280,16 +375,18 @@ def test_pages_move_along(open_pages):
     expect(pages.editor.settings.locator("h2")).to_have_text(GITHUB_NAME)
 
 
-def test_widgets_that_slide_in_are_finished(open_pages):
-    """They don't move to their places, and the digits of the clock don't roll in."""
+def test_widgets_are_in_their_places_when_a_page_slides_in(open_pages):
     pages = open_pages({"widgets": [LOCK, CLOCK | {"page": 1}]})
     pages.editor.page.emulate_media(reduced_motion="no-preference")
     scroll(pages, [40])
-    running = pages.editor.place("Clock").evaluate("""(place) => place
+    assert running_animations(pages, "Clock") == []
+
+
+def running_animations(pages: Pages, name: str) -> list[str]:
+    return pages.editor.place(name).evaluate("""(place) => place
       .getAnimations({ subtree: true })
       .filter(({ playState }) => playState !== 'finished')
       .map((each) => each.animationName ?? each.transitionProperty)""")
-    assert running == []
 
 
 def test_swipe_past_the_last_page(open_pages):
@@ -400,6 +497,18 @@ def test_escape_goes_back_to_the_first_page(open_pages):
     pages.mouse.up()
     pages.expect(1, 3)
     assert pages.editor.saves == []
+
+
+def test_hold_over_the_button_for_a_new_page(open_pages):
+    """It opens one, and letting go puts the widget there. Not on yet another one."""
+    pages = open_pages(DEFAULT_LAYOUT)
+    pages.hold_over("Clock", pages.add)
+    pages.editor.page.wait_for_timeout(OPENS_MS)
+    pages.expect(2, 2)
+    expect(pages.editor.message).to_have_text("Let go to put it on page 2.")
+    pages.mouse.up()
+    pages.expect(2, 2)
+    assert pages.file["clock"] == 1
 
 
 @pytest.mark.parametrize("cancel", ["Escape", "a file change", "nowhere to land"])
@@ -540,7 +649,7 @@ def test_remove_another_page(open_pages, removed, shown):
     assert set(pages.editor.shown()) == {LOCK_NAME}
     expect(pages.editor.settings.locator("h2")).to_have_text(LOCK_NAME)
     pages.editor.run("undo")
-    expect(pages.all).to_have_count(3)
+    pages.expect(removed, 3)  # what came back
     assert pages.editor.file == THREE
 
 
@@ -571,6 +680,18 @@ def test_drag_a_page_to_another_place(open_pages):
     pages.tab(1).focus()
     pages.editor.page.keyboard.press("Enter")  # the click after the drag was no click, this is one
     pages.expect(1, 3)
+
+
+def test_dropped_page_is_in_its_place(open_pages):
+    """Right away: the row has the new order then, so nothing has to move anymore."""
+    pages = open_pages()
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    drag_page(pages, pages.tab(3), pages.tab(1))
+    pages.mouse.up()
+    moving = pages.editor.page.locator("#pages").evaluate(
+        "(row) => row.getAnimations({ subtree: true }).map((each) => each.transitionProperty)"
+    )
+    assert "transform" not in moving
 
 
 @pytest.mark.parametrize("cancel", ["Escape", "a file change"])

@@ -5,7 +5,7 @@
 
 const settings = document.getElementById('settings');
 
-// The widget that the sidebar was made for, by keyOf(), or the page's title. It's only made again for another
+// The widget that the sidebar was made for, by keyOf(), or the text about the page. It's only made again for another
 // one, so that a switch keeps the focus after it was pressed.
 let madeFor = null;
 
@@ -37,13 +37,14 @@ function renderSettings(widget, choices, accounts, canChange, { onChange, onPref
 }
 
 // While no widget is selected. With a single page, `title` is ''.
-function renderPageSettings(title) {
-  if (madeFor !== title) settings.replaceChildren(...makePageSettings(title));
-  madeFor = title;
+function renderPageSettings(title, hasWidgets) {
+  const text = hasWidgets ? 'Click a widget to see its settings.' : 'This page is empty.';
+  if (madeFor !== title + text) settings.replaceChildren(...makePageSettings(title, text));
+  madeFor = title + text;
 }
 
-function makePageSettings(title) {
-  const hint = makeHint('Click a widget to see its settings.');
+function makePageSettings(title, text) {
+  const hint = makeHint(text);
   if (!title) return [hint];
   const heading = document.createElement('h2');
   heading.textContent = title;

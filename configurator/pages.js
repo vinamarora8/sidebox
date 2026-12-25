@@ -85,6 +85,9 @@ const isIn = ({ clientX, clientY }, element, aroundX, aroundY) => {
     clientY >= box.top - aroundY && clientY <= box.bottom + aroundY;
 };
 
+// With the keyboard, on a page and not on the button for a new one
+const hasPageFocus = () => pageRow.querySelector('.page-item .page:focus-visible') !== null;
+
 // The page that a pointer is on, or for the button for a new one the number that it would get. Null if neither.
 function pageAt(event) {
   const button = pageButtons().find((each) => isIn(event, each, 4, 6));
@@ -116,6 +119,7 @@ function makePages({ onOpen, onMove, onRemove, canMove }) {
     const items = pageItems();
     const from = items.indexOf(held.item);
     const pitch = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : 1;
+    pageRow.classList.add('reordering');
     held.to = Math.max(0, Math.min(items.length - 1, from + Math.round(dx / pitch)));
     items.forEach((item, i) => {
       const aside = i > from && i <= held.to ? -pitch : i < from && i >= held.to ? pitch : 0;
@@ -135,6 +139,7 @@ function makePages({ onOpen, onMove, onRemove, canMove }) {
     const order = items.map((_, i) => i).filter((i) => i !== from);
     order.splice(held.to, 0, from);
     held = null;
+    pageRow.classList.remove('reordering');
     for (const item of items) {
       item.style.transform = '';
       item.classList.remove('moving');

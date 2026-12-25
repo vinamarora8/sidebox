@@ -43,6 +43,7 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
 
   // On the page that's open now
   function land() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return stop();
     shift = 0;
     strip.classList.add('landing');
     show();

@@ -29,6 +29,7 @@ const store = new Store(window.sidebox, {
 let notice = '';     // about the last thing the user did
 let page = 0;        // the one on the screen, counted from 0
 let minPages = 1;    // the last ones may be empty. Those aren't in the layout, so they're gone after a reload
+let hasMoved = false; // to another page, or the pages did, since the last render()
 let selected = null; // the widget whose settings are in the sidebar, by keyOf(). It's on that page
 
 // While a widget is held:
@@ -43,6 +44,7 @@ let selected = null; // the widget whose settings are in the sidebar, by keyOf()
 //   before                  { page, minPages, selected } from then, for when nothing comes of it
 //   overPage                the small page that the pointer is on, or null. Letting go puts it there
 //   opening                 a timer: waiting there for a moment opens that page
+//   added                   the new page that waiting on + opened, until the pointer leaves the +
 let drag = null;
 
 /* --- Changing the layout -------------------------------------------------------------------- */
@@ -69,6 +71,7 @@ const here = () => widgetsOn(store.layout.widgets, page);
 // Or to the last page, if that one is gone. It then stays, also once there's nothing on it anymore.
 function goTo(number) {
   page = Math.min(number, pageCount() - 1);
+  hasMoved = true;
   minPages = Math.max(minPages, page + 1);
   if (selectedWidget() && pageOf(selectedWidget()) !== page) selected = null;
 }
@@ -94,22 +97,22 @@ function removePage(number) {
   const count = widgetsOn(store.layout.widgets, number).length;
   const order = [...Array(pageCount()).keys()].filter((each) => each !== number);
   const name = `Page ${number + 1}`;
-  const hadFocus = pageRow.contains(document.activeElement);
   minPages = order.length;
   change(withWidgets(withPageOrder(store.layout.widgets, order)));
   goTo(number < page ? page - 1 : page); // the same one stays on the screen, unless it's gone
   if (count) notice = `${name} is gone, with ${count === 1 ? 'its widget' : `its ${count} widgets`}. Undo brings it back.`;
   render();
-  if (hadFocus) pageButton(Math.min(number, order.length - 1)).focus(); // its button may be gone
 }
 
-// After an undo: go where something is different now
+// After an undo: go where something is different now. If something came back, e.g. with a page, that's it: the
+// widgets on the pages after it only have another number.
 function showChange(before) {
   const old = new Map(before.map((widget) => [keyOf(widget), JSON.stringify(widget)]));
   const now = new Set(store.layout.widgets.map(keyOf));
   const changed = store.layout.widgets.filter((widget) => old.get(keyOf(widget)) !== JSON.stringify(widget));
   const gone = before.filter((widget) => !now.has(keyOf(widget)));
-  const pages = [...changed, ...gone].map(pageOf);
+  const back = changed.filter((widget) => !old.has(keyOf(widget)));
+  const pages = (back.length ? back : [...changed, ...gone]).map(pageOf);
   goTo(pages.length && !pages.includes(page) ? pages[0] : page);
   render();
 }
@@ -259,7 +262,7 @@ function onKey(event) {
   const pageItem = document.activeElement.closest('.page-item');
   if (pageItem && isDelete(event.key)) {
     event.preventDefault();
-    removePage([...pageRow.children].indexOf(pageItem));
+    if (!event.repeat) removePage([...pageRow.children].indexOf(pageItem)); // or holding it takes all of them
   } else if (item) {
     if (pressKey(item, event.key)) event.preventDefault();
   } else if (isDelete(event.key) && selectedWidget()) { // e.g. after changing one of its settings
@@ -312,7 +315,7 @@ function grab(event) {
     grabX: isNew ? widget.w / 2 : ((event.clientX - box.left) / box.width) * widget.w,
     grabY: isNew ? widget.h / 2 : ((event.clientY - box.top) / box.height) * widget.h,
     mover: null, timer: null, target: null,
-    before: { page, minPages, selected }, overPage: null, opening: null,
+    before: { page, minPages, selected }, overPage: null, opening: null, added: null,
   };
 }
 
@@ -347,12 +350,19 @@ function aim(event) {
   const point = boardPoint(event);
   drag.target = null;
   notice = '';
-  watchPage(pageAt(event));
+  watchPage(pageUnder(event));
   if (drag.overPage !== null) aimAtPage(drag.overPage);
   else if (isOnScreen(point)) aimAtScreen(point.x, point.y);
   else if (isOnPageRow(event)) notice = 'Drop it on one of the pages, or on + for a new one.'; // a near miss
   else aimOutside();
   render();
+}
+
+// Like pageAt(), but a + that just opened a new page is still for that one, and not already for the next
+function pageUnder(event) {
+  const number = pageAt(event);
+  if (number !== pageCount()) drag.added = null;
+  return drag.added ?? number;
 }
 
 // Letting go on one of the small pages puts it there, wherever there's room
@@ -383,9 +393,11 @@ function watchPage(number) {
   drag.overPage = number;
   if (number === null || number === page || number === MAX_PAGES) return;
   drag.opening = setTimeout(() => {
+    if (number === pageCount()) drag.added = number;
     openPage(number);
     drag.mover = moverHere();
     drag.target = null;
+    aimAtPage(number); // the pointer may stay where it is
     render();
   }, OPEN_PAGE_MS);
 }
@@ -501,6 +513,7 @@ function renderScreen(widgets) {
       place.style.setProperty('--grab-x', `${drag.grabX}px`);
       place.style.setProperty('--grab-y', `${drag.grabY}px`);
     }
+    place.inert = !held && pageOf(widget) !== page; // it's only sliding by
     place.style.left = `${startOf(held ? page : pageOf(widget))}px`; // what's held goes along to another page
     place.style.width = `${widget.w}px`;
     place.style.height = `${widget.h}px`;
@@ -508,8 +521,8 @@ function renderScreen(widgets) {
       ? nameOf(widget)
       : `${describe(widget)}. Arrow keys move it, Enter shows its settings, Delete takes it off the screen.`);
     if (!held) moveTo(place, widget.x, widget.y);
-    // On a page that slides in, everything is in its place already. E.g. the clock's digits don't roll in
-    if (isNew && swipe.isOn()) place.getAnimations({ subtree: true }).forEach((animation) => animation.finish());
+    // On a page that opens, everything is in its place already. E.g. the clock's digits don't roll in
+    if (isNew) place.getAnimations({ subtree: true }).forEach((animation) => animation.finish());
   }
   renderSlot(landing);
   swipe.show();
@@ -546,8 +559,10 @@ function message() {
   if (notice) return notice;
   if (store.firmware?.progress) return 'Keep the sidebox plugged in until the update is done.';
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
+  if (hasPageFocus() && store.canChange && pageCount() > 1) return 'Press Enter to show this page, or Delete to remove it.';
   if (selectedWidget()) return 'Press Delete or drag it off the screen to remove it.';
-  return 'Drag widgets to rearrange them, or off the screen to remove them.';
+  if (!here().length) return `Drag a widget onto this page.${page >= usedPages(store.layout.widgets) ? ' The sidebox only shows it once it has one.' : ''}`;
+  return `Drag widgets to rearrange them, ${pageCount() > 1 ? 'onto another page, ' : ''}or off the screen to remove them.`;
 }
 
 // Only when it's different, since screen readers read it again every time
@@ -567,6 +582,7 @@ function render() {
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen((widgets ?? []).filter((widget) => Math.abs(pageOf(widget) - page) <= (swipe.isOn() ? 1 : 0)));
   showDots($('dots'), pageCount(), page);
+  const wasInRow = pageRow.contains(document.activeElement);
   renderPages(widgets, { page, count: pageCount(), target: drag?.target ? drag.overPage : null, canChange: store.canChange });
   renderLibrary(widgets, drag, page, pageCount());
   const useArtwork = store.layout?.background?.artwork ?? true;
@@ -578,12 +594,15 @@ function render() {
       onArtwork: (value) => store.afterReading(() => changeBackground('artwork', value)),
     });
   } else {
-    renderPageSettings(pageCount() > 1 ? `Page ${page + 1}` : '');
+    renderPageSettings(pageCount() > 1 ? `Page ${page + 1}` : '', !store.layout || here().length > 0);
   }
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
   const art = useArtwork ? artworkOf(widgets ?? []) : '';
   renderBackground(store.layout?.background?.color, art, store.canChange);
+  // The focus is on the page that's shown then, so that Delete is never for one that has only its old number
+  if (wasInRow && (hasMoved || !pageRow.contains(document.activeElement))) pageButton(Math.min(page, pageCount() - 1)).focus();
+  hasMoved = false;
 }
 
 const cancelled = (event) => { if (event.pointerId === drag?.pointer) cancelDrag(); };
@@ -594,6 +613,7 @@ $('main').addEventListener('pointerup', drop);
 $('main').addEventListener('pointercancel', cancelled);
 $('main').addEventListener('lostpointercapture', cancelled);
 addEventListener('keydown', onKey);
+for (const type of ['focusin', 'focusout']) pageRow.addEventListener(type, () => setText('message', message()));
 
 $('retry').addEventListener('click', () => store.save());
 makePreferences({
