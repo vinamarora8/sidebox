@@ -49,6 +49,7 @@
 #include "lvgl.h"
 #include "memory.h"
 #include "src/libs/lodepng/lodepng.h"
+#include "swipe.h"
 #include "theme.h"
 #include "ui.h"
 #include "widget.h"
@@ -685,6 +686,7 @@ int main(int argc, char **argv)
         .send = on_action,
         .set_rotation = on_rotation,
         .show_fps = on_show_fps,
+        .pictures = &sim_pictures,
     };
     platform.logo = png_image(SIDEBOX_ROOT "/assets/logo_240.png");
     if (fonts) {

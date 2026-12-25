@@ -10,15 +10,20 @@
 #include <inttypes.h>
 
 #include "bsp/esp-bsp.h"
+#include "bsp/touch.h"
+#include "esp_attr.h"
+#include "esp_lcd_panel_interface.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "lvgl_private.h"
 #include "nvs_flash.h"
 
 static const char *TAG = "display";
 
 #define RESTART_MS 1000 // after the last change, so that a few clicks in a row are one restart
 #define BLOCK      16   // px; see round_area()
+#define STRIP 48 // px. LVGL draws this much of the screen at once: whole blocks and cache lines
 
 #define NVS_NAMESPACE "display"
 #define NVS_KEY       "rotation"
@@ -64,6 +69,112 @@ static esp_err_t store_rotation(int32_t degrees)
     return err;
 }
 
+/* --- Framebuffers ------------------------------------------------------------------------ */
+
+// The panel's driver has three: one that's on the screen, one that may be waiting for its turn, and
+// one to draw the next frame in. LVGL's adapter (esp_lvgl_adapter) draws in them, and thinks that
+// nobody else does. That's fine as long as LVGL doesn't draw meanwhile, and as long as the screen
+// is back at the adapter's own last frame when it does again.
+
+#define FRAMEBUFFERS 3
+#define REFRESH_MS   17
+
+static lv_display_t *display;
+static esp_lcd_panel_t *panel;
+static void *framebuffers[FRAMEBUFFERS];
+static void *volatile sent;      // the last one that was sent to the panel...
+static void *volatile on_screen; // ...which takes until the next refresh to get there
+static SemaphoreHandle_t refreshed;
+static uint32_t frames;
+
+static void *adapters;     // its last frame, for the end of a swipe
+static int64_t started_us; // when the last frame got to the screen
+
+// The panel is done with one refresh, and has just started on the next one
+static bool IRAM_ATTR on_refresh(esp_lcd_panel_handle_t of, esp_lcd_dpi_panel_event_data_t *event,
+                                 void *user_data)
+{
+    BaseType_t woken = pdFALSE;
+    on_screen = sent;
+    xSemaphoreGiveFromISR(refreshed, &woken);
+    return esp_lv_adapter_display_notify_frame_buf_complete_from_isr(display) || woken;
+}
+
+// All frames go through this, LVGL's too
+static esp_err_t (*send_to_panel)(esp_lcd_panel_t *, int, int, int, int, const void *);
+
+static esp_err_t send_frame(esp_lcd_panel_t *to, int x1, int y1, int x2, int y2, const void *pixels)
+{
+    esp_err_t err = send_to_panel(to, x1, y1, x2, y2, pixels);
+    if (err == ESP_OK) {
+        sent = (void *)pixels;
+        frames++;
+    }
+    return err;
+}
+
+static void wait_until_shown(void)
+{
+    while (on_screen != sent) {
+        xSemaphoreTake(refreshed, portMAX_DELAY);
+    }
+}
+
+const void *display_take(void)
+{
+    lv_inv_area(display, NULL);                     // forget what still has to be drawn...
+    lv_display_enable_invalidation(display, false); // ...and what changes from now on
+    wait_until_shown();
+    adapters = sent;
+    started_us = esp_timer_get_time();
+    return sent;
+}
+
+void *display_next_frame(void)
+{
+    for (int i = 0; i < FRAMEBUFFERS; i++) {
+        if (framebuffers[i] != sent && framebuffers[i] != on_screen) {
+            return framebuffers[i];
+        }
+    }
+    return NULL; // never
+}
+
+void display_show(void *framebuffer)
+{
+    wait_until_shown(); // the last one, or that would be skipped
+    ESP_ERROR_CHECK(
+        esp_lcd_panel_draw_bitmap(panel, 0, 0, BSP_LCD_H_RES, BSP_LCD_V_RES, framebuffer));
+    // What comes next is newer this way. But if this one took too long, catch up
+    if (esp_timer_get_time() - started_us < REFRESH_MS * 1000) {
+        wait_until_shown();
+    }
+    started_us = esp_timer_get_time();
+}
+
+void *display_last_frame(void)
+{
+    wait_until_shown();
+    return adapters;
+}
+
+void display_give_back(void)
+{
+    wait_until_shown();
+    lv_display_enable_invalidation(display, true);
+    lv_obj_invalidate(lv_display_get_screen_active(display));
+}
+
+uint32_t display_frame_count(void)
+{
+    return frames;
+}
+
+int32_t display_rotation(void)
+{
+    return shown;
+}
+
 /* --- Starting ---------------------------------------------------------------------------- */
 
 static void restart_cb(void *arg)
@@ -83,6 +194,58 @@ static void round_area(lv_area_t *area, void *user_data)
     area->y2 += BLOCK - 1 - area->y2 % BLOCK;
 }
 
+static void start_panel(void)
+{
+    bsp_lcd_handles_t lcd;
+    ESP_ERROR_CHECK(bsp_display_new_with_handles(NULL, &lcd));
+    panel = lcd.panel;
+    ESP_ERROR_CHECK(esp_lcd_dpi_panel_get_frame_buffer(panel, FRAMEBUFFERS, &framebuffers[0],
+                                                       &framebuffers[1], &framebuffers[2]));
+    send_to_panel = panel->draw_bitmap;
+    panel->draw_bitmap = send_frame;
+    sent = on_screen = framebuffers[0];
+    refreshed = xSemaphoreCreateBinary();
+
+    ESP_ERROR_CHECK(esp_lv_adapter_set_default_display_idf_callback_registration_enabled(false));
+    const esp_lv_adapter_display_config_t config = {
+        .panel = panel,
+        .panel_io = lcd.io,
+        .profile = {
+            .interface = ESP_LV_ADAPTER_PANEL_IF_MIPI_DSI,
+            .rotation = (esp_lv_adapter_rotation_t)shown,
+            .hor_res = BSP_LCD_H_RES,
+            .ver_res = BSP_LCD_V_RES,
+            .buffer_height = STRIP,
+        },
+        .tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_PARTIAL,
+    };
+    display = esp_lv_adapter_register_display(&config);
+    if (display) {
+        const esp_lcd_dpi_panel_event_callbacks_t callbacks = { .on_frame_buf_complete =
+                                                                    on_refresh };
+        ESP_ERROR_CHECK(esp_lcd_dpi_panel_register_event_callbacks(panel, &callbacks, NULL));
+    }
+}
+
+// Touches come in as the panel is built in, so they have to be turned back: mirrored first, then
+// swapped
+static void start_touch(void)
+{
+    const bsp_touch_config_t config = {
+        .flags = {
+            .swap_xy = shown == 90 || shown == 270,
+            .mirror_x = shown == 90 || shown == 180,
+            .mirror_y = shown == 180 || shown == 270,
+        },
+    };
+    esp_lcd_touch_handle_t touch;
+    ESP_ERROR_CHECK(bsp_touch_new(&config, &touch));
+    const esp_lv_adapter_touch_config_t to_lvgl =
+        ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display, touch);
+    esp_lv_adapter_register_touch(&to_lvgl);
+}
+
+// Like bsp_display_start(), but turned, and with the framebuffers
 lv_display_t *display_start(void)
 {
     const esp_timer_create_args_t args = { .callback = restart_cb, .name = "rotate" };
@@ -94,26 +257,18 @@ lv_display_t *display_start(void)
     }
     shown = stored = load_rotation();
 
-    // Like bsp_display_start(), but turned. Touches come in as the panel is built in, so they have
-    // to be turned back: mirrored first, then swapped.
-    bsp_display_cfg_t cfg = {
-        .lv_adapter_cfg = ESP_LV_ADAPTER_DEFAULT_CONFIG(),
-        .rotation = (esp_lv_adapter_rotation_t)shown,
-        .tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_PARTIAL,
-        .touch_flags = {
-            .swap_xy = shown == 90 || shown == 270,
-            .mirror_x = shown == 90 || shown == 180,
-            .mirror_y = shown == 180 || shown == 270,
-        },
-    };
-    lv_display_t *disp = bsp_display_start_with_config(&cfg);
-    if (disp && cfg.touch_flags.swap_xy) {
-        // LVGL is running already, but all there is to draw before this is the whole empty screen
-        bsp_display_lock(-1);
-        ESP_ERROR_CHECK(esp_lv_adapter_set_area_rounder_cb(disp, round_area, NULL));
-        bsp_display_unlock();
+    const esp_lv_adapter_config_t config = ESP_LV_ADAPTER_DEFAULT_CONFIG();
+    ESP_ERROR_CHECK(esp_lv_adapter_init(&config));
+    start_panel();
+    if (!display) {
+        return NULL;
     }
-    return disp;
+    start_touch();
+    if (shown == 90 || shown == 270) {
+        ESP_ERROR_CHECK(esp_lv_adapter_set_area_rounder_cb(display, round_area, NULL));
+    }
+    ESP_ERROR_CHECK(esp_lv_adapter_start());
+    return display;
 }
 
 /* --- Turning ----------------------------------------------------------------------------- */

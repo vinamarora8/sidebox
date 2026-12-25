@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops
 from simulator import DEFAULT, REPO
 
 THREE = "--layout sim/layouts/pages.json"  # the default layout, a mixed page, and two widgets
@@ -136,6 +136,62 @@ def test_one_page_does_not_move(sim):
     """And has no dots."""
     sim.assert_same(f"{DEFAULT} {TO_NEXT}", f"{DEFAULT} --wait 840")
     sim.assert_same(f"{DEFAULT} --drag 430,570,130,570,200,0,0", f"{DEFAULT} --wait 200")
+
+
+# --- What's on the screen meanwhile --------------------------------------------------------------
+
+STILL = f"--scene paused {THREE}"  # nothing on the first two pages moves by itself
+
+
+def side_by_side(sim) -> Image.Image:
+    """The first two pages."""
+    both = Image.new("RGB", (1440, 720))
+    both.paste(Image.open(sim.screenshot(f"{STILL} --wait 1000")), (0, 0))
+    both.paste(Image.open(sim.screenshot(f"{STILL} --wait 1000 {TO_NEXT}")), (720, 0))
+    return both
+
+
+def find(screen: Image.Image, pages: Image.Image) -> int:
+    """Where in `pages` this is, in px from the left. By one row, which goes through the widgets."""
+    row = screen.crop((0, 60, 720, 61)).tobytes()
+    return next(x for x in range(721) if pages.crop((x, 60, x + 720, 61)).tobytes() == row)
+
+
+def looks_like(screen: Image.Image, pages: Image.Image, x: int) -> bool:
+    """Apart from the dots. LVGL leaves out the last faint column of a letter if a page is drawn in
+    two parts right there, so that doesn't count."""
+    difference = ImageChops.difference(screen, pages.crop((x, 0, x + 720, 720)))
+    difference.paste(0, (0, 704, 720, 712))
+    return difference.point(lambda level: level if level > 40 else 0).getbbox() is None
+
+
+def lit_dot(screen: Image.Image) -> int:
+    dots = [screen.getpixel((x, 708)) for x in (340, 360, 380)]
+    return dots.index(max(dots))
+
+
+@pytest.mark.parametrize("finger", ["430,570,400,570", "430,570,130,570", "700,570,30,570"])
+def test_pages_move_side_by_side(sim, finger):
+    """They look the same as when they're still. The dots stay where they are."""
+    pages = side_by_side(sim)
+    swiping = f"{STILL} --wait 1000 --drag {finger},200,60,0"
+    screen = Image.open(sim.screenshot(swiping)).convert("RGB")
+    x = find(screen, pages)
+    assert looks_like(screen, pages, x)
+    assert lit_dot(screen) == (1 if x > 360 else 0)
+
+
+def test_pages_catch_up_with_a_quick_finger(sim):
+    """The board can't draw a whole page at once, so they're a bit behind, but not for long."""
+    pages = side_by_side(sim)
+    flick = f"{STILL} --wait 1000 --drag 700,570,100,570,64"
+    where = [
+        find(Image.open(sim.screenshot(f"{flick},{ms},0")).convert("RGB"), pages)
+        for ms in (0, 16, 32, 200)
+    ]
+    assert where == sorted(where)
+    assert where[1] - where[0] == where[2] - where[1] == 96
+    assert where[-1] > 400
 
 
 # --- A swipe that starts on a widget ------------------------------------------------------------

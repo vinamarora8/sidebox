@@ -75,7 +75,7 @@ const fake_t *const fakes[] = {
 };
 " @ONLY)
 
-add_executable(sidebox-sim main.c image.c memory.c ${FAKES} ${FAKE_LIST} ${UI_SOURCES}
+add_executable(sidebox-sim main.c image.c memory.c swipe.c ${FAKES} ${FAKE_LIST} ${UI_SOURCES}
                ${cjson_SOURCE_DIR}/cJSON.c)
 include(../ui/fonts.cmake)
 add_design_fonts(sidebox-sim)

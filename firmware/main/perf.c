@@ -2,9 +2,9 @@
 
 #include <inttypes.h>
 
+#include "display.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_lv_adapter.h"
 #include "esp_timer.h"
 
 #define PERF_LOG 0
@@ -16,6 +16,7 @@ static lv_obj_t *fps_label;
 static int64_t render_start_us;
 static uint32_t render_count, render_max_us;
 static uint64_t render_total_us;
+static uint32_t frames_before, tick_before;
 
 static void render_timing_cb(lv_event_t *e)
 {
@@ -34,10 +35,11 @@ static void render_timing_cb(lv_event_t *e)
 // FPS only counts frames that actually changed, so it reads ~0 when nothing moves
 static void perf_timer_cb(lv_timer_t *t)
 {
-    uint32_t fps = 0;
-    if (esp_lv_adapter_get_fps(NULL, &fps) == ESP_OK) {
-        lv_label_set_text_fmt(fps_label, "%" PRIu32 " fps", fps);
-    }
+    const uint32_t frames = display_frame_count(), ms = LV_MAX(1, lv_tick_elaps(tick_before));
+    const uint32_t fps = ((frames - frames_before) * 1000 + ms / 2) / ms;
+    frames_before = frames;
+    tick_before = lv_tick_get();
+    lv_label_set_text_fmt(fps_label, "%" PRIu32 " fps", fps);
     if (PERF_LOG && render_count > 0) {
         ESP_LOGI(TAG, "fps: %" PRIu32 " | frames: %" PRIu32 " | render avg %.1f ms, max %.1f ms",
                  fps, render_count, render_total_us / 1000.0 / render_count,
@@ -69,7 +71,6 @@ static void memory_report_cb(lv_timer_t *t)
 
 void perf_init(lv_display_t *disp)
 {
-    esp_lv_adapter_fps_stats_enable(disp, true);
     lv_display_add_event_cb(disp, render_timing_cb, LV_EVENT_RENDER_START, NULL);
     lv_display_add_event_cb(disp, render_timing_cb, LV_EVENT_RENDER_READY, NULL);
 

@@ -324,6 +324,7 @@ static void staleness_cb(lv_timer_t *t)
         lv_subject_set_int(s_ready, 0);
         drop_touches(); // or it could open a panel behind the waiting screen
         panel_drop();   // or it would still be there once the Mac is back
+        pager_drop();   // or the pages would stay in front until the swipe is over
     }
 }
 
@@ -352,10 +353,7 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_scrollable(scr, false);
     lv_obj_set_style_bg_color(scr, lv_color_hex(THEME_SCREEN), 0);
 
-    lv_obj_t *stage = theme_cont(scr);
-    lv_obj_set_size(stage, 720, 720);
-    backdrop_create(theme_box(stage, 0, 0, 720, 720)); // first, so it's behind the widgets
-    dashboard = pager_create(stage);
+    dashboard = pager_create(scr, platform->pictures);
     panels = panel_create(scr);
     build_waiting_screen(scr); // last, so it covers the widgets
     lv_timer_create(staleness_cb, 250, NULL);

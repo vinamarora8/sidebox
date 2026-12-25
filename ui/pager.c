@@ -1,11 +1,14 @@
 // See pager.h. The numbers are from design/pages.js.
 //
-// Drawing a page takes the board ~100ms, which is too slow to do it for every frame of a swipe. So
-// a swipe moves pictures of the pages, each with the backdrop: the board's pixel engine only has to
-// copy those. Nothing in them changes until the swipe is over.
+// Drawing a page takes the board up to 80ms, which is too slow to do it for every frame of a
+// swipe. So a swipe moves pictures of the pages, each with the backdrop (see pictures.h). Nothing
+// in them changes until it's over. To start without a delay, it doesn't draw them first:
+// - The page that's on the screen is already drawn, so that's its picture.
+// - The next page is drawn a band at a time, just before it comes in.
 
 #include "pager.h"
 
+#include "backdrop.h"
 #include "theme.h"
 #include "widget.h"
 
@@ -21,79 +24,179 @@
 #define DOT_PITCH 20
 #define DOT_Y     704
 
+#define BAND 48 // px. How much of a page is drawn at once
+// px per frame. A faster finger is a few frames ahead of the pages: a short delay is harder to see
+// than a frame that takes too long.
+#define STEP (2 * BAND)
+
+static const ui_pictures_t *platform;
+static lv_obj_t *window; // what's drawn: the screen, or a part of a page while taking its picture
 static lv_obj_t *stage, *strip, *dots;
+static lv_obj_t *cover; // over the pages while they move, for the next swipe. Can't be seen
 static int32_t count, page;
-static int32_t shift; // how far the pages are to the left, in px. `page * PAGE_SIDE` at rest
+static int32_t shift; // how far the pages have to be to the left, in px. `page * PAGE_SIDE` at rest
+static int32_t shown; // how far they are, on the screen
 
 /* --- Pictures ---------------------------------------------------------------------------- */
 
+#define NO_PAGE INT32_MIN
+
 // Of the two pages that can be on the screen at the same time
 static struct {
-    lv_draw_buf_t *pixels; // 1 MiB each. Made once there's more than one page, and kept
-    lv_obj_t *image;
-    int32_t page; // -1: none
+    int32_t page;
+    int32_t from, to; // the columns that are there so far. It grows from where the page comes in
 } pictures[2];
+static lv_draw_buf_t part; // the last piece of a page that was drawn
+static bool can_move;      // or there's no memory for the pictures, and a page just cuts in
+static bool moving;        // the pictures are on the screen, not the pages themselves
+
+// Two pages next to each other never share one
+static int picture_of(int32_t of_page)
+{
+    return of_page & 1;
+}
 
 static void make_pictures(void)
 {
+    const uint32_t size = LV_DRAW_BUF_SIZE(BAND, PAGE_SIDE, LV_COLOR_FORMAT_RGB565);
+    void *memory = can_move ? NULL : platform->prepare(size);
+    if (memory) {
+        lv_draw_buf_init(&part, BAND, PAGE_SIDE, LV_COLOR_FORMAT_RGB565, 0, memory, size);
+        can_move = true;
+    }
+}
+
+static void look_at(int32_t of_page, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    lv_obj_set_size(window, w, h);
+    lv_obj_set_pos(stage, -x, -y);
+    theme_box_set_pos(strip, -of_page * PAGE_SIDE, 0);
+    // Before the first page and after the last one, there's only the window's color
+    lv_obj_set_hidden(stage, of_page < 0 || of_page >= count);
+}
+
+static void draw_part(int32_t of_page, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    look_at(of_page, x, y, w, h);
+    if (lv_snapshot_take_to_draw_buf(window, LV_COLOR_FORMAT_RGB565, &part) != LV_RESULT_OK) {
+        LV_LOG_WARN("a part of page %d is missing", (int)of_page);
+        return;
+    }
+    platform->store(picture_of(of_page), &part, x, y);
+}
+
+// Make sure that these columns of a page are in its picture. Returns if it had to draw something
+static bool need(int32_t of_page, int32_t from, int32_t to)
+{
+    const int i = picture_of(of_page);
+    if (pictures[i].page != of_page) {
+        const int32_t side = from == 0 ? 0 : PAGE_SIDE;
+        pictures[i].page = of_page;
+        pictures[i].from = pictures[i].to = side;
+    }
+    const int32_t had = pictures[i].to - pictures[i].from;
+    for (; pictures[i].to < to; pictures[i].to += BAND) {
+        draw_part(of_page, pictures[i].to, 0, BAND, PAGE_SIDE);
+    }
+    for (; pictures[i].from > from; pictures[i].from -= BAND) {
+        draw_part(of_page, pictures[i].from - BAND, 0, BAND, PAGE_SIDE);
+    }
+    return pictures[i].to - pictures[i].from > had;
+}
+
+// One more band than what can be seen, so that there's less to do when the pages move faster
+static void draw_ahead(void)
+{
     for (int i = 0; i < 2; i++) {
-        if (!pictures[i].pixels) {
-            pictures[i].pixels =
-                lv_draw_buf_create(PAGE_SIDE, PAGE_SIDE, LV_COLOR_FORMAT_RGB565, 0);
+        if (pictures[i].page == NO_PAGE) {
+            continue;
+        }
+        if (pictures[i].to < PAGE_SIDE) {
+            need(pictures[i].page, pictures[i].from, pictures[i].to + 1);
+            return;
+        }
+        if (pictures[i].from > 0) {
+            need(pictures[i].page, pictures[i].from - 1, pictures[i].to);
+            return;
         }
     }
 }
 
-static bool have_pictures(void)
+// What doesn't move along with the pages: the dots, and what the platform has in front of the UI
+static void for_each_in_front(void (*fn)(lv_obj_t *obj))
 {
-    return pictures[0].pixels && pictures[1].pixels;
+    fn(dots);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(lv_layer_top()); i++) {
+        lv_obj_t *obj = lv_obj_get_child(lv_layer_top(), (int32_t)i);
+        if (!lv_obj_is_hidden(obj)) {
+            fn(obj);
+        }
+    }
 }
 
-static bool is_picture(const lv_obj_t *obj)
+// The picture of the page that was on the screen has these in it. Draw the page without them there
+static void take_out(lv_obj_t *obj)
 {
-    return obj == pictures[0].image || obj == pictures[1].image;
+    lv_area_t area;
+    lv_obj_get_coords(obj, &area);
+    const int32_t x = area.x1 - area.x1 % PICTURE_BLOCK, y = area.y1 - area.y1 % PICTURE_BLOCK;
+    const int32_t x2 = LV_ROUND_UP(area.x2 + 1, PICTURE_BLOCK);
+    const int32_t y2 = LV_ROUND_UP(area.y2 + 1, PICTURE_BLOCK);
+    draw_part(page, x, y, x2 - x, y2 - y);
 }
 
-static void take_picture(int32_t of_page)
+static void draw_in_front(lv_obj_t *obj)
 {
-    const int i = of_page % 2; // two pages next to each other never share one
-    if (pictures[i].page == of_page) {
-        return;
+    lv_draw_buf_t *pixels = lv_snapshot_take(obj, LV_COLOR_FORMAT_ARGB8888);
+    if (pixels) {
+        lv_area_t area;
+        lv_obj_get_coords(obj, &area);
+        platform->blend(pixels, area.x1, area.y1);
+        lv_draw_buf_destroy(pixels);
     }
-    theme_box_set_pos(strip, -of_page * PAGE_SIDE, 0);
-    lv_obj_set_hidden(stage, false);
-    if (lv_snapshot_take_to_draw_buf(stage, LV_COLOR_FORMAT_RGB565, pictures[i].pixels) !=
-        LV_RESULT_OK) {
-        LV_LOG_WARN("no picture of page %d", (int)of_page); // the next frame tries again
-        return;
-    }
-    pictures[i].page = of_page;
-    lv_image_set_src(pictures[i].image, NULL); // or it would keep showing what it knows
-    lv_image_set_src(pictures[i].image, pictures[i].pixels);
-    lv_obj_set_hidden(pictures[i].image, false);
+}
+
+static void start_moving(void)
+{
+    moving = true;
+    lv_obj_set_hidden(cover, false);
+    const int i = picture_of(page);
+    platform->begin(i);
+    pictures[i].page = page;
+    pictures[i].from = 0;
+    pictures[i].to = PAGE_SIDE;
+    pictures[!i].page = NO_PAGE;
+    for_each_in_front(take_out);
 }
 
 static void show_pictures(void)
 {
-    const int32_t left = LV_CLAMP(0, shift / PAGE_SIDE, count - 1);
-    take_picture(left);
-    if (shift > left * PAGE_SIDE &&
-        left + 1 < count) { // not if none of it can be seen: it takes long
-        take_picture(left + 1);
+    if (!moving) {
+        start_moving();
     }
-    lv_obj_set_hidden(stage, true);
-    for (int i = 0; i < 2; i++) {
-        lv_obj_set_x(pictures[i].image, pictures[i].page * PAGE_SIDE - shift);
+    shown += LV_CLAMP(-STEP, shift - shown, STEP);
+    const int32_t left = shown < 0 ? -1 : shown / PAGE_SIDE;
+    const int32_t past = shown - left * PAGE_SIDE;
+    bool busy = need(left, past, PAGE_SIDE);
+    if (past > 0) {
+        busy |= need(left + 1, 0, past);
     }
+    if (!busy) {
+        draw_ahead();
+    }
+    platform->compose(picture_of(left), past);
+    for_each_in_front(draw_in_front);
+    platform->show();
 }
 
 static void put_pictures_away(void)
 {
-    for (int i = 0; i < 2; i++) {
-        pictures[i].page = -1;
-        lv_obj_set_hidden(pictures[i].image, true);
+    if (moving) {
+        moving = false;
+        look_at(page, 0, 0, PAGE_SIDE, PAGE_SIDE);
+        lv_obj_set_hidden(cover, true);
+        platform->end();
     }
-    lv_obj_set_hidden(stage, false);
 }
 
 /* --- Moving ------------------------------------------------------------------------------ */
@@ -109,7 +212,7 @@ static void show_dots(int32_t on)
 static void move_to(int32_t new_shift)
 {
     shift = new_shift;
-    if (have_pictures()) { // or the page only changes at the end
+    if (can_move) {
         show_pictures();
     }
 }
@@ -117,7 +220,7 @@ static void move_to(int32_t new_shift)
 // Show the page itself
 static void rest(void)
 {
-    shift = page * PAGE_SIDE;
+    shift = shown = page * PAGE_SIDE;
     put_pictures_away();
     theme_box_set_pos(strip, -shift, 0);
     show_dots(page);
@@ -142,7 +245,7 @@ static void settle(void)
     lv_anim_init(&a);
     lv_anim_set_var(&a, strip);
     lv_anim_set_exec_cb(&a, settle_cb);
-    lv_anim_set_values(&a, shift, page * PAGE_SIDE);
+    lv_anim_set_values(&a, shown, page * PAGE_SIDE);
     lv_anim_set_duration(&a, SETTLE_MS);
     lv_anim_set_path_cb(&a, theme_path_out);
     lv_anim_set_completed_cb(&a, settled_cb);
@@ -172,7 +275,7 @@ static int32_t speed;        // px per second
 static bool is_for_pages(lv_obj_t *obj)
 {
     for (; obj; obj = lv_obj_get_parent(obj)) {
-        if (obj == stage || is_picture(obj)) { // a picture: the last swipe is still landing
+        if (obj == stage || obj == cover) { // the cover: the last swipe is still landing
             return true;
         }
         if (lv_obj_get_user_flag(obj, UI_FLAG_OWN_DRAGS) &&
@@ -212,7 +315,7 @@ static void start_swipe(lv_indev_t *input, int32_t x)
     state = FINGER_SWIPING;
     finger = input;
     lv_anim_delete(strip, settle_cb);
-    caught = shift;
+    caught = shift = shown;
     grip = without_drag(shift) + x;
     finger_x = x;
     finger_tick = lv_tick_get();
@@ -232,8 +335,7 @@ static void decide(lv_indev_t *input, lv_point_t now)
     }
 }
 
-// By time, since a frame takes longer on the board than in the design, above all the one with the
-// pictures
+// By time, since not every frame takes the same
 static void measure_speed(int32_t x)
 {
     const int32_t ms = LV_MAX(1, (int32_t)lv_tick_elaps(finger_tick));
@@ -310,11 +412,9 @@ static void watch_cb(lv_timer_t *t)
 static void place_dots(void)
 {
     const int32_t w = (count - 1) * DOT_PITCH + DOT_SIDE;
-    for (int32_t i = 0; i < MAX_PAGES; i++) {
-        lv_obj_t *dot = lv_obj_get_child(dots, i);
-        lv_obj_set_hidden(dot, count < 2 || i >= count);
-        lv_obj_set_x(dot, (PAGE_SIDE - w) / 2 + i * DOT_PITCH);
-    }
+    lv_obj_set_hidden(dots, count < 2);
+    lv_obj_set_pos(dots, (PAGE_SIDE - w) / 2, DOT_Y);
+    lv_obj_set_size(dots, w, DOT_SIDE); // the others are cut off
 }
 
 void pager_place(lv_obj_t *widget, int32_t on_page, int32_t x, int32_t y)
@@ -322,45 +422,56 @@ void pager_place(lv_obj_t *widget, int32_t on_page, int32_t x, int32_t y)
     theme_box_set_pos(widget, on_page * PAGE_SIDE + x, y);
 }
 
+void pager_drop(void)
+{
+    lv_anim_delete(strip, settle_cb);
+    state = FINGER_IGNORED; // if it's down
+    rest();
+}
+
 void pager_set_count(int32_t new_count)
 {
     count = LV_CLAMP(1, new_count, MAX_PAGES);
     page = LV_MIN(page, count - 1);
-    lv_anim_delete(strip, settle_cb);
     if (count > 1) {
         make_pictures();
-        state = FINGER_IGNORED; // if it's down
         lv_timer_resume(watcher);
     } else {
-        state = FINGER_UP;
         lv_timer_pause(watcher);
     }
     place_dots();
-    rest();
+    pager_drop();
 }
 
 static void build_dots(lv_obj_t *parent)
 {
-    dots = theme_box(parent, 0, 0, PAGE_SIDE, PAGE_SIDE);
+    dots = theme_cont(parent);
+    lv_obj_set_clickable(dots, false);
     for (int i = 0; i < MAX_PAGES; i++) {
         lv_obj_t *dot = theme_cont(dots);
         lv_obj_set_size(dot, DOT_SIDE, DOT_SIDE);
-        lv_obj_set_y(dot, DOT_Y);
+        lv_obj_set_x(dot, i * DOT_PITCH);
         lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(dot, lv_color_hex(THEME_TEXT), 0);
         lv_obj_set_clickable(dot, false);
     }
 }
 
-lv_obj_t *pager_create(lv_obj_t *the_stage)
+lv_obj_t *pager_create(lv_obj_t *screen, const ui_pictures_t *the_platform)
 {
-    stage = the_stage;
+    platform = the_platform;
+    window = theme_cont(screen);
+    lv_obj_set_size(window, PAGE_SIDE, PAGE_SIDE);
+    lv_obj_set_style_bg_opa(window, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(window, lv_color_hex(THEME_SCREEN), 0);
+    stage = theme_cont(window);
+    lv_obj_set_size(stage, PAGE_SIDE, PAGE_SIDE);
+    backdrop_create(
+        theme_box(stage, 0, 0, PAGE_SIDE, PAGE_SIDE)); // first, so it's behind the widgets
     strip = theme_box(stage, 0, 0, MAX_PAGES * PAGE_SIDE, PAGE_SIDE);
-    lv_obj_t *screen = lv_obj_get_parent(stage);
-    for (int i = 0; i < 2; i++) {
-        pictures[i].image = lv_image_create(screen);
-        lv_obj_set_clickable(pictures[i].image, true); // for the next swipe
-    }
+    cover = theme_cont(screen);
+    lv_obj_set_size(cover, PAGE_SIDE, PAGE_SIDE);
+    lv_obj_set_hidden(cover, true);
     build_dots(screen);
     watcher = lv_timer_create(watch_cb, LV_DEF_REFR_PERIOD, NULL);
     pager_set_count(1);
