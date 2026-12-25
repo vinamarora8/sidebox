@@ -17,6 +17,9 @@ void panel_open(const ui_panel_t *panel, lv_obj_t *box, void *state, void *owner
 // NULL without a panel, or if it's closing already
 void *panel_owner(void);
 
+// Where it is on the screen, also while it's closing. False without a panel
+bool panel_area(lv_area_t *area);
+
 // It can take its time to close, but the widgets around it can be touched right away
 void panel_close(void);
 

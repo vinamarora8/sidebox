@@ -157,6 +157,14 @@ void *panel_owner(void)
     return root && !closing ? lv_obj_get_user_data(root) : NULL;
 }
 
+bool panel_area(lv_area_t *area)
+{
+    if (root) {
+        lv_obj_get_coords(root, area);
+    }
+    return root != NULL;
+}
+
 lv_obj_t *panel_create(lv_obj_t *screen)
 {
     layer = theme_cont(screen);

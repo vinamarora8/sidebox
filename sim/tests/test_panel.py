@@ -211,6 +211,14 @@ def test_same_layout_leaves_it_open(sim):
     assert sim.actions(f"{FADES} {PANELS} --wait 100 {MIC}") == []
 
 
+def test_swipe_while_it_closes(sim):
+    """It's gone at once. It isn't on the page, so it doesn't move along with it."""
+    swipe = "--drag 560,570,300,570,96,0,0"
+    closing = f"--scene paused {FADES} --touch 640,570,16,16 {swipe}"
+    sim.assert_same(closing, closing.replace("--tap 80,80", "--wait 320"))
+    assert sim.actions(closing) == CLOSES
+
+
 def test_gone_when_the_mac_is_back(sim):
     """There's no message for 5s, so the waiting screen shows. Then the Mac sends a layout again."""
     lost = f"--scene waiting {FADES} --wait 6000"

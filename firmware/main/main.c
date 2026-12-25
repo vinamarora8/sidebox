@@ -9,6 +9,7 @@
 #include "link.h"
 #include "perf.h"
 #include "png_image.h"
+#include "swipe.h"
 #include "ui.h"
 #include "update.h"
 #include "usb.h"
@@ -23,6 +24,7 @@ static ui_platform_t platform = {
     .send = link_send, // called from the LVGL task
     .set_rotation = display_set_rotation,
     .show_fps = perf_show_fps,
+    .pictures = &swipe_pictures,
 };
 
 void app_main(void)

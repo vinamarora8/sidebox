@@ -9,13 +9,13 @@
 // (see widget.h).
 #pragma once
 
-#include "lvgl.h"
+#include "pictures.h"
 
 #define MAX_PAGES 10 // as in host/sidebox_host/layout_file.py
 
-// `stage` is what moves in a swipe. It's as big as the screen and has the backdrop in it. Returns
-// the strip with all pages, in front of that: the parent for the widgets.
-lv_obj_t *pager_create(lv_obj_t *stage);
+// Build the pages, with the backdrop behind them. Returns the strip with all of them: the parent
+// for the widgets. `platform` must outlive the UI.
+lv_obj_t *pager_create(lv_obj_t *screen, const ui_pictures_t *platform);
 
 // Put a widget on a page. `x` and `y` are from that page's top left corner.
 void pager_place(lv_obj_t *widget, int32_t page, int32_t x, int32_t y);
@@ -23,3 +23,6 @@ void pager_place(lv_obj_t *widget, int32_t page, int32_t x, int32_t y);
 // How many pages there are now. If the one on the screen is gone, it shows the last one. Ends a
 // swipe.
 void pager_set_count(int32_t count);
+
+// End a swipe at once: the page it came from is back, or the one it was already landing on.
+void pager_drop(void);

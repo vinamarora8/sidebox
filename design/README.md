@@ -108,7 +108,7 @@ Durations and curves are in the "Motion" section at the end of each stylesheet: 
 
 _Rule of thumb:_ things move only when touched or when something really changed. Nothing loops.
 
-Big images never move or scale, because the board is too slow for that (it takes ~14ms just to redraw a 240px image). Pages are the exception: the board takes a picture of each when a swipe starts, and only moves those, at ~34 frames per second. Nothing on them changes until the page has landed. On a track change the title and artist slide in, the new art fades in quickly, and the backdrop cuts. While paused, the art only dims.
+Big images never move or scale, because the board is too slow for that (it takes ~14ms just to redraw a 240px image). Pages are the exception: the board only moves pictures of them, which it can do at the ~59 frames per second of its display. It moves them by at most 96px per frame, because it draws the next page just before it comes in. So a landing that has more than half a page to go starts a bit slower than here. Nothing on them changes until the page has landed. On a track change the title and artist slide in, the new art fades in quickly, and the backdrop cuts. While paused, the art only dims.
 
 The motion is deliberately plain for now. Richer versions were tried (the art sliding in, shrinking while paused, the backdrop cross-fading) and set aside until the basics run on the board.
 
