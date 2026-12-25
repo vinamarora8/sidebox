@@ -3,10 +3,13 @@ told."""
 
 import logging
 import re
+import threading
 from concurrent.futures import Future
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from sidebox_host.applescript import compile_script
 
 from widgets.player import provider as spotify
@@ -298,6 +301,36 @@ def test_no_artwork_while_the_cover_cant_be_fetched(mac: Mac):
     mac.wait(1.1)
     assert mac.provider.artwork == "fetched later"
     assert mac.board.images == ["spotify.art"]
+
+
+def test_no_cover_from_a_connection_that_drops():
+    """It isn't an OSError, and it would stop the whole helper."""
+
+    class HalfACover(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b"half")
+
+        def log_message(self, *args) -> None:
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), HalfACover) as server:
+        threading.Thread(target=server.handle_request, daemon=True).start()
+        assert Spotify().fetch_cover(f"http://127.0.0.1:{server.server_port}/cover") is None
+
+
+@pytest.mark.parametrize("error", [SyntaxError, Image.DecompressionBombError, OSError])
+def test_cover_that_isnt_an_image(monkeypatch: pytest.MonkeyPatch, error: type[Exception]):
+    """Pillow raises all kinds of errors for a broken one, and they would stop the whole helper."""
+
+    def fail(file: object) -> None:
+        raise error("broken")
+
+    monkeypatch.setattr(spotify.Image, "open", fail)
+    with pytest.raises(ValueError, match="isn't an image"):
+        spotify.read_cover(b"")
 
 
 def test_denied(monkeypatch: pytest.MonkeyPatch):

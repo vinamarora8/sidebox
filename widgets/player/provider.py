@@ -33,6 +33,7 @@ import urllib.request
 from collections import OrderedDict
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from dataclasses import dataclass
+from http.client import HTTPException
 
 import numpy as np
 from Foundation import NSAppleScript, NSDistributedNotificationCenter, NSObject
@@ -124,7 +125,10 @@ def _compile_command(body: str) -> NSAppleScript:
 
 def read_cover(image_bytes: bytes) -> Image.Image:
     """Decode a cover, at the size of the art: enough for the backdrop too, and cheap to keep."""
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    try:
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    except Exception as e:  # there's no list of what a broken image can raise
+        raise ValueError("it isn't an image") from e
     return img.resize((ART_SIDE, ART_SIDE), Image.LANCZOS)
 
 
@@ -451,7 +455,7 @@ class Spotify(Provider):
         try:
             with urllib.request.urlopen(url, timeout=5) as resp:
                 cover = read_cover(resp.read())
-        except (OSError, ValueError) as e:  # network errors, bad image data
+        except (OSError, HTTPException, ValueError) as e:  # network errors, bad image data
             log.warning("could not fetch album art: %s", e)
             return None
         self.cover_cache[url] = cover
