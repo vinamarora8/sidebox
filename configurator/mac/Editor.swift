@@ -9,10 +9,26 @@ final class Editor: NSObject {
         case preferences, undo, reset
     }
 
+    /// What the page can ask for, by the names that `bridge` has for it. Not `show`, which gets no
+    /// answer.
+    enum Call: String, CaseIterable {
+        case get, startHelper, updateFirmware, save, saveImage, image, connectSpotify,
+            disconnectSpotify, open
+    }
+
     /// What the page wants to have shown around it.
     struct Shown: Equatable {
         var status = ""
         var commands: Set<Command> = []  // the ones that are possible right now
+    }
+
+    /// What `poll()` compares, to tell the page about any changes. Without defaults, so that
+    /// `current()` can't forget one.
+    private struct Seen: Equatable {
+        let version: [Int]
+        let choices: NSDictionary
+        let connection: Connection?
+        let spotify: Spotify.Account?
     }
 
     let view: WKWebView
@@ -73,9 +89,7 @@ final class Editor: NSObject {
     private let connectedLock: URL
     private let choices: URL
     let spotify: Spotify
-    private var seen:
-        (version: [Int], choices: NSDictionary, connection: Connection?, spotify: Spotify.Account?) =
-            ([], [:], nil, nil)
+    private var seen = Seen(version: [], choices: [:], connection: nil, spotify: nil)
 
     /// `root` has the same folders as the repo: configurator/, design/, widgets/ and host/. The
     /// images and the accounts are next to the layout file. `connectedLock` and `choices` are the
@@ -102,12 +116,9 @@ final class Editor: NSObject {
         super.init()
         seen = current()
 
-        for name in [
-            "get", "save", "saveImage", "image", "startHelper", "updateFirmware", "connectSpotify",
-            "disconnectSpotify", "open",
-        ] {
+        for call in Call.allCases {
             configuration.userContentController.addScriptMessageHandler(
-                self, contentWorld: .page, name: name)
+                self, contentWorld: .page, name: call.rawValue)
         }
         configuration.userContentController.add(self, name: "show")
         view.navigationDelegate = self
@@ -151,13 +162,13 @@ final class Editor: NSObject {
         file.finish()
     }
 
-    private func current() -> (
-        version: [Int], choices: NSDictionary, connection: Connection?, spotify: Spotify.Account?
-    ) {
+    private func current() -> Seen {
         // There is none until the helper has run
         let content = (try? Data(contentsOf: choices)) ?? Data()
         let offered = try? JSONSerialization.jsonObject(with: content) as? NSDictionary
-        return (file.version, offered ?? [:], connection, spotify.account)
+        return Seen(
+            version: file.version, choices: offered ?? [:], connection: connection,
+            spotify: spotify.account)
     }
 
     private func poll() {
@@ -176,47 +187,50 @@ extension Editor: WKScriptMessageHandlerWithReply {
     func userContentController(
         _: WKUserContentController, didReceive message: WKScriptMessage
     ) async -> (Any?, String?) {
+        guard let call = Call(rawValue: message.name) else {
+            return (nil, "The app has no “\(message.name)”")
+        }
         do {
-            return (try await answer(message.name, message.body as? String ?? ""), nil)
+            return (try await answer(call, message.body as? String ?? ""), nil)
         } catch {
             return (nil, error.localizedDescription)
         }
     }
 
-    private func answer(_ name: String, _ body: String) async throws -> Any {
-        switch name {
-        case "startHelper":
+    private func answer(_ call: Call, _ body: String) async throws -> Any {
+        switch call {
+        case .startHelper:
             await startHelper?()
             return true
-        case "updateFirmware":
+        case .updateFirmware:
             await updateFirmware?()
             return true
-        case "save":
+        case .save:
             try await file.save(body)
             return true
-        case "saveImage":
+        case .saveImage:
             guard let png = Data(base64Encoded: body) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             return try images.save(png)
-        case "image":
+        case .image:
             return images.read(body)?.base64EncodedString() ?? NSNull()
-        case "connectSpotify":
+        case .connectSpotify:
             try await spotify.connect(clientId: body, in: view.window)
             poll()  // or get() would still have the old account
             return true
-        case "disconnectSpotify":
+        case .disconnectSpotify:
             try spotify.disconnect()
             poll()
             return true
-        case "open":
+        case .open:
             // Only web pages: a file could be an app
             guard let url = URL(string: body), url.scheme == "https" else {
                 throw URLError(.unsupportedURL)
             }
             NSWorkspace.shared.open(url)
             return true
-        default:
+        case .get:
             let content = try await file.read()
             // Not what's true right now: if that's newer than the last poll, and changes back before
             // the next one, the page would never hear about it

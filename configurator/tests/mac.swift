@@ -51,6 +51,7 @@ enum Test {
             window.commands.menu
 
         try await withoutAFile()
+        await bridgeHasEveryCall()
         try await designOfEachWidget()
         try await savesWhatMoved()
         try await changesFromOutside()
@@ -143,6 +144,18 @@ enum Test {
         await expect("the default layout", isDefault)
         await expect("no connection", { window.subtitle }, "Not connected")
         check("opening it writes nothing", !FileManager.default.fileExists(atPath: layout.path))
+    }
+
+    /// The compiler can't see the names in there. `sidebox` also has functions of the page, for the
+    /// app to call.
+    static func bridgeHasEveryCall() async {
+        await expect(
+            "every call is in the bridge",
+            #"""
+            Object.values(sidebox).map((call) => /messageHandlers\.(\w+)/.exec(call)?.[1])
+              .filter((name) => name && name !== "show").sort().join()
+            """#,
+            Editor.Call.allCases.map(\.rawValue).sorted().joined(separator: ","))
     }
 
     /// build.sh packs these one by one. Without them, the page would still open.
