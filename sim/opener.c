@@ -2,7 +2,8 @@
 // that opens one. With the id `fades` its panel fades in and out, with `cuts` it's there and gone
 // at once.
 //
-// A tap opens it, and so does holding the button, with the finger still down.
+// A tap opens it, and so does holding the button, with the finger still down. The button in the
+// panel closes it the same two ways.
 
 #include "theme.h"
 #include "widget.h"
@@ -26,6 +27,16 @@ static void done_cb(lv_event_t *e)
     ui_close_panel(btn);
 }
 
+static void done_held_cb(lv_event_t *e)
+{
+    ui_close_panel(lv_event_get_current_target_obj(e));
+}
+
+static void done_reset_cb(lv_event_t *e)
+{
+    ui_send_action(lv_event_get_current_target_obj(e), "opener.reset", NULL);
+}
+
 static void create_panel(lv_obj_t *root, void *state, const lv_area_t *widget)
 {
     (void)widget;
@@ -34,26 +45,24 @@ static void create_panel(lv_obj_t *root, void *state, const lv_area_t *widget)
     lv_obj_t *btn = theme_glass_button(o->box, SIDE, NULL);
     lv_obj_center(btn);
     lv_obj_add_event_cb(btn, done_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(btn, done_held_cb, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_add_event_cb(btn, done_reset_cb, LV_EVENT_INDEV_RESET, NULL);
     lv_obj_center(theme_label(btn, &theme_text_24_dim, "Done"));
-}
-
-static void fade_cb(void *box, int32_t opa)
-{
-    lv_obj_set_style_opa(box, (lv_opa_t)opa, 0);
 }
 
 static void create_fading_panel(lv_obj_t *root, void *state, const lv_area_t *widget)
 {
     create_panel(root, state, widget);
     opener_t *o = state;
-    theme_animate(o->box, fade_cb, LV_OPA_TRANSP, LV_OPA_COVER, FADE_MS, theme_path_out);
+    lv_obj_set_style_opa(o->box, LV_OPA_TRANSP, 0);
+    theme_fade(o->box, LV_OPA_COVER, FADE_MS);
 }
 
 static void fade_out(void *state)
 {
     opener_t *o = state;
     ui_send_action(o->root, "opener.closing", NULL);
-    theme_animate(o->box, fade_cb, LV_OPA_COVER, LV_OPA_TRANSP, FADE_MS, theme_path_out);
+    theme_fade(o->box, LV_OPA_TRANSP, FADE_MS);
 }
 
 static void panel_closed(void *state)

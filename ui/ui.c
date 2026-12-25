@@ -311,6 +311,7 @@ void ui_open_panel(lv_obj_t *obj, const ui_panel_t *panel)
 void ui_close_panel(lv_obj_t *obj)
 {
     if (panel_owner() == copy_of(obj)) {
+        drop_touches(); // a finger that's still on it, since the panel doesn't get events anymore
         panel_close();
     }
 }
@@ -321,7 +322,8 @@ static void staleness_cb(lv_timer_t *t)
 {
     if (lv_subject_get_int(s_ready) && lv_tick_elaps(last_msg_tick) > STALE_MS) {
         lv_subject_set_int(s_ready, 0);
-        panel_drop(); // or it would still be there once the Mac is back
+        drop_touches(); // or it could open a panel behind the waiting screen
+        panel_drop();   // or it would still be there once the Mac is back
     }
 }
 

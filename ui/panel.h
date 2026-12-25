@@ -14,7 +14,7 @@ lv_obj_t *panel_create(lv_obj_t *screen);
 // and `owner` becomes the user data of its root. A panel that's already open is gone at once.
 void panel_open(const ui_panel_t *panel, lv_obj_t *box, void *state, void *owner);
 
-// NULL without a panel. One that's closing still counts.
+// NULL without a panel, or if it's closing already
 void *panel_owner(void);
 
 // It can take its time to close, but the widgets around it can be touched right away

@@ -117,8 +117,8 @@ static const ui_panel_t panel = {
 ui_open_panel(button, &panel); // in an event of the widget
 ```
 
-- **The shell** (`ui/panel.c`) puts it next to the widget, keeps touches from the widgets under it, and closes it: after a touch around it, or after 10 seconds without one. `ui_close_panel()` closes it from the code.
-- **The widget** decides everything about how it looks. A panel is see-through by itself, and it doesn't dim the others or hide the widget's button.
+- **The shell** (`ui/panel.c`) centers it on the widget, as far as the screen's margins allow. It keeps touches from the widgets under it, and closes it after a touch around it, or after 10 seconds without one. To close it earlier, call `ui_close_panel()`.
+- **The widget** decides everything about how it looks. A panel is see-through by itself, and it doesn't dim the others or hide the widget's button, which is usually under it. To fade it in and out, there's `theme_fade()`.
 - **It can be gone without `closing`,** e.g. when the layout changes. `closed` is always called, so forget the panel's objects there.
 - **Its messages** still go to `on_message()`, with the same `state`. So check there if the panel is open before you change its objects.
 

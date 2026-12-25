@@ -41,8 +41,9 @@
 #define THEME_OPA_RAIL         THEME_OPA_GLASS(0.13f) // the unfilled volume rail, glass buttons
 
 // A panel is dark at this opacity: what's behind it shows a little, but not enough to get in the
-// way
-#define THEME_PANEL     0x181a21
+// way. The design's is 181a21. In 16-bit color that would come out teal, like with THEME_GLASS.
+// This one has no tint, whatever is behind it.
+#define THEME_PANEL     0x202028
 #define THEME_OPA_PANEL THEME_OPA(0.90f)
 
 #define THEME_TILE_PAD 20 // tile edge to the nearest ink inside it
@@ -114,9 +115,6 @@ lv_obj_t *theme_tile(lv_obj_t *parent);
 // The usual background of a panel (ui_panel_t in widget.h), filling `root`: a dark box, only
 // slightly see-through, so that text on it can be read whatever is behind it. The padding is up to
 // the widget.
-//
-// To fade a panel, animate the `opa` of its box. Not `opa_layered`: LVGL would draw all of it into
-// a buffer first, which is slow.
 lv_obj_t *theme_panel(lv_obj_t *root);
 
 // Whether the finger is on the object that got this touch event, or close enough to count
@@ -152,6 +150,11 @@ int32_t theme_path_ease(const lv_anim_t *a);        // CSS `ease`: where the des
 // still running.
 void theme_animate(lv_obj_t *obj, lv_anim_exec_xcb_t exec_cb, int32_t from, int32_t to, uint32_t ms,
                    lv_anim_path_cb_t path);
+
+// Fade `obj` and everything in it to `opa`, from what it is right now: with `ease`, like in CSS.
+// It's for something that comes or goes as a whole, like a panel. This isn't LVGL's `opa_layered`,
+// which draws everything into a buffer first: that's slow.
+void theme_fade(lv_obj_t *obj, lv_opa_t opa, uint32_t ms);
 
 // The background from before design/, only left on the waiting screen: a vertical gradient from
 // `top` (0xRRGGBB) to THEME_BG_BOTTOM

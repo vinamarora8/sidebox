@@ -6,10 +6,11 @@
 #define MARGIN      24    // px; as far from the edge of the screen as the widgets are
 #define IDLE_MS     10000 // one that nobody touched for this long closes: it covers other widgets
 
-static lv_obj_t
-    *layer;            // as big as the screen. While a panel is open, it gets the touches around it
+// As big as the screen. While a panel is open, it gets the touches around it
+static lv_obj_t *layer;
 static lv_obj_t *root; // NULL without a panel
 static const ui_panel_t *panel;
+static lv_area_t widget; // where the widget that opened it is, from the panel's top left corner
 static void *panel_state;
 static bool closing;
 static lv_timer_t *idle_timer;    // only runs while it's open
@@ -40,11 +41,34 @@ static void delete_panel(void)
     }
 }
 
-// While it's closing: a second tap on a button in it would send its action again
-static void cover_panel(void)
+static lv_obj_tree_walk_res_t make_unclickable(lv_obj_t *obj, void *user_data)
 {
-    lv_obj_t *cover = theme_cont(root);
-    lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+    (void)user_data;
+    lv_obj_set_clickable(obj, false);
+    return LV_OBJ_TREE_WALK_NEXT;
+}
+
+static void cover(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    lv_obj_t *obj = theme_cont(root);
+    lv_obj_set_pos(obj, x1, y1);
+    lv_obj_set_size(obj, LV_MAX(x2 - x1, 0), LV_MAX(y2 - y1, 0));
+}
+
+// While it's closing, the panel swallows the touches on it. Or a second tap on a button would send
+// its action again, or press what's under the panel.
+static void swallow_touches(void)
+{
+    lv_obj_tree_walk(root, make_unclickable, NULL);
+    if (lv_indev_active()) { // closed by a tap. With a second one, the widget would open it again
+        cover(0, 0, panel->w, panel->h);
+        return;
+    }
+    // Leave a gap where the widget is: someone may want to use it again
+    cover(0, 0, panel->w, widget.y1);
+    cover(0, widget.y2 + 1, panel->w, panel->h);
+    cover(0, widget.y1, widget.x1, widget.y2 + 1);
+    cover(widget.x2 + 1, widget.y1, panel->w, widget.y2 + 1);
 }
 
 void panel_close(void)
@@ -53,7 +77,7 @@ void panel_close(void)
         return;
     }
     closing = true;
-    cover_panel();
+    swallow_touches();
     catch_touches();
     if (panel->closing) {
         panel->closing(panel_state);
@@ -116,7 +140,6 @@ void panel_open(const ui_panel_t *new_panel, lv_obj_t *box, void *state, void *o
     panel = new_panel;
     panel_state = state;
 
-    lv_area_t widget;
     lv_obj_get_content_coords(box, &widget); // without THEME_ROOM
     const int32_t x = place(widget.x1, widget.x2, panel->w);
     const int32_t y = place(widget.y1, widget.y2, panel->h);
@@ -131,7 +154,7 @@ void panel_open(const ui_panel_t *new_panel, lv_obj_t *box, void *state, void *o
 
 void *panel_owner(void)
 {
-    return root ? lv_obj_get_user_data(root) : NULL;
+    return root && !closing ? lv_obj_get_user_data(root) : NULL;
 }
 
 lv_obj_t *panel_create(lv_obj_t *screen)

@@ -59,6 +59,16 @@ void theme_animate(lv_obj_t *obj, lv_anim_exec_xcb_t exec_cb, int32_t from, int3
     lv_anim_start(&a);
 }
 
+static void opa_cb(void *obj, int32_t opa)
+{
+    lv_obj_set_style_opa(obj, (lv_opa_t)opa, 0);
+}
+
+void theme_fade(lv_obj_t *obj, lv_opa_t opa, uint32_t ms)
+{
+    theme_animate(obj, opa_cb, lv_obj_get_style_opa(obj, 0), opa, ms, theme_path_ease);
+}
+
 /* --- Styles ------------------------------------------------------------------------------ */
 
 static void text_style(lv_style_t *st, const lv_font_t *font, lv_opa_t opa)

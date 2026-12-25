@@ -129,6 +129,36 @@ def test_finger_on_a_closing_panel_does_not_press_what_is_under_it(sim):
     assert sim.actions(f"{closing} --touch 360,80,600,240") == CLOSES
 
 
+def test_double_tap_does_not_open_it_again(sim):
+    """On this page, the button in the panel is right on top of the one that opens it."""
+    second_page = f"{PANELS} --swipe 430,650,130,650 --wait 400 --tap 360,360"
+    quick = "--touch 360,360,32,32"
+    assert sim.actions(f"{second_page} {quick} {quick} {GONE} --tap 80,640") == [
+        'opener.done widget="second"',
+        *(f'{action} widget="second"' for action in CLOSES),
+        'macro.run id="lock" widget="lock-2"',
+    ]
+
+
+def test_closed_with_the_finger_on_it(sim):
+    """Holding its button closes it. That touch is over, and the rest of it goes nowhere."""
+    assert sim.actions(f"{FADES} --touch 220,185,1000,240") == ["opener.reset", *CLOSES]
+
+
+def test_its_widget_works_as_soon_as_it_closes_by_itself(sim):
+    """But not what's under the rest of the panel. It closes 10s after the tap that opened it."""
+    closing = f"{FADES} --wait 9840"
+    assert sim.actions(closing) == ["opener.closing"]
+    assert sim.actions(f"{closing} --touch 360,80,32,240") == CLOSES
+    assert sim.actions(f"{closing} --touch 80,80,32,240 {DONE}") == [
+        "opener.closing",
+        "opener.released",  # the tap on the widget
+        "opener.closed",
+        "opener.done",
+        *CLOSES,
+    ]
+
+
 def test_closes_by_itself(sim):
     assert sim.actions(f"{FADES} --wait 9000 {MIC}") == []
     assert sim.actions(f"{FADES} --wait 10800 {MIC}") == [*CLOSES, RUN_MIC]
@@ -164,7 +194,10 @@ def test_new_layout_while_it_is_closing(sim):
 def test_new_layout_with_a_finger_in_it(sim):
     """The tap isn't over yet, and then it's on something else."""
     held = "--touch 220,185,100,0"
-    assert sim.actions(f"{FADES} {held} {DEFAULT} --touch 220,185,200,240") == ["opener.closed"]
+    assert sim.actions(f"{FADES} {held} {DEFAULT} --touch 220,185,200,240") == [
+        "opener.reset",
+        "opener.closed",
+    ]
 
 
 def test_new_layout_with_a_finger_around_it(sim):
@@ -184,6 +217,18 @@ def test_gone_when_the_mac_is_back(sim):
     assert sim.actions(lost) == ["opener.closed"]
     sim.assert_same(lost, "--scene waiting")
     assert sim.actions(f"{lost} {PANELS} --wait 100 {MIC}") == ["opener.closed", RUN_MIC]
+
+
+def test_mac_goes_away_with_a_finger_on_it(sim):
+    """It's not down for long enough yet to close the panel itself."""
+    held = f"--scene waiting {PANELS} --wait 4620 --tap 80,80 --touch 220,185,2000,240"
+    assert sim.actions(held) == ["opener.reset", "opener.closed"]
+
+
+def test_none_opens_behind_the_waiting_screen(sim):
+    """By a finger that was already down."""
+    held = f"--scene waiting {PANELS} --wait 4900 --touch 80,80,600,100 --wait 1000"
+    assert sim.actions(f"{held} {PANELS} --wait 100 {MIC}") == [RUN_MIC]
 
 
 # --- Opened by a finger that's still down -------------------------------------------------------

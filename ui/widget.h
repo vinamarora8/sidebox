@@ -57,6 +57,9 @@ typedef struct {
 // or controls that need more room. The shell decides where it goes and when it closes. What it
 // looks like is up to the widget: by itself it's see-through, and nothing else on the screen
 // changes.
+//
+// It's centered on the widget, as far as the screen's margins (24px) allow. So it covers the widget
+// too, and at the bottom of the screen it goes upwards. The widget's own objects are still there.
 typedef struct {
     int32_t w, h; // board pixels. 672 is as wide and as tall as the screen's margins allow
 
@@ -67,8 +70,9 @@ typedef struct {
     void (*create)(lv_obj_t *root, void *state, const lv_area_t *widget);
 
     // It closes. Start an animation that takes at most `closing_ms`: after that, the shell deletes
-    // the objects. Touches on the panel do nothing anymore. Optional: without it, leave
-    // `closing_ms` at 0.
+    // the objects. Meanwhile, touches on the panel do nothing. The widgets around it can be used
+    // again, and so can the one that opened it, unless it was a tap that closed the panel: a double
+    // tap would open it again. Optional: without it, leave `closing_ms` at 0.
     void (*closing)(void *state);
     uint32_t closing_ms;
 
@@ -78,18 +82,20 @@ typedef struct {
 } ui_panel_t;
 
 // Open `panel` for the copy that `obj` is in. Only for a touch on it, but the finger can still be
-// down: that touch goes on as before, so a button can turn into something to drag.
+// down: that touch goes on as before, so a button can turn into something to drag. The panel's
+// `create` has run when this returns.
 //
 // There's one panel at a time, so another one that's open is gone at once. This one closes by
 // itself after a touch around it or on nothing in it (which does nothing else), and after 10s
-// without any touch. It's gone at once, without `closing`, if the layout changes or the Mac doesn't
-// answer.
+// without any touch (a finger that stays down is one). It's gone at once, without `closing`, if the
+// layout changes or the Mac doesn't answer.
 //
 // `panel` has to stay valid, so make it a `static const`.
 void ui_open_panel(lv_obj_t *obj, const ui_panel_t *panel);
 
-// Close the panel of the copy that `obj` is in. `obj` can also be in the panel, and stays valid
-// until the event is over. Does nothing if it isn't open.
+// Close the panel of the copy that `obj` is in: from an event, a timer or an observer. `obj` can
+// also be in the panel, and stays valid until the event is over. A touch that's still going on ends
+// with LV_EVENT_INDEV_RESET. Does nothing if the panel isn't open.
 void ui_close_panel(lv_obj_t *obj);
 
 // Every widget in widgets/, with a NULL at the end. The build makes this list (see widgets.cmake).
