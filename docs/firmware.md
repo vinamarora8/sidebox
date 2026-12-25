@@ -29,7 +29,7 @@ Sidebox defaults to the ESP32-P4 revision in our board, v1.3. To check yours bef
 python -m serial.tools.list_ports -v
 ```
 
-Use the port listed for **USB Single Serial** in place of the example below.
+Look for **USB Single Serial**. Use the `/dev/cu.usbmodem…` path above it in place of the example below. If you're unsure, unplug the board, check which port disappears and plug it back in.
 
 ```bash
 python -m esptool -p /dev/cu.usbmodem5C930130471 read_mac
@@ -38,7 +38,7 @@ python -m esptool -p /dev/cu.usbmodem5C930130471 read_mac
 Look for a line like `Chip is ESP32-P4 (revision v1.3)`. Use the chip revision shown there to choose the settings in [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults).
 
 - For **v1.x**, keep the defaults.
-- For **v3.x**, remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. ESP-IDF 5.5.6 then targets v3.1 and later. If you have **v3.0**, also add `CONFIG_ESP32P4_REV_MIN_300=y`.
+- For **v3.x** (untested on hardware), remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. ESP-IDF 5.5.6 then targets v3.1 and later. If you have **v3.0**, also add `CONFIG_ESP32P4_REV_MIN_300=y`.
 
 After changing the settings, [build Sidebox](../README.md#2-build-the-mac-app-and-firmware) from your existing checkout with `configurator/mac/build.sh`. If a future `git pull` stops because it would overwrite your edits to `sdkconfig.defaults`, undo just the revision change, pull again and reapply it before building.
 
@@ -50,8 +50,9 @@ This check can miss bugs that show up later or only with the real helper. You ca
 
 ## When to flash over UART
 
-Use the [first flash instructions](../README.md#3-flash-the-board-once) for a new board and in these cases only.
+[Set up your first board in Sidebox](../README.md#3-set-up-your-sidebox). Use UART from a checkout in these cases.
 
+- You're setting up a new board on a Mac that has already connected to a sidebox.
 - The installed firmware predates updates over OTG.
 - You've changed [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration.
 - The board can no longer receive an update over OTG.
@@ -66,7 +67,7 @@ It finds the port by itself, and checks that the chip can run the firmware befor
 
 `idf.py flash` works too, but leaves the rotation as it is.
 
-To read the logs, connect **USB TO UART** and use [your board's port name](../README.md#3-flash-the-board-once). Opening this port resets the board. The helper reconnects automatically if **USB OTG** is also plugged in.
+To read the logs, connect **USB TO UART** and replace the example port below with the [path for **USB Single Serial**](#esp32-p4-chip-revision). Opening this port resets the board. The helper reconnects automatically if **USB OTG** is also plugged in.
 
 ```bash
 . ~/esp/esp-idf/export.sh

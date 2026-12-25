@@ -41,6 +41,6 @@ At 90 and 270 degrees, a bug in ESP-IDF (up to v6.1) can freeze the picture. The
 
 **Note:** Updating over **USB OTG** or running `idf.py flash` doesn't help: both leave the stored angle as it is.
 
-If the picture freezes while it's upright, it's something else, and the steps above don't help. The chip's pixel engine also draws plain images and areas (`CONFIG_LV_USE_PPA` in [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults)), so try a build without that. A frozen board doesn't take updates, so [flash it over the UART port](../README.md#3-flash-the-board-once).
+If the picture freezes while it's upright, it's something else, and the steps above don't help. The chip's pixel engine also draws plain images and areas (`CONFIG_LV_USE_PPA` in [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults)), so try a build without that. A frozen board doesn't take updates, so [flash it over the UART port](firmware.md#when-to-flash-over-uart).
 
 180 degrees isn't affected by the bug. If the board has to stand at 90 or 270 degrees and keeps freezing, ESP-IDF itself can be patched: see "ESP32-P4 PPA Rotation" in the [README of `esp_lvgl_adapter`](https://components.espressif.com/components/espressif/esp_lvgl_adapter).

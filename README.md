@@ -13,7 +13,7 @@ See what's playing, adjust the volume or mute your mic without switching windows
 
 ## Quick start
 
-You'll need a Mac running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)) and one **USB-C data cable**. You'll use the board's **USB TO UART** port for the first flash, then move the cable to **USB OTG** for everyday use.
+You'll need a Mac running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)) and one **USB-C data cable**.
 
 ### 1. Install the tools
 
@@ -33,44 +33,24 @@ git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.co
 ```bash
 git clone https://github.com/vinamarora8/sidebox.git
 cd sidebox
-```
-
-If you're unsure which firmware settings your board needs, [check the chip revision](docs/firmware.md#esp32-p4-chip-revision) before building.
-
-```bash
 configurator/mac/build.sh
 ```
 
-The first build takes a few minutes. It puts Sidebox in `~/Applications` and builds the firmware you'll flash next.
+The first build takes a few minutes. It puts Sidebox in `~/Applications` with the firmware for the board.
 
-### 3. Flash the board once
+### 3. Set up your sidebox
 
-Connect **USB TO UART** to your Mac. In the same Terminal window, find the board's serial port.
+In Finder, open **Sidebox** from `~/Applications`. If no sidebox has ever connected to this Mac, you'll see **Set up your sidebox**.
 
-```bash
-. ~/esp/esp-idf/export.sh
-python -m serial.tools.list_ports -v
-```
+If your board already runs Sidebox, use **USB OTG** to skip the installation. For a new board, follow the instructions in the app.
 
-Look for **USB Single Serial**. Replace the example path below with the `/dev/cu.usbmodem…` path above that description. If you're unsure, unplug the board, check which port disappears and plug it back in.
+1. Connect the board to your Mac using the port marked **USB TO UART**. If macOS asks to connect an accessory, click **Allow**.
+2. When Sidebox says **USB device found**, click **Install**. Sidebox checks the chip before replacing the software on the board. Installation takes about 30 seconds.
+3. When Sidebox says **Now move the cable**, move it to **USB OTG**. Leave it there for everyday use.
 
-```bash
-idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash
-```
+Once the board has the firmware, Sidebox installs its background helper. macOS may tell you about a new background item. If it asks for permission to control an app you use, such as Spotify, click **Allow**.
 
-If the board won't enter download mode, hold **BOOT**, tap **RESET**, release **BOOT** and run the flash command again.
-
-### 4. Switch to USB OTG and open Sidebox
-
-Move the cable to **USB OTG**. This port powers the screen and carries data both ways.
-
-```bash
-open ~/Applications/Sidebox.app
-```
-
-Sidebox installs a background helper on first launch. If macOS asks for permission to control an app you want to use, such as Spotify, click **Allow**.
-
-Within a few seconds, Sidebox should say **Connected** and the widgets should appear on the board. If the screen still says **Waiting for the Mac**, [check the cable and helper](docs/troubleshooting.md#waiting-for-the-mac).
+When you see **Your sidebox is ready**, click **Choose widgets**. If something goes wrong, see [Setting up a new board](docs/troubleshooting.md#setting-up-a-new-board).
 
 ## Using Sidebox
 
