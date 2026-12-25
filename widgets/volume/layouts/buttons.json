@@ -1,0 +1,12 @@
+{
+  "widgets": [
+    {"type": "volume", "x": 24, "y": 584, "w": 112, "h": 112},
+    {"type": "macro", "id": "mic", "x": 24, "y": 374, "w": 112, "h": 112},
+    {"type": "rail", "x": 164, "y": 24, "w": 112, "h": 532},
+    {"type": "macro", "id": "awake", "x": 304, "y": 164, "w": 112, "h": 112},
+    {"type": "volume", "name": "middle", "x": 304, "y": 304, "w": 112, "h": 112},
+    {"type": "volume", "name": "top", "x": 584, "y": 24, "w": 112, "h": 112},
+    {"type": "macro", "id": "lock", "x": 584, "y": 164, "w": 112, "h": 112},
+    {"type": "volume", "name": "second", "page": 1, "x": 304, "y": 584, "w": 112, "h": 112}
+  ]
+}

@@ -102,14 +102,14 @@ function makePiece(widget) {
 // Each has a few widgets: [x, y, type, id]
 const SAMPLE_PAGES = [
   [[24, 24, 'rail'], [164, 24, 'player'], [164, 374, 'claude'], [444, 374, 'clock'], [24, 584, 'mute'], [164, 584, 'macro', 'mic'], [304, 584, 'macro', 'awake'], [444, 584, 'github'], [584, 584, 'slack']],
-  [[24, 24, 'clock'], [304, 24, 'claude'], [584, 24, 'macro', 'lock'], [584, 164, 'macro', 'screenshot'], [24, 234, 'github']],
+  [[24, 24, 'clock'], [304, 24, 'claude'], [584, 24, 'macro', 'lock'], [584, 164, 'macro', 'screenshot'], [24, 234, 'github'], [164, 234, 'volume']],
   [[94, 199, 'player']],
 ];
 
 function showPages() {
   $('catalog').innerHTML = '<h2 class="path"><a href="#">All widgets</a> / Pages</h2>';
   const song = samplePlayer(), volume = sampleVolume(); // the players and the volume widgets share theirs
-  const stateOf = { player: song, rail: volume, mute: volume };
+  const stateOf = { player: song, rail: volume, mute: volume, volume };
   $('catalog').append(createPages(SAMPLE_PAGES.map((widgets) => {
     const page = document.createElement('div');
     page.className = 'screen';
