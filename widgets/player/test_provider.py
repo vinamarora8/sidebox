@@ -3,15 +3,13 @@ told."""
 
 import logging
 import re
-import threading
 from concurrent.futures import Future
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
-from PIL import Image
 from sidebox_host.applescript import compile_script
 
+from widgets.player import covers
 from widgets.player import provider as spotify
 from widgets.player.library import Library, LibraryError
 from widgets.player.provider import NOT_AUTHORIZED, OPEN_TIMEOUT_S, RETRY_S, Spotify
@@ -56,7 +54,7 @@ class Board:
 
 
 class Worker:
-    """Stands in for the provider's worker thread: runs what it was given when told to."""
+    """Stands in for the provider's worker threads: runs what it was given when told to."""
 
     def __init__(self) -> None:
         self.waiting: list[tuple[Future, tuple]] = []
@@ -71,7 +69,7 @@ class Worker:
         for future, (call, *args) in waiting:
             try:
                 future.set_result(call(*args))
-            except LibraryError as e:
+            except (LibraryError, OSError) as e:
                 future.set_exception(e)
 
 
@@ -93,7 +91,7 @@ class Mac:
         monkeypatch.setattr(spotify, "ACCOUNT", account)
         self.provider = Spotify()
         self.provider.library = Library(account, self.api)
-        self.worker = self.provider.worker = Worker()
+        self.worker = self.provider.worker = self.provider.covers.worker = Worker()
         self.board = Board()
         self.provider.on_settings([{"name": "player", "settings": {"show_like": True}}])
         monkeypatch.setattr(spotify.time, "monotonic", lambda: self.now)
@@ -101,7 +99,7 @@ class Mac:
         monkeypatch.setattr(spotify.subprocess, "Popen", self.open)
         monkeypatch.setattr(self.provider, "run", self.run)
         monkeypatch.setattr(self.provider, "tell", self.tell)
-        monkeypatch.setattr(self.provider, "fetch_cover", self.covers.get)
+        monkeypatch.setattr(covers, "download", self.download)
         monkeypatch.setattr(spotify, "art", lambda cover: b"")
         self.provider.on_connect(self.board)
 
@@ -122,6 +120,17 @@ class Mac:
             self.player = "playing"
         elif script is self.provider.pause_script:
             self.player = "paused"
+
+    def download(self, url: str) -> str:
+        assert url, "nothing to download"
+        if url not in self.covers:
+            raise OSError("offline")
+        return self.covers[url]
+
+    def play_with_cover(self, url: str) -> None:
+        """Another track comes on."""
+        self.art_url = url
+        self.provider.track_id = None
 
     def tap_play(self) -> None:
         self.provider.on_action(self.board, "spotify.play_pause", {})
@@ -303,34 +312,78 @@ def test_no_artwork_while_the_cover_cant_be_fetched(mac: Mac):
     assert mac.board.images == ["spotify.art"]
 
 
-def test_no_cover_from_a_connection_that_drops():
-    """It isn't an OSError, and it would stop the whole helper."""
-
-    class HalfACover(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            self.send_response(200)
-            self.send_header("Content-Length", "1000")
-            self.end_headers()
-            self.wfile.write(b"half")
-
-        def log_message(self, *args) -> None:
-            pass
-
-    with HTTPServer(("127.0.0.1", 0), HalfACover) as server:
-        threading.Thread(target=server.handle_request, daemon=True).start()
-        assert Spotify().fetch_cover(f"http://127.0.0.1:{server.server_port}/cover") is None
+def test_last_cover_stays_until_the_next_one_is_here(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.play_with_cover("https://next")
+    mac.provider.refresh(mac.board)
+    mac.provider.tick(mac.board, mac.now)  # starts the download
+    assert mac.provider.artwork == "cover"
+    assert mac.board.images == ["spotify.art"]
+    mac.covers["https://next"] = "next"
+    mac.wait(0.1)
+    assert mac.provider.artwork == "next"
+    assert mac.board.images == ["spotify.art"] * 2
 
 
-@pytest.mark.parametrize("error", [SyntaxError, Image.DecompressionBombError, OSError])
-def test_cover_that_isnt_an_image(monkeypatch: pytest.MonkeyPatch, error: type[Exception]):
-    """Pillow raises all kinds of errors for a broken one, and they would stop the whole helper."""
+def test_art_after_two_taps_at_once(mac: Mac):
+    """The loop handles both before the next tick. Spotify has nothing loaded for a moment, so the
+    board drops its art."""
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.player = None
+    mac.provider.refresh(mac.board)
+    assert mac.board.state == EMPTY
+    assert mac.provider.artwork is None
+    mac.player = "playing"
+    mac.provider.refresh(mac.board)
+    mac.wait(0.1)
+    assert mac.board.images == ["spotify.art"] * 2
+    assert mac.provider.artwork == "cover"
 
-    def fail(file: object) -> None:
-        raise error("broken")
 
-    monkeypatch.setattr(spotify.Image, "open", fail)
-    with pytest.raises(ValueError, match="isn't an image"):
-        spotify.read_cover(b"")
+def test_board_leaves_during_a_download(mac: Mac):
+    mac.covers["https://next"] = "next"
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.play_with_cover("https://next")
+    mac.provider.refresh(mac.board)
+    mac.provider.tick(mac.board, mac.now)  # starts the download
+    mac.board.connected = False
+    mac.wait(3)
+    assert mac.board.images == ["spotify.art"]
+    mac.board.connected = True
+    mac.provider.on_connect(mac.board)
+    mac.wait(3)
+    assert mac.board.images == ["spotify.art"] * 2
+    assert mac.provider.artwork == "next"
+
+
+def test_last_cover_stays_also_if_the_next_one_failed_before(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.play_with_cover("https://next")
+    mac.wait(1.1)  # offline
+    mac.play_with_cover("https://cover")
+    mac.wait(1.1)
+    mac.covers["https://next"] = "next"
+    mac.play_with_cover("https://next")
+    mac.provider.refresh(mac.board)
+    mac.provider.tick(mac.board, mac.now)  # starts the download
+    assert mac.provider.artwork == "cover"
+    mac.wait(0.1)
+    assert mac.provider.artwork == "next"
+
+
+def test_back_to_the_last_track_from_one_whose_cover_cant_be_fetched(mac: Mac):
+    mac.player = "playing"
+    mac.wait(1.1)
+    mac.play_with_cover("https://offline")
+    mac.wait(1.1)
+    assert mac.provider.artwork is None
+    mac.play_with_cover("https://cover")
+    mac.wait(1.1)
+    assert mac.provider.artwork == "cover"
 
 
 def test_denied(monkeypatch: pytest.MonkeyPatch):

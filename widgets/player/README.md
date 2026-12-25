@@ -91,7 +91,7 @@ Sent to each player right after every `spotify.state`, since each can have its o
 
 #### `spotify.art` (BLOB)
 
-Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false.
+Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false. The helper downloads the cover in the background, so with a bad connection it can come seconds after the track's `spotify.state`. Until then, the board keeps the last one.
 
 ```json
 {"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
@@ -101,4 +101,4 @@ Sent when the album art changes, and when `active` turns true again: the board d
 
 ### Artwork
 
-The provider offers the cover of what's loaded as its `artwork`, also while paused. It has none while nothing is loaded, while the track has no art, or while the cover can't be fetched. The helper shows it behind everything while there's a player on the screen and the artwork switch is on. It's sent as [`backdrop.image`](../../docs/protocol.md#backdrop), not as one of the player's topics, so the board doesn't know that it's Spotify's.
+The provider offers the cover of what's loaded as its `artwork`, also while paused. It has none while nothing is loaded, while the track has no art, or while the cover can't be fetched. Until a new track's cover is downloaded, it's still the last one. The helper shows it behind everything while there's a player on the screen and the artwork switch is on. It's sent as [`backdrop.image`](../../docs/protocol.md#backdrop), not as one of the player's topics, so the board doesn't know that it's Spotify's.
