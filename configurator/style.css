@@ -222,9 +222,9 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .connect .next { margin: 16px 0 0; }
 .connect .problem { margin: 8px 0 0; color: var(--bad); }
 .connect .problem:empty { display: none; }
-.connect .buttons { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
-.connect .buttons .tool { height: 32px; margin: 0; padding: 0 22px; border-radius: 16px; font-size: 14px; }
-.connect .done:disabled { background: color-mix(in srgb, var(--accent) 45%, transparent); color: rgb(255 255 255 / 0.75); }
+.sheet .buttons { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
+.sheet .buttons .tool { height: 32px; margin: 0; padding: 0 22px; border-radius: 16px; font-size: 14px; }
+.sheet .done:disabled { background: color-mix(in srgb, var(--accent) 45%, transparent); color: rgb(255 255 255 / 0.75); }
 .connect .notes { margin-top: 20px; padding-top: 14px; border-top: 0.5px solid var(--separator); color: var(--ink-dim); font-size: 11px; line-height: 1.4; }
 .connect .notes p { margin: 0; }
 .connect .notes p + p { margin-top: 4px; }
@@ -234,6 +234,42 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .link:disabled { color: inherit; cursor: default; }
 .link:focus-visible { outline-offset: 0; } /* in a line of text */
 .new-app { margin: 8px 0 0; color: var(--ink-dim); font-size: 11px; }
+
+/* Setting up a new board. The picture gives way in a small window. */
+#setup[open] { display: flex; flex-direction: column; inset: var(--title-bar) 0 0; max-height: calc(100vh - var(--title-bar) - 12px); overflow: hidden; }
+#setup:focus { outline: none; }
+#setup > :not(.picture) { flex: none; }
+#setup h2 { margin-bottom: 4px; }
+#setup-lead { min-height: 3lh; margin: 0; color: var(--ink-dim); } /* so that nothing below it moves */
+#setup b { color: var(--ink); font-weight: 600; }
+.picture, .now { border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.picture { --cord: #e8772e; flex: 0 1 268px; min-height: 0; margin: 12px 0; font: 600 12px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+.picture .label { fill: var(--ink-dim); }
+.picture .label.on { fill: color-mix(in srgb, var(--accent) 72%, var(--ink)); }
+.picture .case { fill: #f1efe9; stroke: rgb(0 0 0 / 0.22); }
+.picture .front { fill: #050506; }
+.picture .port { fill: #2b2c30; }
+.picture .port.on, .picture .button { fill: var(--accent); }
+.picture .cord { fill: none; stroke: var(--cord); stroke-width: 7; }
+.picture .plug { fill: color-mix(in srgb, var(--ink) 82%, var(--window)); }
+.picture .tip { fill: color-mix(in srgb, var(--ink) 38%, var(--window)); stroke: color-mix(in srgb, var(--ink) 75%, var(--window)); }
+.picture .rib { stroke: color-mix(in srgb, var(--ink) 55%, var(--window)); stroke-width: 1.2; }
+.now { height: 70px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 12px; }
+#setup .now .text { min-width: 0; margin: 0; font-size: 13px; }
+#setup .now p { color: var(--ink-dim); }
+#setup .now p:empty { display: none; }
+.mark { flex: none; width: 22px; height: 22px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; }
+.mark.wait { border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
+.mark.found { background: color-mix(in srgb, var(--ink) 50%, var(--window)); }
+.mark.ok { background: #2f9e58; }
+.mark.bad { background: #c9302c; }
+.mark.found::before, .mark.ok::before { content: "✓"; }
+.mark.bad::before { content: "!"; }
+.bar { height: 6px; margin: 6px 0 4px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.bar i { display: block; width: var(--done); height: 100%; border-radius: 3px; background: var(--accent); }
+#setup .buttons { min-height: 32px; margin-top: 18px; align-items: center; }
+#setup .link { margin-right: auto; }
+#setup [hidden] { display: none; }
 
 /* With Firmware, Helper and the account too, keep the whole dialog below the title bar. */
 @media (max-height: 580px) {

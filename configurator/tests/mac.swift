@@ -63,6 +63,7 @@ enum Test {
         try await commandsFollowThePage()
         try await undoWithTheKeyboard()
         try await keysInATextField()
+        try await setupOfANewBoard()
         try await connection()
         editor.helper = .stopped
         await expect("stopped", { window.subtitle }, "Helper stopped (start from settings)")
@@ -121,6 +122,13 @@ enum Test {
         try firmware.hash.write(to: hash, atomically: true, encoding: .utf8)
         let script = """
             #!/bin/sh
+            if test "$*" = "-I -B -u -m sidebox_host.flash --json --port /dev/cu.board"; then
+                echo '{"phase":"checking"}'
+                echo '{"phase":"installing","percent":42}'
+                test -e "$(dirname "$0")/works" && exit 0
+                echo '{"error":"Lost it.","reason":"lost","found":null,"details":"The log"}'
+                exit 1
+            fi
             test "$*" = "-I -B -u -m sidebox_host.update --json" || exit 2
             echo '{"phase":"sending","percent":42}'
             echo '{"phase":"restarting"}'
@@ -138,6 +146,21 @@ enum Test {
                 "Sending firmware (42%)", "Restarting the sidebox…", "Checking firmware…",
             ])
         check("why it failed", failure == "The board went back.")
+
+        var percents: [Int?] = []
+        func install(_ port: String) async throws -> Firmware.Event? {
+            percents = []
+            return try await Firmware(root: folder)!.install(port: port) { percents.append($0) }
+        }
+        let lost = try await install("/dev/cu.board")
+        check("installing", percents == [nil, 42])
+        check("why that failed", lost?.reason == "lost" && lost?.details == "The log")
+        let silent = try await install("/dev/cu.another")
+        check("without a word", silent?.error != nil && silent?.reason == nil)
+        let works = python.deletingLastPathComponent().appending(path: "works")
+        try Data().write(to: works)
+        let worked = try await install("/dev/cu.board")
+        check("installed", worked == nil && percents == [nil, 42])
     }
 
     static func withoutAFile() async throws {
@@ -401,6 +424,37 @@ enum Test {
         try await run("document.getElementById('spotify').close()")
     }
 
+    static func setupOfANewBoard() async throws {
+        check("never had one", !Connection.wasThere(lock))
+        await expect("not for this Mac", "store.setup.first", "false")
+        var port = ""
+        editor.installFirmware = {
+            port = $0
+            editor.setup.failure = nil
+            editor.setup.installing = .init(percent: nil)
+        }
+        editor.setup.isFirst = true
+        await expect("the sheet opens", "setupSheet.open")
+        await expectPossible("no Settings behind it", ["Undo"])
+        try await run("await sidebox.installFirmware('/dev/cu.board')")
+        check("for that port", port == "/dev/cu.board")
+        await expect("checking the board", "setupStep", "installing")
+        await expect("no percentage yet", "store.setup.installing.percent === null")
+        editor.setup.installing = .init(percent: 42)
+        await expect("a percentage", "store.setup.installing.percent", "42")
+        editor.setup.installing = nil
+        editor.setup.failure = .init(
+            port: port, event: .init(error: "No luck.", reason: "failed", details: "The log"))
+        await expect("the log", "store.setup.failure?.details", "The log")
+        editor.setup.failure = nil
+        editor.setup.isInstalled = true
+        var opened = false
+        editor.openLoginItems = { opened = true }
+        try await run("await sidebox.openLoginItems()")
+        check("login items", opened)
+        try await run("setupSheet.close()")
+    }
+
     static func connection() async throws {
         let helper = Process()
         helper.executableURL = URL(filePath: "/usr/bin/python3")
@@ -422,8 +476,10 @@ enum Test {
         defer { helper.terminate() }
         await expect("connected", { window.subtitle }, "Connected")
         await expect("no answer", "store.firmware?.available === undefined")
+        check("not set up yet", editor.setup.isFirst)
         try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
         await expect("old firmware", { window.subtitle }, "Connected · Firmware update available")
+        await expect("set up", "!store.setup.first && !store.setup.installed")
         await expect("no hash from it", "store.firmware.board === undefined")
         await expect("the app's", "Boolean(store.firmware.app)")
         check("the agent has the port", editor.connection?.pid == helper.processIdentifier)
@@ -437,6 +493,7 @@ enum Test {
         kill(helper.processIdentifier, SIGKILL)
         await expect("not anymore, after the helper crashed", { window.subtitle }, "Not connected")
         await expect("the hash is stale", "store.firmware?.available === undefined")
+        check("but there was one", Connection.wasThere(lock))
     }
 
     /// The title and the buttons are over the middle of the page, whatever else is in the title bar.

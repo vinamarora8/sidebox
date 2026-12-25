@@ -338,7 +338,7 @@ static void build_waiting_screen(lv_obj_t *scr)
     }
     lv_obj_t *msg = theme_label(waiting, &theme_text_24_dim, "Waiting for the Mac...");
     lv_obj_set_style_margin_top(msg, 32, 0);
-    lv_obj_t *hint = theme_label(waiting, &theme_text_20_dim, "Start the sidebox helper");
+    lv_obj_t *hint = theme_label(waiting, &theme_text_20_dim, "Connect USB OTG to your Mac");
     lv_obj_set_style_margin_top(hint, 12, 0);
 }
 

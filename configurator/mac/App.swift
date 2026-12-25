@@ -21,6 +21,8 @@ final class App: NSObject, NSApplicationDelegate {
     private var busy = false
     private var quitting = false
     private var asked = false
+    private var triedHelper = false
+    private static let installed = "installedFirmware"  // on a board that hasn't connected yet
 
     static func main() {
         let app = App()
@@ -47,12 +49,19 @@ final class App: NSObject, NSApplicationDelegate {
         let layout =
             UserDefaults.standard.string(forKey: "layout").map { URL(filePath: $0) }
             ?? Self.support.appending(path: repo == nil ? "layout.json" : "layout-dev.json")
+        let lock = Self.support.appending(path: "connected.lock")
         editor = Editor(
             root: login.root,
             layout: layout,
-            connectedLock: Self.support.appending(path: "connected.lock"),
+            connectedLock: lock,
             choices: Self.support.appending(path: "choices.json"),
             forDevelopment: repo != nil)
+        if editor.firmware != nil {
+            // To try it with a sidebox that this Mac knows: `open -a Sidebox --args -firstLaunch YES`
+            editor.setup.isFirst =
+                UserDefaults.standard.bool(forKey: "firstLaunch") || !Connection.wasThere(lock)
+            editor.setup.isInstalled = UserDefaults.standard.bool(forKey: Self.installed)
+        }
         window = EditorWindow(editor, title: name)
         window.center()
         window.setFrameAutosaveName("editor")
@@ -64,18 +73,37 @@ final class App: NSObject, NSApplicationDelegate {
         NSApp.activate()
         editor.startHelper = { [weak self] in await self?.manage(.start) }
         editor.updateFirmware = { [weak self] in await self?.manage(.update) }
+        editor.installFirmware = { [weak self] in await self?.manage(.install($0)) }
+        editor.openLoginItems = { SMAppService.openSystemSettingsLoginItems() }
         Task {
-            await manage(.launch)
+            // A new user first gets to set up the board
+            if editor.setup.isFirst { await refreshHelper() } else { await manage(.launch) }
             while true {
                 await offerUpdate()
                 try? await Task.sleep(for: .seconds(1))
                 await refreshHelper()
+                await setUpHelper()
             }
         }
     }
 
     private func refreshHelper() async {
         editor.helper = await login.current
+    }
+
+    /// While setting up a board. Once it has our firmware, it needs the helper.
+    private func setUpHelper() async {
+        guard !busy, !quitting else { return }
+        guard editor.setup.isFirst else {
+            UserDefaults.standard.removeObject(forKey: Self.installed)
+            return
+        }
+        let isOff = await login.isOff
+        if editor.setup.helperOff, !isOff { triedHelper = false }  // it's allowed now
+        editor.setup.helperOff = isOff
+        guard !triedHelper, editor.setup.devices.sidebox || editor.setup.isInstalled else { return }
+        triedHelper = true
+        await manage(.setUp)
     }
 
     private func offerUpdate() async {
@@ -95,7 +123,10 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    private enum Operation { case launch, start, uninstall, update }
+    private enum Operation: Equatable {
+        case launch, setUp, start, uninstall, update
+        case install(String)  // the port
+    }
 
     private func manage(_ operation: Operation) async {
         guard !busy, !quitting else { return }
@@ -107,14 +138,21 @@ final class App: NSObject, NSApplicationDelegate {
             case .launch:
                 await refreshHelper()  // or the page says "stopped" until the launch is done
                 try await login.launch()
+            case .setUp: try await login.setUp()
             case .update: try await updateFirmware()
+            case .install(let port): await installFirmware(port)
             case .start: try await login.start()
             case .uninstall: try await login.uninstall()
             }
-            if operation != .update { defaults.removeObject(forKey: warned) }
+            switch operation {
+            case .update, .install: break
+            default: defaults.removeObject(forKey: warned)
+            }
             if operation == .uninstall { quitting = true }
         } catch HelperError.approval {
-            if operation != .launch || !defaults.bool(forKey: warned) {
+            if operation == .setUp {
+                editor.setup.helperOff = true  // the page says what to do
+            } else if operation != .launch || !defaults.bool(forKey: warned) {
                 defaults.set(true, forKey: warned)
                 showApproval()
             }
@@ -142,6 +180,33 @@ final class App: NSObject, NSApplicationDelegate {
         editor.progress = "Preparing firmware update…"
         let reason = try await firmware.update { self.editor.progress = $0 }
         if let reason { throw HelperError.failed(reason) }
+    }
+
+    private func installFirmware(_ port: String) async {
+        guard let firmware = editor.firmware else { return }
+        remember(installed: false)
+        editor.setup.failure = nil
+        editor.setup.installing = .init()
+        defer { editor.setup.installing = nil }
+        do {
+            let failure = try await firmware.install(port: port) {
+                self.editor.setup.installing = .init(percent: $0)
+            }
+            if let failure {
+                editor.setup.failure = .init(port: port, event: failure)
+            } else {
+                remember(installed: true)
+            }
+        } catch {
+            editor.setup.failure = .init(
+                port: port, event: .init(error: error.localizedDescription))
+        }
+    }
+
+    /// Also when Sidebox is opened again, in case the user leaves before the board connects.
+    private func remember(installed: Bool) {
+        editor.setup.isInstalled = installed
+        UserDefaults.standard.set(installed, forKey: Self.installed)
     }
 
     private func showApproval() {

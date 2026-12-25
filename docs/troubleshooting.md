@@ -1,5 +1,29 @@
 # Troubleshooting
 
+## Setting up a new board
+
+### The Mac can't find it
+
+1. Check that the cable is in the port marked **USB TO UART**. The other one, **USB OTG**, is for after the installation.
+2. Try another cable: some only charge.
+3. If macOS asks whether to connect an accessory, click **Allow**. If you've said no before, unplug the board and plug it in again.
+4. Plug it straight into the Mac, not into a hub.
+
+Sidebox looks for the USB chip on the board (**USB Single Serial** in System Information → USB). If you have more than one device with that chip, unplug the others.
+
+### Its chip isn't supported
+
+Waveshare sells this board with two versions of the ESP32-P4, v1.x and v3.x. Sidebox only runs on v1.x for now, and checks that before it writes anything. You can [build the firmware for v3.x](firmware.md#esp32-p4-chip-revision) yourself, but we haven't tried it on a real board.
+
+### It doesn't connect
+
+1. Check that the cable is in **USB OTG**, and that it isn't only for charging. If you used another cable for the installation, use that one.
+2. If the board says **Waiting for the Mac**, its firmware works: see [below](#waiting-for-the-mac).
+
+### The screen stays black
+
+There are two versions of this display, and Sidebox only works with the one that has an ST7703 controller. If the status says **Connected** and the screen is black, yours may have the other one (JD9365DA). It isn't supported yet.
+
 ## Waiting for the Mac
 
 1. Check that the **USB OTG** port is plugged into the Mac with a data cable. Either port can power the screen.

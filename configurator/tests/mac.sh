@@ -48,7 +48,7 @@ PYTHON
 if LC_ALL=C grep -arFl "$PWD" "$APP"; then echo "Checkout path in bundle"; exit 1; fi
 xcrun swiftc -swift-version 6 -target "$(uname -m)-apple-macosx26.0" -o "$DIR/test" \
     -import-objc-header configurator/mac/Job.h configurator/tests/mac.swift \
-    configurator/mac/{Editor,EditorWindow,TitleBar,Look,Commands,LayoutFile,Images,Connection,Helper,Firmware,Spotify}.swift
+    configurator/mac/{Editor,EditorWindow,TitleBar,Look,Commands,LayoutFile,Images,Connection,Helper,Firmware,Setup,Spotify}.swift
 CODE=0
 "$DIR/test" "$DIR/Sidebox.app" | tee "$DIR/log" || CODE=$?
 # macOS can end an app without an error, so the exit code isn't enough
