@@ -27,7 +27,8 @@ ui/               What's around the widgets on the board. Plain LVGL, no platfor
 firmware/main/    Board glue only: display (display.c) and USB bring-up, protocol framing (link.c),
                   firmware updates (update.c)
 host/             Mac helper (uv project). Sidebox installs it as a launchd agent.
-                  Also `sidebox-otg-update`, which updates the board's firmware (update.py)
+                  Also `sidebox-otg-update`, which updates the board's firmware (update.py), and
+                  `sidebox-uart-flash`, which installs it on a new board with esptool (flash.py)
   login-item.sh                        Switch between Sidebox’s helper and a checkout, stop, start, logs
   sidebox_host/agent.py                Opens the log for the bundled helper
   sidebox_host/app.py                  The main loop: the connection, the layout, and the providers
@@ -126,7 +127,7 @@ tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
 - Subagents, delegated tasks and threads that implement something run on Claude Opus at high effort, unless the user says otherwise. Set the model and effort explicitly: by default they may inherit the orchestrator's.
 - Run `tools/check.sh` once before you push, not for every commit; it must pass (`--fix` applies formatting). Skip it if only `.md` files changed: it doesn't check those. While working, run just the tests for what you're changing (see "Commands"). A new kind of test gets its own command, and `tools/check.sh` only calls that. Add touch tests to the widget's `test_board.py` for new interactive UI, also with the widget somewhere else (`FLIPPED`), and with two of it (`pair()`). Use layouts of its own for that (`layouts/` in its folder), not another feature's. Tests for the editor are in `configurator/tests/`, and for what a widget's settings change there in its `test_editor.py`.
-- Put firmware on the board with Sidebox or `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and restores the same one if one was running. Only a change to `firmware/partitions.csv` or the bootloader's config needs `idf.py flash`.
+- Put firmware on the board with Sidebox or `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and restores the same one if one was running. Only a change to `firmware/partitions.csv` or the bootloader's config needs `sidebox-uart-flash`, over the UART port.
 - Sidebox installs and updates its bundled helper on launch. To try changes to helper code (also a `provider.py`), use `host/login-item.sh dev` from this checkout, then `host/login-item.sh restart` after further changes. Check with `status`. To run it in a terminal, `stop` it first. Only one helper may talk to the board. Both `dev` and `stop` last until `start` or the next login. Tests must never register an agent or touch the installed helper.
 - UI changes: check them in the simulator first (`--screenshot`, then look at the PNG), each widget against its own view in `design/index.html` and the whole screen against the editor (`configurator/tests/screenshot.py`). The first is for how a widget behaves and which states it has, the second for how it looks among the others, on the grid and with its settings. Agents can't see the board, so ask the user to confirm on-device behavior before calling it done.
 - Hardware facts to rely on: ~59Hz panel, ~14ms to redraw a 240px image; RAM/PSRAM usage is logged by `perf.c` 15s after boot.
@@ -147,7 +148,7 @@ configurator/tests/mac.sh                           # the Mac app (~15s)
 . ~/esp/esp-idf/export.sh                           # once per shell, for idf.py
 idf.py -C firmware build
 uv run --project host sidebox-otg-update            # put that build on the board, over OTG (~25s)
-idf.py -C firmware -p /dev/cu.usbmodem5C930130471 flash   # over UART: partitions, bootloader, rescue
+uv run --project host sidebox-uart-flash            # over UART: new board, partitions, bootloader, rescue
 host/login-item.sh dev | restart | stop | start | status | logs   # the background helper
 uv run --project host sidebox-host                  # the helper in a terminal (stop the other first)
 sim/build/sidebox-sim --scene paused                # simulator window

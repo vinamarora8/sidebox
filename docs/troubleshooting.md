@@ -13,14 +13,9 @@ At 90 and 270 degrees, a bug in ESP-IDF (up to v6.1) can freeze the picture. The
 
 1. Open the settings in the Sidebox app (the gear at the top) and choose the rotation with the cable on the right, which is 0 degrees. This also works while the board is frozen or unplugged. Do this first: the angle is saved on the Mac too, and the helper would send it to the board again.
 2. Unplug the board (both ports, if both are in use) and plug it into the **USB OTG** port again. If it runs for long enough to hear from the Mac, it restarts upright, and you're done.
-3. If it freezes again before that, erase the angle that's stored on the board. Plug in the **USB TO UART** port too, and run this with the [ESP-IDF tools](../README.md#1-install-the-tools) installed:
-   ```bash
-   . ~/esp/esp-idf/export.sh
-   parttool.py -p /dev/cu.usbmodem5C930130471 erase_partition --partition-name=nvs
-   ```
-   The port's name depends on the board: see [how to find the UART port](../README.md#3-flash-the-board-once).
+3. If it freezes again before that, erase the angle that's stored on the board. Plug in the **USB TO UART** port too, and [flash it from a checkout](firmware.md#when-to-flash-over-uart) with `sidebox-uart-flash`. The angle is all that the board stores, so nothing else is lost.
 
-**Note:** Flashing the firmware again doesn't help, over either port: it leaves the stored angle as it is. Erasing `nvs` is safe, since the angle is all that the board stores there.
+**Note:** Updating over **USB OTG** or running `idf.py flash` doesn't help: both leave the stored angle as it is.
 
 If the picture freezes while it's upright, it's something else, and the steps above don't help. The chip's pixel engine also draws plain images and areas (`CONFIG_LV_USE_PPA` in [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults)), so try a build without that. A frozen board doesn't take updates, so [flash it over the UART port](../README.md#3-flash-the-board-once).
 
