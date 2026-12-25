@@ -7,7 +7,7 @@ configurator/mac/build.sh    # builds the firmware too, puts Sidebox into ~/Appl
 open ~/Applications/Sidebox.app
 ```
 
-Opening Sidebox also installs the [Mac helper](../docs/development.md#mac-helper).
+Opening Sidebox also installs the [Mac helper](../docs/development.md#mac-helper). If no sidebox has ever connected to this Mac, it first helps you [set one up](#setting-up-a-new-board).
 
 The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are drawn by their [design](../design/README.md), so this folder has to stay next to `design/` and `widgets/`.
 
@@ -107,6 +107,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`pages.js`:** the row of pages below the screen, and what happens to the layout when they change.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
+- **`setup.js`:** the sheet that sets up a new board.
 - **`background.js`:** what's behind the widgets: its part of that dialog and the preview on the screen.
 - **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
@@ -125,7 +126,8 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
   - `LayoutFile.swift` reads and saves the layout file.
   - `Images.swift` keeps your own images.
   - `Connection.swift` knows if the sidebox is connected and which firmware it's running.
-  - `Firmware.swift` compares it to the one in the app and runs the updater.
+  - `Firmware.swift` compares it to the one in the app and runs the updater and the flasher.
+  - `Setup.swift` lists the boards that are plugged in, and keeps track of setting one up.
   - `Spotify.swift` logs in to Spotify, and keeps the account for the helper.
 - **`tests/`:** the [tests](#tests), except for the ones about one widget's settings, and `screenshot.py`. Both show the page with the fake Mac in `fake_mac.py`.
 
@@ -135,8 +137,10 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 
 | | |
 |---|---|
-| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected, helper, firmware, accounts }` |
+| `get()` | Returns a promise for `{ layout, defaultLayout, choices, connected, helper, firmware, accounts, setup }` |
 | `updateFirmware()` | Updates the board with the firmware in the app. The app shows any error. Returns a promise that resolves when done |
+| `installFirmware(port)` | Puts the firmware in the app on the board at that port, whatever is on it. Returns a promise that resolves when done. `setup` says how it goes |
+| `openLoginItems()` | Opens Login Items in System Settings |
 | `startHelper()` | Starts Sidebox's helper, replacing a checkout's if needed. The app shows any error. Returns a promise that resolves when done |
 | `save(layout)` | Returns a promise that resolves once the layout is in the file. If that didn't work, it rejects with an `Error` whose message says why, for the user |
 | `saveImage(png)` | Keeps an image, a PNG as base64. Returns a promise for its name, which goes into the settings. If that didn't work, it rejects like `save()` |
@@ -156,13 +160,19 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `helper` is `{ kind: "sidebox" }`, `{ kind: "dev", checkout: "/path/to/repo" }` or `{ kind: "stopped" }`. A helper running in a terminal can have `connected` true while the background one is stopped.
 - `accounts` are the ones that the app keeps for the helper, by name: `{ spotify: { name, clientId, expired } }`. `name` is what Spotify shows, and `expired` is true once you have to log in again. One that isn't connected isn't in it.
 - `firmware` is `{ available: true, board, app }` if there's an update, `{ available: false, board, app }` if it's up to date, or e.g. `{ progress: "Sending firmware (42%)" }` during the update. `board` and `app` are the hashes of the firmware on the board and in the app. `board` is missing for firmware from before the hashes. It's only `{ app }` while the board hasn't said which firmware it runs, e.g. when it isn't connected, and `null` in Sidebox Dev.
+- `setup` is about [setting up a new board](#setting-up-a-new-board): `{ first, installed, boards, sidebox, helperOff }`. It's `null` in Sidebox Dev, which has no firmware.
+  - `first` is whether no sidebox has ever connected to this Mac. The page then opens the sheet by itself.
+  - `installed` is whether the firmware was installed, but the board hasn't connected since.
+  - `boards` are the ports with the USB chip of **USB TO UART**, and `sidebox` is whether there's one with our firmware in **USB OTG**.
+  - `helperOff` is whether the helper is turned off in System Settings.
+  - During an installation it also has `installing: { percent }`, which is `null` while the board is checked. After one that failed, it has `failure: { port, reason, found, error, details }`. `reason` and `found` are from `host/sidebox_host/flash.py`, and `details` is the log.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
 - `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
 - `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
-- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware, accounts }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
+- If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware, accounts, setup }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
 In the app, `Editor.swift` makes this object. Layouts go through it as text: WebKit turns the numbers of an object into floats and forgets the order of its fields, and the helper only takes whole numbers.
@@ -198,6 +208,23 @@ The app logs in with `ASWebAuthenticationSession` and PKCE, so there's no secret
 
 **Firmware updates** run in a separate process with the app's Python (`sidebox_host.update --json`). The updater sends one line per step and stops the helper until it's done. Quitting waits for it. The firmware image and its hash are in `Resources/firmware/`, outside the files that decide whether to restart the helper.
 
+## Setting up a new board
+
+If no sidebox has ever connected to this Mac, Sidebox opens with a sheet that walks you from plugging in the board to seeing the widgets on it. The app says what's plugged in and how the installation goes, and `setup.js` works out the step from that.
+
+- **Has one ever connected?** The helper leaves the last board's hash in `connected.lock`. So if there's something in it, the answer is yes.
+- **Which board?** The app asks macOS for the USB devices, and never opens a port: that would restart the board. The USB chip on the board is a common one, so with more than one of them, Install is off. It installs only on the device that was shown.
+- **A board that has Sidebox already** shows up over USB OTG with its name. Then there's nothing to install, and the sheet goes on to connecting.
+- **The installation** runs `sidebox_host.flash --json --port …` with the app's Python. Quitting waits for it. If you leave before moving the cable to USB OTG, the sheet continues there the next time.
+- **The helper** isn't installed until there's a board with our firmware: macOS tells you about new background items, and that would be too early. If it's turned off in System Settings, the sheet says so.
+- **It's done** once the board has told the helper which firmware it runs.
+
+To try it on a Mac that already had one, open Sidebox like this. It only ignores that there was one. The layout and the helper are the real ones.
+
+```bash
+open ~/Applications/Sidebox.app --args -firstLaunch YES
+```
+
 ## The login item
 
 Sidebox's agent (`local.sidebox.host`) runs the bundled Python. `pack.py` includes the packages from `host/uv.lock` and hashes the files the helper gets, including local changes. That hash is the last argument in the agent's plist. The running job still has the old argument after you replace the app. When they differ, Sidebox unregisters the agent and registers it again. Changing only the page or Swift code leaves the helper running.
@@ -227,7 +254,7 @@ configurator/tests/screenshot.py out.png --scene spotify_sheet
 
 - `--page`: the page to show, counted from 1.
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_account` or `spotify_account_expired` (for the settings that need it, with `--select player`), `spotify_connected` or `spotify_expired` (the account in the same dialog), or `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it, opened from there). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_account` or `spotify_account_expired` (for the settings that need it, with `--select player`), `spotify_connected` or `spotify_expired` (the account in the same dialog), `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it, opened from there), or `setup`, `setup_found`, `setup_installing`, `setup_no_answer`, `setup_move` or `setup_done` (setting up a new board). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 

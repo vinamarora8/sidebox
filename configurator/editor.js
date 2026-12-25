@@ -139,7 +139,7 @@ function openPreferences() {
   render();
 }
 
-const canOpenPreferences = () => store.canChange && !preferences.open && !spotifySheet.open;
+const canOpenPreferences = () => store.canChange && !preferences.open && !spotifySheet.open && !setupSheet.open;
 
 // What the app's toolbar and menu offer: if it's possible right now, and doing it
 const COMMANDS = {
@@ -247,7 +247,7 @@ function step(index, dx, dy) {
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function onKey(event) {
-  if (preferences.open || spotifySheet.open) return; // the keys are for what's in it
+  if (preferences.open || spotifySheet.open || setupSheet.open) return; // the keys are for what's in it
   if (event.key === 'Escape') {
     if (pageDrag.cancel()) return;
     return drag ? cancelDrag() : leaveSettings();
@@ -516,6 +516,7 @@ function status() {
   if (store.firmware?.progress) return store.firmware.progress;
   if (store.updating && store.connected) return 'Updating…';
   if (store.saveError) return 'Not saved';
+  if (!store.connected && store.setup?.first) return 'Not set up';
   if (!store.connected && store.helper.kind === 'stopped') return 'Helper stopped (start from settings)';
   const connection = store.connected ? 'Connected' : 'Not connected';
   if (store.helper.kind === 'dev') return `${connection} · Dev helper`;
@@ -544,6 +545,7 @@ function render() {
   document.body.classList.toggle('locked', Boolean(store.fileError));
   $('retry').hidden = !store.saveError;
   setText('message', message());
+  renderSetup(store.setup, store.firmware); // first, since it can open: no commands then
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
   renderScreen(widgetsOn(widgets ?? [], page));
@@ -589,6 +591,12 @@ makeAccounts({
   onConnect: (clientId) => sidebox.connectSpotify(clientId).then(() => store.read()),
   onDisconnect: () => sidebox.disconnectSpotify().then(() => store.read()),
   onOpen: (url) => sidebox.open(url),
+});
+makeSetup({
+  onInstall: (port) => sidebox.installFirmware(port),
+  onOpenLoginItems: () => sidebox.openLoginItems(),
+  onOpen: (url) => sidebox.open(url),
+  onClose: render,
 });
 makeBackground((color) => store.afterReading(() => changeBackground('color', color)));
 

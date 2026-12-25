@@ -12,7 +12,8 @@ final class Editor: NSObject {
     /// What the page can ask for, by the names that `bridge` has for it. Not `show`, which gets no
     /// answer.
     enum Call: String, CaseIterable {
-        case get, startHelper, updateFirmware, save, saveImage, image, connectSpotify,
+        case get, startHelper, updateFirmware, installFirmware, openLoginItems, save, saveImage,
+            image, connectSpotify,
             disconnectSpotify, open
     }
 
@@ -44,10 +45,16 @@ final class Editor: NSObject {
     }
     var startHelper: (() async -> Void)?
     var updateFirmware: (() async -> Void)?
+    var installFirmware: ((String) async -> Void)?
+    var openLoginItems: (() -> Void)?
     let firmware: Firmware?
     var connection: Connection? { Connection.read(connectedLock) }
     var progress: String? {
         didSet { if progress != oldValue { changed() } }
+    }
+
+    var setup = Setup() {
+        didSet { if setup != oldValue { changed() } }
     }
 
     private var firmwareForPage: Any {
@@ -72,6 +79,8 @@ final class Editor: NSObject {
           },
           startHelper: () => webkit.messageHandlers.startHelper.postMessage(null),
           updateFirmware: () => webkit.messageHandlers.updateFirmware.postMessage(null),
+          installFirmware: (port) => webkit.messageHandlers.installFirmware.postMessage(port),
+          openLoginItems: () => webkit.messageHandlers.openLoginItems.postMessage(null),
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
           saveImage: (png) => webkit.messageHandlers.saveImage.postMessage(png),
           image: (name) => webkit.messageHandlers.image.postMessage(name),
@@ -173,9 +182,13 @@ final class Editor: NSObject {
 
     private func poll() {
         let now = current()
-        guard now != seen else { return }
-        seen = now
-        changed()
+        if now != seen {
+            seen = now
+            changed()
+        }
+        guard firmware != nil else { return }  // Sidebox Dev can't set one up
+        setup.devices = .current()
+        if now.connection?.firmware != nil { setup.finish() }
     }
 
     private func changed() {
@@ -204,6 +217,12 @@ extension Editor: WKScriptMessageHandlerWithReply {
             return true
         case .updateFirmware:
             await updateFirmware?()
+            return true
+        case .installFirmware:
+            await installFirmware?(body)
+            return true
+        case .openLoginItems:
+            openLoginItems?()
             return true
         case .save:
             try await file.save(body)
@@ -237,6 +256,7 @@ extension Editor: WKScriptMessageHandlerWithReply {
             return [
                 "file": content, "choices": seen.choices, "connected": seen.connection != nil,
                 "helper": helper.forPage, "firmware": firmwareForPage,
+                "setup": firmware == nil ? NSNull() : setup.forPage,
                 "accounts": seen.spotify.map { ["spotify": $0.forPage] } ?? [:],
             ]
         }
