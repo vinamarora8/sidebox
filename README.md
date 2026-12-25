@@ -97,3 +97,9 @@ Sidebox updates its helper and offers to update the firmware if it differs. Leav
 ## Development
 
 The [development guide](docs/development.md) explains how Sidebox works, how to run the simulator without a board and how to test your changes.
+
+## License
+
+Sidebox is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Vinam Arora.
+
+The fonts in [design/fonts](design/fonts/) have their own licenses, which you'll find next to each font. Product names and logos in the widgets, such as Slack's, belong to their owners and aren't covered by the Apache License.
