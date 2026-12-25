@@ -47,14 +47,18 @@ CONFIG_LV_USE_SNAPSHOT=y
 CONFIG_LV_BUILD_EXAMPLES=n
 CONFIG_LV_BUILD_DEMOS=n
 
-# USB OTG port: CDC serial link to the Mac helper (see main/proto.h) + HID media keys.
-# Descriptors (incl. the "sidebox" name the helper looks for) are in main/usb.c.
+# USB OTG port: CDC serial link to the Mac helper (see main/proto.h).
 CONFIG_TINYUSB_CDC_ENABLED=y
+CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="sidebox"
+# The helper finds the board by this name
+CONFIG_TINYUSB_DESC_PRODUCT_STRING="sidebox"
+# Keeps the port at /dev/cu.usbmodem1234561
+CONFIG_TINYUSB_DESC_SERIAL_STRING="123456"
+CONFIG_TINYUSB_DESC_CDC_STRING="sidebox link"
 CONFIG_TINYUSB_CDC_RX_BUFSIZE=8192
 # How much the hardware receives on its own. The default is a single 512-byte packet, which makes
 # images (the backdrop is 1MB) slow to arrive, above all while something is animating.
 CONFIG_TINYUSB_CDC_EP_BUFSIZE=8192
-CONFIG_TINYUSB_HID_COUNT=1
 
 # The chip's pixel engine (PPA) draws what's plain, instead of the CPU: images that are only copied, like
 # the backdrop, and square areas in one color. It only takes buffers that start and end with a cache line

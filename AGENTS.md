@@ -157,7 +157,7 @@ tools/render/make.py screen.png out.png --width 1200 --samples 64   # product pi
 
 ## Board quirks
 
-- Two USB-C ports, either can power the board. **OTG** (`/dev/cu.usbmodem1234561`, "sidebox"): the helper's link, plus a HID device reserved for the macropad; all that's needed day to day, firmware updates included. **UART** (`/dev/cu.usbmodem5C930130471` on this board, "USB Single Serial"): logs, and flashing when an update can't do it.
+- Two USB-C ports, either can power the board. **OTG** (`/dev/cu.usbmodem1234561`, "sidebox"): the helper's link; all that's needed day to day, firmware updates included. **UART** (`/dev/cu.usbmodem5C930130471` on this board, "USB Single Serial"): logs, and flashing when an update can't do it.
 - Opening the UART port (e.g. to read logs) resets the board. The helper reconnects on its own.
 - ESP32-P4 chip revision v1.3, so `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`.
 - Fonts are ASCII-only: the helper folds text with `board_text()`.
