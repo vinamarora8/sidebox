@@ -301,7 +301,9 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 /* The 9px are the black edge around the screen */
 .device { height: var(--side); padding: 9px; border-radius: 16px; background: #000; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.5); }
 .board { position: relative; width: 720px; height: 720px; transform-origin: 0 0; }
-.board > .screen { border-radius: 12px; }
+/* A layer of its own. Otherwise, WebKit redraws parts of the blurred art when the pages over it have moved, and
+ * those don't fit the rest: hard edges on an empty page. The tests can't see that, only a real window has it. */
+.board > .screen { border-radius: 12px; will-change: transform; }
 .unplugged .board > .screen { filter: brightness(0.7) saturate(0.3); }
 
 /* The pages next to each other. From the second one on, the strip is over the library, so only the widgets on it
