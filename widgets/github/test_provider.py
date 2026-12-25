@@ -76,7 +76,7 @@ def button(name: str, **settings) -> dict:
 )
 def test_what_the_badges_count(settings, expected):
     provider, board = GitHub(), Board()
-    provider.notifications = Notifications(2, 6)
+    provider.notifications.value = Notifications(2, 6)
     provider.on_settings([button("github", **settings)])
     provider.on_connect(board)
     provider.tick(board, 0)
@@ -108,7 +108,7 @@ def test_all_when_the_numbers_arent_known():
 
 def test_button_without_settings():
     provider, board = GitHub(), Board()
-    provider.notifications = Notifications(2, 6)
+    provider.notifications.value = Notifications(2, 6)
     provider.on_settings([{"type": "github", "name": "github"}])
     provider.on_connect(board)
     assert board.sent == [("github", 2, 6)]
@@ -124,12 +124,12 @@ def test_no_button():
 
 def test_settings_that_change():
     provider, board = GitHub(), Board()
-    provider.notifications = Notifications(2, 6)
+    provider.notifications.value = Notifications(2, 6)
     provider.on_settings([button("github")])
     provider.on_connect(board)
     provider.on_settings([button("github", bottom_shows="unread")])
     provider.tick(board, 0)
-    provider.notifications = Notifications(2, 7)  # nobody can see that
+    provider.notifications.value = Notifications(2, 7)  # nobody can see that
     provider.tick(board, 1)
     provider.on_settings([button("github", bottom_shows="unread", top_color="green")])
     provider.tick(board, 2)
@@ -139,14 +139,14 @@ def test_settings_that_change():
 
 def test_each_button_has_its_own_badges():
     provider, board = GitHub(), Board()
-    provider.notifications = Notifications(2, 6)
+    provider.notifications.value = Notifications(2, 6)
     only_read, only_unread = {"top_shows": "read"}, {"bottom_shows": "unread"}
     provider.on_settings([button("github-2", **only_read), button("github", **only_unread)])
     provider.on_connect(board)
     assert board.sent == [("github-2", 6, 6), ("github", 2, 2)]
 
     board.sent.clear()
-    provider.notifications = Notifications(3, 6)  # only one of them shows that
+    provider.notifications.value = Notifications(3, 6)  # only one of them shows that
     provider.tick(board, 0)
     assert board.sent == [("github", 3, 3)]
 
@@ -163,7 +163,7 @@ def test_reconnecting_sends_everything_again():
 def test_new_button_with_the_name_of_one_that_left():
     """It's empty, even if it should show just what the old one did."""
     provider, board = GitHub(), Board()
-    provider.notifications = Notifications(2, 6)
+    provider.notifications.value = Notifications(2, 6)
     provider.on_settings([button("github"), button("github-2")])
     provider.on_connect(board)
     provider.on_settings([button("github")])
@@ -186,7 +186,7 @@ def test_one_fetch_for_all_buttons(monkeypatch):
     board.connected = True
     provider.on_settings([button("github"), button("github-2", bottom_shows="unread")])
     provider.tick(board, 0)
-    provider.fetch.result()
+    provider.notifications.running.result()
     board.sent.clear()
     provider.tick(board, 1)
     provider.tick(board, 2)
