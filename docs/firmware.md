@@ -20,6 +20,8 @@ The Mac app runs the same updater with its own bundled firmware. Sidebox offers 
 
 Change [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults) even for a temporary experiment. The build regenerates `firmware/sdkconfig`, so edits there or through `idf.py menuconfig` won't last.
 
+If the screen freezes even when upright, try a build without `CONFIG_LV_USE_PPA`. This disables the chip's pixel engine for drawing plain images and areas. [Reinstall over UART](#when-to-flash-over-uart) if the board is frozen.
+
 ### ESP32-P4 chip revision
 
 Sidebox defaults to the ESP32-P4 revision in our board, v1.3. To check yours before building, connect **USB TO UART** and find the serial port.
@@ -50,20 +52,29 @@ This check can miss bugs that show up later or only with the real helper. You ca
 
 ## When to flash over UART
 
-[Set up your first board in Sidebox](../README.md#3-set-up-your-sidebox). Use UART from a checkout in these cases.
+In the Mac's menu bar, choose **Sidebox → Install or Reinstall Firmware…** if any of these apply.
 
-- You're setting up a new board on a Mac that has already connected to a sidebox.
-- The installed firmware predates updates over OTG.
-- You've changed [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration.
-- The board can no longer receive an update over OTG.
+- The board froze or no longer accepts updates over **USB OTG**.
+- You're setting up a second or replacement board on this Mac.
+- The firmware on the board predates updates over **USB OTG**.
 
-From a checkout, connect **USB TO UART** and run this after a [build](#build-and-update-from-a-checkout).
+You can do this even if the board is disconnected or doesn't respond. The menu item is grayed out only while an update or installation is running or another sheet is open.
+
+1. Connect the board to your Mac using **USB TO UART**.
+2. Click **Reinstall**, even for a second board. Sidebox copies the firmware that comes with the app to the board. This takes about 30 seconds.
+3. When Sidebox says **Now move the cable**, move it to **USB OTG**.
+
+Your widgets and settings stay on the Mac. Reinstalling erases the rotation stored on the board. The helper sends it again when the board reconnects.
+
+If you've changed [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration, [rebuild Sidebox](../README.md#2-build-the-mac-app-and-firmware) and reinstall as above.
+
+You can also flash directly from a checkout. Connect **USB TO UART** and run this after a [firmware build](#build-and-update-from-a-checkout).
 
 ```bash
 uv run --project host sidebox-uart-flash
 ```
 
-It finds the port by itself, and checks that the chip can run the firmware before it writes anything. It installs everything a new board needs. It also erases the rotation stored on the board, which the helper sends again. Use `--port` if you have more than one device with the same USB chip.
+The command finds the port automatically. Use `--port` if you have more than one device with the same USB chip. Like Sidebox, it checks the chip before writing the firmware and erases the stored rotation.
 
 `idf.py flash` works too, but leaves the rotation as it is.
 

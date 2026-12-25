@@ -8,6 +8,8 @@ final class Commands: NSObject {
     let menu = NSMenu(title: "Edit")
     /// For the app's own menu, which is where every Mac app has it.
     private(set) lazy var preferencesItem = makeItem(.preferences, key: ",")
+    /// For the same menu. It's rarely needed, but then also when the board is frozen or unplugged.
+    private(set) lazy var installItem = makeItem(.install)
 
     private static let preferences = NSToolbarItem.Identifier("preferences")
     private static let undo = NSToolbarItem.Identifier("undo")
@@ -90,6 +92,7 @@ extension Editor.Command {
     fileprivate var title: String {
         switch self {
         case .preferences: "Settings…"
+        case .install: "Install or Reinstall Firmware…"
         case .undo: "Undo"
         case .reset: "Reset to Default Layout"
         }

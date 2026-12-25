@@ -6,7 +6,7 @@ import WebKit
 final class Editor: NSObject {
     /// What the page can be told to do, by the names that it has for it.
     enum Command: String, CaseIterable {
-        case preferences, undo, reset
+        case preferences, install, undo, reset
     }
 
     /// What the page can ask for, by the names that `bridge` has for it. Not `show`, which gets no

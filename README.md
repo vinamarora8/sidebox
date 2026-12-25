@@ -52,6 +52,8 @@ Once the board has the firmware, Sidebox installs its background helper. macOS m
 
 When you see **Your sidebox is ready**, click **Choose widgets**. If something goes wrong, see [Setting up a new board](docs/troubleshooting.md#setting-up-a-new-board).
 
+If you've already used a sidebox on this Mac, choose **Sidebox → Install or Reinstall Firmware…** in the menu bar to [set up a second or replacement board](docs/firmware.md#when-to-flash-over-uart).
+
 ## Using Sidebox
 
 Drag a widget from the left sidebar onto the screen. The default layout is full, so drop it on a widget of the same size to replace it, or drag one off the screen to make room. Click a widget to change its settings. Changes appear on the board as you make them.

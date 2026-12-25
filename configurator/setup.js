@@ -1,4 +1,5 @@
 // Setting up a new board: the sheet that walks the user from plugging it in to seeing the widgets on it.
+// The app's menu opens it too, to install the firmware again, or on another board.
 //
 // The Mac says what's plugged in and how the installation goes, and this works out which step that is. So
 // it doesn't matter in which order things happen. editor.js passes on what the user does.
@@ -76,7 +77,7 @@ const STEPS = {
   failed: {
     title: 'Couldn’t install Sidebox', port: 'uart', screen: '',
     lead: 'It’s safe to try again. If it keeps failing, try another cable.',
-    mark: 'bad', now: 'Installation didn’t finish', details: 'The sidebox won’t work until this is done.',
+    mark: 'bad', now: 'Installation didn’t finish', details: 'The sidebox may not work until this is done.',
     help: 'Copy details', onHelp: copyDetails, cancel: 'Close', main: 'Try again',
   },
   move: {
@@ -108,6 +109,26 @@ const STEPS = {
     help: 'The screen is black…', helpPart: 'the-screen-stays-black', main: 'Choose widgets', onMain: closeSetup,
   },
 };
+// What's different when it was opened from the menu
+const REINSTALL_STEPS = {
+  plug: {
+    title: 'Reinstall Sidebox', cancel: 'Cancel', main: 'Reinstall',
+    lead: 'Connect the cable to **USB TO UART**. Your widgets and settings are saved on this Mac, so they won’t change.',
+  },
+  missing: { cancel: 'Cancel', main: 'Reinstall', screen: '' },
+  found: {
+    title: 'Reinstall Sidebox', cancel: 'Cancel', main: 'Reinstall', screen: '',
+    lead: 'This replaces the software that’s on it, and takes about 30 seconds. Your widgets and settings are saved on this Mac, so they won’t change.',
+  },
+  two: { title: 'Reinstall Sidebox', cancel: 'Cancel', main: 'Reinstall', screen: '' },
+  other: { cancel: 'Cancel', main: 'Reinstall' },
+  boot: { screen: '' },
+  pulled: {
+    main: 'Reinstall',
+    lead: 'Reconnect the cable to **USB TO UART**, then click Reinstall. It’s safe to start over.',
+  },
+  done: { lead: 'Your widgets and settings are the same as before.', main: 'Done' },
+};
 const FAILURES = { other_chip: 'other', version: 'newer', no_answer: 'boot', lost: 'pulled' }; // or 'failed'
 const TIPS = { plug: 'missing', move: 'stuck', connecting: 'stuck' }; // what showTips() leads to
 
@@ -117,19 +138,21 @@ let setupStep = null;   // the one that's shown
 let tipsFor = null;     // the step where the user asked for tips. Over once that step is
 let wasOffered = false; // it opens by itself only once
 let isDone = false;     // stays that way, also if the sidebox is unplugged
+let isReinstall = false; // it was opened from the menu
+let hasStarted = false;  // an installation, since the sheet was opened
 
 // `onInstall(port)` puts the firmware on the board there. `onOpenLoginItems()` opens System Settings, and
 // `onOpen(url)` a web page. `onClose()` is also called after Esc.
 function makeSetup(calls) {
   setupCalls = calls;
   setupMain.addEventListener('click', () => {
-    const { onMain } = STEPS[setupStep];
+    const { onMain } = stepOf(setupStep);
     if (onMain) onMain();
     else calls.onInstall(setup.boards[0]);
   });
   setupCancel.addEventListener('click', closeSetup);
   setupHelp.addEventListener('click', () => {
-    const { onHelp, helpPart } = STEPS[setupStep];
+    const { onHelp, helpPart } = stepOf(setupStep);
     if (onHelp) onHelp();
     else calls.onOpen(`${HELP_PAGE}#${helpPart}`);
   });
@@ -138,6 +161,17 @@ function makeSetup(calls) {
     if (event.key === 'Escape' && setupStep === 'installing') event.preventDefault();
   });
   setupSheet.addEventListener('close', calls.onClose);
+}
+
+function openSetup() {
+  setupStep = null;
+  isDone = hasStarted = false;
+  setupSheet.showModal();
+}
+
+function openReinstall() {
+  isReinstall = true;
+  openSetup();
 }
 
 function closeSetup() {
@@ -149,30 +183,43 @@ function renderSetup(state, firmware) {
   setup = state;
   if (setup?.first && !wasOffered) {
     wasOffered = true;
-    setupSheet.showModal();
+    openSetup();
   }
   if (!setup || !setupSheet.open) return;
-  if (firmware?.available !== undefined) isDone = true;
+  if (setup.installing) hasStarted = true;
+  if (firmware?.available !== undefined && !isBeforeInstall()) isDone = true;
   const step = findStep();
   if (tipsFor !== step) tipsFor = null;
   showStep(tipsFor ? TIPS[step] : step);
+}
+
+// What's on the board already only counts for the first setup
+function isBeforeInstall() {
+  return isReinstall && (!hasStarted || Boolean(setup.installing || setup.failure));
+}
+
+function stepOf(name) {
+  return isReinstall ? { ...STEPS[name], ...REINSTALL_STEPS[name] } : STEPS[name];
 }
 
 function findStep() {
   const { boards, failure, sidebox, installed, installing, helperOff } = setup;
   if (installing) return 'installing';
   if (isDone) return 'done';
-  if (sidebox) return helperOff ? 'approval' : 'connecting';
-  if (installed) return 'move';
+  if (!isBeforeInstall()) {
+    if (sidebox) return helperOff ? 'approval' : 'connecting';
+    if (installed) return 'move';
+  }
   if (boards.length > 1) return 'two';
-  const failed = failure && (FAILURES[failure.reason] ?? 'failed');
+  const isOld = isReinstall && !hasStarted; // from before the sheet was opened
+  const failed = failure && !isOld && (FAILURES[failure.reason] ?? 'failed');
   // These two are about the device, so they are over once it's unplugged
   if (failed && (!['other', 'newer'].includes(failed) || boards.includes(failure.port))) return failed;
   return boards.length ? 'found' : 'plug';
 }
 
 function showStep(name) {
-  const step = STEPS[name];
+  const step = stepOf(name);
   const isNew = name !== setupStep;
   setupStep = name;
   const { now, details } = nowOf(name);
@@ -207,7 +254,7 @@ function show(element, isShown) {
 
 function nowOf(name) {
   const { failure, installing } = setup;
-  const step = STEPS[name];
+  const step = stepOf(name);
   if (name === 'installing') {
     const { percent } = installing;
     const now = percent === null ? 'Checking the sidebox…' : percent < 100 ? `Installing… ${percent}%` : 'Starting it up…';

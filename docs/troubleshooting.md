@@ -37,10 +37,11 @@ At 90 and 270 degrees, a bug in ESP-IDF (up to v6.1) can freeze the picture. The
 
 1. Open the settings in the Sidebox app (the gear at the top) and choose the rotation with the cable on the right, which is 0 degrees. This also works while the board is frozen or unplugged. Do this first: the angle is saved on the Mac too, and the helper would send it to the board again.
 2. Unplug the board (both ports, if both are in use) and plug it into the **USB OTG** port again. If it runs for long enough to hear from the Mac, it restarts upright, and you're done.
-3. If it freezes again before that, erase the angle that's stored on the board. Plug in the **USB TO UART** port too, and [flash it from a checkout](firmware.md#when-to-flash-over-uart) with `sidebox-uart-flash`. The angle is all that the board stores, so nothing else is lost.
+3. If it freezes again before that, move the cable to **USB TO UART**. In the Mac's menu bar, choose **Sidebox → Install or Reinstall Firmware…** just below **Settings…**. Click **Reinstall**. When Sidebox asks, move the cable back to **USB OTG**.
 
-**Note:** Updating over **USB OTG** or running `idf.py flash` doesn't help: both leave the stored angle as it is.
+> [!NOTE]
+> A frozen board can't take updates over **USB OTG**. Reinstalling over **USB TO UART** erases the angle stored on the board. Your widgets and settings stay on the Mac.
 
-If the picture freezes while it's upright, it's something else, and the steps above don't help. The chip's pixel engine also draws plain images and areas (`CONFIG_LV_USE_PPA` in [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults)), so try a build without that. A frozen board doesn't take updates, so [flash it over the UART port](firmware.md#when-to-flash-over-uart).
+If the picture freezes while it's upright, changing the angle won't help. You can still [reinstall the firmware from the menu bar](firmware.md#when-to-flash-over-uart).
 
 180 degrees isn't affected by the bug. If the board has to stand at 90 or 270 degrees and keeps freezing, ESP-IDF itself can be patched: see "ESP32-P4 PPA Rotation" in the [README of `esp_lvgl_adapter`](https://components.espressif.com/components/espressif/esp_lvgl_adapter).

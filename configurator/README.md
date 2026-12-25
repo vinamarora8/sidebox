@@ -27,14 +27,14 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. what the badges of a GitHub button count. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
   - Click the **Player** to turn **Use blurred artwork** on or off. All players share this choice. Turning it off keeps the cover on the player alone. The editor shows a sample track.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
-- The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu. Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
+- The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu, above **Install or Reinstall Firmware…**, which [does that over USB TO UART](#setting-up-a-new-board). Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
 - Under the window's title is the **status**. "Connected" or "Not connected" has " · Dev helper" after it when a checkout's helper is running. "Helper stopped (start from settings)" means there's no background helper and the board isn't connected either. "Updating…" and "Not saved" take precedence.
 - **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation, the FPS counter and the background are saved right away and can be undone. Enter or Esc closes it. In a small window, what's between its title and Done scrolls.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
   - **Background:** the color behind the widgets, when there's no artwork. It's `#07080b` by default, nearly black. The color well opens the Mac's color picker. The screen shows each color right away, and it's saved once the picker is closed, or else with the dialog. The color well shows your selection even when the screen shows artwork.
-  - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, click Update. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
+  - **Firmware** shows whether the sidebox runs the firmware in the app, or that it isn't connected. If they differ, there's a button to update it. Sidebox also asks once each time it's open, when its own helper connects. During the update the row and the window's status show progress, and the Helper row is hidden.
   - **Helper:** if it's stopped, click Start. If you're using a checkout's helper, this shows its path and a button to use Sidebox's again. Otherwise it's hidden. Switching helpers doesn't change the layout.
   - **Spotify account:** for liking songs. It's the same for every player, so it's here and not in the player's settings. **Connect…** opens a sheet in place of Settings, which walks you through making your own Spotify app (~2 minutes), then opens Spotify's login. Once that sheet closes, Settings is back. The account isn't in the layout, so undo and Reset leave it alone.
     - The player's **Show like button** is grayed out until it's connected, and says to connect it here, with a link. The player only shows its heart with both.
@@ -109,7 +109,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - **`swipe.js`:** moving to another page, with a swipe of two fingers over the screen or a click.
 - **`preferences.js`:** the dialog with the settings of the sidebox itself. It's called that in all of the code, to tell the two apart.
 - **`account.js`:** the Spotify account in Settings, and the sheet that connects it.
-- **`setup.js`:** the sheet that sets up a new board.
+- **`setup.js`:** the sheet that sets up a new board, or installs the firmware again.
 - **`background.js`:** what's behind the widgets: its part of that dialog and the preview on the screen.
 - **`widgets.js`:** the widgets in a layout: telling them apart, what's set, and how to show one. Which ones there are is in `design/list.js`, and their names and settings are in each one's [`design.js`](../design/README.md#adding-a-widget).
 - **`images.js`:** your own images: making them small, and showing them.
@@ -123,7 +123,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
   - `EditorWindow.swift` is the window, with the status under its title.
   - `TitleBar.swift` moves the window, where the page is under the title bar. It also keeps the title and the toolbar between the sidebars.
   - `Look.swift` is what the page has to know about the window to look like a part of it: colors and sizes.
-  - `Commands.swift` has the toolbar, the Edit menu, and Settings for the app's menu.
+  - `Commands.swift` has the toolbar, the Edit menu, and the page's commands for the app's menu.
   - `Editor.swift` shows the page and connects it to the Mac.
   - `LayoutFile.swift` reads and saves the layout file.
   - `Images.swift` keeps your own images.
@@ -175,7 +175,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
 - For `onscroll()`, `phase` is `"start"`, `"move"`, `"end"` or `"cancel"` for fingers on a trackpad, and `"wheel"` for a mouse wheel. `x` and `y` are where the pointer is, and `dx` and `dy` how far it went, like in the browser's own events (CSS pixels). `time` is in ms, from any start. The page doesn't use the browser's events for swipes: they don't say when the fingers are lifted, and a separate call for that could overtake them while the page is busy.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
-- `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
+- `commands` are the names of the ones that are possible right now, out of `preferences`, `install` (the firmware, over UART), `undo` and `reset`. So `["preferences", "install"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
 - If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware, accounts, setup }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).
 - Calling `onchange()` too often is fine, also after a `save()` from the page itself. The page never has more than one call waiting for an answer.
 
@@ -222,6 +222,7 @@ If no sidebox has ever connected to this Mac, Sidebox opens with a sheet that wa
 - **The installation** runs `sidebox_host.flash --json --port …` with the app's Python. Quitting waits for it. If you leave before moving the cable to USB OTG, the sheet continues there the next time.
 - **The helper** isn't installed until there's a board with our firmware: macOS tells you about new background items, and that would be too early. If it's turned off in System Settings, the sheet says so.
 - **It's done** once the board has told the helper which firmware it runs.
+- **Install or Reinstall Firmware…** in the app's menu opens the same sheet, also when nothing is connected, e.g. for a frozen board or another one. If Settings is open, that closes. A board that has Sidebox already doesn't skip anything then: what's connected only counts once the installation is done.
 
 To try it on a Mac that already had one, open Sidebox like this. It only ignores that there was one. The layout and the helper are the real ones.
 
@@ -258,7 +259,7 @@ configurator/tests/screenshot.py out.png --scene spotify_sheet
 
 - `--page`: the page to show, counted from 1.
 - `--select`: the widget to click, by its [`name`](../docs/protocol.md#layout) in the layout: `github`, `macro-mic`, `slack-2`, ...
-- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_account` or `spotify_account_expired` (for the settings that need it, with `--select player`), `spotify_connected` or `spotify_expired` (the account in the same dialog), `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it, opened from there), or `setup`, `setup_found`, `setup_installing`, `setup_no_answer`, `setup_move` or `setup_done` (setting up a new board). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
+- `--scene`: `not_connected`, `not_saved` (saving failed), `behind` (another window is in front), `preferences` (the sidebox's own settings are open), `dev_helper` or `helper_stopped` (the same dialog with the helper in it), `firmware_current`, `firmware_available`, `firmware_updating`, `mistake` (somebody made one in the layout file while the page was open), `spotify_account` or `spotify_account_expired` (for the settings that need it, with `--select player`), `spotify_connected` or `spotify_expired` (the account in the same dialog), `spotify_sheet`, `spotify_error` or `spotify_reconnect` (the sheet that connects it, opened from there), or `setup`, `setup_found`, `setup_installing`, `setup_no_answer`, `setup_move` or `setup_done` (setting up a new board), or `setup_reinstall` (the same sheet, opened from the app's menu). If the file for `--layout` has a mistake, the picture shows what the page says when it's opened with that.
 
 The picture is as big as a new window of the app. What the app puts over the page isn't in it, so there's empty room at the top: for the window's buttons, the title with the status, and the toolbar. The colors are the ones that macOS has by default. The time is always 3:34, like in the simulator. One pixel of the sidebox's screen is one pixel in the picture, so it can be held against a screenshot from there.
 

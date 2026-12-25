@@ -150,9 +150,21 @@ function openPreferences() {
 
 const canOpenPreferences = () => store.canChange && !preferences.open && !spotifySheet.open && !setupSheet.open;
 
+// Also with Settings open: that's where someone looks for it first
+function installFirmware() {
+  if (!canInstallFirmware() || drag) return;
+  preferences.close();
+  openReinstall();
+  render();
+}
+
+// A mistake in the layout file doesn't matter for this
+const canInstallFirmware = () => store.setup !== null && !store.firmware?.progress && !spotifySheet.open && !setupSheet.open;
+
 // What the app's toolbar and menu offer: if it's possible right now, and doing it
 const COMMANDS = {
   preferences: { isPossible: canOpenPreferences, run: openPreferences },
+  install: { isPossible: canInstallFirmware, run: installFirmware },
   undo: { isPossible: () => store.canUndo, run: undo },
   reset: { isPossible: () => store.canReset, run: reset },
 };
