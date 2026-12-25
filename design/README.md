@@ -89,6 +89,8 @@ There can be any number of the same widget, each with its own state. The comment
 
 A sideways swipe anywhere goes to another page, if there is one. A button that it starts on isn't pressed. Only what's dragged itself keeps its swipes: the player's art (if it's turned on in its settings) and seek bar, and the volume rail. Those have `data-own-drags` in their scripts, and `UI_FLAG_OWN_DRAGS` on the board.
 
+**Panels.** A widget can open a panel over the others while someone uses it, e.g. for controls that need more room. How it looks and moves is part of the widget's design, like everything else in it. `.panel` in `theme.css` has the usual background. The rest works the same for every widget: the panel is centered on it as far as the screen margin allows, a touch around it only closes it, and so do 10 seconds without a touch. See [Opening a panel](../widgets/README.md#opening-a-panel).
+
 Some widgets have more that's easy to miss, e.g. the volume rail is a *relative* drag. The comments in their scripts say so.
 
 **Icons on the board.** They come from two places, and the builds convert both on their own.

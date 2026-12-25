@@ -12,7 +12,7 @@ lv_style_t theme_text_24_dim;
 lv_style_t theme_text_40;
 lv_style_t theme_text_clock;
 
-static lv_style_t st_bare, st_tile;
+static lv_style_t st_bare, st_tile, st_panel;
 // A style holds one transition, and scale and colors move differently: two styles per state
 static lv_style_t st_btn, st_btn_colors, st_btn_pressed, st_btn_pressed_colors;
 static lv_style_t st_glass_btn, st_glass_btn_on;
@@ -57,6 +57,16 @@ void theme_animate(lv_obj_t *obj, lv_anim_exec_xcb_t exec_cb, int32_t from, int3
     lv_anim_set_duration(&a, ms);
     lv_anim_set_path_cb(&a, path);
     lv_anim_start(&a);
+}
+
+static void opa_cb(void *obj, int32_t opa)
+{
+    lv_obj_set_style_opa(obj, (lv_opa_t)opa, 0);
+}
+
+void theme_fade(lv_obj_t *obj, lv_opa_t opa, uint32_t ms)
+{
+    theme_animate(obj, opa_cb, lv_obj_get_style_opa(obj, 0), opa, ms, theme_path_ease);
 }
 
 /* --- Styles ------------------------------------------------------------------------------ */
@@ -142,6 +152,10 @@ void theme_init(void)
     lv_style_set_radius(&st_tile, 28);
     lv_style_set_bg_color(&st_tile, lv_color_hex(THEME_GLASS));
     lv_style_set_bg_opa(&st_tile, THEME_OPA_SURFACE);
+    lv_style_init(&st_panel);
+    lv_style_set_radius(&st_panel, 28);
+    lv_style_set_bg_color(&st_panel, lv_color_hex(THEME_PANEL));
+    lv_style_set_bg_opa(&st_panel, THEME_OPA_PANEL);
 
     button_styles_init();
     badge_style_init();
@@ -204,6 +218,14 @@ lv_obj_t *theme_tile(lv_obj_t *parent)
     lv_obj_t *t = theme_cont(parent);
     lv_obj_add_style(t, &st_tile, 0);
     return t;
+}
+
+lv_obj_t *theme_panel(lv_obj_t *root)
+{
+    lv_obj_t *box = theme_cont(root);
+    lv_obj_add_style(box, &st_panel, 0);
+    lv_obj_set_size(box, LV_PCT(100), LV_PCT(100));
+    return box;
 }
 
 bool theme_finger_on(lv_event_t *e)

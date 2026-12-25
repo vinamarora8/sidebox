@@ -183,11 +183,15 @@ static bool is_for_pages(lv_obj_t *obj)
     return false;
 }
 
+static bool is_on_pages(lv_point_t at)
+{
+    return is_for_pages(lv_indev_search_obj(lv_screen_active(), &at));
+}
+
 static void land(lv_point_t at)
 {
     landed = at;
-    lv_obj_t *obj = lv_indev_search_obj(lv_screen_active(), &at);
-    state = is_for_pages(obj) ? FINGER_LANDED : FINGER_IGNORED;
+    state = is_on_pages(at) ? FINGER_LANDED : FINGER_IGNORED;
 }
 
 // Past the first or last page, `shift` is only a part of how far the finger went
@@ -220,10 +224,11 @@ static void start_swipe(lv_indev_t *input, int32_t x)
 static void decide(lv_indev_t *input, lv_point_t now)
 {
     const int32_t dx = LV_ABS(now.x - landed.x), dy = LV_ABS(now.y - landed.y);
-    if (dx >= CLAIM_PX && dx > dy) {
+    // Look at the page again: this finger may have opened a panel over it by now
+    if (dx >= CLAIM_PX && dx > dy && is_on_pages(landed)) {
         start_swipe(input, now.x);
-    } else if (dy >= CLAIM_PX) {
-        state = FINGER_IGNORED; // up or down
+    } else if (dx >= CLAIM_PX || dy >= CLAIM_PX) {
+        state = FINGER_IGNORED;
     }
 }
 
