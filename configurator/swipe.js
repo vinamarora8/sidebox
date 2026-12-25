@@ -17,7 +17,7 @@ const LANDING_MS = 280; // as in .strip.landing
 function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
   let on = false;     // the pages are moving, or landing
   let shift = 0;      // how far they are to the left of where they belong, in board pixels
-  let others = [];    // the pages that were open before and are still in view: { page, offset }, seen from the open one
+  let others = [];    // pages that were open before, on the way to the open one: { page, offset } from there
   let swipe = null;   // { x, y, time }, and once it's sideways: { from, speed }
   let still = null;   // timers
   let landing = null;
@@ -68,12 +68,13 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     settle();
   }
 
-  // What's in view stays where it is, until it lands
+  // What's in view stays where it is, and so does what comes by until it lands
   function turnTo(number, way) {
     shift -= way * PAGE_PX;
+    const first = Math.min(0, Math.floor(shift / PAGE_PX)), last = Math.max(0, Math.ceil(shift / PAGE_PX));
     others = [...others, { page: getPages().page, offset: 0 }]
       .map(({ page, offset }) => ({ page, offset: offset - way }))
-      .filter(({ page, offset }) => page !== number && Math.abs(offset * PAGE_PX - shift) < PAGE_PX);
+      .filter(({ page, offset }) => page !== number && offset >= first && offset <= last);
     onTurn(number);
   }
 

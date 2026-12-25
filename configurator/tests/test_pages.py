@@ -460,7 +460,7 @@ def test_click_right_after_a_swipe(open_pages):
     expect(pages.editor.place("Clock")).to_have_count(0)
 
 
-def test_three_quick_swipes(open_pages):
+def test_quick_swipes(open_pages):
     """What's in view doesn't go away or jump when the next page opens."""
     pages = open_pages(TEN)
     pages.editor.page.emulate_media(reduced_motion="no-preference")
@@ -483,9 +483,9 @@ def test_three_quick_swipes(open_pages):
         });
         steps.push({ count: before.size, moves });
       };
-      for (let i = 0; i < 3; i++) {
+      for (const dx of [60, 60, 60, 600]) {
         note(() => scroll('start', 20));
-        scroll('move', 60);
+        scroll('move', dx);
         note(() => scroll('end', 0));
       }
       return steps;
@@ -493,7 +493,7 @@ def test_three_quick_swipes(open_pages):
     for step in steps:
         assert step["count"] > 0
         assert all(move is not None and move < 25 for move in step["moves"]), steps
-    pages.expect(4, 10)
+    pages.expect(5, 10)
 
 
 def test_pages_stay_with_the_fingers(open_pages):
