@@ -154,7 +154,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 | `onlook()` | Set by the page. Call it after `look` was replaced by another one |
 | `show({ status, commands })` | Called by the page, to have something shown around it. Often with the same things as before |
 | `onchange()` | Set by the page. Call it when any of what `get()` returns may be different now: the file was edited, there are other choices, an account expired, or the sidebox was plugged in or out, or a helper started or stopped. The page then calls `get()` again |
-| `onfingers(areDown)` | Set by the page. Call it with `true` when fingers start to scroll on the trackpad, with `false` when they're lifted, and with `null` for a mouse wheel. The page only sees how far something scrolled, and the Mac goes on with that after they're lifted |
+| `onscroll({ phase, x, y, dx, dy, time })` | Set by the page. Call it for everything that's scrolled anywhere on the page, except for what the Mac adds after the fingers are lifted |
 | `oncommand(name)` | Set by the page. Call it to run one of the commands |
 
 - `layout` and `defaultLayout` are what's in the layout file and in `default_layout.json`: the whole object, not only its `widgets`. Without a file, `layout` is the default one.
@@ -173,6 +173,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `left` and `right` are how wide the two sidebars are. The title and the toolbar are between them. `left` includes the gap around the left sidebar.
 - `active` is whether the window is the one in front. macOS dims its own parts of the others, and the page does the same with the sidebars.
 - `colors` are `window` (the background), `separator`, `accent`, `sidebar` and `sidebarInactive`, for when the window isn't `active`. Each is a CSS color for both light and dark mode: `"light-dark(rgb(255 255 255 / 1.0), rgb(30 30 30 / 1.0))"`. The page can't get these by itself: WebKit's own accent color is always the same blue.
+- For `onscroll()`, `phase` is `"start"`, `"move"`, `"end"` or `"cancel"` for fingers on a trackpad, and `"wheel"` for a mouse wheel. `x` and `y` are where the pointer is, and `dx` and `dy` how far it went, like in the browser's own events (CSS pixels). `time` is in ms, from any start. The page doesn't use the browser's events for swipes: they don't say when the fingers are lifted, and a separate call for that could overtake them while the page is busy.
 - `status` is a word or two on how things are, for the user: `"Connected"`. Screen readers should say it when it changes.
 - `commands` are the names of the ones that are possible right now, out of `preferences`, `undo` and `reset`. So `["preferences"]` means that there's nothing to undo or to reset. The page ignores a command that isn't possible.
 - If there's a mistake in the file, `get()` returns `{ error, defaultLayout, choices, connected, helper, firmware, accounts, setup }` instead, where `error` says what's wrong with it. The page expects every `layout` to follow the rules that the helper has for it (`check()` in `host/sidebox_host/layout_file.py`).

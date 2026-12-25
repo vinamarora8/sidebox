@@ -318,8 +318,6 @@ extension Editor: WKNavigationDelegate {
 
 private final class PageView: WKWebView {
     private let hasMenu: Bool
-    /// Whether they're on the trackpad. A mouse wheel has none.
-    private var fingersAreDown: Bool?
 
     init(hasMenu: Bool, configuration: WKWebViewConfiguration) {
         self.hasMenu = hasMenu
@@ -333,15 +331,33 @@ private final class PageView: WKWebView {
         if !hasMenu { menu.removeAllItems() }
     }
 
-    /// WebKit only tells the page how far something scrolled, and not when the fingers are lifted.
+    /// Also tells the page itself: WebKit doesn't say when the fingers are lifted. That can't be a call
+    /// next to WebKit's own events, since it could overtake them.
     override func scrollWheel(with event: NSEvent) {
         super.scrollWheel(with: event)
-        guard event.momentumPhase.isEmpty else { return }  // what comes after they're lifted
-        let areLifted = !event.phase.isDisjoint(with: [.ended, .cancelled])
-        let areDown = event.phase.isEmpty ? nil : !areLifted
-        guard areDown != fingersAreDown else { return }
-        fingersAreDown = areDown
+        guard event.momentumPhase.isEmpty, let phase = Self.name(of: event.phase) else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let scale = event.hasPreciseScrollingDeltas ? 1 : Self.pixelsPerLine
         evaluateJavaScript(
-            "window.sidebox?.onfingers?.(\(areDown.map(String.init) ?? "null"))")
+            """
+            window.sidebox?.onscroll?.({
+              phase: '\(phase)', x: \(point.x), y: \(point.y), time: \(event.timestamp * 1000),
+              dx: \(-event.scrollingDeltaX * scale), dy: \(-event.scrollingDeltaY * scale),
+            })
+            """)
+    }
+
+    private static let pixelsPerLine = 40.0  // of a mouse wheel, as in WebKit
+
+    /// Nothing for fingers that only rest on the trackpad.
+    private static func name(of phase: NSEvent.Phase) -> String? {
+        switch phase {
+        case []: "wheel"
+        case .began: "start"
+        case .changed: "move"
+        case .ended: "end"
+        case .cancelled: "cancel"
+        default: nil
+        }
     }
 }

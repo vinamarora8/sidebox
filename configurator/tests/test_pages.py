@@ -207,7 +207,8 @@ def test_click_slides_to_a_page(open_pages, source, target, way):
       }))""")
     width = pages.editor.page.locator("#board").bounding_box()["width"]
     assert x[names[target]] - x[names[source]] == pytest.approx(way * width, abs=1)
-    assert names[({1, 2, 3} - {source, target}).pop()] not in x
+    if target != 2 and source != 2:
+        assert names[2] not in x
     pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
     assert names[source] not in pages.editor.shown()
     pages.expect(target, 3)
@@ -365,37 +366,37 @@ def test_holding_delete_removes_one_page(open_pages):
 
 # --- Swiping with two fingers -------------------------------------------------------------------
 
-SWIPE_OVER_MS = 600  # nothing scrolls anymore, and the page has landed
+SWIPE_OVER_MS = 600  # the wheel has stopped, and the page has landed
 FLICK = [4, 20, 50, 40]
-MOMENTUM = [70, 60, 50, 40, 30, 20, 10, 5, 2, 1, 1]  # after the fingers are lifted
 
 
-def scroll(pages: Pages, deltas: list[int], dy: int = 0) -> None:
-    """Over the middle of the screen, with a delta every 16 ms."""
+def scroll(pages: Pages, deltas: list[int], dy: int = 0, phase: str = "move") -> None:
+    """Over the middle of the screen, with a delta every 16 ms. Like the Mac app says it."""
     pages.editor.page.evaluate(
-        """async ([deltas, deltaY]) => {
+        """async ([deltas, dy, phase]) => {
           const { x, y, width, height } = board.getBoundingClientRect();
-          const target = document.elementFromPoint(x + width / 2, y + height / 2);
-          for (const deltaX of deltas) {
-            const options = { deltaX, deltaY, bubbles: true, cancelable: true };
-            target.dispatchEvent(new WheelEvent('wheel', options));
+          const point = { x: x + width / 2, y: y + height / 2 };
+          for (const dx of deltas) {
+            sidebox.onscroll({ phase, ...point, dx, dy, time: performance.now() });
             await new Promise((done) => setTimeout(done, 16));
           }
         }""",
-        [deltas, dy],
+        [deltas, dy, phase],
     )
 
 
-def touch(pages: Pages, down: bool) -> None:
-    """Put the fingers on the trackpad, or lift them."""
-    pages.editor.mac(f"sidebox.onfingers({json.dumps(down)})")
+def touch(pages: Pages) -> None:
+    scroll(pages, [0], phase="start")
+
+
+def lift(pages: Pages) -> None:
+    scroll(pages, [0], phase="end")
 
 
 def swipe(pages: Pages, deltas: list[int], dy: int = 0) -> None:
-    touch(pages, True)
+    touch(pages)
     scroll(pages, deltas, dy)
-    touch(pages, False)
-    scroll(pages, MOMENTUM if sum(deltas) > 0 else back(MOMENTUM), dy)
+    lift(pages)
     pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
 
 
@@ -409,7 +410,7 @@ def back(deltas: list[int]) -> list[int]:
 
 
 def test_swipe_to_another_page(open_pages):
-    """One page per swipe, however long it goes on scrolling. The settings are about that page."""
+    """The settings are about that page then."""
     pages = open_pages()
     pages.editor.click(GITHUB_NAME)
     swipe(pages, FLICK)
@@ -422,17 +423,13 @@ def test_swipe_to_another_page(open_pages):
     assert pages.editor.saves == []
 
 
-def test_swipe_with_the_mouse_over_a_widget(open_pages):
-    """With the wheel of a real mouse, which has no fingers.
-
-    The widget can be dragged once the page has landed.
-    """
+def test_mouse_wheel(open_pages):
+    """There are no fingers to lift, so it's let go once it stops. One page, however far."""
     pages = open_pages()
-    pages.mouse.move(*pages.editor.point(60, 60))
-    for _ in range(4):
-        pages.mouse.wheel(80, 0)
-    pages.expect(2, 3)
+    scroll(pages, [80] * 12, phase="wheel")
+    pages.expect(1, 3)
     pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+    pages.expect(2, 3)
     pages.editor.drop(LOCK_NAME, 24, 234)
     assert LOCK | {"page": 1, "y": 234} in pages.editor.file["widgets"]
 
@@ -441,9 +438,9 @@ def test_click_right_after_a_swipe(open_pages):
     """What's on it can be clicked while it lands. The page next to it can't get the focus."""
     pages = open_pages()
     pages.editor.page.emulate_media(reduced_motion="no-preference")
-    touch(pages, True)
+    touch(pages)
     scroll(pages, [80] * 4)
-    touch(pages, False)
+    lift(pages)
     expect(pages.editor.place("Clock")).to_have_js_property("inert", True)
     pages.editor.page.wait_for_timeout(100)  # nearly there
     pages.editor.click(LOCK_NAME)
@@ -455,7 +452,7 @@ def test_pages_stay_with_the_fingers(open_pages):
     """However far they go: nothing turns before they're lifted, and they can change their mind."""
     pages = open_pages()
     start = strip_x(pages)
-    touch(pages, True)
+    touch(pages)
     scroll(pages, [40] * 8)
     far = strip_x(pages)
     assert far < start - 250
@@ -464,19 +461,83 @@ def test_pages_stay_with_the_fingers(open_pages):
     pages.expect(1, 3)
     scroll(pages, [-40] * 7)
     assert strip_x(pages) > start - 100
-    touch(pages, False)
+    lift(pages)
     pages.expect(1, 3)
     swipe(pages, [40] * 40)
     pages.expect(2, 3)  # one page per swipe
 
 
+def test_there_and_back_again(open_pages):
+    """Also if the fingers went much further than the pages can. That's quick in a small window."""
+    pages = open_pages()
+    pages.editor.page.set_viewport_size({"width": 860, "height": 466})
+    pages.tab(2).click()
+    start = strip_x(pages)
+    touch(pages)
+    scroll(pages, [100] * 5)
+    assert strip_x(pages) == start - 720
+    scroll(pages, [-100] * 5)
+    assert strip_x(pages) == pytest.approx(start, abs=40)
+    pages.editor.page.wait_for_timeout(200)
+    lift(pages)
+    pages.expect(2, 3)
+
+
+@pytest.mark.parametrize("way", ["cancel", "never lifted"])
+def test_interrupted_swipe(open_pages, way):
+    """It goes back, also if the Mac never said how it ended. The next one has nothing of it."""
+    pages = open_pages()
+    touch(pages)
+    scroll(pages, [40] * 8)
+    if way == "cancel":
+        scroll(pages, [0], phase="cancel")
+    else:
+        swipe(pages, [1])
+    pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+    assert strip_x(pages) == 0
+    pages.expect(1, 3)
+    scroll(pages, [40] * 8)  # the rest of one that started before the page was loaded again
+    assert strip_x(pages) == 0
+
+
+def test_swipe_that_starts_next_to_the_screen(open_pages):
+    pages = open_pages()
+    pages.editor.mac("sidebox.onscroll({ phase: 'start', x: 100, y: 300, dx: 0, dy: 0, time: 0 })")
+    scroll(pages, [40] * 8)
+    assert strip_x(pages) == 0
+
+
+def test_swipe_back_during_a_slide_from_far_away(open_pages):
+    """The page that was left stays in view, and swiping back goes there. That's what you see."""
+    pages = open_pages()
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    pages.tab(3).click()
+    # All at once, since it's moving
+    before, after = pages.editor.page.evaluate("""() => {
+      const seen = () => [...document.querySelectorAll('.place')]
+        .find((place) => place.ariaLabel.startsWith('Clock'))?.getBoundingClientRect().x;
+      const { x: left, y: top } = board.getBoundingClientRect();
+      const event = { x: left + 100, y: top + 100, dy: 0, time: performance.now() };
+      const before = seen();
+      sidebox.onscroll({ ...event, phase: 'start', dx: -CLAIM_PX - 1 });
+      return [before, seen()];
+    }""")
+    assert after == pytest.approx(before, abs=15)
+    scroll(pages, [-40] * 8)
+    lift(pages)
+    pages.expect(1, 3)
+    pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+    assert set(pages.editor.shown()) == {"Clock", GITHUB_NAME}
+    assert strip_x(pages) == 0
+
+
 def test_short_swipe(open_pages):
     """It only goes to the next page if the fingers were still fast when they were lifted."""
     pages = open_pages()
-    touch(pages, True)
+    touch(pages)
     scroll(pages, [20] * 4)
     pages.editor.page.wait_for_timeout(200)
-    touch(pages, False)
+    lift(pages)
     pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
     pages.expect(1, 3)
     swipe(pages, [20] * 4)
@@ -484,27 +545,27 @@ def test_short_swipe(open_pages):
 
 
 def test_swipes_right_after_each_other(open_pages):
-    """The second one takes the pages from where they are, and ends what was still scrolling."""
+    """The second one takes the pages from where they are."""
     pages = open_pages()
     pages.editor.page.emulate_media(reduced_motion="no-preference")
-    touch(pages, True)
+    touch(pages)
     scroll(pages, FLICK)
-    touch(pages, False)
-    scroll(pages, MOMENTUM[:2])
+    lift(pages)
+    pages.editor.page.wait_for_timeout(30)
     pages.expect(2, 3)
     # All at once, since it's landing
     before, after = pages.editor.page.evaluate("""() => {
       const x = () => new DOMMatrix(getComputedStyle(strip).transform).e;
       const before = x();
-      sidebox.onfingers(true);
-      const options = { deltaX: CLAIM_PX + 1, bubbles: true, cancelable: true };
-      board.dispatchEvent(new WheelEvent('wheel', options));
+      const { x: left, y: top } = board.getBoundingClientRect();
+      const event = { x: left + 100, y: top + 100, dy: 0, time: performance.now() };
+      sidebox.onscroll({ ...event, phase: 'start', dx: CLAIM_PX + 1 });
       return [before, x()];
     }""")
     assert before > -2 * 720  # it hadn't landed
     assert after == pytest.approx(before, abs=15)
     scroll(pages, FLICK)
-    touch(pages, False)
+    lift(pages)
     pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
     pages.expect(3, 3)
 
@@ -515,13 +576,12 @@ def test_swipe_right_after_a_click(open_pages):
     pages.editor.page.emulate_media(reduced_motion="no-preference")
     pages.tab(3).click()
     pages.editor.page.wait_for_timeout(80)
-    touch(pages, True)
+    touch(pages)
     # The first ones are too short for a swipe. After that, it's only the fingers that move the page
     x = pages.editor.page.evaluate("""async () => {
       const seen = [];
       for (let i = 0; i < 8; i++) {
-        const options = { deltaX: -10, bubbles: true, cancelable: true };
-        board.dispatchEvent(new WheelEvent('wheel', options));
+        sidebox.onscroll({ phase: 'move', dx: -10, dy: 0, time: performance.now() });
         await new Promise((done) => requestAnimationFrame(done));
         seen.push(new DOMMatrix(getComputedStyle(strip).transform).e);
       }
@@ -539,13 +599,13 @@ def test_pages_move_along(open_pages):
     lock = pages.editor.place(LOCK_NAME)
     expect(lock).to_have_count(0)
     left = pages.editor.place("Clock").bounding_box()["x"]
-    touch(pages, True)
+    touch(pages)
     scroll(pages, [10] * 5)
     expect(lock).to_have_count(1)
     # Without the first bit, which could still have been something else than a swipe
     assert left - 50 < pages.editor.place("Clock").bounding_box()["x"] < left - 30
     pages.editor.page.wait_for_timeout(200)
-    touch(pages, False)
+    lift(pages)
     pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
     expect(lock).to_have_count(0)
     assert pages.editor.place("Clock").bounding_box()["x"] == left
@@ -556,6 +616,7 @@ def test_pages_move_along(open_pages):
 def test_widgets_are_in_their_places_when_a_page_slides_in(open_pages):
     pages = open_pages({"widgets": [LOCK, CLOCK | {"page": 1}]})
     pages.editor.page.emulate_media(reduced_motion="no-preference")
+    touch(pages)
     scroll(pages, [40])
     assert running_animations(pages, "Clock") == []
 
