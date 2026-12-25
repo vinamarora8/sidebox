@@ -4,6 +4,8 @@ version = "0.0.4"
 description = "Mac helper for sidebox: feeds the board data and runs its actions"
 requires-python = ">=3.11"
 dependencies = [
+    # Exactly this one, since flash.py reads what it prints
+    "esptool==5.7.0",
     "numpy>=1.26",
     "pillow>=10",
     "pyobjc-framework-Cocoa>=10",
@@ -13,6 +15,7 @@ dependencies = [
 [project.scripts]
 sidebox-host = "sidebox_host.app:main"
 sidebox-otg-update = "sidebox_host.update:main"
+sidebox-uart-flash = "sidebox_host.flash:main"
 
 [dependency-groups]
 dev = [

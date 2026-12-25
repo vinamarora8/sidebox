@@ -26,6 +26,8 @@ IN_PYTHON = ("python", "bzip2", "libuuid", "tcl-tk", "zstd")
 
 # Not picolibc's: ESP-IDF can use it instead of newlib, but we don't
 LICENSE_FILE = re.compile(r"(licen[sc]e|copying(?!\.picolibc)|notice)", re.IGNORECASE)
+# Older packages have it right in .dist-info
+PACKAGE_LICENSE = re.compile(r"\.dist-info/(licenses/|licen[sc]e[^/]*$)", re.IGNORECASE)
 COMMENT = re.compile(r"/\*.*?\*/|(?:^//[^\n]*\n)+", re.DOTALL | re.MULTILINE)
 LICENSE_COMMENT = re.compile(r"Redistribution|Permission is hereby|Permission to use")
 # In the linker's map: "esp-idf/heap/libheap.a(tlsf.c.obj)"
@@ -44,9 +46,9 @@ def python(resources: Path) -> Iterator[License]:
         yield name, (TEXTS / f"{name}.txt").read_text()
     [packages] = resources.glob("python/lib/python*/site-packages")
     for package in sorted(distributions(path=[str(packages)]), key=lambda package: package.name):
-        files = [file for file in package.files or [] if ".dist-info/licenses/" in str(file)]
+        files = [file for file in package.files or [] if PACKAGE_LICENSE.search(str(file))]
         for file in files:
-            name = str(file).split("/licenses/")[1]
+            name = str(file).split(".dist-info/")[1].removeprefix("licenses/")
             yield f"{package.name}/{name}", file.read_text(encoding="utf-8")
         if not files:
             own = TEXTS / f"{package.name}.txt"

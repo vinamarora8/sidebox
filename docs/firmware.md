@@ -56,6 +56,16 @@ Use the [first flash instructions](../README.md#3-flash-the-board-once) for a ne
 - You've changed [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration.
 - The board can no longer receive an update over OTG.
 
+From a checkout, connect **USB TO UART** and run this after a [build](#build-and-update-from-a-checkout).
+
+```bash
+uv run --project host sidebox-uart-flash
+```
+
+It finds the port by itself, and checks that the chip can run the firmware before it writes anything. It installs everything a new board needs. It also erases the rotation stored on the board, which the helper sends again. Use `--port` if you have more than one device with the same USB chip.
+
+`idf.py flash` works too, but leaves the rotation as it is.
+
 To read the logs, connect **USB TO UART** and use [your board's port name](../README.md#3-flash-the-board-once). Opening this port resets the board. The helper reconnects automatically if **USB OTG** is also plugged in.
 
 ```bash

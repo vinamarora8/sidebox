@@ -14,10 +14,12 @@ env -i HOME="$DIR" "$RESOURCES/python/bin/python3" -I -B - "$PWD" <<'PYTHON'
 import hashlib
 import importlib.metadata
 import importlib.util
+import json
+import subprocess
 import sys
 from pathlib import Path
 
-from sidebox_host import app, update
+from sidebox_host import app, flash, update
 from sidebox_host.providers import find
 from widgets.slack.icons import MARK
 
@@ -28,6 +30,9 @@ digest = update.image_hash(update.read_image(update.IMAGE))
 elf = Path(sys.argv[1]) / "firmware/build/sidebox.elf"
 assert digest == hashlib.sha256(elf.read_bytes()).hexdigest()
 assert digest == (root / "firmware/hash").read_text().strip()
+files = json.loads((flash.BUILD / flash.PLAN).read_text())["flash_files"].values()
+assert len(files) == 4 and all((flash.BUILD / file).is_file() for file in files)
+subprocess.run([*flash.ESPTOOL, "version"], env={}, check=True, stdout=subprocess.DEVNULL)
 assert MARK.is_file()
 providers = find()
 assert providers == app.ALL
