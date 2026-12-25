@@ -20,7 +20,8 @@ const WIDGETS = {};
 //
 // A state is a list of widgets, from top to bottom, with what createWidget() needs for them. The ones
 // that belong together get the same `state`. The first state of a widget is its normal one: that's on
-// the first page, and the others are in the widget's own view.
+// the first page, and the others are in the widget's own view. One with a panel open also says how far that
+// goes past its box: `above` and `below`.
 const CATALOG = {};
 
 // What the editor (configurator/) says about each type of widget, and what can be set there. Each
@@ -67,6 +68,8 @@ const EDITOR = {};
 // place it. There can be any number of the same type.
 //
 //   id             which macro it is. Only for the type `macro`
+//   y              how far down the screen it is. Only for one that opens a panel: that decides where the
+//                  panel goes. Without it, there's room on all sides
 //   state          what it shows, changed by touches. Widgets that get the same one stay in step.
 //                  Without it, a widget has its own, with the sample data
 //   send(action, params)   what the board would send to the Mac for a touch
@@ -109,6 +112,27 @@ function onTap(button, action) {
     box = null;
     hold(event);
   });
+}
+
+// Where a panel goes, from the top of the widget that opens it, which is at `y` on the screen (see
+// createWidget()). It's centered on the widget, as far as the screen margin allows.
+function panelTop(y, widgetHeight, height) {
+  const centered = (widgetHeight - height) / 2;
+  if (y === undefined) return centered;
+  const from = 24, to = 720 - 24; // the margins (see theme.css)
+  return Math.max(from - y, Math.min(to - height - y, centered));
+}
+
+// While a panel is open, a touch around it closes it and does nothing else. The one that opened it isn't
+// caught: that goes on. Returns the function that stops this.
+function catchTouchesAround(panel, close) {
+  const caught = (event) => {
+    if (panel.contains(event.target)) return;
+    event.stopPropagation();
+    close();
+  };
+  addEventListener('pointerdown', caught, true);
+  return () => removeEventListener('pointerdown', caught, true);
 }
 
 // What a .badge says. There is none for 0, and none for `null`: the Mac doesn't know, or it's turned off.

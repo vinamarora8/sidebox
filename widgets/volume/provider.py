@@ -1,4 +1,4 @@
-"""The Mac's output volume: the board's volume rail and mute button.
+"""The Mac's output volume: the board's volume rail, mute button and volume button.
 
 Topic: volume.state. Actions: volume.set, volume.mute.
 
@@ -44,7 +44,7 @@ def parse_settings(out: str) -> dict:
 
 class Volume(Provider):
     name = "volume"
-    widgets = ("rail", "mute")
+    widgets = ("rail", "mute", "volume")
 
     def __init__(self) -> None:
         self.read_script = compile_script(READ_SCRIPT)

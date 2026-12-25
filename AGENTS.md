@@ -88,7 +88,7 @@ docs/
 tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has no tests of its own
 ```
 
-**A feature is a folder in `widgets/`**, with one widget per thing that has its own place on the screen: volume has two, the rail and mute. Nothing in it is registered anywhere, except for the folder's name in `design/list.js`. Read [`widgets/README.md`](widgets/README.md) before you add, change or review one: it has what each file is for, what finds it, which names have to match, and the steps. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
+**A feature is a folder in `widgets/`**, with one widget per thing that has its own place on the screen, e.g. volume has a rail and a mute button. Nothing in it is registered anywhere, except for the folder's name in `design/list.js`. Read [`widgets/README.md`](widgets/README.md) before you add, change or review one: it has what each file is for, what finds it, which names have to match, and the steps. Data flows Mac → board as topics (`spotify.state`), user input flows board → Mac as actions (`spotify.next`). The board never talks to macOS or the internet itself.
 
 ## Rules
 

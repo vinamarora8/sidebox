@@ -67,8 +67,8 @@ function makeFigure(widgets) {
   return figure;
 }
 
-function makeWidget({ type, id, state }) {
-  const widget = createWidget(type, { id, state, send, changed: render });
+function makeWidget({ type, id, y, state }) {
+  const widget = createWidget(type, { id, y, state, send, changed: render });
   if (type === 'player') players.push(state);
   renders.push(widget.render);
   return widget.element;
@@ -84,10 +84,13 @@ function makeBackdrop(song) {
   return backdrop;
 }
 
-// A widget with a piece of the screen behind it. The art there is the player's, if it is one.
+// A widget with a piece of the screen behind it, as tall as its panel if that's open. The art there is the
+// player's, if it is one.
 function makePiece(widget) {
   const piece = document.createElement('div');
   piece.className = 'piece';
+  piece.style.setProperty('--room-above', `${widget.above ?? 0}px`);
+  piece.style.setProperty('--room-below', `${widget.below ?? 0}px`);
   piece.innerHTML = '<div class="screen" aria-hidden="true"></div>';
   piece.firstElementChild.append(makeBackdrop(widget.type === 'player' ? widget.state : samplePlayer()));
   piece.append(makeWidget(widget));
@@ -99,19 +102,19 @@ function makePiece(widget) {
 // Each has a few widgets: [x, y, type, id]
 const SAMPLE_PAGES = [
   [[24, 24, 'rail'], [164, 24, 'player'], [164, 374, 'claude'], [444, 374, 'clock'], [24, 584, 'mute'], [164, 584, 'macro', 'mic'], [304, 584, 'macro', 'awake'], [444, 584, 'github'], [584, 584, 'slack']],
-  [[24, 24, 'clock'], [304, 24, 'claude'], [584, 24, 'macro', 'lock'], [584, 164, 'macro', 'screenshot'], [24, 234, 'github']],
+  [[24, 24, 'clock'], [304, 24, 'claude'], [584, 24, 'macro', 'lock'], [584, 164, 'macro', 'screenshot'], [24, 234, 'github'], [164, 234, 'volume']],
   [[94, 199, 'player']],
 ];
 
 function showPages() {
   $('catalog').innerHTML = '<h2 class="path"><a href="#">All widgets</a> / Pages</h2>';
   const song = samplePlayer(), volume = sampleVolume(); // the players and the volume widgets share theirs
-  const stateOf = { player: song, rail: volume, mute: volume };
+  const stateOf = { player: song, rail: volume, mute: volume, volume };
   $('catalog').append(createPages(SAMPLE_PAGES.map((widgets) => {
     const page = document.createElement('div');
     page.className = 'screen';
     page.append(makeBackdrop(song), ...widgets.map(([x, y, type, id]) => {
-      const element = makeWidget({ type, id, state: stateOf[type] });
+      const element = makeWidget({ type, id, y, state: stateOf[type] });
       Object.assign(element.style, { position: 'absolute', left: `${x}px`, top: `${y}px` });
       return element;
     }));
