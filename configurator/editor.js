@@ -561,7 +561,7 @@ function message() {
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
   if (hasPageFocus() && store.canChange && pageCount() > 1) return 'Press Enter to show this page, or Delete to remove it.';
   if (selectedWidget()) return 'Press Delete or drag it off the screen to remove it.';
-  if (!here().length) return `Drag a widget onto this page.${page >= usedPages(store.layout.widgets) ? ' The sidebox only shows it once it has one.' : ''}`;
+  if (!here().length) return `Drag a widget onto this page${page >= usedPages(store.layout.widgets) ? ' to show it on the sidebox' : ''}.`;
   return `Drag widgets to rearrange them, ${pageCount() > 1 ? 'onto another page, ' : ''}or off the screen to remove them.`;
 }
 
@@ -641,6 +641,8 @@ const pageDrag = makePages({
   onOpen: (number) => {
     selected = null; // the sidebar is about the page then
     openPage(number);
+    // With the mouse, so without the ring and the hint that are for the keyboard. If the focus was in the row, it's there
+    if (!pageRow.contains(document.activeElement)) pageButton(number).focus({ focusVisible: false });
   },
   onMove: movePages,
   onRemove: removePage,

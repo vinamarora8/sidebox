@@ -196,7 +196,7 @@ def test_empty_page_says_what_to_do(open_pages):
     expect(pages.editor.message).to_contain_text("onto another page")
     pages.add.click()
     expect(pages.editor.message).to_have_text(
-        "Drag a widget onto this page. The sidebox only shows it once it has one."
+        "Drag a widget onto this page to show it on the sidebox."
     )
     expect(pages.editor.settings).to_contain_text("This page is empty.")
     pages.editor.row("Mute").focus()
@@ -236,6 +236,26 @@ def test_focus_goes_along_with_the_page_on_the_screen(open_pages, way):
     expect(pages.tab(number)).to_be_focused()
 
 
+@pytest.mark.parametrize("way", ["reorder", "a bit", "cancel", "cross"])
+def test_delete_is_still_for_the_widget(open_pages, way):
+    """It's selected, and using the mouse on the pages doesn't change that."""
+    pages = open_pages()
+    pages.editor.click(GITHUB_NAME)
+    if way == "cross":
+        pages.remove(2)
+    else:
+        drag_page(pages, pages.tab(3), pages.tab(3 if way == "a bit" else 1))
+        if way == "a bit":
+            expect(pages.editor.page.locator(".page-item.moving")).to_have_count(1)
+        if way == "cancel":
+            pages.editor.page.keyboard.press("Escape")
+        pages.mouse.up()
+    expect(pages.editor.settings.locator("h2")).to_have_text(GITHUB_NAME)
+    pages.editor.page.keyboard.press("Delete")
+    left = {"clock", "claude"} if way == "cross" else {"clock", "macro", "claude"}
+    assert set(pages.file) == left
+
+
 def test_keyboard_focus_on_a_page(open_pages):
     """The message is about what Delete does then, and only that page is blue."""
     pages = open_pages()
@@ -250,6 +270,19 @@ def test_keyboard_focus_on_a_page(open_pages):
     assert pages.editor.style(".page.on", "outlineColor") != blue
     pages.editor.place(GITHUB_NAME).focus()
     expect(pages.editor.message).to_contain_text("Press Delete or drag it")
+
+
+def test_delete_after_a_click_on_a_page(open_pages):
+    """It has the focus, but doesn't look like with the keyboard."""
+    pages = open_pages()
+    pages.editor.click(GITHUB_NAME)
+    pages.tab(2).click()
+    expect(pages.tab(2)).to_be_focused()
+    expect(pages.editor.page.locator(".page:focus-visible")).to_have_count(0)
+    expect(pages.editor.message).to_contain_text("Drag widgets to rearrange them")
+    pages.editor.page.keyboard.press("Delete")
+    pages.expect(2, 2)
+    assert pages.file == {"clock": 0, "github": 0, "claude": 1}
 
 
 def test_holding_delete_removes_one_page(open_pages):
@@ -666,7 +699,7 @@ def drag_page(pages, source, target) -> None:
     source, target = source.bounding_box(), target.bounding_box()
     pages.mouse.move(source["x"] + 20, source["y"] + 20)
     pages.mouse.down()
-    pages.mouse.move(target["x"] + 15, target["y"] + 20, steps=8)
+    pages.mouse.move(target["x"] + 13, target["y"] + 20, steps=8)
 
 
 def test_drag_a_page_to_another_place(open_pages):

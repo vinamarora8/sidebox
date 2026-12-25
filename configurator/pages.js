@@ -154,6 +154,9 @@ function makePages({ onOpen, onMove, onRemove, canMove }) {
     setTimeout(() => { wasDrag = false; }); // there may be no click
   }
 
+  // Only a click gives a page the focus (in onOpen). Otherwise a drag or a cross would, and then Delete is for a page
+  // while the one that looks selected is a widget, or another page.
+  pageRow.addEventListener('mousedown', (event) => event.preventDefault());
   pageRow.addEventListener('pointerdown', hold);
   pageRow.addEventListener('pointermove', move);
   pageRow.addEventListener('pointerup', drop);
