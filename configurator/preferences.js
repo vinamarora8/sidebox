@@ -12,21 +12,19 @@ const firmwareRow = preferences.querySelector('#firmware');
 const updateFirmware = firmwareRow.querySelector('button');
 const helperRow = preferences.querySelector('#helper');
 const startHelper = helperRow.querySelector('button');
-// As of the last render, which can come before a click is done. Without an update, the button reinstalls
-let canUpdate = false;
-let isUpdating = false;
+let canUpdate = false; // as of the last render, which can come before a click is done
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
-function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReinstall, onClose }) {
+function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) {
   for (const input of rotations) input.addEventListener('change', () => onRotation(Number(input.value)));
   showsFps.addEventListener('change', () => onShowFps(showsFps.checked));
-  for (const [button, run] of [[startHelper, onStart], [updateFirmware, () => (canUpdate ? onUpdate() : onReinstall())]]) {
+  for (const [button, run] of [[startHelper, onStart], [updateFirmware, onUpdate]]) {
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
         await run();
       } finally {
-        button.disabled = button === updateFirmware && isUpdating;
+        button.disabled = button === updateFirmware && !canUpdate;
       }
     });
   }
@@ -57,10 +55,9 @@ function renderPreferences(layout, canChange, helper, connected, firmware) {
 
   firmwareRow.hidden = !firmware;
   if (firmware) {
-    isUpdating = Boolean(firmware.progress);
-    canUpdate = Boolean(firmware.available);
-    updateFirmware.disabled = isUpdating;
-    updateFirmware.textContent = canUpdate || isUpdating ? 'Update' : 'Reinstall…';
+    canUpdate = Boolean(firmware.available && !firmware.progress);
+    updateFirmware.disabled = !canUpdate;
+    updateFirmware.hidden = !canUpdate && !firmware.progress;
     firmwareRow.querySelector('p').replaceChildren(...firmwareText(firmware, connected));
   }
 

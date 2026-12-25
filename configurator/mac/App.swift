@@ -256,6 +256,7 @@ final class App: NSObject, NSApplicationDelegate {
         app.addItem(.separator())
         app.addItem(self.window.commands.preferencesItem)
         if repo == nil {
+            app.addItem(self.window.commands.installItem)
             app.addItem(
                 withTitle: "Uninstall Helper…", action: #selector(uninstall), keyEquivalent: ""
             ).target = self

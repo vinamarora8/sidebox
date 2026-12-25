@@ -1,5 +1,5 @@
 // Setting up a new board: the sheet that walks the user from plugging it in to seeing the widgets on it.
-// Settings opens it too, to install the firmware again.
+// The app's menu opens it too, to install the firmware again, or on another board.
 //
 // The Mac says what's plugged in and how the installation goes, and this works out which step that is. So
 // it doesn't matter in which order things happen. editor.js passes on what the user does.
@@ -109,7 +109,7 @@ const STEPS = {
     help: 'The screen is black…', helpPart: 'the-screen-stays-black', main: 'Choose widgets', onMain: closeSetup,
   },
 };
-// What's different when it was opened from Settings
+// What's different when it was opened from the menu
 const REINSTALL_STEPS = {
   plug: {
     title: 'Reinstall Sidebox', cancel: 'Cancel', main: 'Reinstall',
@@ -138,7 +138,7 @@ let setupStep = null;   // the one that's shown
 let tipsFor = null;     // the step where the user asked for tips. Over once that step is
 let wasOffered = false; // it opens by itself only once
 let isDone = false;     // stays that way, also if the sidebox is unplugged
-let isReinstall = false; // it was opened from Settings
+let isReinstall = false; // it was opened from the menu
 let hasStarted = false;  // an installation, since the sheet was opened
 
 // `onInstall(port)` puts the firmware on the board there. `onOpenLoginItems()` opens System Settings, and
@@ -160,10 +160,7 @@ function makeSetup(calls) {
   setupSheet.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && setupStep === 'installing') event.preventDefault();
   });
-  setupSheet.addEventListener('close', () => {
-    if (isReinstall) preferences.showModal(); // where it was opened
-    calls.onClose();
-  });
+  setupSheet.addEventListener('close', calls.onClose);
 }
 
 function openSetup() {
@@ -172,10 +169,8 @@ function openSetup() {
   setupSheet.showModal();
 }
 
-// In place of Settings, until it closes: one sheet at a time (see account.js)
 function openReinstall() {
   isReinstall = true;
-  preferences.close();
   openSetup();
 }
 

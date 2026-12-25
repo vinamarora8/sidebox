@@ -44,6 +44,7 @@ enum Test {
         window.orderBack(nil)
         let appMenu = NSMenu()
         appMenu.addItem(window.commands.preferencesItem)
+        appMenu.addItem(window.commands.installItem)
         NSApp.mainMenu = NSMenu()
         NSApp.mainMenu!.addItem(withTitle: "Sidebox", action: nil, keyEquivalent: "").submenu =
             appMenu
@@ -437,6 +438,7 @@ enum Test {
         editor.setup.isFirst = true
         await expect("the sheet opens", "setupSheet.open")
         await expectPossible("no Settings behind it", ["Reset"])
+        check("nor another one", !canInstall())
         try await run("await sidebox.installFirmware('/dev/cu.board')")
         check("for that port", port == "/dev/cu.board")
         await expect("checking the board", "setupStep", "installing")
@@ -454,6 +456,19 @@ enum Test {
         try await run("await sidebox.openLoginItems()")
         check("login items", opened)
         try await run("setupSheet.close()")
+
+        await expect("it can be opened again", { "\(canInstall())" }, "true")
+        let item = window.commands.installItem
+        NSApp.sendAction(item.action!, to: item.target, from: item)
+        await expect("from the menu", "setupSheet.open && isReinstall")
+        try await run("setupSheet.close()")
+    }
+
+    /// If the menu offers it. The toolbar never does.
+    static func canInstall() -> Bool {
+        let item = window.commands.installItem
+        item.menu!.update()  // like when it's opened
+        return item.isEnabled
     }
 
     static func connection() async throws {

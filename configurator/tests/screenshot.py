@@ -145,10 +145,7 @@ SCENES = {
         setUp({ first: false, boards: [BOARD] });
         mac.state.connected = true;
         mac.state.firmware = { available: false, board: SAMPLE_HASH, app: SAMPLE_HASH };
-        store.read().then(() => {
-          sidebox.oncommand('preferences');
-          store.afterReading(() => updateFirmware.click());
-        });
+        store.read().then(() => sidebox.oncommand('install'));
     """,
     "setup_done": """
         mac.state.firmware = { available: false, board: SAMPLE_HASH, app: SAMPLE_HASH };

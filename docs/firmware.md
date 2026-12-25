@@ -52,16 +52,16 @@ This check can miss bugs that show up later or only with the real helper. You ca
 
 ## When to flash over UART
 
-In Sidebox, open Settings (the gear) and click **Reinstall…** next to **Firmware** if any of these apply.
+In the Mac's menu bar, choose **Sidebox → Install or Reinstall Firmware…** if any of these apply.
 
 - The board froze or no longer accepts updates over **USB OTG**.
 - You're setting up a second or replacement board on this Mac.
 - The firmware on the board predates updates over **USB OTG**.
 
-If the button says **Update**, unplug the board from **USB OTG**. **Reinstall…** is available even if the board is disconnected or doesn't respond.
+You can do this even if the board is disconnected or doesn't respond. The menu item is grayed out only while an update or installation is running or another sheet is open.
 
 1. Connect the board to your Mac using **USB TO UART**.
-2. Click **Reinstall**. Sidebox copies the firmware that comes with the app to the board. This takes about 30 seconds.
+2. Click **Reinstall**, even for a second board. Sidebox copies the firmware that comes with the app to the board. This takes about 30 seconds.
 3. When Sidebox says **Now move the cable**, move it to **USB OTG**.
 
 Your widgets and settings stay on the Mac. Reinstalling erases the rotation stored on the board. The helper sends it again when the board reconnects.

@@ -260,12 +260,12 @@ def test_helper_is_off(new_board):
     expect_step(editor, "Connecting to your sidebox")
 
 
-# --- Again, from Settings -----------------------------------------------------------------------
+# --- Again, from the menu -----------------------------------------------------------------------
 
 
 @pytest.fixture
 def reinstall(open_editor):
-    """The sheet, opened from Settings with a sidebox that's connected."""
+    """The sheet, opened from the app's menu with a sidebox that's connected."""
 
     def open_it(**setup) -> Editor:
         editor = open_editor(
@@ -273,22 +273,16 @@ def reinstall(open_editor):
             setup=SETUP | {"first": False} | setup,
         )
         editor.settle()
-        editor.run("preferences")
-        editor.preferences.get_by_role("button", name="Reinstall…").click()
+        editor.run("install")
         return editor
 
     return open_it
 
 
-def expect_back_in_settings(editor: Editor) -> None:
-    expect(sheet(editor)).to_be_hidden()
-    expect(editor.preferences).to_be_visible()
-
-
 def test_reinstall(reinstall):
     """What's on the board already doesn't count, also with both cables plugged in."""
     editor = reinstall(sidebox=True)
-    expect(editor.preferences).to_be_hidden()  # one at a time
+    assert editor.commands == []  # the keys and the toolbar are for the sheet
     expect_step(editor, "Reinstall Sidebox", "Looking for your sidebox…")
     expect(button(editor, "Reinstall")).to_be_disabled()
     change(editor, f"setup.boards = ['{BOARD}']")
@@ -306,9 +300,9 @@ def test_reinstall(reinstall):
     change(editor, f"{UP_TO_DATE}; setup.installed = false")
     expect_step(editor, "Your sidebox is ready", "Connected")
     button(editor, "Done").click()
-    expect_back_in_settings(editor)
+    expect(sheet(editor)).to_be_hidden()
 
-    editor.preferences.get_by_role("button", name="Reinstall…").click()
+    editor.run("install")
     expect_step(editor, "Reinstall Sidebox")  # from the start
 
 
@@ -319,9 +313,8 @@ def test_cancel_reinstalling(reinstall, leave: str):
         button(editor, "Cancel").click()
     else:
         editor.page.keyboard.press("Escape")
-    expect_back_in_settings(editor)
-    editor.page.keyboard.press("Escape")
-    expect(editor.preferences).to_be_hidden()
+    expect(sheet(editor)).to_be_hidden()
+    assert "install" in editor.commands
 
 
 def test_reinstalling_fails(reinstall):
@@ -330,17 +323,44 @@ def test_reinstalling_fails(reinstall):
     fail(editor, "no_answer")
     expect_step(editor, "Start install mode")  # and not that it's connected
     button(editor, "Close").click()
-    expect_back_in_settings(editor)
-    editor.preferences.get_by_role("button", name="Reinstall…").click()
+    expect(sheet(editor)).to_be_hidden()
+    editor.run("install")
     expect_step(editor, "Reinstall Sidebox", "USB device found")  # that failure is over
 
 
 def test_reinstall_after_leaving_the_setup(new_board):
     editor = new_board()
     button(editor, "Not now").click()
-    editor.run("preferences")
-    editor.preferences.get_by_role("button", name="Reinstall…").click()
+    editor.run("install")
     expect_step(editor, "Reinstall Sidebox")
+
+
+def test_reinstall_with_settings_open(reinstall):
+    """That's where someone may look for it first. One sheet at a time, though."""
+    editor = reinstall()
+    button(editor, "Cancel").click()
+    editor.run("preferences")
+    assert "install" in editor.commands
+    editor.run("install")
+    expect_step(editor, "Reinstall Sidebox")
+    expect(editor.preferences).to_be_hidden()
+    button(editor, "Cancel").click()
+    expect(sheet(editor)).to_be_hidden()
+    expect(editor.preferences).to_be_hidden()
+
+
+def test_when_reinstalling_is_possible(open_editor):
+    editor = open_editor(setup=SETUP | {"first": False}, connected=False)
+    assert "install" in editor.commands  # that's when it's needed most
+    editor.mac("mac.state.error = 'clock and mute overlap'")
+    assert "install" in editor.commands
+    editor.mac("mac.state.firmware = { progress: 'Sending firmware (42%)' }")
+    assert "install" not in editor.commands
+    editor.run("install")  # clicked just before the update started
+    editor.settle()
+    expect(sheet(editor)).to_be_hidden()
+    editor.mac("mac.state.firmware = null; mac.state.setup = null")  # Sidebox Dev has no firmware
+    assert "install" not in editor.commands
 
 
 # --- How it looks -------------------------------------------------------------------------------
