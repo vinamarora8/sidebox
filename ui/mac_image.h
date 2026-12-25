@@ -1,7 +1,7 @@
 // An image from the Mac that stays on screen: a BLOB of pixels, copied out of its message.
 #pragma once
 
-#include "widget.h"
+#include "ui.h"
 
 typedef struct {
     lv_subject_t *subject; // const lv_image_dsc_t *, NULL while there is none

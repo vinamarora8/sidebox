@@ -258,6 +258,11 @@ lv_obj_t *theme_glass_button(lv_obj_t *parent, int32_t size, const theme_icon_t 
     return btn;
 }
 
+void theme_set_enabled(lv_obj_t *obj, bool enabled)
+{
+    lv_obj_set_disabled(obj, !enabled);
+}
+
 static void show_count(lv_observer_t *observer, lv_subject_t *subject)
 {
     lv_obj_t *badge = lv_observer_get_target_obj(observer);

@@ -55,11 +55,6 @@ static void toggle_clicked_cb(lv_event_t *e)
     ui_send_action(lv_event_get_target_obj(e), "macro.run", params);
 }
 
-static void set_enabled(lv_obj_t *obj, bool enabled)
-{
-    lv_obj_set_disabled(obj, !enabled);
-}
-
 /* --- Objects ----------------------------------------------------------------------------- */
 
 static void build_toggle(lv_obj_t *root, const theme_icon_t *icon, const char *id, toggle_t *toggle)
@@ -70,7 +65,7 @@ static void build_toggle(lv_obj_t *root, const theme_icon_t *icon, const char *i
     lv_obj_t *btn = theme_glass_button(root, 112, icon);
     lv_obj_add_event_cb(btn, toggle_clicked_cb, LV_EVENT_CLICKED, toggle);
     lv_obj_bind_checked(btn, toggle->on);
-    lv_obj_bind_bool(btn, toggle->available, set_enabled);
+    lv_obj_bind_bool(btn, toggle->available, theme_set_enabled);
 }
 
 static void toggle_destroy(void *state)
