@@ -1,5 +1,6 @@
 """Several pages of widgets: the row of small pages below the screen, and moving widgets around."""
 
+import itertools
 import json
 import re
 
@@ -212,6 +213,53 @@ def test_click_slides_to_a_page(open_pages, source, target, way):
     pages.expect(target, 3)
 
 
+def test_clicks_right_after_each_other(open_pages):
+    """The second slide starts from where the first one was going. The screen is never empty."""
+    pages = open_pages(TEN)
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    pages.tab(10).click()
+    pages.editor.page.wait_for_timeout(80)
+    pages.tab(1).click()
+    on_screen = pages.editor.page.evaluate("""() => {
+      const screen = board.getBoundingClientRect();
+      return [...document.querySelectorAll('.place')].filter((place) => {
+        const { left, right } = place.getBoundingClientRect();
+        return right > screen.left && left < screen.right;
+      }).length;
+    }""")
+    assert on_screen > 0
+    pages.expect(1, 10)
+
+
+def test_remove_a_page_while_it_slides_in(open_pages):
+    """The page after it is there at once, and nothing of the others."""
+    pages = open_pages()
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    pages.tab(2).click()
+    pages.editor.page.keyboard.press("Delete")
+    assert set(pages.editor.shown()) == {CLAUDE_NAME}
+    pages.expect(2, 2)
+
+
+def test_drag_a_widget_while_its_page_slides_in(open_pages):
+    """It's held where it was pressed."""
+    pages = open_pages({"widgets": [LOCK, CLAUDE | {"page": 1}]})
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    pages.tab(2).click()
+    claude = pages.editor.page.locator(".place:has(.claude)")
+    pages.editor.page.wait_for_timeout(80)  # most of the way
+    box = claude.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    pages.mouse.move(x, y)
+    pages.mouse.down()
+    pages.mouse.move(x + 10, y)
+    pages.mouse.move(x + 20, y)
+    expect(claude).to_contain_class("held")
+    box = claude.bounding_box()
+    assert box["x"] <= x + 20 <= box["x"] + box["width"]
+    pages.mouse.up()
+
+
 def test_empty_page_says_what_to_do(open_pages):
     pages = open_pages()
     expect(pages.editor.message).to_contain_text("onto another page")
@@ -410,6 +458,28 @@ def test_swipes_right_after_each_other(open_pages):
     pages = open_pages()
     swipe(pages, [*FLICK, *FLICK])
     pages.expect(3, 3)
+
+
+def test_swipe_right_after_a_click(open_pages):
+    """The pages follow the fingers at once, and the slide doesn't go on against them."""
+    pages = open_pages()
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    pages.tab(3).click()
+    pages.editor.page.wait_for_timeout(80)
+    # The first ones are too short for a swipe. After that, it's only the fingers that move the page
+    x = pages.editor.page.evaluate("""async () => {
+      const seen = [];
+      for (let i = 0; i < 8; i++) {
+        const options = { deltaX: -10, bubbles: true, cancelable: true };
+        board.dispatchEvent(new WheelEvent('wheel', options));
+        await new Promise((done) => requestAnimationFrame(done));
+        seen.push(new DOMMatrix(getComputedStyle(strip).transform).e);
+      }
+      return seen.slice(3);
+    }""")
+    steps = [after - before for before, after in itertools.pairwise(x)]
+    assert steps == [pytest.approx(steps[0], abs=1)] * 4
+    assert steps[0] > 0
 
 
 def test_pages_move_along(open_pages):

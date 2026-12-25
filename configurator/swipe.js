@@ -45,9 +45,14 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     onChange();
   }
 
-  function move(px) {
+  function endLanding() {
     clearTimeout(landing);
     strip.classList.remove('landing');
+    for (const animation of strip.getAnimations()) animation.finish(); // or it goes on, against what comes next
+  }
+
+  function move(px) {
+    endLanding();
     shift = px;
     if (on && !left) return show();
     left = null;
@@ -81,11 +86,10 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
   // What's still scrolling after this belongs to the same swipe
   function stop() {
     if (!on) return;
-    clearTimeout(landing);
     if (swipe) swipe.spentAt ??= swipe.time;
     shift = 0;
     left = null;
-    strip.classList.remove('landing');
+    endLanding();
     setOn(false);
   }
 

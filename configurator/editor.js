@@ -19,6 +19,7 @@ const store = new Store(window.sidebox, {
     cancelColorPreview();
     cancelDrag();
     pageDrag.cancel();
+    swipe.stop();
     notice = '';
     minPages = 1;
     goTo(page);
@@ -50,6 +51,7 @@ let drag = null;
 /* --- Changing the layout -------------------------------------------------------------------- */
 
 function change(next) {
+  swipe.stop(); // the pages may have other numbers then
   notice = '';
   store.change(next);
 }
@@ -57,6 +59,7 @@ function change(next) {
 function undo() {
   if (!store.canUndo || drag) return;
   pageDrag.cancel();
+  swipe.stop();
   notice = '';
   const before = store.layout.widgets;
   store.undo();
@@ -120,6 +123,7 @@ function showChange(before) {
 function reset() {
   if (!store.canReset || drag) return;
   pageDrag.cancel();
+  swipe.stop();
   notice = '';
   minPages = 1;
   store.reset();
@@ -300,13 +304,13 @@ function grab(event) {
   // The same pointer again, so its release got lost. Moves with no `buttons` would show that earlier,
   // but a WKWebView also says that for the last moves of a quick drag.
   if (event.pointerId === drag?.pointer) cancelDrag();
-  swipe.stop();
   const item = event.target.closest('.place, .row');
   // Ctrl-click is a right click on a Mac. A second finger doesn't take over from the first.
   if (!item || drag || event.button !== 0 || event.ctrlKey || !store.canChange) return;
   const isNew = item.matches('.row');
   const widget = isNew ? newWidget(item) : widgetOf(item);
-  const box = item.getBoundingClientRect();
+  const box = item.getBoundingClientRect(); // where it was pressed, also if its page is still moving
+  swipe.stop();
   item.setPointerCapture(event.pointerId); // also when the pointer leaves the window
   drag = {
     widget, key: keyOf(widget), item, isNew, pointer: event.pointerId,
