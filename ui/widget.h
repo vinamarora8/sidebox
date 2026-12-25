@@ -83,7 +83,8 @@ typedef struct {
 
 // Open `panel` for the copy that `obj` is in. Only for a touch on it, but the finger can still be
 // down: that touch goes on as before, so a button can turn into something to drag. The panel's
-// `create` has run when this returns.
+// `create` has run when this returns. If the last panel is still closing, its `closed` runs before
+// that. So to go on from what that one looked like, read it before you call this.
 //
 // There's one panel at a time, so another one that's open is gone at once. This one closes by
 // itself after a touch around it or on nothing in it (which does nothing else), and after 10s
