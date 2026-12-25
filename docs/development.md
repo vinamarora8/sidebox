@@ -77,7 +77,7 @@ Compare a widget against its [design](../design/README.md) and the whole screen 
 
 ## Mac helper
 
-Sidebox bundles the helper, Python and its packages (about 100 MB). It runs without the repo. On first launch the app registers a [login item](../configurator/README.md#the-login-item) with `SMAppService`. `launchd` starts the helper at login and restarts it if it exits. The helper finds the board by its USB name and reconnects after a reboot or unplugging. Logs go to `~/Library/Logs/sidebox-host.log`.
+Sidebox bundles the helper, Python and its packages (about 100 MB). It runs without the repo. Once there's a board with our firmware, the app registers a [login item](../configurator/README.md#the-login-item) with `SMAppService`. `launchd` starts the helper at login and restarts it if it exits. The helper finds the board by its USB name and reconnects after a reboot or unplugging. Logs go to `~/Library/Logs/sidebox-host.log`.
 
 To try helper or provider changes on a board, switch to your checkout.
 

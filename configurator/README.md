@@ -86,7 +86,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 | For | Every day | Working on the page |
 | Build it with | `configurator/mac/build.sh` | `configurator/mac/build.sh dev` |
 | The page | Packed inside, so it doesn't need the repo | Read from the checkout that it was built in |
-| Helper | Installed and updated on launch | No installation. Shows the same status and controls as Sidebox |
+| Helper | Installed when a board is set up, and updated on launch | No installation. Shows the same status and controls as Sidebox |
 | Firmware | Built and packed with the app | None |
 | After a change to the page | Build it again | Press Cmd-R |
 | Layout file | `layout.json`, the real one | `layout-dev.json`, next to it. The helper doesn't read that one, so the board stays as it is |
