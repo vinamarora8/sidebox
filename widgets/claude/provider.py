@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sidebox_host.link import Link
-from sidebox_host.providers.base import Provider
+from sidebox_host.providers.per_widget import PerWidget
 
 POLL_S = 5 * 60.0  # the numbers move over minutes, and Claude's usage endpoint is rate limited
 KEEP_S = 60 * 60.0  # how long the last numbers stay up while fetching fails
@@ -130,32 +130,22 @@ def usage_message(usage: Usage, now: datetime, settings: dict) -> dict:
     return {**shown(usage.percent_left), "pace": shown(paces)}
 
 
-class Claude(Provider):
+class Claude(PerWidget):
     name = "claude"
     widgets = ("claude",)
 
     def __init__(self) -> None:
-        self.settings: dict[str, dict] = {}  # of every widget, by its name
+        super().__init__()
         self.usage = UNKNOWN
-        self.sent: dict[str, dict] = {}  # the last message each widget got, by its name
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.fetch: Future[Usage] | None = None  # the one in progress
         self.next_poll = 0.0
         self.expires = 0.0  # when to stop showing `usage`, unless a fetch succeeds
         self.last_error = ""
 
-    def on_settings(self, widgets: list[dict]) -> None:
-        self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
-        # The next widget may get the name of one that left
-        self.sent = {name: sent for name, sent in self.sent.items() if name in self.settings}
-
-    def on_connect(self, board: Link) -> None:
-        self.sent = {}
-        self.send_changes(board)
-
     def tick(self, board: Link, now: float) -> None:
         self.poll_claude(board, now)
-        self.send_changes(board)
+        self.send_changes(board)  # also without new numbers: the pace moves on its own
 
     def poll_claude(self, board: Link, now: float) -> None:
         if self.fetch is None:
@@ -184,12 +174,6 @@ class Claude(Provider):
             log.info("percent left: %s", usage.percent_left)
         self.usage = usage
 
-    def send_changes(self, board: Link) -> None:
-        """Send every widget its numbers, if they aren't what it got last. New settings can change
-        them too, and the pace moves on its own."""
-        now = datetime.now(UTC)
-        for name, settings in self.settings.items():
-            message = usage_message(self.usage, now, settings)
-            if message != self.sent.get(name):
-                self.sent[name] = message
-                board.send("claude.usage", widget=name, **message)
+    def send_to(self, board: Link, name: str, settings: dict) -> None:
+        message = usage_message(self.usage, datetime.now(UTC), settings)
+        self.send_if_new(board, name, "claude.usage", **message)

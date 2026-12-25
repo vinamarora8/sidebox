@@ -15,7 +15,7 @@ The files have the same names in every folder, because that's how they are found
 | `README.md` | What it does, what it needs on the Mac, its settings, and its part of the [protocol](../docs/protocol.md) | Yes |
 | `design.js`, `design.css` | How it looks and moves, with all its states, and its name and settings in the editor. `widget.c` follows it. See [`design/README.md`](../design/README.md) | Yes |
 | `widget.c` | The board's part: a `ui_widget_t` per widget. It also runs in the simulator, so it has no platform code. See [`ui/widget.h`](../ui/widget.h) | Yes |
-| `provider.py` | The Mac's part: one `Provider`. See [`providers/base.py`](../host/sidebox_host/providers/base.py) | Yes |
+| `provider.py` | The Mac's part: one `Provider`. See [`providers/base.py`](../host/sidebox_host/providers/base.py), and [`per_widget.py`](../host/sidebox_host/providers/per_widget.py) next to it if settings change what a widget shows | Yes |
 | `fake.c` | Stands in for the provider in the simulator, with sample data. See [`sim/fake.h`](../sim/fake.h) | Yes |
 | `test_board.py` | Tests `widget.c` in the simulator: its scenes, its touches, and several copies of it | If it has scenes or can be touched |
 | `test_provider.py` | Tests `provider.py` | If there's logic in it |

@@ -38,8 +38,9 @@ class Provider:
         doesn't get them, only what you send.
 
         If they can make a difference between two widgets of a kind, send each its own topic, with
-        its name as `widget`. Keep what you know about one by that name, and only as long as it's in
-        here: after it left, a new widget can get the same name."""
+        its name as `widget`: PerWidget (per_widget.py) does that. Keep what you know about one by
+        that name, and only as long as it's in here: after it left, a new widget can get the same
+        name."""
 
     def on_connect(self, board: Link) -> None:
         """Send your full current state, also what didn't change since the last time.
