@@ -140,4 +140,4 @@ def test_widget_that_goes_away_while_its_selected(open_editor):
     editor = open_editor()
     editor.click(GITHUB_NAME)
     editor.mac("mac.state.layout = { widgets: [] }")
-    expect(editor.settings).to_have_text("Click a widget to see its settings.")
+    expect(editor.settings).to_have_text("This page is empty.")
