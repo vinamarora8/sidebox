@@ -584,6 +584,7 @@ makePreferences({
   onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
   onStart: () => sidebox.startHelper(),
   onUpdate: () => sidebox.updateFirmware(),
+  onReinstall: () => { openReinstall(); render(); },
   onClose: render,
 });
 // Afterwards the page reads what the Mac has now, so that the row doesn't show the old account for a moment

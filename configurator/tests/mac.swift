@@ -382,6 +382,7 @@ enum Test {
     static func undoWithTheKeyboard() async throws {
         try await run("window.heard = 0; addEventListener('keydown', () => { heard += 1; });")
         try write(only(clock(x: 24)))
+        await expectPossible("the page has read the file", ["Settings…", "Reset"])
         for isOnPage in [true, false] {
             let focus = isOnPage ? "the focus on the page" : "the focus somewhere else"
             for wanted in [90, 180] {
@@ -435,7 +436,7 @@ enum Test {
         }
         editor.setup.isFirst = true
         await expect("the sheet opens", "setupSheet.open")
-        await expectPossible("no Settings behind it", ["Undo"])
+        await expectPossible("no Settings behind it", ["Reset"])
         try await run("await sidebox.installFirmware('/dev/cu.board')")
         check("for that port", port == "/dev/cu.board")
         await expect("checking the board", "setupStep", "installing")

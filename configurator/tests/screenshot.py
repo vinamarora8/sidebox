@@ -141,6 +141,15 @@ SCENES = {
         setUp({ boards: [BOARD], failure: { port: BOARD, reason: 'no_answer' } });
     """,
     "setup_move": "setUp({ boards: [BOARD], installed: true })",
+    "setup_reinstall": """
+        setUp({ first: false, boards: [BOARD] });
+        mac.state.connected = true;
+        mac.state.firmware = { available: false, board: SAMPLE_HASH, app: SAMPLE_HASH };
+        store.read().then(() => {
+          sidebox.oncommand('preferences');
+          store.afterReading(() => updateFirmware.click());
+        });
+    """,
     "setup_done": """
         mac.state.firmware = { available: false, board: SAMPLE_HASH, app: SAMPLE_HASH };
         setUp({ sidebox: true });

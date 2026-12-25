@@ -260,6 +260,89 @@ def test_helper_is_off(new_board):
     expect_step(editor, "Connecting to your sidebox")
 
 
+# --- Again, from Settings -----------------------------------------------------------------------
+
+
+@pytest.fixture
+def reinstall(open_editor):
+    """The sheet, opened from Settings with a sidebox that's connected."""
+
+    def open_it(**setup) -> Editor:
+        editor = open_editor(
+            firmware={"available": False, "board": "abc", "app": "abc"},
+            setup=SETUP | {"first": False} | setup,
+        )
+        editor.settle()
+        editor.run("preferences")
+        editor.preferences.get_by_role("button", name="Reinstall…").click()
+        return editor
+
+    return open_it
+
+
+def expect_back_in_settings(editor: Editor) -> None:
+    expect(sheet(editor)).to_be_hidden()
+    expect(editor.preferences).to_be_visible()
+
+
+def test_reinstall(reinstall):
+    """What's on the board already doesn't count, also with both cables plugged in."""
+    editor = reinstall(sidebox=True)
+    expect(editor.preferences).to_be_hidden()  # one at a time
+    expect_step(editor, "Reinstall Sidebox", "Looking for your sidebox…")
+    expect(button(editor, "Reinstall")).to_be_disabled()
+    change(editor, f"setup.boards = ['{BOARD}']")
+    expect_step(editor, "Reinstall Sidebox", "USB device found")
+    button(editor, "Reinstall").click()
+    expect_step(editor, "Installing Sidebox", "Checking the sidebox…")
+
+    gone = "mac.state.connected = setup.sidebox = false; mac.state.firmware = { app: 'abc' }"
+    change(editor, f"{gone}; setup.installing = {{ percent: 42 }}")
+    expect_step(editor, "Installing Sidebox", "Installing… 42%")
+    change(editor, "delete setup.installing; setup.installed = true")
+    expect_step(editor, "Now move the cable")
+    change(editor, "setup.boards = []; setup.sidebox = true")
+    expect_step(editor, "Connecting to your sidebox")
+    change(editor, f"{UP_TO_DATE}; setup.installed = false")
+    expect_step(editor, "Your sidebox is ready", "Connected")
+    button(editor, "Done").click()
+    expect_back_in_settings(editor)
+
+    editor.preferences.get_by_role("button", name="Reinstall…").click()
+    expect_step(editor, "Reinstall Sidebox")  # from the start
+
+
+@pytest.mark.parametrize("leave", ["button", "Escape"])
+def test_cancel_reinstalling(reinstall, leave: str):
+    editor = reinstall()
+    if leave == "button":
+        button(editor, "Cancel").click()
+    else:
+        editor.page.keyboard.press("Escape")
+    expect_back_in_settings(editor)
+    editor.page.keyboard.press("Escape")
+    expect(editor.preferences).to_be_hidden()
+
+
+def test_reinstalling_fails(reinstall):
+    editor = reinstall(sidebox=True, boards=[BOARD])
+    button(editor, "Reinstall").click()
+    fail(editor, "no_answer")
+    expect_step(editor, "Start install mode")  # and not that it's connected
+    button(editor, "Close").click()
+    expect_back_in_settings(editor)
+    editor.preferences.get_by_role("button", name="Reinstall…").click()
+    expect_step(editor, "Reinstall Sidebox", "USB device found")  # that failure is over
+
+
+def test_reinstall_after_leaving_the_setup(new_board):
+    editor = new_board()
+    button(editor, "Not now").click()
+    editor.run("preferences")
+    editor.preferences.get_by_role("button", name="Reinstall…").click()
+    expect_step(editor, "Reinstall Sidebox")
+
+
 # --- How it looks -------------------------------------------------------------------------------
 
 
@@ -280,7 +363,11 @@ def every_step(editor: Editor, width: int, height: int) -> list[dict]:
 
 def test_same_height_in_every_step(new_board):
     """So that the buttons stay where they are."""
-    assert len({it["height"] for it in every_step(new_board(boards=[BOARD]), 1258, 878)}) == 1
+    editor = new_board(boards=[BOARD])
+    heights = {it["height"] for it in every_step(editor, 1258, 878)}
+    editor.page.evaluate("isReinstall = true; setupStep = null")
+    heights |= {it["height"] for it in every_step(editor, 1258, 878)}
+    assert len(heights) == 1
 
 
 def test_fits_the_smallest_window(new_board):

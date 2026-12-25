@@ -60,7 +60,8 @@ final class App: NSObject, NSApplicationDelegate {
             // To try it with a sidebox that this Mac knows: `open -a Sidebox --args -firstLaunch YES`
             editor.setup.isFirst =
                 UserDefaults.standard.bool(forKey: "firstLaunch") || !Connection.wasThere(lock)
-            editor.setup.isInstalled = UserDefaults.standard.bool(forKey: Self.installed)
+            editor.setup.isInstalled =
+                editor.setup.isFirst && UserDefaults.standard.bool(forKey: Self.installed)
         }
         window = EditorWindow(editor, title: name)
         window.center()
@@ -91,10 +92,10 @@ final class App: NSObject, NSApplicationDelegate {
         editor.helper = await login.current
     }
 
-    /// While setting up a board. Once it has our firmware, it needs the helper.
+    /// While setting up a board, or after reinstalling. Once it has our firmware, it needs the helper.
     private func setUpHelper() async {
         guard !busy, !quitting else { return }
-        guard editor.setup.isFirst else {
+        guard editor.setup.isFirst || editor.setup.isInstalled else {
             UserDefaults.standard.removeObject(forKey: Self.installed)
             return
         }
@@ -185,6 +186,7 @@ final class App: NSObject, NSApplicationDelegate {
     private func installFirmware(_ port: String) async {
         guard let firmware = editor.firmware else { return }
         remember(installed: false)
+        triedHelper = false
         editor.setup.failure = nil
         editor.setup.installing = .init()
         defer { editor.setup.installing = nil }
