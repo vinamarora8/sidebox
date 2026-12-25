@@ -57,8 +57,12 @@ class Pages:
         self.hold_over(name, target)
         self.mouse.up()
 
-    def remove(self) -> None:
-        self.editor.button("Remove page").click()
+    def cross(self, number: int):
+        return self.editor.page.get_by_role("button", name=f"Remove page {number}", exact=True)
+
+    def remove(self, number: int) -> None:
+        self.tab(number).hover()
+        self.cross(number).click()
 
     @property
     def file(self) -> dict[str, int]:
@@ -79,7 +83,7 @@ def test_one_page(open_pages):
     """Everything is like without pages, apart from the row."""
     pages = open_pages(DEFAULT_LAYOUT)
     pages.expect(1, 1)
-    expect(pages.editor.button("Remove page")).to_have_count(0)
+    expect(pages.cross(1)).to_have_count(0)
     expect(pages.editor.row("Clock").locator(".note")).to_have_text("On the screen")
 
 
@@ -172,6 +176,143 @@ def test_the_file_changes(open_pages):
     pages.expect(3, 3)
     pages.editor.mac(f"mac.state.layout = {json.dumps({'widgets': THREE['widgets'][:3]})}")
     pages.expect(2, 2)
+
+
+# --- Swiping with two fingers -------------------------------------------------------------------
+
+SWIPE_OVER_MS = 600  # nothing scrolls anymore, and the page has landed
+FLICK = [
+    4,
+    20,
+    50,
+    60,
+    50,
+    40,
+    30,
+    20,
+    15,
+    10,
+    8,
+    6,
+    5,
+    4,
+    3,
+    2,
+    2,
+    1,
+    1,
+    1,
+]  # with what comes after it
+
+
+def scroll(pages: Pages, deltas: list[int], dy: int = 0) -> None:
+    """Over the middle of the screen, with a delta every 16 ms."""
+    pages.editor.page.evaluate(
+        """async ([deltas, deltaY]) => {
+          const { x, y, width, height } = board.getBoundingClientRect();
+          const target = document.elementFromPoint(x + width / 2, y + height / 2);
+          for (const deltaX of deltas) {
+            const options = { deltaX, deltaY, bubbles: true, cancelable: true };
+            target.dispatchEvent(new WheelEvent('wheel', options));
+            await new Promise((done) => setTimeout(done, 16));
+          }
+        }""",
+        [deltas, dy],
+    )
+
+
+def swipe(pages: Pages, deltas: list[int], dy: int = 0) -> None:
+    scroll(pages, deltas, dy)
+    pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+
+
+def back(deltas: list[int]) -> list[int]:
+    return [-delta for delta in deltas]
+
+
+def test_swipe_to_another_page(open_pages):
+    """One page per swipe, however long it goes on scrolling. The settings are about that page."""
+    pages = open_pages()
+    pages.editor.click(GITHUB_NAME)
+    swipe(pages, FLICK)
+    pages.expect(2, 3)
+    assert set(pages.editor.shown()) == {LOCK_NAME}
+    expect(pages.editor.settings.locator("h2")).to_have_text("Page 2")
+    swipe(pages, back(FLICK))
+    pages.expect(1, 3)
+    assert set(pages.editor.shown()) == {"Clock", GITHUB_NAME}
+    assert pages.editor.saves == []
+
+
+def test_swipe_with_the_mouse_over_a_widget(open_pages):
+    """With real input. The widget can be dragged once the page has landed."""
+    pages = open_pages()
+    pages.mouse.move(*pages.editor.point(60, 60))
+    for _ in range(4):
+        pages.mouse.wheel(80, 0)
+    pages.expect(2, 3)
+    pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+    pages.editor.drop(LOCK_NAME, 24, 234)
+    assert LOCK | {"page": 1, "y": 234} in pages.editor.file["widgets"]
+
+
+def test_swipes_right_after_each_other(open_pages):
+    """The second one starts before the first one stopped scrolling."""
+    pages = open_pages()
+    swipe(pages, [*FLICK, *FLICK])
+    pages.expect(3, 3)
+
+
+def test_pages_move_along(open_pages):
+    """The next one comes in, and goes away again if the swipe was too short."""
+    pages = open_pages()
+    pages.editor.click(GITHUB_NAME)
+    lock = pages.editor.place(LOCK_NAME)
+    expect(lock).to_have_count(0)
+    left = pages.editor.place("Clock").bounding_box()["x"]
+    scroll(pages, [10] * 5)
+    expect(lock).to_have_count(1)
+    assert pages.editor.place("Clock").bounding_box()["x"] == pytest.approx(left - 50, abs=1)
+    pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+    expect(lock).to_have_count(0)
+    assert pages.editor.place("Clock").bounding_box()["x"] == left
+    pages.expect(1, 3)
+    expect(pages.editor.settings.locator("h2")).to_have_text(GITHUB_NAME)
+
+
+def test_widgets_that_slide_in_are_finished(open_pages):
+    """They don't move to their places, and the digits of the clock don't roll in."""
+    pages = open_pages({"widgets": [LOCK, CLOCK | {"page": 1}]})
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    scroll(pages, [40])
+    running = pages.editor.place("Clock").evaluate("""(place) => place
+      .getAnimations({ subtree: true })
+      .filter(({ playState }) => playState !== 'finished')
+      .map((each) => each.animationName ?? each.transitionProperty)""")
+    assert running == []
+
+
+def test_swipe_past_the_last_page(open_pages):
+    pages = open_pages()
+    swipe(pages, back(FLICK))
+    pages.expect(1, 3)
+    pages.tab(3).click()
+    swipe(pages, FLICK)
+    pages.expect(3, 3)
+
+
+def test_scrolling_that_is_no_swipe(open_pages):
+    """Up or down, with only one page, and while a widget is held."""
+    pages = open_pages()
+    swipe(pages, FLICK, dy=100)
+    pages.expect(1, 3)
+    pages.editor.press("Clock")
+    swipe(pages, FLICK)
+    pages.mouse.up()
+    pages.expect(1, 3)
+    pages.editor.mac(f"mac.state.layout = {json.dumps({'widgets': [CLOCK]})}")
+    swipe(pages, FLICK)
+    pages.expect(1, 1)
 
 
 # --- Changing a page ----------------------------------------------------------------------------
@@ -362,7 +503,7 @@ def test_gap_in_the_pages(open_pages):
     pages.expect(1, 3)
     pages.tab(2).click()
     assert pages.editor.shown() == {}
-    pages.remove()
+    pages.remove(2)
     pages.expect(2, 2)
     assert pages.file == {"clock": 0, "macro": 1}
 
@@ -371,7 +512,7 @@ def test_remove_a_page(open_pages):
     """With its widgets. The ones after it move up."""
     pages = open_pages()
     pages.tab(2).click()
-    pages.remove()
+    pages.remove(2)
     pages.expect(2, 2)
     assert pages.file == {"clock": 0, "github": 0, "claude": 1}
     expect(pages.editor.message).to_contain_text("Undo brings it back")
@@ -383,9 +524,33 @@ def test_remove_a_page(open_pages):
 def test_remove_an_empty_page(open_pages):
     pages = open_pages(DEFAULT_LAYOUT)
     pages.add.click()
-    pages.remove()
+    pages.remove(2)
     pages.expect(1, 1)
     assert pages.editor.saves == []
+
+
+@pytest.mark.parametrize("removed, shown", [(1, 1), (3, 2)])
+def test_remove_another_page(open_pages, removed, shown):
+    """The one on the screen stays there, with its settings open."""
+    pages = open_pages()
+    pages.tab(2).click()
+    pages.editor.click(LOCK_NAME)
+    pages.remove(removed)
+    pages.expect(shown, 2)
+    assert set(pages.editor.shown()) == {LOCK_NAME}
+    expect(pages.editor.settings.locator("h2")).to_have_text(LOCK_NAME)
+    pages.editor.run("undo")
+    expect(pages.all).to_have_count(3)
+    assert pages.editor.file == THREE
+
+
+def test_cross_is_only_on_the_page_under_the_pointer(open_pages):
+    pages = open_pages()
+    pages.tab(2).hover()
+    for number, opacity in ((1, "0"), (2, "1"), (3, "0")):
+        expect(pages.cross(number)).to_have_css("opacity", opacity)
+    pages.mouse.move(*pages.editor.point(360, 360))
+    expect(pages.cross(2)).to_have_css("opacity", "0")
 
 
 def drag_page(pages, source, target) -> None:
@@ -412,27 +577,31 @@ def test_drag_a_page_to_another_place(open_pages):
 def test_cancel_dragging_a_page(open_pages, cancel):
     pages = open_pages()
     drag_page(pages, pages.tab(3), pages.tab(1))
-    expect(pages.editor.page.locator(".page.moving")).to_have_count(1)
+    expect(pages.editor.page.locator(".page-item.moving")).to_have_count(1)
     if cancel == "Escape":
         pages.editor.page.keyboard.press("Escape")
     else:
         pages.editor.mac(f"mac.state.layout = {json.dumps({'widgets': THREE['widgets'][1:]})}")
-    expect(pages.editor.page.locator(".page.moving")).to_have_count(0)
+    expect(pages.editor.page.locator(".page-item.moving")).to_have_count(0)
     pages.mouse.up()
     pages.expect(1, 3)
     assert pages.editor.saves == []
 
 
 def test_remove_a_page_with_the_keyboard(open_pages):
-    """The focus stays with the pages."""
+    """The focus stays with the pages. The last one can't be removed."""
     pages = open_pages()
     pages.tab(3).focus()
     pages.editor.page.keyboard.press("Enter")
-    pages.editor.button("Remove page").focus()
-    pages.editor.page.keyboard.press("Enter")
+    pages.editor.page.keyboard.press("Delete")
     pages.expect(2, 2)
     expect(pages.tab(2)).to_be_focused()
-    expect(pages.tab(2)).to_have_accessible_name("Page 2 of 2, 1 widget")
+    expect(pages.tab(2)).to_have_accessible_name("Page 2 of 2, 1 widget. Delete removes it.")
+    pages.editor.page.keyboard.press("Delete")
+    pages.editor.page.keyboard.press("Delete")
+    pages.expect(1, 1)
+    expect(pages.tab(1)).to_have_accessible_name("Page 1 of 1, 2 widgets")
+    assert pages.file == {"clock": 0, "github": 0}
 
 
 def test_undo_goes_to_the_page_that_changed(open_pages):
@@ -469,4 +638,4 @@ def test_mistake_in_the_file(open_pages):
     pages.tab(2).click()
     pages.expect(2, 3)
     expect(pages.add).to_be_disabled()
-    expect(pages.editor.button("Remove page")).to_be_disabled()
+    expect(pages.cross(2)).to_have_count(0)

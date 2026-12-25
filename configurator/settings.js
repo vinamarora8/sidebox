@@ -36,21 +36,18 @@ function renderSettings(widget, choices, accounts, canChange, { onChange, onPref
   }
 }
 
-// While no widget is selected. With a single page there's nothing to set, and its `title` is ''.
-function renderPageSettings(title, canChange, onRemove) {
-  if (madeFor !== title) settings.replaceChildren(...makePageSettings(title, onRemove));
+// While no widget is selected. With a single page, `title` is ''.
+function renderPageSettings(title) {
+  if (madeFor !== title) settings.replaceChildren(...makePageSettings(title));
   madeFor = title;
-  for (const button of settings.querySelectorAll('button')) button.disabled = !canChange;
 }
 
-function makePageSettings(title, onRemove) {
+function makePageSettings(title) {
   const hint = makeHint('Click a widget to see its settings.');
   if (!title) return [hint];
   const heading = document.createElement('h2');
   heading.textContent = title;
-  const remove = makeButton('Remove page', onRemove);
-  remove.classList.add('remove-page');
-  return [heading, hint, remove];
+  return [heading, hint];
 }
 
 // While the account is missing, the line below the setting says where to connect it, in place of its details

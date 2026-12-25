@@ -88,17 +88,19 @@ function movePages(order) {
 }
 
 // Takes its widgets along. No question first, since undo brings everything back.
-function removePage() {
-  const count = here().length;
-  const order = [...Array(pageCount()).keys()].filter((number) => number !== page);
-  const name = `Page ${page + 1}`;
-  const hadFocus = settings.contains(document.activeElement);
+function removePage(number) {
+  if (!store.canChange || pageCount() < 2) return;
+  pageDrag.cancel();
+  const count = widgetsOn(store.layout.widgets, number).length;
+  const order = [...Array(pageCount()).keys()].filter((each) => each !== number);
+  const name = `Page ${number + 1}`;
+  const hadFocus = pageRow.contains(document.activeElement);
   minPages = order.length;
   change(withWidgets(withPageOrder(store.layout.widgets, order)));
-  goTo(page);
+  goTo(number < page ? page - 1 : page); // the same one stays on the screen, unless it's gone
   if (count) notice = `${name} is gone, with ${count === 1 ? 'its widget' : `its ${count} widgets`}. Undo brings it back.`;
   render();
-  if (hadFocus) pageButton(page).focus(); // the button may be gone
+  if (hadFocus) pageButton(Math.min(number, order.length - 1)).focus(); // its button may be gone
 }
 
 // After an undo: go where something is different now
@@ -254,7 +256,11 @@ function onKey(event) {
   }
   if (event.metaKey || event.ctrlKey || event.altKey || drag || !store.canChange) return;
   const item = document.activeElement.closest('.place, .row');
-  if (item) {
+  const pageItem = document.activeElement.closest('.page-item');
+  if (pageItem && isDelete(event.key)) {
+    event.preventDefault();
+    removePage([...pageRow.children].indexOf(pageItem));
+  } else if (item) {
     if (pressKey(item, event.key)) event.preventDefault();
   } else if (isDelete(event.key) && selectedWidget()) { // e.g. after changing one of its settings
     event.preventDefault(); // Backspace can also go back a page
@@ -291,6 +297,7 @@ function grab(event) {
   // The same pointer again, so its release got lost. Moves with no `buttons` would show that earlier,
   // but a WKWebView also says that for the last moves of a quick drag.
   if (event.pointerId === drag?.pointer) cancelDrag();
+  swipe.stop();
   const item = event.target.closest('.place, .row');
   // Ctrl-click is a right click on a Mac. A second finger doesn't take over from the first.
   if (!item || drag || event.button !== 0 || event.ctrlKey || !store.canChange) return;
@@ -456,7 +463,7 @@ function makePlace(widget) {
   place.setAttribute('aria-roledescription', 'movable widget');
   place.style.setProperty('--small', previewScale(widget));
   place.append(face);
-  board.append(place);
+  $('strip').append(place);
   const corner = `${cornerOf(face)}px`;
   place.style.setProperty('--corner', corner);
   return { widget, place, corner, refresh };
@@ -466,6 +473,10 @@ function moveTo(element, x, y) {
   element.style.transform = `translate(${x}px, ${y}px)`;
 }
 
+// Where a page starts on the strip, in board pixels
+const startOf = (number) => number * PAGE_PX;
+
+// `widgets` are the ones on this page, and on the ones next to it while they move
 function renderScreen(widgets) {
   const landing = widgets.find((widget) => drag?.target && keyOf(widget) === drag.key);
   // What's held is always there, also if it's not on the screen before or after
@@ -478,7 +489,8 @@ function renderScreen(widgets) {
   }
   for (const widget of widgets) {
     const key = keyOf(widget);
-    if (!shown.has(key)) shown.set(key, makePlace(widget));
+    const isNew = !shown.has(key);
+    if (isNew) shown.set(key, makePlace(widget));
     const { place, refresh } = shown.get(key);
     shown.get(key).widget = widget;
     refresh(widget, store.choices, store.accounts);
@@ -489,14 +501,18 @@ function renderScreen(widgets) {
       place.style.setProperty('--grab-x', `${drag.grabX}px`);
       place.style.setProperty('--grab-y', `${drag.grabY}px`);
     }
+    place.style.left = `${startOf(held ? page : pageOf(widget))}px`; // what's held goes along to another page
     place.style.width = `${widget.w}px`;
     place.style.height = `${widget.h}px`;
     place.setAttribute('aria-label', held && !landing
       ? nameOf(widget)
       : `${describe(widget)}. Arrow keys move it, Enter shows its settings, Delete takes it off the screen.`);
     if (!held) moveTo(place, widget.x, widget.y);
+    // On a page that slides in, everything is in its place already. E.g. the clock's digits don't roll in
+    if (isNew && swipe.isOn()) place.getAnimations({ subtree: true }).forEach((animation) => animation.finish());
   }
   renderSlot(landing);
+  swipe.show();
 }
 
 // Where the held widget will land, if it does
@@ -505,6 +521,7 @@ function renderSlot(landing) {
   slot.classList.toggle('on', Boolean(landing));
   if (!landing) return;
   moveTo(slot, landing.x, landing.y);
+  slot.style.left = `${startOf(page)}px`;
   slot.style.width = `${landing.w}px`;
   slot.style.height = `${landing.h}px`;
   slot.style.setProperty('--corner', shown.get(drag.key).corner);
@@ -548,9 +565,9 @@ function render() {
   renderSetup(store.setup, store.firmware); // first, since it can open: no commands then
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
-  renderScreen(widgetsOn(widgets ?? [], page));
+  renderScreen((widgets ?? []).filter((widget) => Math.abs(pageOf(widget) - page) <= (swipe.isOn() ? 1 : 0)));
   showDots($('dots'), pageCount(), page);
-  renderPages(widgets, { page, count: pageCount(), target: drag?.target ? drag.overPage : null, canAdd: store.canChange });
+  renderPages(widgets, { page, count: pageCount(), target: drag?.target ? drag.overPage : null, canChange: store.canChange });
   renderLibrary(widgets, drag, page, pageCount());
   const useArtwork = store.layout?.background?.artwork ?? true;
   if (selectedWidget()) {
@@ -561,7 +578,7 @@ function render() {
       onArtwork: (value) => store.afterReading(() => changeBackground('artwork', value)),
     });
   } else {
-    renderPageSettings(pageCount() > 1 ? `Page ${page + 1}` : '', store.canChange, removePage);
+    renderPageSettings(pageCount() > 1 ? `Page ${page + 1}` : '');
   }
   renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
   renderAccounts(store.accounts);
@@ -606,7 +623,13 @@ const pageDrag = makePages({
     openPage(number);
   },
   onMove: movePages,
+  onRemove: removePage,
   canMove: () => store.canChange && !drag,
+});
+const swipe = makeSwipe(board, $('strip'), {
+  getPages: () => ({ page, count: drag ? 0 : pageCount() }),
+  onTurn: openPage,
+  onChange: () => render(),
 });
 makeLibrary();
 setInterval(() => [...shown.values(), ...libraryRows.values()].forEach(({ widget, refresh }) => refresh(widget, store.choices, store.accounts)), 1000); // the clock

@@ -32,32 +32,39 @@ function withPageOrder(widgets, order) {
 const pageRow = document.getElementById('pages');
 
 // `page` is the one on the screen, and `target` the one that letting go would put a widget on
-function renderPages(widgets, { page, count, target, canAdd }) {
+function renderPages(widgets, { page, count, target, canChange }) {
   pageRow.hidden = !widgets;
   if (!widgets) return;
   while (pageRow.children.length > count + 1) pageRow.lastElementChild.previousElementSibling.remove();
-  while (pageRow.children.length < count + 1) pageRow.lastElementChild.before(makePageButton());
-  [...pageRow.children].slice(0, count).forEach((button, i) => {
+  while (pageRow.children.length < count + 1) pageRow.lastElementChild.before(makePageItem());
+  const canRemove = canChange && count > 1;
+  [...pageRow.children].slice(0, count).forEach((item, i) => {
+    const [button, remove] = item.children;
     button.dataset.page = i;
     button.classList.toggle('on', i === page);
     button.classList.toggle('target', i === target);
     button.setAttribute('aria-current', i === page ? 'page' : 'false');
     const inside = widgetsOn(widgets, i);
     button.title = `Page ${i + 1}`;
-    button.ariaLabel = `Page ${i + 1} of ${count}, ${inside.length} widget${inside.length === 1 ? '' : 's'}`;
+    button.ariaLabel = `Page ${i + 1} of ${count}, ${inside.length} widget${inside.length === 1 ? '' : 's'}${canRemove ? '. Delete removes it.' : ''}`;
     button.replaceChildren(...inside.map(makeBlock));
+    remove.hidden = !canRemove;
+    remove.title = 'Remove page';
+    remove.ariaLabel = `Remove page ${i + 1}`;
   });
   const add = pageRow.lastElementChild;
-  add.disabled = !canAdd || count >= MAX_PAGES;
+  add.disabled = !canChange || count >= MAX_PAGES;
   add.dataset.page = count;
   add.classList.toggle('target', target === count);
 }
 
-function makePageButton() {
-  const button = document.createElement('button');
-  button.className = 'page';
-  button.tabIndex = 0;
-  return button;
+// The page, and the cross that removes it. Tab skips the cross, since Delete on the page does the same.
+function makePageItem() {
+  const item = document.createElement('div');
+  item.className = 'page-item';
+  item.innerHTML = `<button class="page" tabindex="0"></button>
+    <button class="remove-page" tabindex="-1"><svg viewBox="0 0 16 16"><path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4"/></svg></button>`;
+  return item;
 }
 
 // A widget is only a light box in here: at this size, the real one would be a smudge
@@ -69,7 +76,8 @@ function makeBlock({ x, y, w, h }) {
   return block;
 }
 
-const pageButton = (number) => pageRow.children[number];
+const pageButtons = () => [...pageRow.querySelectorAll('.page')]; // with the one for a new page
+const pageButton = (number) => pageButtons()[number];
 
 const isIn = ({ clientX, clientY }, element, aroundX, aroundY) => {
   const box = element.getBoundingClientRect();
@@ -79,40 +87,40 @@ const isIn = ({ clientX, clientY }, element, aroundX, aroundY) => {
 
 // The page that a pointer is on, or for the button for a new one the number that it would get. Null if neither.
 function pageAt(event) {
-  const button = [...pageRow.children].find((each) => isIn(event, each, 4, 6));
+  const button = pageButtons().find((each) => isIn(event, each, 4, 6));
   return button ? Number(button.dataset.page) : null;
 }
 
 // On a page, or right next to one
 const isOnPageRow = (event) => isIn(event, pageRow, 12, 12);
 
-// Click to go there, drag sideways to put it somewhere else. `onMove(order)` is as in withPageOrder(). Returns
-// { cancel }, which ends a drag with nothing moved. It says whether there was one.
-function makePages({ onOpen, onMove, canMove }) {
-  let held = null;      // { button, startX, to }. `to` is null until it's a drag, and not just a click
+// Click to go there, drag sideways to put it somewhere else, or click its cross. `onMove(order)` is as in
+// withPageOrder(). Returns { cancel }, which ends a drag with nothing moved. It says whether there was one.
+function makePages({ onOpen, onMove, onRemove, canMove }) {
+  let held = null;      // { item, startX, to }. `to` is null until it's a drag, and not just a click
   let wasDrag = false;  // the click that comes right after a drag isn't one
 
-  const pages = () => [...pageRow.querySelectorAll('.page:not(.add)')];
+  const pageItems = () => [...pageRow.querySelectorAll('.page-item')];
 
   function hold(event) {
     const button = event.target.closest('.page');
     if (!button || button.disabled || event.button !== 0 || event.ctrlKey) return;
     button.setPointerCapture(event.pointerId);
-    held = { button, startX: event.clientX, to: null };
+    held = { item: button.closest('.page-item'), startX: event.clientX, to: null };
   }
 
   function move(event) {
-    if (!held || held.button.matches('.add') || !canMove()) return;
+    if (!held?.item || !canMove()) return; // or it's the button for a new page
     const dx = event.clientX - held.startX;
     if (held.to === null && Math.abs(dx) < 5) return;
-    const buttons = pages();
-    const from = buttons.indexOf(held.button);
-    const pitch = buttons.length > 1 ? buttons[1].offsetLeft - buttons[0].offsetLeft : 1;
-    held.to = Math.max(0, Math.min(buttons.length - 1, from + Math.round(dx / pitch)));
-    buttons.forEach((button, i) => {
+    const items = pageItems();
+    const from = items.indexOf(held.item);
+    const pitch = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : 1;
+    held.to = Math.max(0, Math.min(items.length - 1, from + Math.round(dx / pitch)));
+    items.forEach((item, i) => {
       const aside = i > from && i <= held.to ? -pitch : i < from && i >= held.to ? pitch : 0;
-      button.style.transform = `translateX(${i === from ? dx : aside}px)`;
-      button.classList.toggle('moving', i === from);
+      item.style.transform = `translateX(${i === from ? dx : aside}px)`;
+      item.classList.toggle('moving', i === from);
     });
   }
 
@@ -122,14 +130,14 @@ function makePages({ onOpen, onMove, canMove }) {
       held = null;
       return null;
     }
-    const buttons = pages();
-    const from = buttons.indexOf(held.button);
-    const order = buttons.map((_, i) => i).filter((i) => i !== from);
+    const items = pageItems();
+    const from = items.indexOf(held.item);
+    const order = items.map((_, i) => i).filter((i) => i !== from);
     order.splice(held.to, 0, from);
     held = null;
-    for (const button of buttons) {
-      button.style.transform = '';
-      button.classList.remove('moving');
+    for (const item of items) {
+      item.style.transform = '';
+      item.classList.remove('moving');
     }
     wasDrag = true;
     return order;
@@ -150,6 +158,8 @@ function makePages({ onOpen, onMove, canMove }) {
   });
   // Also comes for Enter and Space
   pageRow.addEventListener('click', (event) => {
+    const cross = event.target.closest('.remove-page');
+    if (cross) return onRemove(pageItems().indexOf(cross.parentElement));
     const button = event.target.closest('.page');
     if (button && !wasDrag) onOpen(Number(button.dataset.page));
   });

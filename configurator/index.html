@@ -31,7 +31,8 @@
       <div class="board" id="board">
         <div class="screen"><div class="backdrop" id="backdrop"></div></div>
         <div class="dots" id="dots"></div>
-        <div class="slot" id="slot" aria-hidden="true"></div>
+        <!-- The pages next to each other, but only the one on the screen has its widgets, unless they move -->
+        <div class="strip" id="strip"><div class="slot" id="slot" aria-hidden="true"></div></div>
       </div>
     </div>
 
@@ -250,6 +251,7 @@
 <script src="images.js"></script>
 <script src="widgets.js"></script>
 <script src="pages.js"></script>
+<script src="swipe.js"></script>
 <script src="store.js"></script>
 <script src="library.js"></script>
 <script src="settings.js"></script>
