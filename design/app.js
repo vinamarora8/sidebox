@@ -67,8 +67,8 @@ function makeFigure(widgets) {
   return figure;
 }
 
-function makeWidget({ type, id, state }) {
-  const widget = createWidget(type, { id, state, send, changed: render });
+function makeWidget({ type, id, y, state }) {
+  const widget = createWidget(type, { id, y, state, send, changed: render });
   if (type === 'player') players.push(state);
   renders.push(widget.render);
   return widget.element;
@@ -84,10 +84,13 @@ function makeBackdrop(song) {
   return backdrop;
 }
 
-// A widget with a piece of the screen behind it. The art there is the player's, if it is one.
+// A widget with a piece of the screen behind it, as tall as its panel if that's open. The art there is the
+// player's, if it is one.
 function makePiece(widget) {
   const piece = document.createElement('div');
   piece.className = 'piece';
+  piece.style.setProperty('--room-above', `${widget.above ?? 0}px`);
+  piece.style.setProperty('--room-below', `${widget.below ?? 0}px`);
   piece.innerHTML = '<div class="screen" aria-hidden="true"></div>';
   piece.firstElementChild.append(makeBackdrop(widget.type === 'player' ? widget.state : samplePlayer()));
   piece.append(makeWidget(widget));
@@ -111,7 +114,7 @@ function showPages() {
     const page = document.createElement('div');
     page.className = 'screen';
     page.append(makeBackdrop(song), ...widgets.map(([x, y, type, id]) => {
-      const element = makeWidget({ type, id, state: stateOf[type] });
+      const element = makeWidget({ type, id, y, state: stateOf[type] });
       Object.assign(element.style, { position: 'absolute', left: `${x}px`, top: `${y}px` });
       return element;
     }));
