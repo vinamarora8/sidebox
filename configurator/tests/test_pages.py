@@ -434,6 +434,18 @@ def test_mouse_wheel(open_pages):
     assert LOCK | {"page": 1, "y": 234} in pages.editor.file["widgets"]
 
 
+def test_trackpad_right_after_the_wheel(open_pages):
+    """What stopped is the wheel, not the fingers."""
+    pages = open_pages()
+    scroll(pages, [80], phase="wheel")
+    touch(pages)
+    scroll(pages, [40] * 8)
+    pages.editor.page.wait_for_timeout(SWIPE_OVER_MS)
+    pages.expect(1, 3)
+    lift(pages)
+    pages.expect(2, 3)
+
+
 def test_click_right_after_a_swipe(open_pages):
     """What's on it can be clicked while it lands. The page next to it can't get the focus."""
     pages = open_pages()
@@ -446,6 +458,42 @@ def test_click_right_after_a_swipe(open_pages):
     pages.editor.click(LOCK_NAME)
     expect(pages.editor.settings.locator("h2")).to_have_text(LOCK_NAME)
     expect(pages.editor.place("Clock")).to_have_count(0)
+
+
+def test_three_quick_swipes(open_pages):
+    """What's in view doesn't go away or jump when the next page opens."""
+    pages = open_pages(TEN)
+    pages.editor.page.emulate_media(reduced_motion="no-preference")
+    # All at once, so that hardly anything has landed in between
+    steps = pages.editor.page.evaluate("""() => {
+      const { x: left, y: top, width } = board.getBoundingClientRect();
+      const scroll = (phase, dx) => sidebox.onscroll(
+        { phase, dx, dy: 0, x: left + 100, y: top + 100, time: performance.now() });
+      const inView = () => new Map([...document.querySelectorAll('.place')]
+        .map((place) => [place, place.getBoundingClientRect()])
+        .filter(([, { left: from, right: to }]) => to > left && from < left + width)
+        .map(([place, { x }]) => [place, x]));
+      const steps = [];
+      const note = (action) => {
+        const before = inView();
+        action();
+        const after = inView();
+        const moves = [...before].map(([place, x]) => {
+          return after.has(place) ? Math.abs(after.get(place) - x) : null;
+        });
+        steps.push({ count: before.size, moves });
+      };
+      for (let i = 0; i < 3; i++) {
+        note(() => scroll('start', 20));
+        scroll('move', 60);
+        note(() => scroll('end', 0));
+      }
+      return steps;
+    }""")
+    for step in steps:
+        assert step["count"] > 0
+        assert all(move is not None and move < 25 for move in step["moves"]), steps
+    pages.expect(4, 10)
 
 
 def test_pages_stay_with_the_fingers(open_pages):
@@ -477,8 +525,11 @@ def test_there_and_back_again(open_pages):
     scroll(pages, [100] * 5)
     assert strip_x(pages) == start - 720
     scroll(pages, [-100] * 5)
-    assert strip_x(pages) == pytest.approx(start, abs=40)
-    pages.editor.page.wait_for_timeout(200)
+    assert strip_x(pages) == start
+    lift(pages)
+    pages.expect(2, 3)
+    touch(pages)
+    scroll(pages, [100, 100, 100, -100, -100, -95])  # not all the way, but still fast
     lift(pages)
     pages.expect(2, 3)
 

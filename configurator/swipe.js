@@ -17,8 +17,8 @@ const LANDING_MS = 280; // as in .strip.landing
 function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
   let on = false;     // the pages are moving, or landing
   let shift = 0;      // how far they are to the left of where they belong, in board pixels
-  let left = null;    // the page that was open before: { page, slot }. It's next to the new one, wherever it really is
-  let swipe = null;   // { x, y, time }, and once it's sideways: { from, went, speed }
+  let others = [];    // the pages that were open before and are still in view: { page, offset }, seen from the open one
+  let swipe = null;   // { x, y, time }, and once it's sideways: { from, speed }
   let still = null;   // timers
   let landing = null;
 
@@ -29,16 +29,17 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
   // The page on one side of the open one. After a click it can be another one than usual, so that it's always the same
   // motion, and not all the pages in between. Swiping back then goes there too, since that's what you see.
   function nextTo(way) {
-    const slot = getPages().page + way;
-    return left?.slot === slot ? left.page : slot;
+    return others.find(({ offset }) => offset === way)?.page ?? getPages().page + way;
   }
 
   // Counted in pages. Null if it's not needed.
   function slotOf(number) {
     const { page } = getPages();
     if (number === page) return page;
-    const way = on && [-1, 1].find((each) => nextTo(each) === number);
-    return way ? page + way : null;
+    if (!on) return null;
+    const seen = others.find((other) => other.page === number);
+    const offset = seen?.offset ?? [-1, 1].find((way) => nextTo(way) === number);
+    return offset === undefined ? null : page + offset;
   }
 
   function setOn(isOn) {
@@ -57,7 +58,7 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     if (!on) return;
     endLanding();
     shift = 0;
-    left = null;
+    others = [];
     setOn(false);
   }
 
@@ -67,10 +68,12 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     settle();
   }
 
-  // The pages stay where they are, until they land
+  // What's in view stays where it is, until it lands
   function turnTo(number, way) {
-    left = { page: getPages().page, slot: number - way };
     shift -= way * PAGE_PX;
+    others = [...others, { page: getPages().page, offset: 0 }]
+      .map(({ page, offset }) => ({ page, offset: offset - way }))
+      .filter(({ page, offset }) => page !== number && Math.abs(offset * PAGE_PX - shift) < PAGE_PX);
     onTurn(number);
   }
 
@@ -106,34 +109,36 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     const seen = -new DOMMatrix(getComputedStyle(strip).transform).e - getPages().page * PAGE_PX;
     endLanding();
     shift = seen;
-    const from = isPastTheEnd(seen) ? seen * EDGE_DRAG : seen;
-    Object.assign(swipe, { from, went: from, speed: 0 });
+    Object.assign(swipe, { from: seen, speed: 0 });
     setOn(true);
   }
 
-  // `went` is how far the fingers are, also when the pages can't go that far
-  function follow(px) {
-    swipe.went += px;
-    const dragged = isPastTheEnd(swipe.went) ? swipe.went / EDGE_DRAG : swipe.went;
-    shift = Math.max(-PAGE_PX, Math.min(PAGE_PX, dragged)); // at most one page per swipe
+  // How far the fingers went, without the first bit that didn't move the pages yet. So it's 0 once they're back.
+  const wentFar = ({ x }) => Math.sign(x) * Math.max(0, Math.abs(x) - CLAIM_PX);
+
+  function follow() {
+    const { from } = swipe;
+    const went = (isPastTheEnd(from) ? from * EDGE_DRAG : from) + wentFar(swipe);
+    const dragged = isPastTheEnd(went) ? went / EDGE_DRAG : went;
+    // At most one page per swipe. After a few quick ones, it can start from further away
+    shift = Math.max(Math.min(-PAGE_PX, from), Math.min(Math.max(PAGE_PX, from), dragged));
     show();
   }
 
   function move(dx, dy, time) {
-    if (swipe.from !== undefined) {
+    swipe.x += dx;
+    swipe.y += dy;
+    if (swipe.from === undefined) {
+      const far = Math.abs(swipe.x);
+      if (far >= CLAIM_PX && far > Math.abs(swipe.y)) startSwipe();
+      else if (Math.abs(swipe.y) >= CLAIM_PX) swipe = null; // up or down
+    } else {
       const seconds = Math.max(1, time - swipe.time) / 1000;
       swipe.speed = (swipe.speed + dx / seconds) / 2;
-      follow(dx);
-    } else {
-      swipe.x += dx;
-      swipe.y += dy;
-      const far = Math.abs(swipe.x);
-      if (far >= CLAIM_PX && far > Math.abs(swipe.y)) {
-        startSwipe();
-        follow(swipe.x - Math.sign(swipe.x) * CLAIM_PX);
-      } else if (Math.abs(swipe.y) >= CLAIM_PX) swipe = null; // up or down
     }
-    if (swipe) swipe.time = time;
+    if (!swipe) return;
+    swipe.time = time;
+    if (swipe.from !== undefined) follow();
   }
 
   // `time` is when. Without one, the pages go back.
@@ -141,7 +146,7 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     const last = swipe;
     swipe = null;
     if (last?.from === undefined) return;
-    const moved = last.went - last.from;
+    const moved = wentFar(last);
     const speed = time - last.time < STILL_MS ? last.speed : 0;
     const isFar = Math.abs(moved) > FAR_PX || (moved * speed > 0 && Math.abs(speed) > FLICK_PX);
     const way = Math.sign(moved);
@@ -150,6 +155,8 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
   }
 
   function start({ x, y, time }) {
+    clearTimeout(still);
+    still = null;
     letGo(); // if the last one never ended
     const isOver = element.contains(document.elementFromPoint(x, y));
     if (isOver && getPages().count > 1) swipe = { x: 0, y: 0, time };
@@ -161,13 +168,12 @@ function makeSwipe(element, strip, { getPages, onTurn, onChange }) {
     if (phase === 'cancel') return letGo();
     // A mouse wheel has no fingers that are lifted, so it's let go once it stops
     if (phase === 'wheel') {
-      const isGoingOn = still !== null;
+      if (still === null) start(event);
       clearTimeout(still);
       still = setTimeout(() => {
         still = null;
         letGo(Infinity);
       }, STILL_MS);
-      if (!isGoingOn) start(event);
     } else if (phase === 'start') start(event);
     if (!swipe) return;
     const scale = PAGE_PX / element.getBoundingClientRect().width;
