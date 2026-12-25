@@ -1,14 +1,16 @@
 // See pager.h. The numbers are from design/pages.js.
 //
 // Drawing a page takes the board up to 80ms, which is too slow to do it for every frame of a
-// swipe. So a swipe moves pictures of the pages, each with the backdrop (see pictures.h). Nothing
-// in them changes until it's over. To start without a delay, it doesn't draw them first:
+// swipe. So a swipe moves pictures of the pages, each with the backdrop (see pictures.h). What's in
+// them stays as it is until it's over. To start without a delay, it doesn't draw them first:
 // - The page that's on the screen is already drawn, so that's its picture.
-// - The next page is drawn a band at a time, just before it comes in.
+// - The next page is drawn a band at a time, just before it comes in. All of it is there after
+//   ~0.25s. If the Mac sends something new just then, only the bands after that have it.
 
 #include "pager.h"
 
 #include "backdrop.h"
+#include "panel.h"
 #include "theme.h"
 #include "widget.h"
 
@@ -134,15 +136,22 @@ static void for_each_in_front(void (*fn)(lv_obj_t *obj))
     }
 }
 
-// The picture of the page that was on the screen has these in it. Draw the page without them there
+// The picture of the page that was on the screen has something in front of it. Draw only the page
+static void draw_without(const lv_area_t *area)
+{
+    const int32_t y = area->y1 - area->y1 % PICTURE_BLOCK;
+    const int32_t x2 = LV_ROUND_UP(area->x2 + 1, PICTURE_BLOCK);
+    const int32_t y2 = LV_ROUND_UP(area->y2 + 1, PICTURE_BLOCK);
+    for (int32_t x = area->x1 - area->x1 % PICTURE_BLOCK; x < x2; x += BAND) {
+        draw_part(page, x, y, LV_MIN(BAND, x2 - x), y2 - y);
+    }
+}
+
 static void take_out(lv_obj_t *obj)
 {
     lv_area_t area;
     lv_obj_get_coords(obj, &area);
-    const int32_t x = area.x1 - area.x1 % PICTURE_BLOCK, y = area.y1 - area.y1 % PICTURE_BLOCK;
-    const int32_t x2 = LV_ROUND_UP(area.x2 + 1, PICTURE_BLOCK);
-    const int32_t y2 = LV_ROUND_UP(area.y2 + 1, PICTURE_BLOCK);
-    draw_part(page, x, y, x2 - x, y2 - y);
+    draw_without(&area);
 }
 
 static void draw_in_front(lv_obj_t *obj)
@@ -167,6 +176,11 @@ static void start_moving(void)
     pictures[i].to = PAGE_SIDE;
     pictures[!i].page = NO_PAGE;
     for_each_in_front(take_out);
+    lv_area_t panel;
+    if (panel_area(&panel)) { // it's closing, or this would be no swipe
+        panel_drop();
+        draw_without(&panel);
+    }
 }
 
 static void show_pictures(void)
@@ -232,10 +246,16 @@ static void settle_cb(void *obj, int32_t value)
     move_to(value);
 }
 
+static void settle(void);
+
 static void settled_cb(lv_anim_t *a)
 {
     (void)a;
-    rest();
+    if (can_move && shown != page * PAGE_SIDE) { // STEP held them up
+        settle();
+    } else {
+        rest();
+    }
 }
 
 static void settle(void)
@@ -348,8 +368,10 @@ static void follow(int32_t x)
 {
     measure_speed(x);
     // At most one page per swipe
-    move_to(LV_CLAMP((page - 1) * PAGE_SIDE, with_drag(grip - x), (page + 1) * PAGE_SIDE));
-    show_dots(LV_CLAMP(0, (shift + PAGE_SIDE / 2) / PAGE_SIDE, count - 1));
+    const int32_t to =
+        LV_CLAMP((page - 1) * PAGE_SIDE, with_drag(grip - x), (page + 1) * PAGE_SIDE);
+    show_dots(LV_CLAMP(0, (to + PAGE_SIDE / 2) / PAGE_SIDE, count - 1));
+    move_to(to);
 }
 
 static void let_go(void)

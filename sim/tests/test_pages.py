@@ -1,5 +1,6 @@
 """Several pages of widgets: swiping between them, and what happens to the widgets meanwhile."""
 
+import itertools
 import json
 
 import pytest
@@ -151,10 +152,15 @@ def side_by_side(sim) -> Image.Image:
     return both
 
 
+def swiping(sim, touches: str) -> Image.Image:
+    return Image.open(sim.screenshot(f"{STILL} --wait 1000 {touches}")).convert("RGB")
+
+
 def find(screen: Image.Image, pages: Image.Image) -> int:
     """Where in `pages` this is, in px from the left. By one row, which goes through the widgets."""
     row = screen.crop((0, 60, 720, 61)).tobytes()
-    return next(x for x in range(721) if pages.crop((x, 60, x + 720, 61)).tobytes() == row)
+    where = range(pages.width - 719)
+    return next(x for x in where if pages.crop((x, 60, x + 720, 61)).tobytes() == row)
 
 
 def looks_like(screen: Image.Image, pages: Image.Image, x: int) -> bool:
@@ -170,13 +176,24 @@ def lit_dot(screen: Image.Image) -> int:
     return dots.index(max(dots))
 
 
-@pytest.mark.parametrize("finger", ["430,570,400,570", "430,570,130,570", "700,570,30,570"])
-def test_pages_move_side_by_side(sim, finger):
+FAR = "--drag 700,570,30,570,200,60,0"
+SWIPES = {
+    "a_bit": "--drag 430,570,400,570,200,60,0",
+    "half": "--drag 430,570,130,570,200,60,0",
+    "far": FAR,
+    "back": f"{TO_NEXT} --drag 290,570,590,570,200,60,0",
+    # Of the pages on the screen, one is always another one
+    "back_and_forth": f"{TO_NEXT} --drag 400,570,100,570,200,0,0 --drag 100,570,700,570,300,60,0",
+}
+
+
+@pytest.mark.parametrize("touches", SWIPES.values(), ids=SWIPES)
+def test_pages_move_side_by_side(sim, touches):
     """They look the same as when they're still. The dots stay where they are."""
     pages = side_by_side(sim)
-    swiping = f"{STILL} --wait 1000 --drag {finger},200,60,0"
-    screen = Image.open(sim.screenshot(swiping)).convert("RGB")
+    screen = swiping(sim, touches)
     x = find(screen, pages)
+    assert 0 < x < 720
     assert looks_like(screen, pages, x)
     assert lit_dot(screen) == (1 if x > 360 else 0)
 
@@ -184,14 +201,29 @@ def test_pages_move_side_by_side(sim, finger):
 def test_pages_catch_up_with_a_quick_finger(sim):
     """The board can't draw a whole page at once, so they're a bit behind, but not for long."""
     pages = side_by_side(sim)
-    flick = f"{STILL} --wait 1000 --drag 700,570,100,570,64"
-    where = [
-        find(Image.open(sim.screenshot(f"{flick},{ms},0")).convert("RGB"), pages)
-        for ms in (0, 16, 32, 200)
-    ]
+    flick = "--drag 700,570,100,570,64"
+    where = [find(swiping(sim, f"{flick},{ms},0"), pages) for ms in (0, 16, 32, 200)]
     assert where == sorted(where)
     assert where[1] - where[0] == where[2] - where[1] == 96
     assert where[-1] > 400
+
+
+def test_quick_flicks_in_a_row_never_jump(sim, tmp_path):
+    """Each one goes on to the next page, long before the pages have caught up."""
+    file = tmp_path / "six.json"
+    macro = {"type": "macro", "id": "lock", "x": 304, "y": 24, "w": 112, "h": 112, "page": 5}
+    file.write_text(json.dumps({"widgets": [macro]}))
+    flicks = " ".join(["--drag 640,570,340,570,48,0,16"] * 5)
+
+    def left_edge(ms: int) -> int:
+        """Of the only widget, on the last page."""
+        shot = sim.screenshot(f"--layout {file} --wait 300 {flicks} --wait {ms}")
+        row = Image.open(shot).convert("RGB").crop((0, 80, 720, 81))
+        return next((x for x in range(720) if row.getpixel((x, 0)) != row.getpixel((0, 0))), 720)
+
+    where = [left_edge(ms) for ms in range(0, 800, 16)]
+    assert where[0] == 720 and where[-1] == 304
+    assert all(0 <= before - after <= 96 for before, after in itertools.pairwise(where))
 
 
 # --- A swipe that starts on a widget ------------------------------------------------------------
@@ -268,6 +300,13 @@ def test_widgets_on_other_pages_are_up_to_date(sim):
 
 def test_waiting_screen_covers_every_page(sim):
     sim.assert_same(f"--scene waiting {THREE} {TO_NEXT} --wait 6000", "--scene waiting")
+
+
+def test_mac_goes_away_during_a_swipe(sim):
+    """There's no message for 5s. Then the Mac is back, with the finger still down."""
+    held = f"--scene waiting {THREE} --wait 3000 --drag 430,570,130,570,200,3000,0"
+    sim.assert_same(held, "--scene waiting")
+    sim.assert_same(f"{held} {THREE} --touch 130,570,800,0", f"--scene waiting {THREE} --wait 800")
 
 
 def test_page_on_the_screen_stays_when_others_change(sim, layout_file):

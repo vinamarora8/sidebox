@@ -88,7 +88,7 @@ static SemaphoreHandle_t refreshed;
 static uint32_t frames;
 
 static void *adapters;     // its last frame, for the end of a swipe
-static int64_t started_us; // when the last frame got to the screen
+static int64_t started_us; // when the work on the next frame started
 
 // The panel is done with one refresh, and has just started on the next one
 static bool IRAM_ATTR on_refresh(esp_lcd_panel_handle_t of, esp_lcd_dpi_panel_event_data_t *event,
@@ -194,7 +194,7 @@ static void round_area(lv_area_t *area, void *user_data)
     area->y2 += BLOCK - 1 - area->y2 % BLOCK;
 }
 
-static void start_panel(void)
+static bool start_panel(void)
 {
     bsp_lcd_handles_t lcd;
     ESP_ERROR_CHECK(bsp_display_new_with_handles(NULL, &lcd));
@@ -225,11 +225,12 @@ static void start_panel(void)
                                                                     on_refresh };
         ESP_ERROR_CHECK(esp_lcd_dpi_panel_register_event_callbacks(panel, &callbacks, NULL));
     }
+    return display != NULL;
 }
 
 // Touches come in as the panel is built in, so they have to be turned back: mirrored first, then
 // swapped
-static void start_touch(void)
+static bool start_touch(void)
 {
     const bsp_touch_config_t config = {
         .flags = {
@@ -242,7 +243,7 @@ static void start_touch(void)
     ESP_ERROR_CHECK(bsp_touch_new(&config, &touch));
     const esp_lv_adapter_touch_config_t to_lvgl =
         ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display, touch);
-    esp_lv_adapter_register_touch(&to_lvgl);
+    return esp_lv_adapter_register_touch(&to_lvgl) != NULL;
 }
 
 // Like bsp_display_start(), but turned, and with the framebuffers
@@ -257,13 +258,15 @@ lv_display_t *display_start(void)
     }
     shown = stored = load_rotation();
 
-    const esp_lv_adapter_config_t config = ESP_LV_ADAPTER_DEFAULT_CONFIG();
+    esp_lv_adapter_config_t config = ESP_LV_ADAPTER_DEFAULT_CONFIG();
+    // The core that gets the panel's interrupts. The driver first picks the next framebuffer and
+    // only then calls on_refresh(). From the other core, LVGL could send a frame right between the
+    // two, and on_screen would be wrong.
+    config.task_core_id = xPortGetCoreID();
     ESP_ERROR_CHECK(esp_lv_adapter_init(&config));
-    start_panel();
-    if (!display) {
+    if (!start_panel() || !start_touch()) {
         return NULL;
     }
-    start_touch();
     if (shown == 90 || shown == 270) {
         ESP_ERROR_CHECK(esp_lv_adapter_set_area_rounder_cb(display, round_area, NULL));
     }

@@ -28,10 +28,12 @@ const void *display_take(void);
 // A framebuffer that isn't in use, to draw the next frame in
 void *display_next_frame(void);
 
-// Put it on the screen, and wait until it's there. Its cache is written back.
+// Put it on the screen, and wait until it's time to make the next one: once it's there, or at once
+// if it's late. Its cache is written back.
 void display_show(void *framebuffer);
 
-// The framebuffer that has to be on the screen before display_give_back(). It isn't in use now.
+// The framebuffer that has to be on the screen before display_give_back(). It isn't in use now,
+// unless it's the one that was shown last.
 void *display_last_frame(void);
 
 // LVGL goes on, and draws everything again
