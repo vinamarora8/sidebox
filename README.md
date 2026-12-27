@@ -21,11 +21,7 @@ You'll need:
 
 ### 1. Install the tools
 
-Build Sidebox from source in Terminal. Run one step at a time.
-
-1. Run `xcode-select --install` for Apple's Command Line Tools, and wait until they're installed. You need the macOS 26 SDK. If you already have the tools, check System Settings → General → Software Update. Full Xcode is optional.
-2. Install [Homebrew](https://brew.sh/) if you don't have it. Follow the instructions it prints at the end.
-3. Install the build tools and ESP-IDF v5.5.6, the toolkit for the board. ESP-IDF takes about 10 minutes and 3.5 GB.
+Install the build tools and ESP-IDF v5.5.6, the toolkit for the board. ESP-IDF takes about 10 minutes and 3.5 GB.
 
 ```bash
 brew install uv node cmake ninja dfu-util &&
