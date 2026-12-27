@@ -1,6 +1,6 @@
 # sidebox: notes for agents
 
-A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. It's a macropad plus small displays (now playing, volume slider, date/time, ...), on one or more pages to swipe between. Where each widget goes comes from a file on the Mac. Features are designed as we go, so expect requests the current structure didn't anticipate.
+A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. It's a macropad plus small displays (now playing, volume slider, date/time, ...), on one or more pages to swipe between. Where each widget goes comes from a file on the Mac. Features are designed along the way, so expect requests the current structure didn't anticipate.
 
 ## Architecture
 

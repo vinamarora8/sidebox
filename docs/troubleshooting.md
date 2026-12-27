@@ -59,7 +59,7 @@ The board's USB chip appears as **USB Single Serial** in System Information → 
 
 ### Its chip isn't supported
 
-If Sidebox says **This sidebox isn’t supported yet**, it found a newer ESP32-P4 and left the software on the board alone. Sidebox needs v1.x. Waveshare sells [the same model](firmware.md#hardware) with v3.x too. You can [build the firmware for v3.x](firmware.md#other-chip-revisions) yourself, but we haven't tried it on a real board.
+If Sidebox says **This sidebox isn’t supported yet**, it found a newer ESP32-P4 and left the software on the board alone. Sidebox needs v1.x. Waveshare sells [the same model](firmware.md#hardware) with v3.x too. You can [build the firmware for v3.x](firmware.md#other-chip-revisions) yourself, but I haven't tried it on a real board.
 
 ### The installation stops
 
@@ -77,7 +77,7 @@ If the board says [Waiting for the Mac...](#waiting-for-the-mac), check the help
 
 The screen can go black during installation. If the app says **Connected** and the screen is still black, your board may have a JD9365DA display controller. Even boards with a v1.3 chip can have it. Sidebox checks the chip before installing, but can't tell which display you have. It only drives the ST7703.
 
-Installing Sidebox doesn't damage a board with a JD9365DA. Waveshare publishes [factory firmware](https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-4B/tree/main/firmware). We haven't tested restoring it on boards with a JD9365DA or a v3.x chip.
+Installing Sidebox doesn't damage a board with a JD9365DA. Waveshare publishes [factory firmware](https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-4B/tree/main/firmware). I haven't tested restoring it on boards with a JD9365DA or a v3.x chip.
 
 ## Waiting for the Mac
 

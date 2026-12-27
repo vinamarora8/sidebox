@@ -1,6 +1,6 @@
 # Releasing
 
-How we make a release, e.g. `v0.0.4`. We release source code. The notes link to the build instructions on `main`.
+How I make a release, e.g. `v0.0.4`. Releases are source code only. The notes link to the build instructions on `main`.
 
 1. Bump the helper's version in a PR of its own (`chore: Set the helper's version to 0.0.4`). Only `host/pyproject.toml` and `host/uv.lock` change. Nothing reads it yet, but it should match the tag.
 2. Once that's merged, update `main` and run `tools/check.sh`.

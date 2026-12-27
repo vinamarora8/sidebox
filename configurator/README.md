@@ -156,7 +156,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `setup` is about [setting up a new board](#setting-up-a-new-board): `{ first, installed, boards, sidebox, helperOff }`. It's `null` in Sidebox Dev, which has no firmware.
   - `first` is whether no sidebox has ever connected to this Mac. The page then opens the sheet by itself.
   - `installed` is whether the firmware was installed, but the board hasn't connected since.
-  - `boards` are the ports with the USB chip of **USB TO UART**, and `sidebox` is whether there's one with our firmware in **USB OTG**.
+  - `boards` are the ports with the USB chip of **USB TO UART**, and `sidebox` is whether there's one with Sidebox's firmware in **USB OTG**.
   - `helperOff` is whether the helper is turned off in System Settings.
   - During an installation it also has `installing: { percent }`, which is `null` while the board is checked. After one that failed, it has `failure: { port, reason, found, error, details }`. `reason` and `found` are from `host/sidebox_host/flash.py`, and `details` is the log.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
@@ -210,7 +210,7 @@ If no sidebox has ever connected to this Mac, Sidebox opens with a sheet that wa
 - **Which board?** The app asks macOS for the USB devices, and never opens a port: that would restart the board. The USB chip on the board is a common one, so with more than one of them, Install is off. It installs only on the device that was shown.
 - **A board that has Sidebox already** shows up over USB OTG with its name. Then there's nothing to install, and the sheet goes on to connecting.
 - **The installation** runs `sidebox_host.flash --json --port …` with the app's Python. Quitting waits for it. If you leave before moving the cable to USB OTG, the sheet continues there the next time.
-- **The helper** isn't installed until there's a board with our firmware: macOS tells you about new background items, and that would be too early. If it's turned off in System Settings, the sheet says so.
+- **The helper** isn't installed until there's a board with Sidebox's firmware: macOS tells you about new background items, and that would be too early. If it's turned off in System Settings, the sheet says so.
 - **It's done** once the board has told the helper which firmware it runs.
 - **Install or Reinstall Firmware…** in the app's menu opens the same sheet, also when nothing is connected, e.g. for a frozen board or another one. If Settings is open, that closes. A board that has Sidebox already doesn't skip anything then: what's connected only counts once the installation is done.
 

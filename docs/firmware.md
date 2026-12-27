@@ -4,7 +4,7 @@ Use the Mac app to [set up a new board](../README.md#quick-start), [update it](.
 
 ## Hardware
 
-This is the board that we use and test on.
+This is the board that I use and test on.
 
 | | |
 |---|---|
@@ -68,7 +68,7 @@ At 90 and 270 degrees, the pixel accelerator can hang in ESP-IDF up to v6.1. See
 
 ### Other chip revisions
 
-The default build targets v1.x. We haven't tested v3.x on hardware. Changing the chip target doesn't add support for the JD9365DA display.
+The default build targets v1.x. I haven't tested v3.x on hardware. Changing the chip target doesn't add support for the JD9365DA display.
 
 To experiment with v3.x, remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` from [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults). ESP-IDF 5.5.6 then targets v3.1 and later. For v3.0, also add `CONFIG_ESP32P4_REV_MIN_300=y`. Run `configurator/mac/build.sh` from the root of the repo to build the app with those settings.
 

@@ -77,7 +77,7 @@ Compare a widget against its [design](../design/README.md) and the whole screen 
 
 ## Mac helper
 
-Sidebox bundles the helper, Python and its packages (about 100 MB). It runs without the repo. Once there's a board with our firmware, the app registers a [login item](../configurator/README.md#the-login-item) with `SMAppService`. `launchd` starts the helper at login and restarts it if it exits. The helper finds the board by its USB name and reconnects after a reboot or unplugging. Logs go to `~/Library/Logs/sidebox-host.log`.
+Sidebox bundles the helper, Python and its packages (about 100 MB). It runs without the repo. Once there's a board with Sidebox's firmware, the app registers a [login item](../configurator/README.md#the-login-item) with `SMAppService`. `launchd` starts the helper at login and restarts it if it exits. The helper finds the board by its USB name and reconnects after a reboot or unplugging. Logs go to `~/Library/Logs/sidebox-host.log`.
 
 To try helper or provider changes on a board, switch to your checkout.
 
@@ -110,7 +110,7 @@ uv run --project host pytest sim/tests -k "drag and rail"  # both words in the n
 uv run --project host pytest sim/tests -n 8                # 8 workers instead of 4
 ```
 
-See [editor and Mac app tests](../configurator/README.md#tests) and [testing one widget](../widgets/README.md#testing-one-widget). The simulator tests build it first, treating warnings in our code as errors. They replay touches and check the actions sent or compare two screenshots. If they differ, the failure tells you where to find both. The tests also render each scene to `sim/build/screens/` for visual inspection.
+See [editor and Mac app tests](../configurator/README.md#tests) and [testing one widget](../widgets/README.md#testing-one-widget). The simulator tests build it first, treating warnings in this repo's code as errors. They replay touches and check the actions sent or compare two screenshots. If they differ, the failure tells you where to find both. The tests also render each scene to `sim/build/screens/` for visual inspection.
 
 Use a branch and a PR for each change. Before pushing, run [`tools/check.sh`](../tools/check.sh) unless only Markdown changed. It checks formatting, runs all tests and builds the firmware. Use `tools/check.sh --fix` to apply formatting first.
 
