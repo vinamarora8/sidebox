@@ -4,16 +4,19 @@ Use the Mac app to [set up a new board](../README.md#quick-start), [update it](.
 
 ## Hardware
 
-Choose the [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) (SKU 31416), the option with the onboard camera interface. Waveshare's store also offers the ESP32-P4-86-Panel-ETH-2RO with Ethernet, RS485 and relays. We haven't tried that board.
+This is the board that we use and test on.
 
-**The model name and SKU alone aren't enough.** Waveshare's listing doesn't say which chip revision or display controller you'll get. Ask the seller to confirm both before ordering.
+| | |
+|---|---|
+| Board | [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), SKU 31416 (the one with the camera connector) |
+| Chip | ESP32-P4 v1.3, with 32 MB of PSRAM |
+| Display | 4″ 720×720 IPS, ST7703 controller (ID `38 21 1F`), 2-lane MIPI-DSI |
+| Touch | GT911, I²C on GPIO7/8 |
+| Not used | ESP32-C6 for Wi-Fi 6 and BLE, ES8311 audio codec, microphone, microSD slot |
 
-| Part | Sidebox needs | What happens with the other version |
-|---|---|---|
-| ESP32-P4 chip | v1.x | With v3.x, Sidebox stops before writing anything. |
-| Display controller | ST7703 | With JD9365DA, installation can succeed but [the screen stays black](troubleshooting.md#the-screen-stays-black). |
+Waveshare also makes this board with a v3.x chip or a JD9365DA display (ID `93 65 04`). These don't work yet: Sidebox doesn't install on [v3.x](#esp32-p4-chip-revision), and [the screen stays black](troubleshooting.md#the-screen-stays-black) with a JD9365DA.
 
-A v1.3 chip can come with either display. You can [check the chip over USB](#esp32-p4-chip-revision). Sidebox doesn't check the display.
+See the [board support package](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b) and [display driver](../firmware/main/display.c).
 
 ### USB ports
 
@@ -23,15 +26,6 @@ Either USB-C port can power the board. macOS needs no extra serial driver.
 |---|---|---|
 | USB OTG (native USB 2.0 HS) | `sidebox` | Serial link to the Mac helper and firmware updates |
 | USB TO UART (CH343P bridge) | `USB Single Serial` | First flash, recovery and logs |
-
-### Board specifications
-
-- ESP32-P4 with 32 MB of PSRAM and an ESP32-C6 co-processor for Wi-Fi 6 and BLE
-- 4″ 720×720 IPS display, ST7703 over 2-lane MIPI-DSI
-- GT911 capacitive touch, I²C on GPIO7/8
-- ES8311 codec, microphone and microSD slot
-
-See the [board support package](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b) and [display driver](../firmware/main/display.c).
 
 ### ESP32-P4 chip revision
 

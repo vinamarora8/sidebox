@@ -13,10 +13,11 @@ Adjust the volume or mute your mic without switching windows. Drag widgets onto 
 
 ## Quick start
 
-> [!IMPORTANT]
-> **Before you buy**, ask the seller to confirm that the [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](docs/firmware.md#hardware) (SKU 31416) has both an **ESP32-P4 v1.x** chip and an **ST7703** display controller. The listing doesn't tell you which versions you'll get. Sidebox checks the chip before installing, but it can't check the display. With a JD9365DA, installation can succeed and the screen stays black.
+You'll need:
 
-You'll also need a USB-C data cable and a Mac running **macOS 26 or newer**. We've only tried Apple silicon.
+- **The board:** a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)). Ours is SKU 31416, with an ESP32-P4 v1.3 chip and an ST7703 display (ID `38 21 1F`). See [Hardware](docs/firmware.md#hardware) for the rest.
+- **A Mac** running macOS 26 or newer. We've only tried Apple silicon.
+- **A USB-C data cable.**
 
 ### 1. Install the tools
 
