@@ -1,47 +1,108 @@
 # Troubleshooting
 
+[Build](#building-sidebox) · [Setup](#setting-up-a-new-board) · [Connection](#waiting-for-the-mac) · [Widgets](#a-widget-is-empty) · [Rotation](#the-screen-freezes-while-its-turned) · [Reinstall](#reinstalling-the-firmware)
+
+## Building Sidebox
+
+If a command in the [quick start](../README.md#quick-start) fails, stop there. Check the first error in Terminal. Once you've fixed it, repeat the step that failed. If you already have the `~/sidebox` folder with the source code, skip the download and run just the build.
+
+```bash
+cd ~/sidebox && configurator/mac/build.sh
+```
+
+### A tool is missing or out of date
+
+- **Apple's tools.** Run `xcode-select --install` if you haven't installed the Command Line Tools. If you upgraded macOS, the tools may still be from the previous version. Check for updates in System Settings → General → Software Update.
+- **Homebrew.** If Terminal can't find `brew`, finish the steps at the end of the [Homebrew](https://brew.sh/) installation. If a tool like `uv` is missing, run `brew install uv node cmake ninja dfu-util` again.
+
+To check which macOS SDK the build uses, run this in Terminal. The version should be 26 or newer.
+
+```bash
+xcrun --sdk macosx --show-sdk-version
+```
+
+### The download stopped
+
+If `git clone` stopped partway through, check your connection. In Finder, press Shift-Command-G and enter `~/esp` for ESP-IDF or `~` for Sidebox. If the failed download left a folder called `esp-idf` or `sidebox`, rename just that incomplete folder. Repeat the `git clone` command and the lines that follow it.
+
+If the ESP-IDF download finished and it was the installation that stopped, run just `~/esp/esp-idf/install.sh esp32p4` again.
+
+### ESP-IDF is missing or the wrong version
+
+> ESP-IDF not found. See “Install the tools” in the README.
+
+The build looks for `idf.py` in your Terminal session first, then for `~/esp/esp-idf/export.sh`. If you don't have ESP-IDF, [install the tools](../README.md#1-install-the-tools).
+
+If you use ESP-IDF for another project, check which version the build will use. If `command -v idf.py` prints a path, run `idf.py --version`. Sidebox needs **v5.5.6**.
+
+To use the copy from the quick start, open a new Terminal window and run these commands. Check the version before building again in that window.
+
+```bash
+. ~/esp/esp-idf/export.sh
+idf.py --version
+```
+
+If another version already lives in `~/esp/esp-idf`, choose a different folder for v5.5.6. Use that path in the `git clone`, `install.sh` and `export.sh` commands. Run the `export.sh` line in each new Terminal window before building.
+
 ## Setting up a new board
+
+If you closed **Set up your sidebox**, quit and reopen Sidebox. If you've already used a sidebox on this Mac, [start from the menu bar](#reinstalling-the-firmware).
 
 ### The Mac can't find it
 
-1. Check that the cable is in the port marked **USB TO UART**. The other one, **USB OTG**, is for after the installation.
-2. Try another cable: some only charge.
-3. If macOS asks whether to connect an accessory, click **Allow**. If you've said no before, unplug the board and plug it in again.
-4. Plug it straight into the Mac, not into a hub.
+1. Check that the cable is in **USB TO UART**. You'll use **USB OTG** after the installation.
+2. Try another USB-C data cable. Some cables only charge.
+3. If macOS asks to connect an accessory, click **Allow**. If you declined before, unplug the board and plug it in again.
+4. Plug the board straight into the Mac.
 
-Sidebox looks for the USB chip on the board (**USB Single Serial** in System Information → USB). If you have more than one device with that chip, unplug the others.
+The board's USB chip appears as **USB Single Serial** in System Information → USB. Other devices use the same USB chip. If you see **More than one USB device found**, unplug the others.
 
 ### Its chip isn't supported
 
-Waveshare sells this board with two versions of the ESP32-P4, v1.x and v3.x. Sidebox only runs on v1.x for now, and checks that before it writes anything. You can [build the firmware for v3.x](firmware.md#esp32-p4-chip-revision) yourself, but we haven't tried it on a real board.
+If Sidebox says **This sidebox isn’t supported yet**, it found a newer ESP32-P4 and left the software on the board alone. Sidebox needs v1.x. Waveshare sells [the same model](firmware.md#hardware) with v3.x too. You can [build the firmware for v3.x](firmware.md#other-chip-revisions) yourself, but I haven't tried it on a real board.
 
 ### It doesn't connect
 
-1. Check that the cable is in **USB OTG**, and that it isn't only for charging. If you used another cable for the installation, use that one.
-2. If the board says **Waiting for the Mac**, its firmware works: see [below](#waiting-for-the-mac).
+Check that the cable is in **USB OTG**. Use the same data cable as for the installation. If Sidebox says **Let Sidebox run in the background**, click **Open Login Items** and turn on Sidebox.
+
+If the board says [Waiting for the Mac...](#waiting-for-the-mac), check the helper. If the screen stays black, [the display may be incompatible](#the-screen-stays-black).
 
 ### The screen stays black
 
-There are two versions of this display, and Sidebox only works with the one that has an ST7703 controller. If the status says **Connected** and the screen is black, yours may have the other one (JD9365DA). It isn't supported yet.
+The screen can go black during installation. If the app says **Connected** and the screen is still black, your board may have a JD9365DA display controller. Even boards with a v1.3 chip can have it. Sidebox checks the chip before installing, but can't tell which display you have. It only drives the ST7703.
+
+Installing Sidebox doesn't damage a board with a JD9365DA. Waveshare publishes [factory firmware](https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-4B/tree/main/firmware). I haven't tested restoring it on boards with a JD9365DA or a v3.x chip.
 
 ## Waiting for the Mac
 
-1. Check that the **USB OTG** port is plugged into the Mac with a data cable. Either port can power the screen.
-2. Open Sidebox. If it says **Helper stopped**, click the gear and then **Start**. If macOS has turned it off, allow Sidebox to run in the background in System Settings → General → Login Items.
-3. If the status says **Dev helper**, the gear shows the checkout it's using. Click **Use Sidebox’s helper** to switch back.
-4. Run `host/login-item.sh status` and `host/login-item.sh logs` from the repo. The log is also in `~/Library/Logs/sidebox-host.log`. Check that there isn't another helper running in a terminal.
+Either USB port can power the screen. The helper needs a data cable in **USB OTG**. Open Sidebox and check the status under the window title.
+
+- If it says **Helper stopped (start from settings)**, click the gear, then **Start**.
+- If macOS has turned the helper off, allow Sidebox to run in the background in System Settings → General → Login Items.
+- If it says **Dev helper**, click the gear, then **Use Sidebox’s helper**.
+
+### Open the helper log
+
+In Finder, press Shift-Command-G, enter `~/Library/Logs` and press Return. Open `sidebox-host.log`. The most recent entries are at the end. Look for `connected to sidebox on` followed by the name of the USB port.
+
+## A widget is empty
+
+If the app says **Connected** and other widgets work, check what the widget needs on the Mac. Open its folder in [widgets](../widgets/) and scroll to **What it needs**. The **Settings** section below it explains each option.
+
+For example, if the player says **No access to Spotify**, allow it to control Spotify in System Settings → Privacy & Security → Automation. [Playback and liking songs](../widgets/player/README.md#what-it-needs) need different permissions.
+
+If the widget still doesn't work, [open the helper log](#open-the-helper-log).
 
 ## The screen freezes while it's turned
 
-At 90 and 270 degrees, a bug in ESP-IDF (up to v6.1) can freeze the picture. The firmware works around it (see `round_area()` in [`firmware/main/display.c`](../firmware/main/display.c)), so this shouldn't happen. If it does, turn the picture back to upright:
+If the picture freezes with the cable at the top or bottom, turn it back to upright.
 
-1. Open the settings in the Sidebox app (the gear at the top) and choose the rotation with the cable on the right, which is 0 degrees. This also works while the board is frozen or unplugged. Do this first: the angle is saved on the Mac too, and the helper would send it to the board again.
-2. Unplug the board (both ports, if both are in use) and plug it into the **USB OTG** port again. If it runs for long enough to hear from the Mac, it restarts upright, and you're done.
-3. If it freezes again before that, move the cable to **USB TO UART**. In the Mac's menu bar, choose **Sidebox → Install or Reinstall Firmware…** just below **Settings…**. Click **Reinstall**. When Sidebox asks, move the cable back to **USB OTG**.
+1. In Sidebox, click the gear and choose the picture with the cable on the right (0 degrees). This works even while the board is frozen or unplugged. Change it on the Mac first so the helper won't send the old angle again.
+2. Unplug the board (both cables if you're using two), then reconnect **USB OTG**. If the board hears from the Mac, it restarts upright.
+3. If it freezes before then, [reinstall the firmware](#reinstalling-the-firmware). This erases the angle stored on the board.
 
-> [!NOTE]
-> A frozen board can't take updates over **USB OTG**. Reinstalling over **USB TO UART** erases the angle stored on the board. Your widgets and settings stay on the Mac.
+If the picture freezes while upright, skip straight to reinstalling.
 
-If the picture freezes while it's upright, changing the angle won't help. You can still [reinstall the firmware from the menu bar](firmware.md#when-to-flash-over-uart).
+## Reinstalling the firmware
 
-180 degrees isn't affected by the bug. If the board has to stand at 90 or 270 degrees and keeps freezing, ESP-IDF itself can be patched: see "ESP32-P4 PPA Rotation" in the [README of `esp_lvgl_adapter`](https://components.espressif.com/components/espressif/esp_lvgl_adapter).
+Use this for a frozen board, one that can't take updates over **USB OTG**, or a second or replacement board. In the menu bar, choose **Sidebox → Install or Reinstall Firmware…** and follow the steps in the app. Your widgets and settings stay on the Mac.

@@ -1,6 +1,48 @@
 # Firmware
 
-For a new board, follow the [quick start](../README.md#quick-start). For everyday [updates](../README.md#updating), use Sidebox with the cable in **USB OTG**.
+Use the Mac app to [set up a new board](../README.md#quick-start), [update it](../README.md#updating) or [reinstall the firmware](troubleshooting.md#reinstalling-the-firmware).
+
+## Hardware
+
+This is the board that I use and test on.
+
+| | |
+|---|---|
+| Board | [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), SKU 31416 (the one with the camera connector) |
+| Chip | ESP32-P4 v1.3, with 32 MB of PSRAM |
+| Display | 4″ 720×720 IPS, ST7703 controller, 2-lane MIPI-DSI |
+| Touch | GT911, I²C on GPIO7/8 |
+| Not used | ESP32-C6 for Wi-Fi 6 and BLE, ES8311 audio codec, microphone, microSD slot |
+
+Waveshare also makes this board with a v3.x chip or a JD9365DA display. These don't work yet: Sidebox doesn't install on [v3.x](#esp32-p4-chip-revision), and [the screen stays black](troubleshooting.md#the-screen-stays-black) with a JD9365DA.
+
+See the [board support package](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b) and [display driver](../firmware/main/display.c).
+
+### USB ports
+
+Either USB-C port can power the board. macOS needs no extra serial driver.
+
+| Port | USB name | Use |
+|---|---|---|
+| USB OTG (native USB 2.0 HS) | `sidebox` | Serial link to the Mac helper and firmware updates |
+| USB TO UART (CH343P bridge) | `USB Single Serial` | First flash, recovery and logs |
+
+### ESP32-P4 chip revision
+
+Sidebox checks the chip during setup. To check it yourself without installing firmware, [install the tools](../README.md#1-install-the-tools), connect **USB TO UART** and run these commands in Terminal. Opening this port restarts the board.
+
+```bash
+. ~/esp/esp-idf/export.sh
+python -m serial.tools.list_ports -v
+```
+
+Look for **USB Single Serial**. Use the `/dev/cu.usbmodem…` path above it in place of the example below. If you're unsure, unplug the board, check which port disappears and plug it back in.
+
+```bash
+python -m esptool -p /dev/cu.usbmodem5C930130471 read_mac
+```
+
+Look for a line like `Chip is ESP32-P4 (revision v1.3)`. Sidebox supports v1.x.
 
 ## Build and update from a checkout
 
@@ -14,7 +56,7 @@ uv run --project host sidebox-otg-update
 
 The last command sends the image from `firmware/build/`. It takes about 25 seconds to send, restart and check the new firmware. The updater stops the background helper and restores the same one afterwards, even if the update fails.
 
-The Mac app runs the same updater with its own bundled firmware. Sidebox offers an update once per launch or connection if its firmware differs from the board's. With a checkout's helper, use **Update** in Settings. Quitting Sidebox waits for the update to finish. [Sidebox Dev](../configurator/README.md#two-apps) has no firmware.
+The Mac app runs the same updater with its own bundled firmware. Sidebox offers an update once per launch if its firmware differs from the board's. With a checkout's helper, use **Update** in Settings. Quitting Sidebox waits for the update to finish. [Sidebox Dev](../configurator/README.md#two-apps) has no firmware.
 
 ### Build settings
 
@@ -22,27 +64,13 @@ Change [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults) even for 
 
 If the screen freezes even when upright, try a build without `CONFIG_LV_USE_PPA`. This disables the chip's pixel engine for drawing plain images and areas. [Reinstall over UART](#when-to-flash-over-uart) if the board is frozen.
 
-### ESP32-P4 chip revision
+At 90 and 270 degrees, the pixel accelerator can hang in ESP-IDF up to v6.1. See `round_area()` in [display.c](../firmware/main/display.c) for the workaround and “ESP32-P4 PPA Rotation” in the [README of `esp_lvgl_adapter`](https://components.espressif.com/components/espressif/esp_lvgl_adapter) for the patch.
 
-Sidebox defaults to the ESP32-P4 revision in our board, v1.3. To check yours before building, connect **USB TO UART** and find the serial port.
+### Other chip revisions
 
-```bash
-. ~/esp/esp-idf/export.sh
-python -m serial.tools.list_ports -v
-```
+The default build targets v1.x. I haven't tested v3.x on hardware. Changing the chip target doesn't add support for the JD9365DA display.
 
-Look for **USB Single Serial**. Use the `/dev/cu.usbmodem…` path above it in place of the example below. If you're unsure, unplug the board, check which port disappears and plug it back in.
-
-```bash
-python -m esptool -p /dev/cu.usbmodem5C930130471 read_mac
-```
-
-Look for a line like `Chip is ESP32-P4 (revision v1.3)`. Use the chip revision shown there to choose the settings in [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults).
-
-- For **v1.x**, keep the defaults.
-- For **v3.x** (untested on hardware), remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. ESP-IDF 5.5.6 then targets v3.1 and later. If you have **v3.0**, also add `CONFIG_ESP32P4_REV_MIN_300=y`.
-
-After changing the settings, [build Sidebox](../README.md#2-build-the-mac-app-and-firmware) from your existing checkout with `configurator/mac/build.sh`. If a future `git pull` stops because it would overwrite your edits to `sdkconfig.defaults`, undo just the revision change, pull again and reapply it before building.
+To experiment with v3.x, remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` from [`firmware/sdkconfig.defaults`](../firmware/sdkconfig.defaults). ESP-IDF 5.5.6 then targets v3.1 and later. For v3.0, also add `CONFIG_ESP32P4_REV_MIN_300=y`. Run `configurator/mac/build.sh` from the root of the repo to build the app with those settings.
 
 ### If an update fails
 
@@ -52,53 +80,25 @@ This check can miss bugs that show up later or only with the real helper. You ca
 
 ## When to flash over UART
 
-In the Mac's menu bar, choose **Sidebox → Install or Reinstall Firmware…** if any of these apply.
+Use **USB TO UART** for the first installation, a frozen board or firmware that predates updates over **USB OTG**. You also need it after changing [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration.
 
-- The board froze or no longer accepts updates over **USB OTG**.
-- You're setting up a second or replacement board on this Mac.
-- The firmware on the board predates updates over **USB OTG**.
-
-You can do this even if the board is disconnected or doesn't respond. The menu item is grayed out only while an update or installation is running or another sheet is open.
-
-1. Connect the board to your Mac using **USB TO UART**.
-2. Click **Reinstall**, even for a second board. Sidebox copies the firmware that comes with the app to the board. This takes about 30 seconds.
-3. When Sidebox says **Now move the cable**, move it to **USB OTG**.
-
-Your widgets and settings stay on the Mac. Reinstalling erases the rotation stored on the board. The helper sends it again when the board reconnects.
-
-If you've changed [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration, [rebuild Sidebox](../README.md#2-build-the-mac-app-and-firmware) and reinstall as above.
-
-You can also flash directly from a checkout. Connect **USB TO UART** and run this after a [firmware build](#build-and-update-from-a-checkout).
+To use the firmware in the Mac app, [reinstall from the menu bar](troubleshooting.md#reinstalling-the-firmware). To use the firmware in `firmware/build/`, connect **USB TO UART** and run these commands from the root of the repo.
 
 ```bash
+. ~/esp/esp-idf/export.sh
+idf.py -C firmware build
 uv run --project host sidebox-uart-flash
 ```
 
-The command finds the port automatically. Use `--port` if you have more than one device with the same USB chip. Like Sidebox, it checks the chip before writing the firmware and erases the stored rotation.
+The command finds the port automatically. Use `--port` if you have more than one device with the same USB chip. Like Sidebox, it checks the chip before writing the firmware and erases the stored rotation. Move the cable back to **USB OTG** when it finishes. The helper sends the rotation again when the board reconnects.
 
-`idf.py flash` works too, but leaves the rotation as it is.
+## Read the logs
 
-To read the logs, connect **USB TO UART** and replace the example port below with the [path for **USB Single Serial**](#esp32-p4-chip-revision). Opening this port resets the board. The helper reconnects automatically if **USB OTG** is also plugged in.
+Connect **USB TO UART** and replace the example port below with the [path for **USB Single Serial**](#esp32-p4-chip-revision). Opening this port resets the board. The helper reconnects automatically if **USB OTG** is also plugged in.
 
 ```bash
 . ~/esp/esp-idf/export.sh
 idf.py -C firmware -p /dev/cu.usbmodem5C930130471 monitor
 ```
 
-Press `Ctrl+]` to quit the monitor. To start it right after a UART flash, use `flash monitor` in place of `flash`.
-
-## Hardware
-
-The [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) has two USB-C ports. Either can power it. macOS needs no extra serial driver.
-
-| Port | USB name | Use |
-|---|---|---|
-| USB OTG (native USB 2.0 HS) | `sidebox` | Serial link to the Mac helper and firmware updates |
-| USB TO UART (CH343P bridge) | `USB Single Serial` | First flash, recovery and logs |
-
-- ESP32-P4 with 32 MB of PSRAM and an ESP32-C6 co-processor for Wi-Fi 6 and BLE
-- 4″ 720×720 IPS display, ST7703 over 2-lane MIPI-DSI
-- GT911 capacitive touch, I²C on GPIO7/8
-- ES8311 codec, microphone and microSD slot
-
-See the [board support package](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b) and [display driver](../firmware/main/display.c).
+Press `Ctrl+]` to quit the monitor.

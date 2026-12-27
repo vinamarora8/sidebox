@@ -1,6 +1,6 @@
 # Releasing
 
-How we make a release, e.g. `v0.0.4`. There are no prebuilt binaries yet: the notes say how to build from the tag.
+How I make a release, e.g. `v0.0.4`. Releases are source code only. The notes link to the build instructions on `main`.
 
 1. Bump the helper's version in a PR of its own (`chore: Set the helper's version to 0.0.4`). Only `host/pyproject.toml` and `host/uv.lock` change. Nothing reads it yet, but it should match the tag.
 2. Once that's merged, update `main` and run `tools/check.sh`.
@@ -18,6 +18,6 @@ How we make a release, e.g. `v0.0.4`. There are no prebuilt binaries yet: the no
 - One sentence on what's new.
 - **What's new:** a bullet per feature, with its PRs: "**Slack buttons:** open a workspace... (#96, #97)".
 - **Firmware:** its hash (`5272226bc56b`), so you can tell if your board runs it.
-- **To install:** a link to the Quick start at this tag.
+- **To install:** a link to the [quick start on `main`](https://github.com/vinamarora8/sidebox/blob/main/README.md#quick-start).
 - **If you're updating from v0.0.3:** usually "Build Sidebox and open it. It updates the helper, and asks to update the firmware." Check the [cases that need a UART flash](docs/firmware.md#when-to-flash-over-uart), and say so if one applies.
 - **Full changelog:** `https://github.com/vinamarora8/sidebox/compare/v0.0.3...v0.0.4`

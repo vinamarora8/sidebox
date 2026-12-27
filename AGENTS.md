@@ -1,6 +1,6 @@
 # sidebox: notes for agents
 
-A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. It's a macropad plus small displays (now playing, volume slider, date/time, ...), on one or more pages to swipe between. Where each widget goes comes from a file on the Mac. Features are designed as we go, so expect requests the current structure didn't anticipate.
+A desk companion for the user's Mac on a Waveshare ESP32-P4 4" 720x720 touch display. It's a macropad plus small displays (now playing, volume slider, date/time, ...), on one or more pages to swipe between. Where each widget goes comes from a file on the Mac. Features are designed along the way, so expect requests the current structure didn't anticipate.
 
 ## Architecture
 
@@ -91,7 +91,7 @@ docs/
   development.md     Simulator, Mac helper, tests, build caches and assets
   firmware.md        Hardware, building the firmware, updates, logs and recovery
   protocol.md        The part of the protocol that all features share: framing, layout, firmware updates
-  troubleshooting.md Connection and screen rotation problems
+  troubleshooting.md For users: building, setup, connection and rotation problems, reinstalling
 tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has no tests of its own
 ```
 

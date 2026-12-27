@@ -11,7 +11,7 @@ What's playing in Spotify: the album art, title, artist and a progress bar, with
 
 - The Spotify desktop app.
 - Permission to control Spotify. macOS asks for it the first time that the helper runs. Without it, the player says "No access to Spotify", and its controls do nothing. To change it later, go to System Settings > Privacy & Security > Automation.
-- For the heart: a Spotify account, connected in Settings in the Mac app. Without one, there's no heart, also with **Show like button** on.
+- To like songs, you also need Spotify Premium. In Sidebox, click the gear, then **Connect…** next to **Spotify account**. Follow the steps to sign in. Click the player and turn on **Show like button**.
 
 The helper reads Spotify through AppleScript, once a second and right away when Spotify posts a playback notification. The buttons are run in Spotify directly (not as system media keys, which macOS may send to another app).
 

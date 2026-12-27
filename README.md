@@ -9,76 +9,81 @@ A touchscreen macropad and live dashboard for your Mac.
 
 <img src="assets/hero.jpg" width="100%" alt="The sidebox on a desk, next to a keyboard">
 
-See what's playing, adjust the volume or mute your mic without switching windows. Choose the widgets in the Mac app and drag them where you want them on the 4″ screen.
+Adjust the volume or mute your mic without switching windows. Drag widgets onto the 4″ screen in the Mac app.
 
 ## Quick start
 
-You'll need a Mac running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)) and one **USB-C data cable**.
+You'll need:
+
+- **The board:** a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)). I have tested this on SKU 31416, with an ESP32-P4 v1.3 chip and an ST7703 display. See [Hardware](docs/firmware.md#hardware) for the rest.
+- **A Mac** running macOS 26 or newer. I've only tried Apple silicon.
+- **A USB-C data cable.**
 
 ### 1. Install the tools
 
-You'll build Sidebox from source. If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
-
-Run these commands once on your Mac. ESP-IDF, the toolkit for the board, takes about 10 minutes and 2 GB to install.
+Install the build tools and ESP-IDF v5.5.6, the toolkit for the board. ESP-IDF takes about 10 minutes and 3.5 GB.
 
 ```bash
-brew install uv node cmake ninja dfu-util
-mkdir -p ~/esp
-git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf
-~/esp/esp-idf/install.sh esp32p4
+brew install uv node cmake ninja dfu-util &&
+  mkdir -p ~/esp &&
+  git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf &&
+  ~/esp/esp-idf/install.sh esp32p4
 ```
+
+When you see `All done!`, continue below. The build runs `export.sh` for you.
 
 ### 2. Build the Mac app and firmware
 
+This downloads `main` into `~/sidebox` and builds the app with the board's firmware. The first build takes about 5 minutes on an M4 Pro, and uses about 800 MB.
+
 ```bash
-git clone https://github.com/vinamarora8/sidebox.git
-cd sidebox
-configurator/mac/build.sh
+git clone -b main https://github.com/vinamarora8/sidebox.git ~/sidebox &&
+  cd ~/sidebox &&
+  configurator/mac/build.sh
 ```
 
-The first build takes a few minutes. It puts Sidebox in `~/Applications` with the firmware for the board.
+You should see `Built` followed by the path to `Sidebox.app`. If installation or the build fails, see [Troubleshooting](docs/troubleshooting.md#building-sidebox).
 
 ### 3. Set up your sidebox
 
-In Finder, open **Sidebox** from `~/Applications`. If no sidebox has ever connected to this Mac, you'll see **Set up your sidebox**.
-
-If your board already runs Sidebox, use **USB OTG** to skip the installation. For a new board, follow the instructions in the app.
-
-1. Connect the board to your Mac using the port marked **USB TO UART**. If macOS asks to connect an accessory, click **Allow**.
-2. When Sidebox says **USB device found**, click **Install**. Sidebox checks the chip before replacing the software on the board. Installation takes about 30 seconds.
-3. When Sidebox says **Now move the cable**, move it to **USB OTG**. Leave it there for everyday use.
-
-Once the board has the firmware, Sidebox installs its background helper. macOS may tell you about a new background item. If it asks for permission to control an app you use, such as Spotify, click **Allow**.
-
-When you see **Your sidebox is ready**, click **Choose widgets**. If something goes wrong, see [Setting up a new board](docs/troubleshooting.md#setting-up-a-new-board).
-
-If you've already used a sidebox on this Mac, choose **Sidebox → Install or Reinstall Firmware…** in the menu bar to [set up a second or replacement board](docs/firmware.md#when-to-flash-over-uart).
-
-## Using Sidebox
-
-Drag a widget from the left sidebar onto the screen. The default layout is full, so drop it on a widget of the same size to replace it, or drag one off the screen to make room. Click a widget to change its settings. Changes appear on the board as you make them.
-
-- **Rotate the screen** in Settings (the gear). Choose the picture that matches where the cable comes out. The board restarts to turn the picture. If [the screen freezes](docs/troubleshooting.md#the-screen-freezes-while-its-turned), turn it back to upright.
-- **Check what a widget needs** in its [folder](widgets/). Some need an app, a permission or a login on the Mac.
-- **Quit Sidebox** when you're done editing. The helper keeps running and starts at login. To remove it, choose **Sidebox → Uninstall Helper…**. Opening Sidebox installs it again.
-
-See the [Mac app guide](configurator/README.md#what-it-does) for keyboard shortcuts, accounts and [editing the layout by hand](configurator/README.md#editing-the-layout-by-hand).
-
-## Updating
-
-To update to the latest code on `main`, quit Sidebox and run these commands from your `sidebox` folder. Keep ESP-IDF installed for future builds.
+Open Sidebox and follow the steps in the app.
 
 ```bash
-git pull --ff-only
-configurator/mac/build.sh
 open ~/Applications/Sidebox.app
 ```
 
-Sidebox updates its helper and offers to update the firmware if it differs. Leave **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still need UART](docs/firmware.md#when-to-flash-over-uart).
+If you get stuck, see [Troubleshooting](docs/troubleshooting.md#setting-up-a-new-board).
+
+## Using Sidebox
+
+The first page is full. Click **+** below the screen to add a page, then drag a widget onto it from the left sidebar. Swipe sideways on the board to see it. To replace a widget, drop one of the same size on it. Click a widget to change its settings.
+
+- **Set up a widget** by opening its [folder](widgets/) and reading **What it needs**. For example, the [GitHub button](widgets/github/README.md#what-it-needs) needs `gh` and a login.
+- **Rotate the screen** in Settings (the gear). Choose the picture that matches where the cable comes out. The board restarts.
+
+See the [Mac app guide](configurator/README.md#what-it-does) for shortcuts, accounts and [editing the layout by hand](configurator/README.md#editing-the-layout-by-hand).
+
+## Updating
+
+The app and helper run without the source code or ESP-IDF. Keep both for updates. Quit Sidebox and run this in Terminal.
+
+```bash
+cd ~/sidebox &&
+  git pull --ff-only &&
+  configurator/mac/build.sh
+```
+
+Open Sidebox again. It updates the helper and offers to update the board if the firmware differs. Keep **USB OTG** connected and click **Update** (about 25 seconds). If you choose **Later**, update from Settings.
+
+## Uninstalling
+
+Choose **Sidebox → Uninstall Helper…** and click **Uninstall**. Sidebox quits. Drag it from `~/Applications` to the Trash. Opening it again reinstalls the helper.
+
+Your layout, images and Spotify login stay in `~/Library/Application Support/sidebox`. The log stays in `~/Library/Logs/sidebox-host.log`. The source code and tools stay too. Other projects may use `~/esp` and `~/.espressif`.
 
 ## Development
 
-The [development guide](docs/development.md) explains how Sidebox works, how to run the simulator without a board and how to test your changes.
+See the [development guide](docs/development.md) to run the simulator without a board and test your changes.
 
 ## License
 

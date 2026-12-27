@@ -1,15 +1,8 @@
 # Configurator
 
-A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board. It needs macOS 26 or newer.
+Use Sidebox to choose widgets, arrange them on pages and change their settings. The app saves your layout on the Mac. Its [background helper](../docs/development.md#mac-helper) sends each change to the board and keeps running when you quit the app.
 
-```bash
-configurator/mac/build.sh    # builds the firmware too, puts Sidebox into ~/Applications
-open ~/Applications/Sidebox.app
-```
-
-Opening Sidebox also installs the [Mac helper](../docs/development.md#mac-helper). If no sidebox has ever connected to this Mac, it first helps you [set one up](#setting-up-a-new-board).
-
-The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are drawn by their [design](../design/README.md), so this folder has to stay next to `design/` and `widgets/`.
+See the [quick start](../README.md#quick-start) to build the app and set up a board. To work on the editor, see [Sidebox Dev](#two-apps).
 
 ## What it does
 
@@ -45,14 +38,9 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 
 ## Editing the layout by hand
 
-Sidebox saves your layout in `~/Library/Application Support/sidebox/layout.json`. If you haven't made a change yet, the helper uses the [default layout](../host/sidebox_host/default_layout.json). To start from a copy, run these commands from the root of the repo. The `-n` keeps an existing layout intact.
+Sidebox creates `layout.json` the first time you change the layout. If you're still using the [default layout](../host/sidebox_host/default_layout.json), move a widget and choose **Edit → Undo** to save a copy.
 
-```bash
-mkdir -p "$HOME/Library/Application Support/sidebox"
-cp -n host/sidebox_host/default_layout.json "$HOME/Library/Application Support/sidebox/layout.json"
-```
-
-The board updates whenever you save `layout.json`.
+In Finder, press Shift-Command-G, enter `~/Library/Application Support/sidebox` and press Return. Open `layout.json` in a text editor. The board updates whenever you save it.
 
 - `x` and `y` give a widget's top left corner in pixels on the 720×720 screen. Keep `w` and `h` as they are. Each widget has one size.
 - Add `"page": 1` to a widget to put it on the second page, `"page": 2` for the third, and so on. Swipe sideways on the sidebox to get there. Widgets without a `page` are on the first one.
@@ -61,7 +49,7 @@ The board updates whenever you save `layout.json`.
 - Set `"show_fps": true` at the same level to show the FPS counter. It counts only frames where something changed.
 - Set `"background": {"artwork": false, "color": "#203348"}` at the same level for a dark blue screen with the cover on the player alone.
 
-If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Run `host/login-item.sh logs` to see what's wrong. Remove the file to go back to the default.
+If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Open Sidebox to see what's wrong or [check the helper log](../docs/troubleshooting.md#open-the-helper-log). Move the file out of the folder to go back to the default.
 
 See [an example with the widgets rearranged](../sim/layouts/flipped.json) and the [layout format](../docs/protocol.md#layout).
 
@@ -80,7 +68,9 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 
 ## Two apps
 
-`build.sh` can build the app in two ways. Both can be installed at the same time.
+The editor is a page that only works in the Mac app. To see it without building the app, [take a screenshot](#screenshots). The page needs no build step or server. It uses the widgets' [design](../design/README.md), so keep this folder next to `design/` and `widgets/`.
+
+Run `configurator/mac/build.sh` from the root of the repo to build Sidebox in `~/Applications`. Add `dev` to build Sidebox Dev. You can install both at the same time.
 
 | | **Sidebox** | **Sidebox Dev** |
 |---|---|---|
@@ -166,7 +156,7 @@ Whatever shows the page gives it an object, `window.sidebox`, before its scripts
 - `setup` is about [setting up a new board](#setting-up-a-new-board): `{ first, installed, boards, sidebox, helperOff }`. It's `null` in Sidebox Dev, which has no firmware.
   - `first` is whether no sidebox has ever connected to this Mac. The page then opens the sheet by itself.
   - `installed` is whether the firmware was installed, but the board hasn't connected since.
-  - `boards` are the ports with the USB chip of **USB TO UART**, and `sidebox` is whether there's one with our firmware in **USB OTG**.
+  - `boards` are the ports with the USB chip of **USB TO UART**, and `sidebox` is whether there's one with Sidebox's firmware in **USB OTG**.
   - `helperOff` is whether the helper is turned off in System Settings.
   - During an installation it also has `installing: { percent }`, which is `null` while the board is checked. After one that failed, it has `failure: { port, reason, found, error, details }`. `reason` and `found` are from `host/sidebox_host/flash.py`, and `details` is the log.
 - `titleBar` is how much of the page's top is under the title bar, in CSS pixels. It can change, e.g. in fullscreen. Clicks there are for the window, so the page has nothing to click in it.
@@ -220,7 +210,7 @@ If no sidebox has ever connected to this Mac, Sidebox opens with a sheet that wa
 - **Which board?** The app asks macOS for the USB devices, and never opens a port: that would restart the board. The USB chip on the board is a common one, so with more than one of them, Install is off. It installs only on the device that was shown.
 - **A board that has Sidebox already** shows up over USB OTG with its name. Then there's nothing to install, and the sheet goes on to connecting.
 - **The installation** runs `sidebox_host.flash --json --port …` with the app's Python. Quitting waits for it. If you leave before moving the cable to USB OTG, the sheet continues there the next time.
-- **The helper** isn't installed until there's a board with our firmware: macOS tells you about new background items, and that would be too early. If it's turned off in System Settings, the sheet says so.
+- **The helper** isn't installed until there's a board with Sidebox's firmware: macOS tells you about new background items, and that would be too early. If it's turned off in System Settings, the sheet says so.
 - **It's done** once the board has told the helper which firmware it runs.
 - **Install or Reinstall Firmware…** in the app's menu opens the same sheet, also when nothing is connected, e.g. for a frozen board or another one. If Settings is open, that closes. A board that has Sidebox already doesn't skip anything then: what's connected only counts once the installation is done.
 
