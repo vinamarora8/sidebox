@@ -50,19 +50,13 @@ You should see `Built` followed by the path to `Sidebox.app`. If installation or
 
 ### 3. Set up your sidebox
 
-In Finder, press Shift-Command-G, enter `~/Applications` and press Return. Open **Sidebox** there. The `~` means your home folder.
+Open Sidebox and follow the steps in the app.
 
-If your board already runs Sidebox, use **USB OTG** and skip the installation. For a new board, follow **Set up your sidebox**.
+```bash
+open ~/Applications/Sidebox.app
+```
 
-1. Connect your Mac to the port marked **USB TO UART**. If macOS asks to connect an accessory, click **Allow**.
-2. When you see **USB device found**, check that it's your Waveshare board and click **Install**. This replaces the software on the board and takes about 30 seconds.
-3. When you see **Now move the cable**, move it to **USB OTG**. Leave it there for everyday use.
-
-Sidebox installs a background helper. If macOS asks for permission to control Spotify, click **Allow** to use the player.
-
-When you see **Your sidebox is ready**, click **Choose widgets**. The helper sends your changes to the board, keeps running when you quit Sidebox and starts at login.
-
-[Setup problems](docs/troubleshooting.md#setting-up-a-new-board) · [Set up another board or reinstall](docs/troubleshooting.md#reinstalling-the-firmware)
+If you get stuck, see [Troubleshooting](docs/troubleshooting.md#setting-up-a-new-board).
 
 ## Using Sidebox
 

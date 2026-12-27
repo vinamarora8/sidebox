@@ -61,12 +61,6 @@ The board's USB chip appears as **USB Single Serial** in System Information → 
 
 If Sidebox says **This sidebox isn’t supported yet**, it found a newer ESP32-P4 and left the software on the board alone. Sidebox needs v1.x. Waveshare sells [the same model](firmware.md#hardware) with v3.x too. You can [build the firmware for v3.x](firmware.md#other-chip-revisions) yourself, but I haven't tried it on a real board.
 
-### The installation stops
-
-- **No answer from the sidebox**. Hold **BOOT**, press and release **RESET**, then release **BOOT**. Both buttons are next to the USB ports. Click **Try again**.
-- **The installation was interrupted**. Reconnect the cable to **USB TO UART** and click **Install** (or **Reinstall**).
-- **Couldn’t install Sidebox**. Try another data cable and click **Try again**. Click **Copy details** to keep a copy of the error and the installation log.
-
 ### It doesn't connect
 
 Check that the cable is in **USB OTG**. Use the same data cable as for the installation. If Sidebox says **Let Sidebox run in the background**, click **Open Login Items** and turn on Sidebox.
@@ -111,9 +105,4 @@ If the picture freezes while upright, skip straight to reinstalling.
 
 ## Reinstalling the firmware
 
-Use this for a frozen board, one that can't take updates over **USB OTG**, or a second or replacement board. Your widgets and settings stay on the Mac.
-
-1. In the menu bar, choose **Sidebox → Install or Reinstall Firmware…**. You can do this even with the board unplugged.
-2. Connect the cable to **USB TO UART**. Click **Reinstall**, even for a new board. This replaces the software on the board and takes about 30 seconds.
-3. When Sidebox says **Now move the cable**, move it to **USB OTG**.
-4. When you see **Your sidebox is ready**, click **Done**.
+Use this for a frozen board, one that can't take updates over **USB OTG**, or a second or replacement board. In the menu bar, choose **Sidebox → Install or Reinstall Firmware…** and follow the steps in the app. Your widgets and settings stay on the Mac.
