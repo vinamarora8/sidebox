@@ -13,7 +13,8 @@ DEV="$SERVICE.dev"
 PLIST="$HOME/Library/Application Support/sidebox/local.sidebox.host.dev.plist"
 LOG="$HOME/Library/Logs/sidebox-host.log"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-APP="$HOME/Applications/Sidebox.app/Contents/MacOS/Sidebox"
+APP="$HOME/Applications/Sidebox.app/Contents/MacOS/Sidebox"  # from build.sh
+if [[ ! -x "$APP" ]]; then APP="/Applications/Sidebox.app/Contents/MacOS/Sidebox"; fi  # from a release
 # When run by the updater inside Sidebox.app, use that very copy.
 if [[ "$ROOT" == */Contents/Resources ]]; then APP="$ROOT/../MacOS/Sidebox"; fi
 
@@ -56,7 +57,7 @@ dev() {
 }
 
 start() {
-    [[ -x "$APP" ]] || fail "Build Sidebox with configurator/mac/build.sh and open it first."
+    [[ -x "$APP" ]] || fail "No Sidebox in Applications. Install it and open it first."
     # Only the app can load a BundleProgram agent. It also checks for approval before ending dev.
     "$APP" --start-helper
 }

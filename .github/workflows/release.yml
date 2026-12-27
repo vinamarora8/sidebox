@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Like "Install the tools" in the README. The runner has the other tools. ccache is for the
+      # Like in docs/development.md. The runner has the other tools. ccache is for the
       # firmware's hash: the paths in the binary, and so its hash, are different without it.
       - name: Install uv, ccache and ESP-IDF
         run: |
