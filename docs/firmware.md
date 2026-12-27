@@ -10,11 +10,11 @@ This is the board that I use and test on.
 |---|---|
 | Board | [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), SKU 31416 (the one with the camera connector) |
 | Chip | ESP32-P4 v1.3, with 32 MB of PSRAM |
-| Display | 4″ 720×720 IPS, ST7703 controller (ID `38 21 1F`), 2-lane MIPI-DSI |
+| Display | 4″ 720×720 IPS, ST7703 controller, 2-lane MIPI-DSI |
 | Touch | GT911, I²C on GPIO7/8 |
 | Not used | ESP32-C6 for Wi-Fi 6 and BLE, ES8311 audio codec, microphone, microSD slot |
 
-Waveshare also makes this board with a v3.x chip or a JD9365DA display (ID `93 65 04`). These don't work yet: Sidebox doesn't install on [v3.x](#esp32-p4-chip-revision), and [the screen stays black](troubleshooting.md#the-screen-stays-black) with a JD9365DA.
+Waveshare also makes this board with a v3.x chip or a JD9365DA display. These don't work yet: Sidebox doesn't install on [v3.x](#esp32-p4-chip-revision), and [the screen stays black](troubleshooting.md#the-screen-stays-black) with a JD9365DA.
 
 See the [board support package](https://components.espressif.com/components/waveshare/esp32_p4_wifi6_touch_lcd_4b) and [display driver](../firmware/main/display.c).
 
