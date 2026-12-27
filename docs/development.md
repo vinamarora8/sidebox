@@ -1,16 +1,67 @@
 # Developing Sidebox
 
-Run commands from the root of the repo. You can work on the [design](../design/README.md), [simulator](#simulator) or [editor](../configurator/README.md#two-apps) without a board.
+You can work on the [design](../design/README.md), [simulator](#simulator) or [editor](../configurator/README.md#two-apps) without a board.
 
-## Tools
+## Building Sidebox from source
 
-Install Apple's Command Line Tools (`xcode-select --install`) and [Homebrew](https://brew.sh/), then install the tools for the simulator and tests.
+The latest code on `main` can be newer than the [latest release](https://github.com/vinamarora8/sidebox/releases/latest). The build puts Sidebox in `~/Applications` (the Applications folder in your home folder). The [downloaded copy](../README.md#quick-start) goes in `/Applications`.
+
+**Keep only one copy** since both use the same helper. If you're switching, quit Sidebox and move the old copy to the Trash.
+
+### Tools
+
+If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
+
+Install the tools that the Mac app, the firmware and the simulator share.
 
 ```bash
-brew install uv node cmake ninja sdl2-compat clang-format ccache
+brew install uv node cmake ninja ccache
 ```
 
-The firmware, the full Mac app and the complete test suite also need [ESP-IDF](../README.md#1-install-the-tools). You can skip flashing the board.
+For the Mac app, the firmware or the full test suite, also install ESP-IDF v5.5.6. It takes about 10 minutes and 2 GB.
+
+```bash
+brew install dfu-util
+mkdir -p ~/esp
+git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf
+~/esp/esp-idf/install.sh esp32p4
+```
+
+For the simulator and formatting checks, also install SDL and clang-format. You can skip both if you're only building Sidebox.
+
+```bash
+brew install sdl2-compat clang-format
+```
+
+If you don't have a checkout yet, clone the repo.
+
+```bash
+git clone https://github.com/vinamarora8/sidebox.git
+cd sidebox
+```
+
+Run the rest of the commands in this guide from the root of the repo.
+
+### Build and open Sidebox
+
+```bash
+configurator/mac/build.sh
+open ~/Applications/Sidebox.app
+```
+
+The first build takes a few minutes. For a new board, continue with [Set up your sidebox](../README.md#3-set-up-your-sidebox).
+
+### Update from source
+
+Keep ESP-IDF installed. Quit Sidebox and run these commands on the `main` branch.
+
+```bash
+git pull --ff-only
+configurator/mac/build.sh
+open ~/Applications/Sidebox.app
+```
+
+Sidebox [updates the helper and offers to update the firmware](../README.md#updating) when you open it.
 
 ## Where things live
 
@@ -96,7 +147,7 @@ host/login-item.sh stop
 uv run --project host sidebox-host
 ```
 
-Both `dev` and `stop` last until `start` or the next login. You can also switch back in Settings in either app. When you [rebuild and open Sidebox](../README.md#updating), it restarts the bundled helper only if the helper or its dependencies changed. If you stopped it or switched to a checkout, the update waits until the next start.
+Both `dev` and `stop` last until `start` or the next login. You can also switch back in Settings in either app. When you [rebuild and open Sidebox](#update-from-source), it restarts the bundled helper only if the helper or its dependencies changed. If you stopped it or switched to a checkout, the update waits until the next start.
 
 ## Tests
 
