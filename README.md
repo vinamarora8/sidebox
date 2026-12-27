@@ -15,7 +15,7 @@ Adjust the volume or mute your mic without switching windows. Drag widgets onto 
 
 You'll need:
 
-- **The board:** a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)). Mine is SKU 31416, with an ESP32-P4 v1.3 chip and an ST7703 display. See [Hardware](docs/firmware.md#hardware) for the rest.
+- **The board:** a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)). I have tested this on SKU 31416, with an ESP32-P4 v1.3 chip and an ST7703 display. See [Hardware](docs/firmware.md#hardware) for the rest.
 - **A Mac** running macOS 26 or newer. I've only tried Apple silicon.
 - **A USB-C data cable.**
 
