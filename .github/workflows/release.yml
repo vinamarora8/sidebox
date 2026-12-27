@@ -1,0 +1,56 @@
+# Builds Sidebox, with the helper and the firmware in it, and attaches it to a release once that's
+# published. A PR that changes this file builds it too, and keeps the disk image with the run for a day.
+name: Release
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  sidebox:
+    runs-on: xcode-27  # GitHub's name for its macOS 27 runner, for Apple silicon
+    timeout-minutes: 45
+    permissions:
+      contents: write  # to attach the disk image
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Like in docs/development.md. The runner has the other tools. ccache is for the
+      # firmware's hash: the paths in the binary, and so its hash, are different without it.
+      - name: Install uv, ccache and ESP-IDF
+        run: |
+          brew install uv ccache
+          git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 \
+              https://github.com/espressif/esp-idf.git ~/esp/esp-idf
+          ~/esp/esp-idf/install.sh esp32p4
+
+      - name: Build
+        run: configurator/mac/build.sh "$RUNNER_TEMP/dmg"
+
+      - name: Make the disk image
+        run: |
+          ln -s /Applications "$RUNNER_TEMP/dmg"  # to drag Sidebox onto
+          hdiutil create -volname Sidebox -srcfolder "$RUNNER_TEMP/dmg" -format ULMO Sidebox.dmg
+          hash=$(cut -c1-12 "$RUNNER_TEMP/dmg/Sidebox.app/Contents/Resources/firmware/hash")
+          echo "Firmware: \`$hash\`" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" Sidebox.dmg --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Keep with the run
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          path: Sidebox.dmg
+          retention-days: 1

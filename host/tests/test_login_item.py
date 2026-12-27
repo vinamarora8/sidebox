@@ -46,10 +46,12 @@ def login(tmp_path, monkeypatch):
     executable(tmp_path / "Applications/Sidebox.app/Contents/MacOS/Sidebox", APP)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("PATH", f"{tmp_path}:/bin:/usr/bin")
+    # The real /Applications may have a Sidebox, which must never start here
+    script = update.LOGIN_ITEM.read_text()
+    assert script.count('"/Applications/') == 1
+    script = script.replace('"/Applications/', f'"{tmp_path}/shared/Applications/')
     for checkout in ("one", "two & three"):
-        host = tmp_path / checkout / "host"
-        host.mkdir(parents=True)
-        shutil.copy(update.LOGIN_ITEM, host)
+        executable(tmp_path / checkout / "host/login-item.sh", script)
     monkeypatch.setattr(update, "LOGIN_ITEM", tmp_path / "one/host/login-item.sh")
 
     def run(command, checkout="one", *, fails=False):
@@ -92,12 +94,23 @@ def test_switch_checkout_and_back(login, tmp_path):
 def test_without_sidebox(login, tmp_path):
     shutil.rmtree(tmp_path / "Applications")
     login("dev")
-    assert "Build Sidebox" in login("start", fails=True)
+    assert "No Sidebox" in login("start", fails=True)
     assert "Dev helper" in login("status")
     login("stop")
     assert "No helper" in login("restart", fails=True)
     for removed in ("install", "uninstall"):
         login(removed, fails=True)
+
+
+def test_sidebox_from_a_release(login, tmp_path):
+    (tmp_path / "shared").mkdir()
+    shutil.move(tmp_path / "Applications", tmp_path / "shared/Applications")
+    login("dev")
+    login("start")
+    assert "Sidebox" in login("status")
+    with update.helper_stopped():
+        assert "No helper" in login("status")
+    assert "Sidebox" in login("status")
 
 
 @pytest.mark.parametrize("helper", ["dev", "start", None])

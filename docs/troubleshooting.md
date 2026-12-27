@@ -29,7 +29,9 @@ There are two versions of this display, and Sidebox only works with the one that
 1. Check that the **USB OTG** port is plugged into the Mac with a data cable. Either port can power the screen.
 2. Open Sidebox. If it says **Helper stopped**, click the gear and then **Start**. If macOS has turned it off, allow Sidebox to run in the background in System Settings → General → Login Items.
 3. If the status says **Dev helper**, the gear shows the checkout it's using. Click **Use Sidebox’s helper** to switch back.
-4. Run `host/login-item.sh status` and `host/login-item.sh logs` from the repo. The log is also in `~/Library/Logs/sidebox-host.log`. Check that there isn't another helper running in a terminal.
+4. Check the helper's log. In Finder, choose **Go → Go to Folder…**, enter `~/Library/Logs` and open `sidebox-host.log`.
+
+If you're [working from a checkout](development.md#mac-helper), check that you don't have another helper running in a terminal.
 
 ## The screen freezes while it's turned
 

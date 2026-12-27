@@ -2,10 +2,7 @@
 
 A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board. It needs macOS 26 or newer.
 
-```bash
-configurator/mac/build.sh    # builds the firmware too, puts Sidebox into ~/Applications
-open ~/Applications/Sidebox.app
-```
+[Download and install Sidebox](../README.md#quick-start) or [build it from source](../docs/development.md#building-sidebox-from-source).
 
 Opening Sidebox also installs the [Mac helper](../docs/development.md#mac-helper). If no sidebox has ever connected to this Mac, it first helps you [set one up](#setting-up-a-new-board).
 
@@ -96,7 +93,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - The About window shows the commit that the app was built from.
 - A change to the Swift code needs a new build for both.
 - To use another layout file: `open -a "Sidebox Dev" --args -layout FILE` (quit it first, if it's open).
-- Building needs Apple's developer tools (`xcode-select --install`), and [uv](https://docs.astral.sh/uv/) and [ESP-IDF](../README.md#1-install-the-tools) for Sidebox. Sidebox runs on its own. Sidebox Dev needs the developer tools at runtime too.
+- Sidebox runs without the [build tools](../docs/development.md#tools). Sidebox Dev needs Apple's Command Line Tools (`xcode-select --install`) to build and run.
 
 ## Files
 
@@ -227,7 +224,7 @@ If no sidebox has ever connected to this Mac, Sidebox opens with a sheet that wa
 To try it on a Mac that already had one, open Sidebox like this. It only ignores that there was one. The layout and the helper are the real ones.
 
 ```bash
-open ~/Applications/Sidebox.app --args -firstLaunch YES
+open -a Sidebox --args -firstLaunch YES
 ```
 
 ## The login item

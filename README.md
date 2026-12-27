@@ -13,34 +13,30 @@ See what's playing, adjust the volume or mute your mic without switching windows
 
 ## Quick start
 
-You'll need a Mac running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)) and one **USB-C data cable**.
+You'll need a Mac with **Apple silicon** running **macOS 26 or newer**, a [Waveshare ESP32-P4-WIFI6-Touch-LCD-4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) ([Amazon](https://www.amazon.com/dp/B0FBRHYH2G)) and one **USB-C data cable**.
 
-### 1. Install the tools
+> [!IMPORTANT]
+> Sidebox only works with **v1.x** of the ESP32-P4 chip for now. Waveshare also sells the same board with [v3.x](docs/troubleshooting.md#its-chip-isnt-supported). Sidebox checks the chip before it writes anything to the board.
 
-You'll build Sidebox from source. If you don't have Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installation. You'll also need [Homebrew](https://brew.sh/).
+### 1. Install Sidebox
 
-Run these commands once on your Mac. ESP-IDF, the toolkit for the board, takes about 10 minutes and 2 GB to install.
+[Download Sidebox.dmg](https://github.com/vinamarora8/sidebox/releases/latest/download/Sidebox.dmg) from the [latest release](https://github.com/vinamarora8/sidebox/releases/latest). The Mac app includes the helper and the firmware for the board.
 
-```bash
-brew install uv node cmake ninja dfu-util
-mkdir -p ~/esp
-git clone -b v5.5.6 --recursive --shallow-submodules --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf
-~/esp/esp-idf/install.sh esp32p4
-```
+Open `Sidebox.dmg` and drag **Sidebox** onto the **Applications** shortcut. Wait for the copy to finish. The helper runs from inside the app, so don't open Sidebox from the disk image.
 
-### 2. Build the Mac app and firmware
+### 2. Open Sidebox
 
-```bash
-git clone https://github.com/vinamarora8/sidebox.git
-cd sidebox
-configurator/mac/build.sh
-```
+In Finder, open **Sidebox** from **Applications**. Apple hasn't notarized Sidebox, so macOS blocks it the first time you open it.
 
-The first build takes a few minutes. It puts Sidebox in `~/Applications` with the firmware for the board.
+1. Close the warning.
+2. Go to **System Settings > Privacy & Security** and scroll down to **Security**.
+3. Click **Open Anyway** and enter your Mac login password to confirm.
+
+[Open Anyway](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) is available for about an hour after you try to open Sidebox.
 
 ### 3. Set up your sidebox
 
-In Finder, open **Sidebox** from `~/Applications`. If no sidebox has ever connected to this Mac, you'll see **Set up your sidebox**.
+If no sidebox has ever connected to this Mac, you'll see **Set up your sidebox**.
 
 If your board already runs Sidebox, use **USB OTG** to skip the installation. For a new board, follow the instructions in the app.
 
@@ -66,19 +62,15 @@ See the [Mac app guide](configurator/README.md#what-it-does) for keyboard shortc
 
 ## Updating
 
-To update to the latest code on `main`, quit Sidebox and run these commands from your `sidebox` folder. Keep ESP-IDF installed for future builds.
+1. Quit Sidebox and [download the latest Sidebox.dmg](https://github.com/vinamarora8/sidebox/releases/latest/download/Sidebox.dmg).
+2. Open `Sidebox.dmg` and drag **Sidebox** onto the **Applications** shortcut. Click **Replace** if asked.
+3. Open Sidebox from **Applications**. You may need to click [Open Anyway](#2-open-sidebox) again.
 
-```bash
-git pull --ff-only
-configurator/mac/build.sh
-open ~/Applications/Sidebox.app
-```
-
-Sidebox updates its helper and offers to update the firmware if it differs. Leave **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still need UART](docs/firmware.md#when-to-flash-over-uart).
+When you open the new version, Sidebox updates its helper automatically. If the firmware on the board differs from the one in the app, Sidebox offers to update it. Keep **USB OTG** connected and click **Update**. It takes about 25 seconds. If you choose **Later**, you can update from Settings. [A few cases still require USB TO UART](docs/firmware.md#when-to-flash-over-uart).
 
 ## Development
 
-The [development guide](docs/development.md) explains how Sidebox works, how to run the simulator without a board and how to test your changes.
+The [development guide](docs/development.md) explains how to [build Sidebox from source](docs/development.md#building-sidebox-from-source), run the simulator without a board and test your changes.
 
 ## License
 

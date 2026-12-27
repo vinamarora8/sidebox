@@ -93,7 +93,7 @@ Copy the folder that's the most like it, and rename everything in there. Then go
 2. **Protocol:** the README, with its topics, actions and settings. Both sides follow it.
 3. **Board:** `widget.c`, with the numbers from the design, `fake.c` and `test_board.py`. [Compare it with its design](#comparing-it-with-its-design) in the simulator.
 4. **Mac:** `provider.py` and `test_provider.py`. The settings are applied here, and what they change in the editor is in `test_editor.py`. If the widget shows an image, `rgb565()` in [`pixels.py`](../host/sidebox_host/pixels.py) makes the pixels for the board.
-5. **The real thing:** [put the firmware on the board](../docs/firmware.md#build-and-update-from-a-checkout), then [build and open Sidebox](../configurator/README.md) again. It updates the helper. Then drag the widget onto the screen. To try further changes to a provider, use `host/login-item.sh dev` once, then `host/login-item.sh restart` after each change. Switch back with `host/login-item.sh start`.
+5. **The real thing:** [put the firmware on the board](../docs/firmware.md#build-and-update-from-a-checkout), then [build and open Sidebox](../docs/development.md#build-and-open-sidebox) again. It updates the helper. Then drag the widget onto the screen. To try further changes to a provider, use `host/login-item.sh dev` once, then `host/login-item.sh restart` after each change. Switch back with `host/login-item.sh start`.
 
 A PR for a widget stays in its folder, plus its line in `design/list.js`. If it changes anything else, the PR says why. The usual reasons are:
 

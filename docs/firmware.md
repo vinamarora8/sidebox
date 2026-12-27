@@ -4,7 +4,7 @@ For a new board, follow the [quick start](../README.md#quick-start). For everyda
 
 ## Build and update from a checkout
 
-Install the [build tools](../README.md#1-install-the-tools) first. Connect **USB OTG** and run these commands from the root of the repo.
+Install the [build tools](development.md#tools) first. Connect **USB OTG** and run these commands from the root of the repo.
 
 ```bash
 . ~/esp/esp-idf/export.sh   # once in each new shell
@@ -42,7 +42,7 @@ Look for a line like `Chip is ESP32-P4 (revision v1.3)`. Use the chip revision s
 - For **v1.x**, keep the defaults.
 - For **v3.x** (untested on hardware), remove `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. ESP-IDF 5.5.6 then targets v3.1 and later. If you have **v3.0**, also add `CONFIG_ESP32P4_REV_MIN_300=y`.
 
-After changing the settings, [build Sidebox](../README.md#2-build-the-mac-app-and-firmware) from your existing checkout with `configurator/mac/build.sh`. If a future `git pull` stops because it would overwrite your edits to `sdkconfig.defaults`, undo just the revision change, pull again and reapply it before building.
+After changing the settings, [build Sidebox](development.md#building-sidebox-from-source) from your existing checkout with `configurator/mac/build.sh`. If a future `git pull` stops because it would overwrite your edits to `sdkconfig.defaults`, undo just the revision change, pull again and reapply it before building.
 
 ### If an update fails
 
@@ -66,7 +66,7 @@ You can do this even if the board is disconnected or doesn't respond. The menu i
 
 Your widgets and settings stay on the Mac. Reinstalling erases the rotation stored on the board. The helper sends it again when the board reconnects.
 
-If you've changed [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration, [rebuild Sidebox](../README.md#2-build-the-mac-app-and-firmware) and reinstall as above.
+If you've changed [`firmware/partitions.csv`](../firmware/partitions.csv) or the bootloader configuration, [rebuild Sidebox](development.md#building-sidebox-from-source) and reinstall as above.
 
 You can also flash directly from a checkout. Connect **USB TO UART** and run this after a [firmware build](#build-and-update-from-a-checkout).
 

@@ -74,7 +74,7 @@ else
     (
         if ! command -v idf.py >/dev/null; then
             if [[ ! -f ~/esp/esp-idf/export.sh ]]; then
-                echo "ESP-IDF not found. See “Install the tools” in the README." >&2
+                echo "ESP-IDF not found. See docs/development.md." >&2
                 exit 1
             fi
             . ~/esp/esp-idf/export.sh >/dev/null

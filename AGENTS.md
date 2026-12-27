@@ -92,6 +92,7 @@ docs/
   firmware.md        Hardware, building the firmware, updates, logs and recovery
   protocol.md        The part of the protocol that all features share: framing, layout, firmware updates
   troubleshooting.md Connection and screen rotation problems
+.github/workflows/release.yml   Builds Sidebox for a published release and attaches it
 tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has no tests of its own
 ```
 
