@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>sidebox: widgets</title>
 
-<!-- The design. Every page that shows widgets needs these three: list.js loads the widgets. -->
+<!-- The design. Every page that shows widgets needs these: list.js loads the widgets. Only pages.js is
+     optional, for more than one page of them. -->
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script src="list.js"></script>
+<script src="pages.js"></script>
 
 <!-- Only this page, around the widgets: not part of the design -->
 <style>
@@ -26,7 +28,7 @@ a:hover { color: #fff; }
 figure { margin: 0; display: grid; gap: 12px; }
 figcaption, .name { margin-top: 10px; text-align: center; }
 figcaption { margin-top: -2px; } /* the gap is 12px already */
-.piece { position: relative; padding: 8px; }
+.piece { position: relative; padding: calc(var(--room-above) + 8px) 8px calc(var(--room-below) + 8px); }
 
 /* Only what's behind the widget is cut off at the edge: its touch area can be bigger, like on the board */
 .piece > .screen { position: absolute; inset: 0; width: auto; height: auto; border-radius: 20px; }
@@ -44,7 +46,11 @@ body:has(.path) { --width: 1124px; }
 main:has(.path) { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 28px; }
 .path { width: 100%; margin-bottom: -18px; }
 
-footer { position: sticky; bottom: 0; padding: 12px 24px; background: #29292c; }
+/* The sample for the pages: only the dots */
+.piece.empty { padding: 8px; width: 112px; height: 112px; }
+.piece.empty .dots { top: 60px; width: 100%; }
+
+footer { position: sticky; bottom: 0; z-index: 2; /* over an open panel */ padding: 12px 24px; background: #29292c; }
 .log { display: grid; grid-template-columns: 70px minmax(0, 1fr); }
 .log p { margin: 0; }
 .log ol { height: 60px; margin: 0; padding: 0; overflow: hidden; list-style: none; white-space: nowrap; font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: #e6e8ee; }

@@ -32,6 +32,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from http.client import HTTPException
 from pathlib import Path
 
 from sidebox_host.layout_file import LAYOUT
@@ -152,7 +153,7 @@ class Library:
             raise RateLimited(str(self.rate_limited), self.rate_limited.until)
         try:
             status, answer_headers, answer = self.send(method, url, headers, body)
-        except OSError as e:  # offline, timeouts, ...
+        except (OSError, HTTPException) as e:  # offline, timeouts, dropped mid-answer, ...
             raise LibraryError(f"can't reach Spotify: {e}") from e
         if status == 429:
             self.rate_limited = rate_limited(answer_headers.get("Retry-After"))

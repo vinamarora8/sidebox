@@ -57,6 +57,7 @@ function renderPreferences(layout, canChange, helper, connected, firmware) {
   if (firmware) {
     canUpdate = Boolean(firmware.available && !firmware.progress);
     updateFirmware.disabled = !canUpdate;
+    updateFirmware.hidden = !canUpdate && !firmware.progress;
     firmwareRow.querySelector('p').replaceChildren(...firmwareText(firmware, connected));
   }
 

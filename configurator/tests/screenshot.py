@@ -6,6 +6,7 @@ Run it from the top of the repo:
     configurator/tests/screenshot.py out.png
     configurator/tests/screenshot.py out.png --dark --select github
     configurator/tests/screenshot.py out.png --layout sim/layouts/copies.json --scene not_saved
+    configurator/tests/screenshot.py out.png --layout sim/layouts/pages.json --page 2
     configurator/tests/screenshot.py out.png --scene spotify_expired
     configurator/tests/screenshot.py out.png --select player --scene spotify_account
 
@@ -18,12 +19,13 @@ like in the simulator's screenshots, so the two can be held against each other.
 """
 
 import argparse
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-from fake_mac import DEFAULT_LAYOUT, open_page
+from fake_mac import DEFAULT_LAYOUT, SETUP, open_page
 from playwright.sync_api import Page, Playwright, sync_playwright
 from sidebox_host.layout_file import LayoutError, parse
 
@@ -60,6 +62,16 @@ SPOTIFY = """
 const SAMPLE_ACCOUNT = {
   name: 'Alex Rivera', clientId: '3f9a1c27d84b4e6f9b0c5d2e7a8f1b46', expired: false,
 };
+"""
+
+# A new Mac and a new board. The rest is in the scene
+SET_UP = f"""
+const setUp = (state) => {{
+  mac.state.connected = false;
+  mac.state.setup = {{ ...{json.dumps(SETUP)}, ...state }};
+  sidebox.onchange();
+}};
+const BOARD = '/dev/cu.usbmodem5C0000001';
 """
 
 # What happens on the Mac once the page is open
@@ -122,6 +134,24 @@ SCENES = {
         sidebox.oncommand('preferences');
         store.read().then(() => accountButton.click());
     """,
+    "setup": "setUp({})",
+    "setup_found": "setUp({ boards: [BOARD] })",
+    "setup_installing": "setUp({ boards: [BOARD], installing: { percent: 42 } })",
+    "setup_no_answer": """
+        setUp({ boards: [BOARD], failure: { port: BOARD, reason: 'no_answer' } });
+    """,
+    "setup_move": "setUp({ boards: [BOARD], installed: true })",
+    "setup_reinstall": """
+        setUp({ first: false, boards: [BOARD] });
+        mac.state.connected = true;
+        mac.state.firmware = { available: false, board: SAMPLE_HASH, app: SAMPLE_HASH };
+        store.read().then(() => sidebox.oncommand('install'));
+    """,
+    "setup_done": """
+        mac.state.firmware = { available: false, board: SAMPLE_HASH, app: SAMPLE_HASH };
+        setUp({ sidebox: true });
+        mac.state.connected = true;
+    """,
 }
 
 
@@ -133,13 +163,15 @@ def read(file: Path) -> dict:
         return {"layout": None, "error": str(e)}
 
 
-def show(page: Page, state: dict, scene: str, select: str | None) -> None:
+def show(page: Page, state: dict, scene: str, number: int, select: str | None) -> None:
     page.set_default_timeout(5000)
     page.clock.set_fixed_time(TIME)
     open_page(page, **state, choices=CHOICES)
+    if number > 1:
+        page.get_by_role("button", name=f"Page {number} of").click()
     if select:
         page.locator(f""".place[data-key$=',"{select}"]']""").click()
-    page.evaluate(f"{{ {ICONS} {HASHES} {SPOTIFY} {SCENES[scene]} }}")
+    page.evaluate(f"{{ {ICONS} {HASHES} {SPOTIFY} {SET_UP} {SCENES[scene]} }}")
     page.wait_for_timeout(100)  # until the page has heard about it
     page.wait_for_function("!store.updating")
 
@@ -165,6 +197,9 @@ def main() -> None:
         help="a layout file instead of the default layout. If it has a mistake, the page says so",
     )
     parser.add_argument(
+        "--page", type=int, default=1, metavar="NUMBER", help="which page to show, counted from 1"
+    )
+    parser.add_argument(
         "--select",
         metavar="NAME",
         help="click a widget, to see its settings. NAME is its name in the layout: github, "
@@ -177,7 +212,7 @@ def main() -> None:
         help="not_saved: saving failed. behind: another window is in front. mistake: the file had "
         "none when it was opened, but now it has. preferences: the sidebox's own settings are "
         "open. spotify_account*: a Spotify account, for the settings that need one. spotify_*: the "
-        "account in the same dialog, or the sheet that connects it",
+        "account in the same dialog, or the sheet that connects it. setup*: a new board",
     )
     args = parser.parse_args()
 
@@ -185,7 +220,7 @@ def main() -> None:
     with sync_playwright() as playwright:
         browser = launch(playwright)
         page = browser.new_page(viewport=WINDOW, color_scheme="dark" if args.dark else "light")
-        show(page, state, args.scene, args.select)
+        show(page, state, args.scene, args.page, args.select)
         page.screenshot(path=args.png, animations="disabled")  # the clock's digits have rolled in
         browser.close()
 

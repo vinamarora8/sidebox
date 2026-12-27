@@ -45,9 +45,11 @@
 #include "cJSON.h"
 #include "fake.h"
 #include "image.h"
+#include "json.h"
 #include "lvgl.h"
 #include "memory.h"
 #include "src/libs/lodepng/lodepng.h"
+#include "swipe.h"
 #include "theme.h"
 #include "ui.h"
 #include "widget.h"
@@ -171,12 +173,6 @@ void send_image(const char *topic, const char *widget, const uint16_t *pixels, i
     cJSON_Delete(header);
 }
 
-const char *text_of(const cJSON *obj, const char *key)
-{
-    const char *text = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj, key));
-    return text ? text : "";
-}
-
 static cJSON *layout; // the last one that was sent, NULL: none
 
 static void send_layout(const char *path)
@@ -200,8 +196,9 @@ void for_each_widget(const char *type, void (*do_it)(const char *name, const cJS
     const cJSON *widget;
     cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
     {
-        if (strcmp(text_of(widget, "type"), type) == 0) {
-            do_it(text_of(widget, "name"), cJSON_GetObjectItemCaseSensitive(widget, "settings"));
+        if (strcmp(ui_json_str(widget, "type", ""), type) == 0) {
+            do_it(ui_json_str(widget, "name", ""),
+                  cJSON_GetObjectItemCaseSensitive(widget, "settings"));
         }
     }
 }
@@ -218,7 +215,7 @@ static bool is_for(const fake_t *fake, const char *type)
 
 static bool same_text(const cJSON *a, const cJSON *b, const char *key)
 {
-    return strcmp(text_of(a, key), text_of(b, key)) == 0;
+    return strcmp(ui_json_str(a, key, ""), ui_json_str(b, key, "")) == 0;
 }
 
 static bool same_settings(const cJSON *a, const cJSON *b)
@@ -247,7 +244,7 @@ static bool has_changed(const cJSON *before, const fake_t *fake)
     const cJSON *widget;
     cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
     {
-        if (is_for(fake, text_of(widget, "type")) && !has_widget(before, widget)) {
+        if (is_for(fake, ui_json_str(widget, "type", "")) && !has_widget(before, widget)) {
             return true;
         }
     }
@@ -278,7 +275,7 @@ static bool in_layout(const fake_t *fake)
     const cJSON *widget;
     cJSON_ArrayForEach(widget, cJSON_GetObjectItemCaseSensitive(layout, "widgets"))
     {
-        if (is_for(fake, text_of(widget, "type"))) {
+        if (is_for(fake, ui_json_str(widget, "type", ""))) {
             return true;
         }
     }
@@ -351,7 +348,7 @@ static void on_show_fps(bool show)
 // ui_platform_t.send: an action from the UI, for the fake that its name starts with
 static void on_action(const cJSON *msg)
 {
-    const char *action = text_of(msg, "action");
+    const char *action = ui_json_str(msg, "action", "");
     print_action(action, msg);
     for (const fake_t *const *fake = fakes; *fake; fake++) {
         size_t len = strlen((*fake)->name);
@@ -689,6 +686,7 @@ int main(int argc, char **argv)
         .send = on_action,
         .set_rotation = on_rotation,
         .show_fps = on_show_fps,
+        .pictures = &sim_pictures,
     };
     platform.logo = png_image(SIDEBOX_ROOT "/assets/logo_240.png");
     if (fonts) {

@@ -77,6 +77,3 @@ void send_image(const char *topic, const char *widget, const uint16_t *pixels, i
 
 // Every widget of this type in the layout. `settings`: NULL if it has none
 void for_each_widget(const char *type, void (*do_it)(const char *name, const cJSON *settings));
-
-// "" without one
-const char *text_of(const cJSON *obj, const char *key);

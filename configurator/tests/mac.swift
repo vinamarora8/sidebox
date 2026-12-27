@@ -44,6 +44,7 @@ enum Test {
         window.orderBack(nil)
         let appMenu = NSMenu()
         appMenu.addItem(window.commands.preferencesItem)
+        appMenu.addItem(window.commands.installItem)
         NSApp.mainMenu = NSMenu()
         NSApp.mainMenu!.addItem(withTitle: "Sidebox", action: nil, keyEquivalent: "").submenu =
             appMenu
@@ -51,6 +52,7 @@ enum Test {
             window.commands.menu
 
         try await withoutAFile()
+        await bridgeHasEveryCall()
         try await designOfEachWidget()
         try await savesWhatMoved()
         try await changesFromOutside()
@@ -62,6 +64,7 @@ enum Test {
         try await commandsFollowThePage()
         try await undoWithTheKeyboard()
         try await keysInATextField()
+        try await setupOfANewBoard()
         try await connection()
         editor.helper = .stopped
         await expect("stopped", { window.subtitle }, "Helper stopped (start from settings)")
@@ -70,6 +73,7 @@ enum Test {
         await expect("started", { window.subtitle }, "Not connected")
         try await titleBarStaysOffTheSidebars()
         try await clicksInTheTitleBarMoveTheWindow()
+        try await swipesOnTheTrackpad()
         try await lookFollowsTheWindow()
         try await lookFollowsTheSystem()
         print("mac: all passed")
@@ -120,6 +124,13 @@ enum Test {
         try firmware.hash.write(to: hash, atomically: true, encoding: .utf8)
         let script = """
             #!/bin/sh
+            if test "$*" = "-I -B -u -m sidebox_host.flash --json --port /dev/cu.board"; then
+                echo '{"phase":"checking"}'
+                echo '{"phase":"installing","percent":42}'
+                test -e "$(dirname "$0")/works" && exit 0
+                echo '{"error":"Lost it.","reason":"lost","found":null,"details":"The log"}'
+                exit 1
+            fi
             test "$*" = "-I -B -u -m sidebox_host.update --json" || exit 2
             echo '{"phase":"sending","percent":42}'
             echo '{"phase":"restarting"}'
@@ -137,12 +148,39 @@ enum Test {
                 "Sending firmware (42%)", "Restarting the sidebox…", "Checking firmware…",
             ])
         check("why it failed", failure == "The board went back.")
+
+        var percents: [Int?] = []
+        func install(_ port: String) async throws -> Firmware.Event? {
+            percents = []
+            return try await Firmware(root: folder)!.install(port: port) { percents.append($0) }
+        }
+        let lost = try await install("/dev/cu.board")
+        check("installing", percents == [nil, 42])
+        check("why that failed", lost?.reason == "lost" && lost?.details == "The log")
+        let silent = try await install("/dev/cu.another")
+        check("without a word", silent?.error != nil && silent?.reason == nil)
+        let works = python.deletingLastPathComponent().appending(path: "works")
+        try Data().write(to: works)
+        let worked = try await install("/dev/cu.board")
+        check("installed", worked == nil && percents == [nil, 42])
     }
 
     static func withoutAFile() async throws {
         await expect("the default layout", isDefault)
         await expect("no connection", { window.subtitle }, "Not connected")
         check("opening it writes nothing", !FileManager.default.fileExists(atPath: layout.path))
+    }
+
+    /// The compiler can't see the names in there. `sidebox` also has functions of the page, for the
+    /// app to call.
+    static func bridgeHasEveryCall() async {
+        await expect(
+            "every call is in the bridge",
+            #"""
+            Object.values(sidebox).map((call) => /messageHandlers\.(\w+)/.exec(call)?.[1])
+              .filter((name) => name && name !== "show").sort().join()
+            """#,
+            Editor.Call.allCases.map(\.rawValue).sorted().joined(separator: ","))
     }
 
     /// build.sh packs these one by one. Without them, the page would still open.
@@ -346,6 +384,7 @@ enum Test {
     static func undoWithTheKeyboard() async throws {
         try await run("window.heard = 0; addEventListener('keydown', () => { heard += 1; });")
         try write(only(clock(x: 24)))
+        await expectPossible("the page has read the file", ["Settings…", "Reset"])
         for isOnPage in [true, false] {
             let focus = isOnPage ? "the focus on the page" : "the focus somewhere else"
             for wanted in [90, 180] {
@@ -388,6 +427,51 @@ enum Test {
         try await run("document.getElementById('spotify').close()")
     }
 
+    static func setupOfANewBoard() async throws {
+        check("never had one", !Connection.wasThere(lock))
+        await expect("not for this Mac", "store.setup.first", "false")
+        var port = ""
+        editor.installFirmware = {
+            port = $0
+            editor.setup.failure = nil
+            editor.setup.installing = .init(percent: nil)
+        }
+        editor.setup.isFirst = true
+        await expect("the sheet opens", "setupSheet.open")
+        await expectPossible("no Settings behind it", ["Reset"])
+        check("nor another one", !canInstall())
+        try await run("await sidebox.installFirmware('/dev/cu.board')")
+        check("for that port", port == "/dev/cu.board")
+        await expect("checking the board", "setupStep", "installing")
+        await expect("no percentage yet", "store.setup.installing.percent === null")
+        editor.setup.installing = .init(percent: 42)
+        await expect("a percentage", "store.setup.installing.percent", "42")
+        editor.setup.installing = nil
+        editor.setup.failure = .init(
+            port: port, event: .init(error: "No luck.", reason: "failed", details: "The log"))
+        await expect("the log", "store.setup.failure?.details", "The log")
+        editor.setup.failure = nil
+        editor.setup.isInstalled = true
+        var opened = false
+        editor.openLoginItems = { opened = true }
+        try await run("await sidebox.openLoginItems()")
+        check("login items", opened)
+        try await run("setupSheet.close()")
+
+        await expect("it can be opened again", { "\(canInstall())" }, "true")
+        let item = window.commands.installItem
+        NSApp.sendAction(item.action!, to: item.target, from: item)
+        await expect("from the menu", "setupSheet.open && isReinstall")
+        try await run("setupSheet.close()")
+    }
+
+    /// If the menu offers it. The toolbar never does.
+    static func canInstall() -> Bool {
+        let item = window.commands.installItem
+        item.menu!.update()  // like when it's opened
+        return item.isEnabled
+    }
+
     static func connection() async throws {
         let helper = Process()
         helper.executableURL = URL(filePath: "/usr/bin/python3")
@@ -409,8 +493,10 @@ enum Test {
         defer { helper.terminate() }
         await expect("connected", { window.subtitle }, "Connected")
         await expect("no answer", "store.firmware?.available === undefined")
+        check("not set up yet", editor.setup.isFirst)
         try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
         await expect("old firmware", { window.subtitle }, "Connected · Firmware update available")
+        await expect("set up", "!store.setup.first && !store.setup.installed")
         await expect("no hash from it", "store.firmware.board === undefined")
         await expect("the app's", "Boolean(store.firmware.app)")
         check("the agent has the port", editor.connection?.pid == helper.processIdentifier)
@@ -424,6 +510,7 @@ enum Test {
         kill(helper.processIdentifier, SIGKILL)
         await expect("not anymore, after the helper crashed", { window.subtitle }, "Not connected")
         await expect("the hash is stale", "store.firmware?.available === undefined")
+        check("but there was one", Connection.wasThere(lock))
     }
 
     /// The title and the buttons are over the middle of the page, whatever else is in the title bar.
@@ -496,6 +583,55 @@ enum Test {
         // Once these are there, the others would be too
         await expect("only the clicks below are for the page", "pressed", "2")
         check("and they don't move the window", done.take() == [])
+    }
+
+    /// Everything in order and nothing twice, also if the page has no time for a while. What the Mac adds
+    /// after the fingers are lifted isn't for the page.
+    static func swipesOnTheTrackpad() async throws {
+        try write(
+            #"{"widgets": [\#(clock(x: 24)), \#(clock(x: 24).dropLast()), "name": "clock-2", "page": 1}]}"#
+        )
+        await expect("two pages", "document.querySelectorAll('.page:not(.add)').length", "2")
+        try await run(
+            """
+            window.phases = [];
+            const { onscroll } = sidebox;
+            sidebox.onscroll = (event) => { phases.push(event.phase); onscroll(event); };
+            """)
+        let middle = await page(
+            "(({ x, y, width, height }) => [x + width / 2, y + height / 2])(board.getBoundingClientRect())"
+        ).split(separator: ",").map { Double($0)! }
+        let point = NSPoint(x: middle[0], y: window.frame.height - middle[1])
+        editor.view.evaluateJavaScript(
+            "{ const end = performance.now() + 100; while (performance.now() < end); }",
+            completionHandler: nil)  // without waiting for it
+        scroll(0, .mayBegin, at: point)
+        scroll(4, .began, at: point)
+        for dx in [20, 100, 110] { scroll(dx, .changed, at: point) }
+        scroll(0, .ended, at: point)
+        for dx in [70, 50] { scroll(dx, momentum: .continuous, at: point) }
+        await expect("a swipe on a busy page", "page", "1")
+        scroll(1, at: point)
+        await expect("what it was told", "phases.join()", "start,move,move,move,end,wheel")
+        try FileManager.default.removeItem(at: layout)
+        await expect("back to the default", isDefault)
+    }
+
+    static func scroll(
+        _ dx: Int, _ phase: CGScrollPhase? = nil, momentum: CGMomentumScrollPhase = .none,
+        at point: NSPoint
+    ) {
+        let event = CGEvent(
+            scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0,
+            wheel2: Int32(-dx), wheel3: 0)!
+        event.setIntegerValueField(
+            .scrollWheelEventScrollPhase, value: Int64(phase?.rawValue ?? 0))
+        event.setIntegerValueField(
+            .scrollWheelEventMomentumPhase, value: Int64(momentum.rawValue))
+        event.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        // It has no window, so AppKit takes this for a point in ours. It counts from the top there
+        event.location = CGPoint(x: point.x, y: NSScreen.screens[0].frame.height - point.y)
+        editor.view.scrollWheel(with: NSEvent(cgEvent: event)!)
     }
 
     static func lookFollowsTheWindow() async throws {

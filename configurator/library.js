@@ -46,27 +46,36 @@ function makeRow(type) {
   libraryRows.set(kindOf(type), { widget, row, note, refresh });
 }
 
-// `widgets` are the ones on the screen, if we know them. `drag` is the one in editor.js.
-function renderLibrary(widgets, drag) {
+// `widgets` are the ones on all pages, if we know them. `drag` is the one in editor.js, and `page` the one on the
+// screen.
+function renderLibrary(widgets, drag, page, pageCount) {
   libraryList.hidden = !widgets;
-  const kinds = widgets?.map(kindOf) ?? [];
   const isGoing = drag?.target && !widgets.some((widget) => keyOf(widget) === drag.key);
   const dropKind = isGoing ? kindOf(drag.widget) : null; // letting go puts it here
   library.classList.toggle('target', libraryRows.has(dropKind));
   for (const [kind, { widget, row, note }] of libraryRows) {
-    const count = kinds.filter((each) => each === kind).length;
+    const copies = (widgets ?? []).filter((each) => kindOf(each) === kind);
+    const count = copies.length;
     row.classList.toggle('on', count > 0);
     row.classList.toggle('target', kind === dropKind);
     row.classList.toggle('away', Boolean(drag?.mover) && drag.item === row);
-    note.textContent = count ? onScreen(count) : aboutOf(widget);
-    row.setAttribute('aria-label', `${nameOf(widget)}: ${spokenNote(widget, count)}`);
+    const where = pageCount > 1 ? onPages(copies) : onScreen(count);
+    note.textContent = count ? where : aboutOf(widget);
+    row.setAttribute('aria-label', `${nameOf(widget)}: ${spokenNote(widget, count, where, widgetsOn(copies, page).length > 0)}`);
   }
 }
 
 const onScreen = (count) => (count === 1 ? 'On the screen' : `${count} on the screen`);
 
-// What a row says to a screen reader, after its name
-function spokenNote(widget, count) {
+function onPages(widgets) {
+  const pages = [...new Set(widgets.map((widget) => pageOf(widget) + 1))].sort((a, b) => a - b);
+  const where = `on page${pages.length === 1 ? '' : 's'} ${pages.join(', ')}`;
+  return widgets.length === pages.length ? where.replace('on', 'On') : `${widgets.length} ${where}`;
+}
+
+// What a row says to a screen reader, after its name. Delete only takes one off the page that's on the screen.
+function spokenNote(widget, count, where, isHere) {
   if (!count) return `not on the screen. ${aboutOf(widget)}. Enter puts it on the screen.`;
-  return `${onScreen(count).toLowerCase()}. Enter adds another one, Delete takes ${count === 1 ? 'it' : 'one'} off the screen.`;
+  const removing = isHere ? `, Delete takes ${count === 1 ? 'it' : 'one'} off the screen` : '';
+  return `${where.toLowerCase()}. Enter adds another one${removing}.`;
 }

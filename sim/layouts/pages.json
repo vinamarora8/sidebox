@@ -1,0 +1,23 @@
+{
+  "widgets": [
+    {"type": "rail", "x": 24, "y": 24, "w": 112, "h": 532},
+    {"type": "clock", "x": 164, "y": 24, "w": 252, "h": 182},
+    {"type": "claude", "x": 444, "y": 24, "w": 252, "h": 182},
+    {"type": "player", "x": 164, "y": 234, "w": 532, "h": 322, "settings": {"art_controls": true}},
+    {"type": "mute", "x": 24, "y": 584, "w": 112, "h": 112},
+    {"type": "macro", "id": "mic", "x": 164, "y": 584, "w": 112, "h": 112},
+    {"type": "macro", "id": "awake", "x": 304, "y": 584, "w": 112, "h": 112},
+    {"type": "macro", "id": "screenshot", "x": 444, "y": 584, "w": 112, "h": 112},
+    {"type": "github", "x": 584, "y": 584, "w": 112, "h": 112},
+    {"type": "clock", "name": "clock-2", "x": 24, "y": 24, "w": 252, "h": 182, "page": 1},
+    {"type": "claude", "name": "claude-2", "x": 304, "y": 24, "w": 252, "h": 182, "page": 1},
+    {"type": "rail", "name": "rail-2", "x": 584, "y": 24, "w": 112, "h": 532, "page": 1},
+    {"type": "mute", "name": "mute-2", "x": 584, "y": 584, "w": 112, "h": 112, "page": 1},
+    {"type": "slack", "x": 24, "y": 234, "w": 112, "h": 112, "page": 1},
+    {"type": "slack", "name": "slack-2", "x": 164, "y": 234, "w": 112, "h": 112, "page": 1},
+    {"type": "macro", "id": "lock", "x": 304, "y": 234, "w": 112, "h": 112, "page": 1},
+    {"type": "macro", "id": "mic", "name": "macro-mic-2", "x": 444, "y": 234, "w": 112, "h": 112, "page": 1},
+    {"type": "player", "name": "player-2", "x": 94, "y": 24, "w": 532, "h": 322, "page": 2},
+    {"type": "github", "name": "github-2", "x": 304, "y": 444, "w": 112, "h": 112, "page": 2}
+  ]
+}

@@ -6,13 +6,30 @@ import WebKit
 final class Editor: NSObject {
     /// What the page can be told to do, by the names that it has for it.
     enum Command: String, CaseIterable {
-        case preferences, undo, reset
+        case preferences, install, undo, reset
+    }
+
+    /// What the page can ask for, by the names that `bridge` has for it. Not `show`, which gets no
+    /// answer.
+    enum Call: String, CaseIterable {
+        case get, startHelper, updateFirmware, installFirmware, openLoginItems, save, saveImage,
+            image, connectSpotify,
+            disconnectSpotify, open
     }
 
     /// What the page wants to have shown around it.
     struct Shown: Equatable {
         var status = ""
         var commands: Set<Command> = []  // the ones that are possible right now
+    }
+
+    /// What `poll()` compares, to tell the page about any changes. Without defaults, so that
+    /// `current()` can't forget one.
+    private struct Seen: Equatable {
+        let version: [Int]
+        let choices: NSDictionary
+        let connection: Connection?
+        let spotify: Spotify.Account?
     }
 
     let view: WKWebView
@@ -28,10 +45,16 @@ final class Editor: NSObject {
     }
     var startHelper: (() async -> Void)?
     var updateFirmware: (() async -> Void)?
+    var installFirmware: ((String) async -> Void)?
+    var openLoginItems: (() -> Void)?
     let firmware: Firmware?
     var connection: Connection? { Connection.read(connectedLock) }
     var progress: String? {
         didSet { if progress != oldValue { changed() } }
+    }
+
+    var setup = Setup() {
+        didSet { if setup != oldValue { changed() } }
     }
 
     private var firmwareForPage: Any {
@@ -56,6 +79,8 @@ final class Editor: NSObject {
           },
           startHelper: () => webkit.messageHandlers.startHelper.postMessage(null),
           updateFirmware: () => webkit.messageHandlers.updateFirmware.postMessage(null),
+          installFirmware: (port) => webkit.messageHandlers.installFirmware.postMessage(port),
+          openLoginItems: () => webkit.messageHandlers.openLoginItems.postMessage(null),
           save: (layout) => webkit.messageHandlers.save.postMessage(JSON.stringify(layout)),
           saveImage: (png) => webkit.messageHandlers.saveImage.postMessage(png),
           image: (name) => webkit.messageHandlers.image.postMessage(name),
@@ -73,9 +98,7 @@ final class Editor: NSObject {
     private let connectedLock: URL
     private let choices: URL
     let spotify: Spotify
-    private var seen:
-        (version: [Int], choices: NSDictionary, connection: Connection?, spotify: Spotify.Account?) =
-            ([], [:], nil, nil)
+    private var seen = Seen(version: [], choices: [:], connection: nil, spotify: nil)
 
     /// `root` has the same folders as the repo: configurator/, design/, widgets/ and host/. The
     /// images and the accounts are next to the layout file. `connectedLock` and `choices` are the
@@ -92,22 +115,15 @@ final class Editor: NSObject {
         self.choices = choices
 
         let configuration = WKWebViewConfiguration()
-        if forDevelopment {
-            // "Inspect Element" in the context menu. There is no official setting for it
-            configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
-            view = WKWebView(frame: .zero, configuration: configuration)
-        } else {
-            view = PlainWebView(frame: .zero, configuration: configuration)
-        }
+        // "Inspect Element" in the context menu. There is no official setting for it
+        configuration.preferences.setValue(forDevelopment, forKey: "developerExtrasEnabled")
+        view = PageView(hasMenu: forDevelopment, configuration: configuration)
         super.init()
         seen = current()
 
-        for name in [
-            "get", "save", "saveImage", "image", "startHelper", "updateFirmware", "connectSpotify",
-            "disconnectSpotify", "open",
-        ] {
+        for call in Call.allCases {
             configuration.userContentController.addScriptMessageHandler(
-                self, contentWorld: .page, name: name)
+                self, contentWorld: .page, name: call.rawValue)
         }
         configuration.userContentController.add(self, name: "show")
         view.navigationDelegate = self
@@ -151,20 +167,24 @@ final class Editor: NSObject {
         file.finish()
     }
 
-    private func current() -> (
-        version: [Int], choices: NSDictionary, connection: Connection?, spotify: Spotify.Account?
-    ) {
+    private func current() -> Seen {
         // There is none until the helper has run
         let content = (try? Data(contentsOf: choices)) ?? Data()
         let offered = try? JSONSerialization.jsonObject(with: content) as? NSDictionary
-        return (file.version, offered ?? [:], connection, spotify.account)
+        return Seen(
+            version: file.version, choices: offered ?? [:], connection: connection,
+            spotify: spotify.account)
     }
 
     private func poll() {
         let now = current()
-        guard now != seen else { return }
-        seen = now
-        changed()
+        if now != seen {
+            seen = now
+            changed()
+        }
+        guard firmware != nil else { return }  // Sidebox Dev can't set one up
+        setup.devices = .current()
+        if now.connection?.firmware != nil { setup.finish() }
     }
 
     private func changed() {
@@ -176,53 +196,63 @@ extension Editor: WKScriptMessageHandlerWithReply {
     func userContentController(
         _: WKUserContentController, didReceive message: WKScriptMessage
     ) async -> (Any?, String?) {
+        guard let call = Call(rawValue: message.name) else {
+            return (nil, "The app has no “\(message.name)”")
+        }
         do {
-            return (try await answer(message.name, message.body as? String ?? ""), nil)
+            return (try await answer(call, message.body as? String ?? ""), nil)
         } catch {
             return (nil, error.localizedDescription)
         }
     }
 
-    private func answer(_ name: String, _ body: String) async throws -> Any {
-        switch name {
-        case "startHelper":
+    private func answer(_ call: Call, _ body: String) async throws -> Any {
+        switch call {
+        case .startHelper:
             await startHelper?()
             return true
-        case "updateFirmware":
+        case .updateFirmware:
             await updateFirmware?()
             return true
-        case "save":
+        case .installFirmware:
+            await installFirmware?(body)
+            return true
+        case .openLoginItems:
+            openLoginItems?()
+            return true
+        case .save:
             try await file.save(body)
             return true
-        case "saveImage":
+        case .saveImage:
             guard let png = Data(base64Encoded: body) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             return try images.save(png)
-        case "image":
+        case .image:
             return images.read(body)?.base64EncodedString() ?? NSNull()
-        case "connectSpotify":
+        case .connectSpotify:
             try await spotify.connect(clientId: body, in: view.window)
             poll()  // or get() would still have the old account
             return true
-        case "disconnectSpotify":
+        case .disconnectSpotify:
             try spotify.disconnect()
             poll()
             return true
-        case "open":
+        case .open:
             // Only web pages: a file could be an app
             guard let url = URL(string: body), url.scheme == "https" else {
                 throw URLError(.unsupportedURL)
             }
             NSWorkspace.shared.open(url)
             return true
-        default:
+        case .get:
             let content = try await file.read()
             // Not what's true right now: if that's newer than the last poll, and changes back before
             // the next one, the page would never hear about it
             return [
                 "file": content, "choices": seen.choices, "connected": seen.connection != nil,
                 "helper": helper.forPage, "firmware": firmwareForPage,
+                "setup": firmware == nil ? NSNull() : setup.forPage,
                 "accounts": seen.spotify.map { ["spotify": $0.forPage] } ?? [:],
             ]
         }
@@ -286,9 +316,48 @@ extension Editor: WKNavigationDelegate {
     }
 }
 
-/// Without the context menu, which is only good for "Reload".
-private final class PlainWebView: WKWebView {
+private final class PageView: WKWebView {
+    private let hasMenu: Bool
+
+    init(hasMenu: Bool, configuration: WKWebViewConfiguration) {
+        self.hasMenu = hasMenu
+        super.init(frame: .zero, configuration: configuration)
+    }
+
+    required init?(coder _: NSCoder) { fatalError("not in a nib") }
+
+    /// Except for "Inspect Element", it's only good for "Reload".
     override func willOpenMenu(_ menu: NSMenu, with _: NSEvent) {
-        menu.removeAllItems()
+        if !hasMenu { menu.removeAllItems() }
+    }
+
+    /// Also tells the page itself: WebKit doesn't say when the fingers are lifted. That can't be a call
+    /// next to WebKit's own events, since it could overtake them.
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        guard event.momentumPhase.isEmpty, let phase = Self.name(of: event.phase) else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let scale = event.hasPreciseScrollingDeltas ? 1 : Self.pixelsPerLine
+        evaluateJavaScript(
+            """
+            window.sidebox?.onscroll?.({
+              phase: '\(phase)', x: \(point.x), y: \(point.y), time: \(event.timestamp * 1000),
+              dx: \(-event.scrollingDeltaX * scale), dy: \(-event.scrollingDeltaY * scale),
+            })
+            """)
+    }
+
+    private static let pixelsPerLine = 40.0  // of a mouse wheel, as in WebKit
+
+    /// Nothing for fingers that only rest on the trackpad.
+    private static func name(of phase: NSEvent.Phase) -> String? {
+        switch phase {
+        case []: "wheel"
+        case .began: "start"
+        case .changed: "move"
+        case .ended: "end"
+        case .cancelled: "cancel"
+        default: nil
+        }
     }
 }

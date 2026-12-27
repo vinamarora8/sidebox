@@ -14,3 +14,8 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # A commit that changes only the Mac app should leave the firmware identical.
 set(PROJECT_VER "1")
 project(sidebox)
+
+# With CONFIG_LV_USE_PPA, a private header of LVGL's includes the PPA's driver. esp_lv_decoder uses that
+# header, but LVGL keeps the dependency to itself, so its users don't find the driver.
+idf_component_get_property(lvgl lvgl__lvgl COMPONENT_LIB)
+target_link_libraries(${lvgl} PUBLIC idf::esp_driver_ppa)

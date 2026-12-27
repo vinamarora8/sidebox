@@ -82,7 +82,7 @@ static void on_action(const char *action, const cJSON *msg)
 
 const fake_t fake_volume = {
     .name = "volume",
-    .widgets = (const char *const[]){ "rail", "mute", NULL },
+    .widgets = (const char *const[]){ "rail", "mute", "volume", NULL },
     .scenes =
         (const fake_scene_t[]){
             { "muted", mute },

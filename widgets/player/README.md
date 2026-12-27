@@ -1,6 +1,6 @@
 # Player
 
-What's playing in Spotify: the album art, title, artist and a progress bar, with buttons for play/pause and skipping tracks. You can also tap the art to play or pause, and swipe it sideways to skip. Both are off by default: turn on **Swiping on album art** in the player's settings. By default the art is also behind everything, blurred. Turn off **Use blurred artwork** in the player's settings to keep it only on the player. The background stays while paused, and goes away once nothing is loaded in Spotify or the last player is removed.
+What's playing in Spotify: the album art, title, artist and a progress bar, with buttons for play/pause and skipping tracks. You can also tap the art to play or pause, and swipe it sideways to skip. Both are off by default, so that a swipe there goes to another page: turn on **Swiping on album art** in the player's settings. By default the art is also behind everything, blurred. Turn off **Use blurred artwork** in the player's settings to keep it only on the player. The background stays while paused, and goes away once nothing is loaded in Spotify or the last player is removed.
 
 - **Seek** by sliding anywhere along the bar, even while paused. The bar grows upwards and the elapsed time shows where you'll land. Lift to seek. A tap does nothing. If the song or layout changes under your finger, the drag is canceled.
 - **Previous** works like Spotify's own button: it restarts the track, unless you're in its first 3 seconds.
@@ -22,7 +22,7 @@ AppleScript can't like songs, so the heart uses Spotify's Web API, with your acc
 | In the Mac app | In the [layout file](../../docs/protocol.md#layout) | Default | What it does |
 |---|---|---|---|
 | **Show like button** | `show_like` | `false` | The heart on the artist's line. Grayed out while no Spotify account is connected, or its login expired: then there's no heart, whatever it's set to, and the line below it links to Settings |
-| **Swiping on album art** | `art_controls` | `false` | Swipe the art to skip tracks, and tap it to play or pause. While it's off, touching the art does nothing |
+| **Swiping on album art** | `art_controls` | `false` | Swipe the art to skip tracks, and tap it to play or pause. While it's off, a tap does nothing, and a swipe goes to another page like anywhere else |
 | **Use blurred artwork** | `background.artwork` at the top level | `true` | Show a blurred cover behind the widgets. All players share this choice, even if you remove them all and add one later. |
 
 The Spotify account is the same for every player, so it's connected in Sidebox's Settings (see [`configurator/`](../../configurator/README.md#what-it-does)).
@@ -91,7 +91,7 @@ Sent to each player right after every `spotify.state`, since each can have its o
 
 #### `spotify.art` (BLOB)
 
-Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false.
+Sent when the album art changes, and when `active` turns true again: the board drops the art once it's false. The helper downloads the cover in the background, so with a bad connection it can come seconds after the track's `spotify.state`. Until then, the board keeps the last one.
 
 ```json
 {"topic": "spotify.art", "w": 252, "h": 252, "format": "rgb565"}
@@ -101,4 +101,4 @@ Sent when the album art changes, and when `active` turns true again: the board d
 
 ### Artwork
 
-The provider offers the cover of what's loaded as its `artwork`, also while paused. It has none while nothing is loaded, while the track has no art, or while the cover can't be fetched. The helper shows it behind everything while there's a player on the screen and the artwork switch is on. It's sent as [`backdrop.image`](../../docs/protocol.md#backdrop), not as one of the player's topics, so the board doesn't know that it's Spotify's.
+The provider offers the cover of what's loaded as its `artwork`, also while paused. It has none while nothing is loaded, while the track has no art, or while the cover can't be fetched. Until a new track's cover is downloaded, it's still the last one. The helper shows it behind everything while there's a player on the screen and the artwork switch is on. It's sent as [`backdrop.image`](../../docs/protocol.md#backdrop), not as one of the player's topics, so the board doesn't know that it's Spotify's.

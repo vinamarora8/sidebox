@@ -11,6 +11,7 @@
 
 #include "cJSON.h"
 #include "lvgl.h"
+#include "pictures.h"
 
 typedef struct {
     const void *logo; // LVGL image source for the "waiting for the Mac" screen, or NULL
@@ -19,6 +20,7 @@ typedef struct {
                                            // with every layout, so mostly nothing changes
     void (*show_fps)(bool show);           // show the fps counter or hide it. Also called with
                                            // every layout. It's hidden until then
+    const ui_pictures_t *pictures;         // for swiping between pages
 } ui_platform_t;
 
 // Build the UI on the active screen. `platform` must outlive the UI.

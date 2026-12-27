@@ -1,0 +1,13 @@
+{
+  "widgets": [
+    {"type": "opener", "id": "fades", "x": 24, "y": 24, "w": 112, "h": 112},
+    {"type": "opener", "id": "cuts", "x": 164, "y": 24, "w": 112, "h": 112},
+    {"type": "macro", "id": "mic", "x": 304, "y": 24, "w": 112, "h": 112},
+    {"type": "macro", "id": "lock", "x": 584, "y": 24, "w": 112, "h": 112},
+    {"type": "player", "x": 164, "y": 234, "w": 532, "h": 322},
+    {"type": "mute", "x": 24, "y": 584, "w": 112, "h": 112},
+    {"type": "opener", "id": "fades", "name": "corner", "x": 584, "y": 584, "w": 112, "h": 112},
+    {"type": "opener", "id": "fades", "name": "second", "page": 1, "x": 304, "y": 304, "w": 112, "h": 112},
+    {"type": "macro", "id": "lock", "name": "lock-2", "page": 1, "x": 24, "y": 584, "w": 112, "h": 112}
+  ]
+}

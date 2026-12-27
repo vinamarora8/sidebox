@@ -330,7 +330,7 @@ static void on_liked(player_t *player, const cJSON *msg)
     }
 }
 
-// Without them, a finger goes through the art, as if it weren't there
+// Without them, a finger goes through the art, so a swipe there turns the page
 static void on_art_controls(player_t *player, const cJSON *msg)
 {
     lv_obj_set_clickable(player->art_box, ui_json_bool(msg, "on", false));
@@ -501,11 +501,6 @@ static void styles_init(void)
 
 /* --- Objects ----------------------------------------------------------------------------- */
 
-static void set_enabled(lv_obj_t *obj, bool enabled)
-{
-    lv_obj_set_disabled(obj, !enabled);
-}
-
 static void update_paused(lv_obj_t *obj, bool playing)
 {
     lv_obj_set_state(obj, STATE_PAUSED, !playing);
@@ -551,7 +546,7 @@ static void skip_button(lv_obj_t *parent, player_t *player, const theme_icon_t *
     lv_obj_add_style(btn, &st_skip_pressed, LV_STATE_PRESSED);
     lv_obj_add_style(btn, &st_button_off, LV_STATE_DISABLED);
     lv_obj_add_event_cb(btn, clicked_cb, LV_EVENT_CLICKED, player);
-    lv_obj_bind_bool(btn, player->active, set_enabled);
+    lv_obj_bind_bool(btn, player->active, theme_set_enabled);
 }
 
 static lv_obj_t *play_button_icon(lv_obj_t *btn, player_t *player, const theme_icon_t *icon)
@@ -615,6 +610,7 @@ static void build_art(lv_obj_t *parent, player_t *player)
 {
     lv_obj_t *box = place(theme_cont(parent), 0, 0, ART_SIDE, ART_SIDE);
     lv_obj_add_style(box, &st_art, 0);
+    lv_obj_set_user_flag(box, UI_FLAG_OWN_DRAGS, true);
     lv_obj_set_clickable(box, false); // until the Mac says that it has controls
     player->art_box = box;
     lv_obj_add_event_cb(box, art_touch_cb, LV_EVENT_PRESSED, player);
@@ -827,8 +823,9 @@ static void build_seek(lv_obj_t *parent, player_t *player)
 {
     lv_obj_t *zone = place(theme_cont(parent), 0, ART_SIDE, PLAYER_W, 76);
     player->seek_zone = zone;
+    lv_obj_set_user_flag(zone, UI_FLAG_OWN_DRAGS, true);
     lv_obj_set_state_trickle(zone, true);
-    lv_obj_bind_bool(zone, player->active, set_enabled);
+    lv_obj_bind_bool(zone, player->active, theme_set_enabled);
     lv_obj_add_event_cb(zone, seek_touch_cb, LV_EVENT_ALL, player);
 
     lv_obj_t *bar = lv_bar_create(zone);

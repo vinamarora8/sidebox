@@ -90,8 +90,10 @@ else
         PYTHON=$(uv python find --managed-python 3.14)
     }
     "$PYTHON" -I -B -S "$REPO/configurator/mac/pack.py" "$APP/Contents"
-    mkdir -p "$RESOURCES/firmware/build"
-    cp "$REPO/firmware/build/sidebox.bin" "$RESOURCES/firmware/build"
+    # sidebox.bin is for updates. A new board needs all of them (flash.py)
+    (cd "$REPO/firmware/build" && rsync -R sidebox.bin bootloader/bootloader.bin \
+        partition_table/partition-table.bin ota_data_initial.bin flasher_args.json \
+        "$RESOURCES/firmware/build/")
     "$RESOURCES/python/bin/python3" -I -B -c \
         'from sidebox_host import update; print(update.image_hash(update.read_image(update.IMAGE)))' \
         >"$RESOURCES/firmware/hash"
@@ -103,6 +105,9 @@ else
         mkdir -p "$folder"
         cp "$file" "$folder"
     done
+    cp "$REPO/LICENSE" "$RESOURCES"
+    "$RESOURCES/python/bin/python3" -I -B "$REPO/configurator/mac/licenses.py" \
+        "$RESOURCES" "$REPO/firmware/build" >"$RESOURCES/THIRD_PARTY_LICENSES.txt"
 fi
 
 codesign --force --sign - "$APP" 2>/dev/null

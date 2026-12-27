@@ -12,6 +12,7 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "json.h"
 #include "link.h"
 
 static const char *TAG = "update";
@@ -150,12 +151,7 @@ static void send_status(void)
     send_action("firmware.status", msg);
 }
 
-static const char *topic_of(const cJSON *msg)
-{
-    const char *topic = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(msg, "topic"));
-    return topic ? topic : "";
-}
-
+// Not ui_json_int(), which is only right up to INT32_MAX
 static uint32_t get_u32(const cJSON *msg, const char *key)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(msg, key);
@@ -164,7 +160,7 @@ static uint32_t get_u32(const cJSON *msg, const char *key)
 
 bool update_on_message(const cJSON *msg)
 {
-    if (strcmp(topic_of(msg), "firmware.status") != 0) {
+    if (strcmp(ui_json_str(msg, "topic", ""), "firmware.status") != 0) {
         return false;
     }
     send_status();
@@ -173,7 +169,7 @@ bool update_on_message(const cJSON *msg)
 
 bool update_on_blob(const cJSON *header, const uint8_t *data, size_t len)
 {
-    if (strcmp(topic_of(header), "firmware.chunk") != 0) {
+    if (strcmp(ui_json_str(header, "topic", ""), "firmware.chunk") != 0) {
         return false;
     }
     esp_err_t err = write_chunk(get_u32(header, "offset"), get_u32(header, "size"), data, len);

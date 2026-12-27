@@ -16,6 +16,7 @@ class Store {
   firmware = null;
   choices = {};         // what the menus in the settings offer (see README.md)
   accounts = {};        // the ones that the Mac has for the helper, by name
+  setup = null;         // of a new board (see setup.js)
   saveError = '';
   fileError = '';       // what's wrong with the file. Only a reset is possible until it's fixed
 
@@ -67,7 +68,8 @@ class Store {
   // The default layout, with the fields that it doesn't have kept from the current one
   #afterReset() {
     const now = new Map(this.layout?.widgets.map((widget) => [keyOf(widget), widget]));
-    const widgets = this.defaultLayout.widgets.map((widget) => ({ ...now.get(keyOf(widget)), ...widget }));
+    const widgets = this.defaultLayout.widgets.map((widget) =>
+      onPage({ ...now.get(keyOf(widget)), ...widget }, pageOf(widget))); // no `page` means the first one
     return { ...this.defaultLayout, ...this.layout, widgets };
   }
 
@@ -107,8 +109,8 @@ class Store {
     try {
       state = await this.#mac.get();
     } catch (error) {
-      const { connected, helper, firmware, defaultLayout, choices, accounts } = this;
-      state = { connected, helper, firmware, defaultLayout, choices, accounts, error: error.message };
+      const { connected, helper, firmware, defaultLayout, choices, accounts, setup } = this;
+      state = { connected, helper, firmware, defaultLayout, choices, accounts, setup, error: error.message };
     }
     this.connected = state.connected;
     this.helper = state.helper;
@@ -116,6 +118,7 @@ class Store {
     this.defaultLayout = state.defaultLayout;
     this.choices = state.choices;
     this.accounts = state.accounts;
+    this.setup = state.setup;
     this.fileError = state.error ?? '';
     if (this.fileError) {
       this.#onFile = null;

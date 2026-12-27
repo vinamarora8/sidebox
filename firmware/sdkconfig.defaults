@@ -23,6 +23,9 @@ CONFIG_LCD_DSI_ISR_CACHE_SAFE=y
 CONFIG_SPIRAM=y
 CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM_SPEED_200M=y
+# Run from there too: the code is copied over at the start. Reading it from the flash (40MHz) is so
+# slow that a full page takes ~15% longer to draw.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_FREERTOS_HZ=1000
@@ -33,22 +36,39 @@ CONFIG_BSP_LCD_TYPE_720_720_4_INCH=y
 # The panel refreshes at ~59Hz (38MHz DPI clock / (840 x 764) total). LVGL's default 33ms
 # refresh period caps the UI at ~30fps, so redraw (and poll touch) every 16ms instead.
 CONFIG_LV_DEF_REFR_PERIOD=16
-CONFIG_ESP_LVGL_ADAPTER_ENABLE_FPS_STATS=y
 
 # LVGL allocates from the system heap instead of its own fixed ~61KB pool (which peaked at
 # 72% with just the now-playing screen). Small allocations land in internal RAM, big ones in
 # PSRAM (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL).
 CONFIG_LV_USE_CLIB_MALLOC=y
 
+# Pictures of the pages, for swiping (ui/pager.c)
+CONFIG_LV_USE_SNAPSHOT=y
+
 # We don't use LVGL's examples and demos. They're ~330 files to compile.
 CONFIG_LV_BUILD_EXAMPLES=n
 CONFIG_LV_BUILD_DEMOS=n
 
-# USB OTG port: CDC serial link to the Mac helper (see main/proto.h) + HID media keys.
-# Descriptors (incl. the "sidebox" name the helper looks for) are in main/usb.c.
+# USB OTG port: CDC serial link to the Mac helper (see main/proto.h).
 CONFIG_TINYUSB_CDC_ENABLED=y
+CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="sidebox"
+# The helper finds the board by this name
+CONFIG_TINYUSB_DESC_PRODUCT_STRING="sidebox"
+# Keeps the port at /dev/cu.usbmodem1234561
+CONFIG_TINYUSB_DESC_SERIAL_STRING="123456"
+CONFIG_TINYUSB_DESC_CDC_STRING="sidebox link"
 CONFIG_TINYUSB_CDC_RX_BUFSIZE=8192
 # How much the hardware receives on its own. The default is a single 512-byte packet, which makes
 # images (the backdrop is 1MB) slow to arrive, above all while something is animating.
 CONFIG_TINYUSB_CDC_EP_BUFSIZE=8192
-CONFIG_TINYUSB_HID_COUNT=1
+
+# The chip's pixel engine (PPA) draws what's plain, instead of the CPU: images that are only copied, like
+# the backdrop, and square areas in one color. It only takes buffers that start and end with a cache line
+# (64 bytes). LVGL's own are set here. The display's is in main/display.c: 48 lines, which fits. If that
+# changes, plain images and areas are missing on the screen, with an error in the log.
+CONFIG_LV_USE_PPA=y
+CONFIG_LV_USE_PPA_IMG=y
+CONFIG_LV_DRAW_BUF_ALIGN=64
+
+# The C library copies memory faster than LVGL's own loop
+CONFIG_LV_USE_CLIB_STRING=y

@@ -90,6 +90,14 @@ actor LoginItem {
         }
     }
 
+    /// For a new board, once it can use one. Not before that: macOS tells the user about it.
+    func setUp() async throws {
+        if case .stopped = current { try await start() } else { try await launch() }
+    }
+
+    /// The user has to allow it in System Settings.
+    var isOff: Bool { !forDevelopment && agent.status == .requiresApproval }
+
     func start() async throws {
         if forDevelopment {
             try script("start")

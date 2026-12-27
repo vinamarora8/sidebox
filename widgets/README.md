@@ -15,7 +15,7 @@ The files have the same names in every folder, because that's how they are found
 | `README.md` | What it does, what it needs on the Mac, its settings, and its part of the [protocol](../docs/protocol.md) | Yes |
 | `design.js`, `design.css` | How it looks and moves, with all its states, and its name and settings in the editor. `widget.c` follows it. See [`design/README.md`](../design/README.md) | Yes |
 | `widget.c` | The board's part: a `ui_widget_t` per widget. It also runs in the simulator, so it has no platform code. See [`ui/widget.h`](../ui/widget.h) | Yes |
-| `provider.py` | The Mac's part: one `Provider`. See [`providers/base.py`](../host/sidebox_host/providers/base.py) | Yes |
+| `provider.py` | The Mac's part: one `Provider`. See [`providers/base.py`](../host/sidebox_host/providers/base.py), and [`per_widget.py`](../host/sidebox_host/providers/per_widget.py) next to it if settings change what a widget shows, and [`fetched.py`](../host/sidebox_host/providers/fetched.py) if getting it is slow | Yes |
 | `fake.c` | Stands in for the provider in the simulator, with sample data. See [`sim/fake.h`](../sim/fake.h) | Yes |
 | `test_board.py` | Tests `widget.c` in the simulator: its scenes, its touches, and several copies of it | If it has scenes or can be touched |
 | `test_provider.py` | Tests `provider.py` | If there's logic in it |
@@ -50,11 +50,14 @@ A folder, its widgets and its provider each have a name, and these can all be di
 - **The folder's name** is also in `design/list.js` and in `fake_<folder>`. It has to work as a name in C and in Python, so no hyphens.
 - **A widget's `type`** is the same in `widget.c`, `design.js` (`WIDGETS`, `CATALOG` and `EDITOR`), the class in `design.css`, `widgets` in `provider.py`, `.widgets` in `fake.c`, and every layout.
 - **The provider's `name`** is the same in `provider.py` and `fake.c`, and its topics and actions start with it. No other provider has it.
+- **A part that's dragged itself,** like a seek bar, has `data-own-drags` in `design.js` and `UI_FLAG_OWN_DRAGS` in `widget.c`. Without them, a sideways drag on it goes to another page.
 
 The design and the code also say two things twice. The editor's tests compare them for every widget, and say which one is different:
 
 - **A widget's size** is the same in `design.css` and `widget.c`. The tests read `.w` and `.h` from the source, so each is a number, or a `#define` with one in the same file.
 - **A setting's `name`** in `design.js` is also a string in `provider.py`. The tests only look for the string, so they don't notice if it's only somewhere else in there. A menu's name, for example, is also in `choices`.
+
+**A number that `widget.c` or `fake.c` shares with the Python code**, like the size of an image, has the same name in all of them. The helper's tests then compare it (`host/tests/test_constants.py`). They only find a `#define` or a Python constant at the start of a line, with a plain number or a product of them (`32 * 1024`). So write it like that: one with a type (`SIDE: int = 68`), a suffix (`68u`) or in hex can be missed.
 
 Nothing else about how a widget looks is compared, so [do that yourself](#comparing-it-with-its-design).
 
@@ -96,6 +99,30 @@ A PR for a widget stays in its folder, plus its line in `design/list.js`. If it 
 
 - **A new size for icons from Font Awesome:** it goes into `ICON_SIZES` in `tools/make-fonts.py`, `ui/fonts.cmake` and `ui/theme.h`. A new icon in one of the sizes that are there [stays in the folder](#an-icon-from-font-awesome).
 - **A place on the screen from the start:** that's in `host/sidebox_host/default_layout.json`. A widget works without one.
+
+## Opening a panel
+
+LVGL clips a widget to its own rectangle, plus a little room around it (`THEME_ROOM`). For anything bigger, like a list or a slider that appears while you hold a button, a widget opens a panel. It's an empty area on top of the other widgets, and what's in it is up to the widget:
+
+```c
+static const ui_panel_t panel = {
+    .w = 392,
+    .h = 322,
+    .create = create_panel, // builds it, with theme_panel() for the usual look
+    .closing = fade_out,    // optional: starts an animation
+    .closing_ms = 160,      // how long that takes
+    .closed = panel_closed, // optional: its objects are gone
+};
+
+ui_open_panel(button, &panel); // in an event of the widget
+```
+
+- **The shell** (`ui/panel.c`) centers it on the widget, as far as the screen's margins allow. It keeps touches from the widgets under it, and closes it after a touch around it, or after 10 seconds without one. To close it earlier, call `ui_close_panel()`.
+- **The widget** decides everything about how it looks. A panel is see-through by itself, and it doesn't dim the others or hide the widget's button, which is usually under it. To fade it in and out, there's `theme_fade()`.
+- **It can be gone without `closing`,** e.g. when the layout changes. `closed` is always called, so forget the panel's objects there.
+- **Its messages** still go to `on_message()`, with the same `state`. So check there if the panel is open before you change its objects.
+
+The comments in [`ui/widget.h`](../ui/widget.h) have the details, and [`sim/opener.c`](../sim/opener.c) is a small example that only the simulator has.
 
 ## An icon from Font Awesome
 

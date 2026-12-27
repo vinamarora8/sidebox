@@ -7,6 +7,11 @@ struct Connection: Equatable {
 
     var hash: String? { firmware == "-" ? nil : firmware }
 
+    /// The helper leaves the last board's hash in there.
+    static func wasThere(_ lockFile: URL) -> Bool {
+        (try? Data(contentsOf: lockFile))?.isEmpty == false
+    }
+
     static func read(_ lockFile: URL) -> Connection? {
         guard let file = try? FileHandle(forReadingFrom: lockFile) else { return nil }
         defer { try? file.close() }

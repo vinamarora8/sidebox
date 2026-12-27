@@ -23,7 +23,7 @@ from AppKit import NSRunningApplication
 from sidebox_host.choices import Choices
 from sidebox_host.layout_file import LAYOUT
 from sidebox_host.link import Link
-from sidebox_host.providers.base import Provider
+from sidebox_host.providers.per_widget import PerWidget
 
 from widgets.slack.icons import ICON_SIDE, SlackIcons, icon_pixels
 
@@ -123,12 +123,12 @@ def what_to_open(settings: dict) -> list[str]:
     return [f"slack://open?team={workspace}"]
 
 
-class Slack(Provider):
+class Slack(PerWidget):
     name = "slack"
     widgets = ("slack",)
 
     def __init__(self, file: Path = STATE, images: Path = IMAGES) -> None:
-        self.settings: dict[str, dict] = {}  # of every button, by its name
+        super().__init__()
         self.file = file
         self.version: tuple[int, int] | None = None  # of the file, when it was last read
         self.workspaces: list[dict] = []
@@ -138,8 +138,6 @@ class Slack(Provider):
         self.icons = SlackIcons()
         self.image_folder = images
         self.images: dict[str, bytes | None] = {}  # by name. None: it can't be shown
-        self.sent: dict[str, int | None] = {}  # the last count each button got, by its name
-        self.sent_icons: dict[str, bytes | None] = {}  # the same for its icon
         self.next_poll = 0.0
         self.problems: list[str] = []  # with the file, as of its last version
 
@@ -150,19 +148,6 @@ class Slack(Provider):
     def with_icon(self, workspace: dict) -> dict:
         icon = self.icons.get(self.icon_links.get(workspace["value"]))
         return workspace | {"icon": icon.url} if icon else workspace
-
-    def on_settings(self, widgets: list[dict]) -> None:
-        self.settings = {widget["name"]: widget.get("settings", {}) for widget in widgets}
-        # The next button may get the name of one that left
-        self.sent = {name: sent for name, sent in self.sent.items() if name in self.settings}
-        self.sent_icons = {
-            name: sent for name, sent in self.sent_icons.items() if name in self.settings
-        }
-
-    def on_connect(self, board: Link) -> None:
-        self.sent = {}
-        self.sent_icons = {}
-        self.send_changes(board)
 
     def tick(self, board: Link, now: float) -> None:
         if now >= self.next_poll:
@@ -260,18 +245,14 @@ class Slack(Provider):
             self.images[name] = read_image(self.image_folder / name)
         return self.images[name]
 
-    def send_changes(self, board: Link) -> None:
-        """Send every button its number and its icon, if they aren't what it got last. Another
-        workspace in its settings can change them too."""
-        for name, settings in self.settings.items():
-            count = self.count(settings)
-            if name not in self.sent or count != self.sent[name]:
-                self.sent[name] = count
-                board.send("slack.unread", widget=name, count=count)
-            icon = self.icon(settings)
-            if name not in self.sent_icons or icon != self.sent_icons[name]:
-                self.sent_icons[name] = icon
-                send_icon(board, name, icon)
+    def send_to(self, board: Link, name: str, settings: dict) -> None:
+        self.send_if_new(board, name, "slack.unread", count=self.count(settings))
+        icon = self.icon(settings)
+        if icon is None:  # without an image, it says that there's none
+            self.send_if_new(board, name, "slack.icon")
+        else:
+            side = {"w": ICON_SIDE, "h": ICON_SIDE}
+            self.send_if_new(board, name, "slack.icon", icon, **side, format="rgb565a8")
 
 
 def read_image(file: Path) -> bytes | None:
@@ -280,11 +261,3 @@ def read_image(file: Path) -> bytes | None:
     except Exception as e:  # noqa: BLE001 - there's no list of what a broken image can raise
         log.warning("can't show your own image on a Slack button: %s", e)
         return None
-
-
-def send_icon(board: Link, widget: str, icon: bytes | None) -> None:
-    if icon is None:  # without an image, it says that there's none
-        board.send("slack.icon", widget=widget)
-    else:
-        side = {"w": ICON_SIDE, "h": ICON_SIDE}
-        board.send_blob("slack.icon", icon, widget=widget, **side, format="rgb565a8")

@@ -57,6 +57,39 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .pane { --foot: 64px; --side: min(100cqw, 100cqh - var(--foot), 738px); flex: 1; min-width: 0; margin: calc(var(--title-bar) + 16px) 24px 0; container-type: size; }
 .pane > * { width: var(--side); margin: 0 auto; box-sizing: border-box; }
 .foot { height: var(--foot); padding: 0 2px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink-dim); }
+.page-row { flex: none; max-width: 62%; display: flex; align-items: center; gap: min(8px, 1cqw); } /* many pages get smaller in a small window */
+#message { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.page-row[hidden] { display: none; }
+.page-item { position: relative; width: 40px; min-width: 0; }
+.page { position: relative; display: block; width: 40px; max-width: 100%; min-width: 0; min-height: 0; height: auto; aspect-ratio: 1; box-sizing: border-box; padding: 0; border: 0; border-radius: 7px; background: var(--preview); box-shadow: 0 0 0 0.5px light-dark(transparent, rgb(255 255 255 / 0.14)); touch-action: none; }
+.page i { position: absolute; border-radius: 2px; background: rgb(255 255 255 / 0.42); pointer-events: none; }
+.page.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.page.on i { background: rgb(255 255 255 / 0.8); }
+.page.target { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.page:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 1px; }
+.page-item.moving { z-index: 1; }
+.page-item.moving .page { box-shadow: 0 4px 12px rgb(0 0 0 / 0.35); }
+.page-row.reordering .page-item:not(.moving) { transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.page.add { background: var(--button); color: var(--ink-dim); font: 300 20px/1 -apple-system, system-ui; box-shadow: none; }
+.page.add:disabled { opacity: 0.4; }
+/* With the keyboard on a page, only that one is blue, like in a list on the Mac */
+.page-row:has(.page:focus-visible) .page.on:not(:focus-visible) { outline-color: var(--ink-dim); }
+/* The cross is on the corner of the page that the pointer is on. It looks like macOS's symbol for it, xmark.circle.fill,
+ * but it can't be see-through, since it's over the page. */
+.remove-page { position: absolute; z-index: 1; top: 0; right: 0; width: 16px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: light-dark(#d9d9d9, #4a4a4a); color: light-dark(#5f5f63, #c4c4c8); box-shadow: 0 0 0 1px var(--window); transform: translate(35%, -35%); opacity: 0; pointer-events: none; }
+.remove-page svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+.remove-page:hover { background: light-dark(#c8c8ca, #5c5c60); color: var(--ink); }
+.remove-page:active { background: light-dark(#afafb2, #717175); color: light-dark(#111, #fff); }
+@media (prefers-contrast: more) { .remove-page { color: var(--ink); box-shadow: 0 0 0 1px var(--window), 0 0 0 2px var(--ink); } }
+.page-item:not(.moving):hover .remove-page { opacity: 1; pointer-events: auto; }
+.dragging .remove-page { visibility: hidden; }
+/* In a small window, the message is above the pages, so that 10 of them are still big enough */
+@container (max-width: 560px) or (max-height: 624px) {
+  .foot { display: grid; grid-template: 1fr auto / 1fr auto; gap: 0 8px; padding: 3px 2px 5px; }
+  .page-row { grid-area: 2 / 1 / 3 / 3; max-width: none; justify-self: end; gap: 5px; }
+  .page-item, .page { width: 24px; border-radius: 5px; }
+  #message { align-self: start; font-size: 11px; line-height: 1.15; -webkit-line-clamp: 2; }
+}
 .unsaved #message, .locked #message { color: var(--bad); }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* only for screen readers */
 
@@ -207,9 +240,9 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .connect .next { margin: 16px 0 0; }
 .connect .problem { margin: 8px 0 0; color: var(--bad); }
 .connect .problem:empty { display: none; }
-.connect .buttons { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
-.connect .buttons .tool { height: 32px; margin: 0; padding: 0 22px; border-radius: 16px; font-size: 14px; }
-.connect .done:disabled { background: color-mix(in srgb, var(--accent) 45%, transparent); color: rgb(255 255 255 / 0.75); }
+.sheet .buttons { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
+.sheet .buttons .tool { height: 32px; margin: 0; padding: 0 22px; border-radius: 16px; font-size: 14px; }
+.sheet .done:disabled { background: color-mix(in srgb, var(--accent) 45%, transparent); color: rgb(255 255 255 / 0.75); }
 .connect .notes { margin-top: 20px; padding-top: 14px; border-top: 0.5px solid var(--separator); color: var(--ink-dim); font-size: 11px; line-height: 1.4; }
 .connect .notes p { margin: 0; }
 .connect .notes p + p { margin-top: 4px; }
@@ -219,6 +252,42 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .link:disabled { color: inherit; cursor: default; }
 .link:focus-visible { outline-offset: 0; } /* in a line of text */
 .new-app { margin: 8px 0 0; color: var(--ink-dim); font-size: 11px; }
+
+/* Setting up a new board. The picture gives way in a small window. */
+#setup[open] { display: flex; flex-direction: column; inset: var(--title-bar) 0 0; max-height: calc(100vh - var(--title-bar) - 12px); overflow: hidden; }
+#setup:focus { outline: none; }
+#setup > :not(.picture) { flex: none; }
+#setup h2 { margin-bottom: 4px; }
+#setup-lead { min-height: 3lh; margin: 0; color: var(--ink-dim); } /* so that nothing below it moves */
+#setup b { color: var(--ink); font-weight: 600; }
+.picture, .now { border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.picture { --cord: #e8772e; flex: 0 1 268px; min-height: 0; margin: 12px 0; font: 600 12px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+.picture .label { fill: var(--ink-dim); }
+.picture .label.on { fill: color-mix(in srgb, var(--accent) 72%, var(--ink)); }
+.picture .case { fill: #f1efe9; stroke: rgb(0 0 0 / 0.22); }
+.picture .front { fill: #050506; }
+.picture .port { fill: #2b2c30; }
+.picture .port.on, .picture .button { fill: var(--accent); }
+.picture .cord { fill: none; stroke: var(--cord); stroke-width: 7; }
+.picture .plug { fill: color-mix(in srgb, var(--ink) 82%, var(--window)); }
+.picture .tip { fill: color-mix(in srgb, var(--ink) 38%, var(--window)); stroke: color-mix(in srgb, var(--ink) 75%, var(--window)); }
+.picture .rib { stroke: color-mix(in srgb, var(--ink) 55%, var(--window)); stroke-width: 1.2; }
+.now { height: 70px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 12px; }
+#setup .now .text { min-width: 0; margin: 0; font-size: 13px; }
+#setup .now p { color: var(--ink-dim); }
+#setup .now p:empty { display: none; }
+.mark { flex: none; width: 22px; height: 22px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; }
+.mark.wait { border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
+.mark.found { background: color-mix(in srgb, var(--ink) 50%, var(--window)); }
+.mark.ok { background: #2f9e58; }
+.mark.bad { background: #c9302c; }
+.mark.found::before, .mark.ok::before { content: "✓"; }
+.mark.bad::before { content: "!"; }
+.bar { height: 6px; margin: 6px 0 4px; overflow: hidden; border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.bar i { display: block; width: var(--done); height: 100%; border-radius: 3px; background: var(--accent); }
+#setup .buttons { min-height: 32px; margin-top: 18px; align-items: center; }
+#setup .link { margin-right: auto; }
+#setup [hidden] { display: none; }
 
 /* With Firmware, Helper and the account too, keep the whole dialog below the title bar. */
 @media (max-height: 580px) {
@@ -232,15 +301,24 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 /* The 9px are the black edge around the screen */
 .device { height: var(--side); padding: 9px; border-radius: 16px; background: #000; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.5); }
 .board { position: relative; width: 720px; height: 720px; transform-origin: 0 0; }
-.board > .screen { border-radius: 12px; }
+/* A layer of its own. Otherwise, WebKit redraws parts of the blurred art when the pages over it have moved, and
+ * those don't fit the rest: hard edges on an empty page. The tests can't see that, only a real window has it. */
+.board > .screen { border-radius: 12px; will-change: transform; }
 .unplugged .board > .screen { filter: brightness(0.7) saturate(0.3); }
+
+/* The pages next to each other. From the second one on, the strip is over the library, so only the widgets on it
+ * can be pressed. */
+.board > .strip { position: absolute; inset: 0; pointer-events: none; }
+/* Pages stay inside the screen while they move, and aren't drawn again for every bit of it */
+.board.swiping { clip-path: inset(0 round 12px); }
+.board.swiping > .strip { will-change: transform; }
 
 /* One per widget. A bit of a drag can be off the screen, so these aren't in .screen, which cuts
  * off what sticks out. */
-.place { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; }
+.place { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; pointer-events: auto; }
 .place:focus { outline: none; } /* it has a ring of its own, below */
 .place::after { content: ""; position: absolute; inset: -10px; border: 4px solid transparent; border-radius: calc(var(--corner) + 10px); pointer-events: none; }
-.place:hover::after { border-color: rgba(255, 255, 255, 0.34); }
+:where(.board:not(.swiping)) .place:hover::after { border-color: rgba(255, 255, 255, 0.34); }
 .place.selected::after { border-color: rgba(255, 255, 255, 0.75); }
 .place:focus:not(:active)::after { border-color: #3d9bff; } /* the same in light mode: the screen is always dark */
 .dragging .place::after { border-color: transparent; }
@@ -269,6 +347,7 @@ body { margin: 0; overflow: hidden; background: var(--window); color: var(--ink)
 .place::after { transition: border-color 120ms; }
 .slot { transition: opacity 120ms; }
 .library, .row { transition: background-color 120ms; }
+.remove-page { transition: background-color 80ms, color 80ms; }
 [role=switch] { transition: background-color 150ms; }
 [role=switch]::before { transition: transform 150ms; }
 

@@ -16,11 +16,13 @@ DEFAULT_LAYOUT = json.loads(DEFAULT.read_text())
 # `saves` is every layout that got saved, and `images` has the saved images by name. `fail` makes
 # saving and connecting fail, with that message, and `hold` keeps them waiting. `shown` is what the
 # app would show right now: the status, and the commands that can be clicked. `opened` has the web
-# pages that the page opened, and `copied` what it copied. Spotify's login always says yes, as
-# Alex, and never opens.
+# pages that the page opened, and `copied` what it copied. `installs` are the ports of the boards
+# that it installed firmware on, which starts but never gets anywhere by itself. Spotify's login
+# always says yes, as Alex, and never opens.
 FAKE_MAC = """
 window.mac = {
-  saves: [], shown: null, fail: null, hold: null, images: {}, opened: [], copied: null, state: %s,
+  saves: [], shown: null, fail: null, hold: null, images: {}, opened: [], copied: null,
+  installs: [], state: %s,
 };
 navigator.clipboard.writeText = async (text) => { mac.copied = text; };
 window.sidebox = {
@@ -36,6 +38,13 @@ window.sidebox = {
     mac.state.firmware = { progress: 'Sending firmware (42%%)' };
     sidebox.onchange();
   },
+  installFirmware: async (port) => {
+    mac.installs.push(port);
+    delete mac.state.setup.failure;
+    mac.state.setup.installing = { percent: null };
+    sidebox.onchange();
+  },
+  openLoginItems: async () => { mac.opened.push('Login Items'); },
   save: async (layout) => {
     const copy = structuredClone(layout);
     if (mac.hold) await mac.hold;
@@ -78,6 +87,15 @@ LOOK = {
     },
 }
 
+# The setup of a new board: nothing is plugged in yet
+SETUP = {
+    "first": True,
+    "installed": False,
+    "boards": [],
+    "sidebox": False,
+    "helperOff": False,
+}
+
 
 def open_page(page: Page, layout: dict | None, **state) -> None:
     """Open the editor with a layout. `state` is for the other things that its get() returns."""
@@ -88,6 +106,7 @@ def open_page(page: Page, layout: dict | None, **state) -> None:
         "helper": {"kind": "sidebox"},
         "firmware": None,
         "accounts": {},
+        "setup": None,
     }
     page.add_init_script(
         FAKE_MAC % (json.dumps(fine | {"layout": layout} | state), json.dumps(LOOK))

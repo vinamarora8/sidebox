@@ -1,4 +1,4 @@
-/* Volume, as two widgets: a rail to drag, and a mute button */
+/* Volume, as three widgets: a rail to drag, a mute button, and one button that does both */
 
 /* ---- Layout --------------------------------------------------------------------------- */
 
@@ -10,6 +10,17 @@
 
 .mute { width: 112px; height: 112px; }
 
+/* The volume button, and the slider that it opens over other widgets. That one is always as tall as when
+ * it's open, but cut off to a part of it: from the button's place to all of it. The icon in it stays where
+ * the button's is. --above is how far the slider goes past the button's top, set by design.js. */
+.volume { width: 112px; height: 112px; --below: calc(280px - var(--above)); }
+.volume-ring { position: absolute; inset: 0; }
+.volume-slider { position: absolute; left: 0; top: calc(-1 * var(--above)); z-index: 1; width: 112px; height: 392px; clip-path: inset(var(--above) 0 var(--below) round 56px); }
+.volume.open .volume-slider { clip-path: inset(0 round 56px); }
+.volume-slider > .speaker { position: absolute; left: 29px; top: calc(var(--above) + 29px); }
+.volume-fill { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; } /* height = level, set by design.js */
+.volume-fill .speaker { position: absolute; left: 29px; bottom: calc(var(--below) + 29px); }
+
 /* ---- Look ----------------------------------------------------------------------------- */
 
 .rail-zone { touch-action: none; cursor: ns-resize; }
@@ -19,15 +30,29 @@
 /* No volume control: the fill goes up to full volume, and fades out on the way. So the rail ends up
  * looking empty. A grey fill that big looks too bright next to the dimmed speaker. */
 .rail-zone:disabled .rail-fill { background-color: rgba(255, 255, 255, 0); }
-.rail-zone:disabled, .mute .btn:disabled { cursor: default; pointer-events: none; }
+.rail-zone:disabled, .mute .btn:disabled, .volume .btn:disabled { cursor: default; pointer-events: none; }
+
+/* The volume button: a 5px ring shows the level, clockwise from the top. Muted, there is none, and with no
+ * volume control it's empty. How long the bright part is, is set by design.js. */
+.volume-ring { transform: rotate(-90deg); fill: none; stroke: var(--track); stroke-width: 5px; }
+.volume-ring-level { stroke: var(--text); }
+.volume.muted .volume-ring, .volume .btn:disabled .volume-ring-level { opacity: 0; }
+/* Its slider takes the place of the button, which can be grabbed again while the slider closes. Where the
+ * fill is behind the icon, that's dark. */
+.volume-slider { border-radius: 56px; opacity: 0; visibility: hidden; pointer-events: none; touch-action: none; cursor: ns-resize; }
+.volume.open .volume-slider { opacity: 1; visibility: visible; pointer-events: auto; }
+.volume.open .btn { opacity: 0; }
+.volume-fill { background-color: var(--text); color: var(--on-white); }
+.volume.muted .volume-fill { background-color: var(--muted-fill); }
+.volume.muted .volume-fill .speaker { opacity: 0; }
 
 /* The speaker shows the level like the Mac's menu bar: all three waves are there, dim until the
  * level reaches them (WAVES_FROM in design.js). When silent, a cross takes their place. */
 .wave { opacity: 0.3; }
 .wave.lit { opacity: 1; }
-.mute.silent .wave, .mute:not(.silent) .cross { opacity: 0; }
+.speaker.silent .wave, .speaker:not(.silent) .cross { opacity: 0; }
 /* As dim as --text-off. Not with that color, because the speaker's outline overlaps its fill. */
-.mute .btn:disabled svg { opacity: 0.3; }
+.btn:disabled .speaker { opacity: 0.3; }
 
 /* ---- Motion --------------------------------------------------------------------------- */
 
@@ -38,4 +63,14 @@
 .rail-fill { transition: height 260ms var(--out), background-color 200ms; }
 .rail.dragging .rail-fill { transition: background-color 200ms; }
 .wave, .cross { transition: opacity 150ms; }
-.mute svg { transition: opacity 200ms; }
+.btn > .speaker { transition: opacity 200ms; }
+
+/* The volume button grows like the others while it's held. Its slider then stretches out of it, and back
+ * into it, while the two swap places. The fill moves like the rail's. */
+.volume .btn { transition: transform 260ms var(--spring-soft), background-color 200ms, color 200ms, opacity 260ms; }
+.volume.open .btn { transition-duration: 260ms, 200ms, 200ms, 120ms; }
+.volume-ring, .volume-ring-level { transition: opacity 200ms; }
+.volume-slider { transition: clip-path 260ms var(--out), opacity 260ms, visibility 260ms; }
+.volume.open .volume-slider { transition: clip-path 260ms var(--out), opacity 120ms, visibility 0s; }
+.volume-fill { transition: height 260ms var(--out), background-color 200ms; }
+.volume.dragging .volume-fill { transition: background-color 200ms; }

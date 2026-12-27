@@ -1,24 +1,24 @@
-// The settings: the sidebar for the widget that was clicked. Changing the layout is up to editor.js.
+// The settings: the sidebar for the widget that was clicked, or without one for the page on the screen. Changing
+// the layout is up to editor.js.
 
 'use strict';
 
 const settings = document.getElementById('settings');
 
-// The widget that the sidebar was made for, by keyOf(). It's only made again for another one, so that
-// a switch keeps the focus after it was pressed.
+// The widget that the sidebar was made for, by keyOf(), or the text about the page. It's only made again for another
+// one, so that a switch keeps the focus after it was pressed.
 let madeFor = null;
 
 // What a setting says while an account that it `needs` is missing, by its name in `accounts`
 const ACCOUNT_NAMES = { spotify: 'Spotify' };
 
-// Without a widget, it says how to get here. `choices` is what the Mac says there is to choose from, for
+// `choices` is what the Mac says there is to choose from, for
 // all widgets, and `accounts` are the ones that it has. `onChange(widget, name, value)` changes a setting.
 // Without a value, it goes back to not being set. `onPreferences()` opens Settings, which has the accounts.
 // A widget that supplies artwork also gets the switch for the whole screen, shared by all copies.
 function renderSettings(widget, choices, accounts, canChange, { onChange, onPreferences, useArtwork, onArtwork }) {
-  const key = widget ? keyOf(widget) : '';
-  if (key !== madeFor) settings.replaceChildren(...makeSettings(widget, onChange, onArtwork));
-  madeFor = key;
+  if (madeFor !== keyOf(widget)) settings.replaceChildren(...makeSettings(widget, onChange, onArtwork));
+  madeFor = keyOf(widget);
   for (const note of settings.querySelectorAll('[data-needs]')) {
     renderNeeds(note, lacksAccount(widget, note.dataset.name, accounts), onPreferences);
   }
@@ -34,6 +34,21 @@ function renderSettings(widget, choices, accounts, canChange, { onChange, onPref
   for (const control of settings.querySelectorAll('input, select, button')) {
     control.disabled = !canChange || isUseless(widget, control.name) || lacksAccount(widget, control.name, accounts);
   }
+}
+
+// While no widget is selected. With a single page, `title` is ''.
+function renderPageSettings(title, hasWidgets) {
+  const text = hasWidgets ? 'Click a widget to see its settings.' : 'This page is empty.';
+  if (madeFor !== title + text) settings.replaceChildren(...makePageSettings(title, text));
+  madeFor = title + text;
+}
+
+function makePageSettings(title, text) {
+  const hint = makeHint(text);
+  if (!title) return [hint];
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  return [heading, hint];
 }
 
 // While the account is missing, the line below the setting says where to connect it, in place of its details
@@ -65,7 +80,6 @@ function focusSettings() {
 }
 
 function makeSettings(widget, onChange, onArtwork) {
-  if (!widget) return [makeHint('Click a widget to see its settings.')];
   const title = document.createElement('h2');
   title.textContent = nameOf(widget);
   const groups = isKnown(widget) ? settingsOf(widget) : [];

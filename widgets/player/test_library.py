@@ -2,6 +2,7 @@
 
 import json
 import stat
+from http.client import IncompleteRead
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -250,8 +251,12 @@ def test_bad_answers(library: Library, api: WebApi, answer: tuple[int, bytes]):
         library.contains(TRACK)
 
 
-def test_offline(library: Library, api: WebApi):
-    api.offline = True
+@pytest.mark.parametrize("error", [OSError("offline"), IncompleteRead(b"[tr")])
+def test_offline_or_dropped_mid_answer(library: Library, error: Exception):
+    def send(*args):
+        raise error
+
+    library.send = send
     with pytest.raises(LibraryError, match="can't reach Spotify"):
         library.contains(TRACK)
 

@@ -9,9 +9,9 @@ Python, so this has to work with Python 3.9 and no packages:
 
 If it fails, the last line on stderr says why, for the user.
 
-Checked here: the positions, the names, the settings of the sidebox itself (rotation, FPS counter
-and background), and that the board can take the message at all. The board skips widgets it
-doesn't know.
+Checked here: the positions, the pages, the names, the settings of the sidebox itself (rotation,
+FPS counter and background), and that the board can take the message at all. The board skips widgets
+it doesn't know.
 """
 
 import itertools
@@ -28,6 +28,7 @@ DEFAULT = Path(__file__).with_name("default_layout.json")
 
 SCREEN = 720  # px, both ways
 ROTATIONS = (0, 90, 180, 270)  # degrees, clockwise
+MAX_PAGES = 10  # as in ui/pager.h
 
 
 class LayoutError(Exception):
@@ -70,6 +71,11 @@ def parse(content: bytes) -> dict:
         raise LayoutError('it has no list of "widgets"')
     check(layout)
     return layout
+
+
+def page_of(widget: dict) -> int:
+    """Which page a widget is on, counted from 0. Without a `page`, it's on the first one."""
+    return widget.get("page", 0)
 
 
 def name_of(widget: dict) -> str:
@@ -130,7 +136,7 @@ def check(layout: dict) -> None:
         if name_of(a) == name_of(b):
             name = json.dumps(name_of(a), ensure_ascii=False)
             raise LayoutError(f'two widgets are named {name}: give one of them another "name"')
-        if overlap(a, b):
+        if page_of(a) == page_of(b) and overlap(a, b):
             raise LayoutError(f"{name_of(a)} and {name_of(b)} overlap")
     length = len(encode_json({"topic": "layout", **message(with_names(layout))})) - HEADER_LEN
     if length > MAX_JSON_LEN:
@@ -157,6 +163,9 @@ def check_widget(widget: object) -> None:
         or any(type(widget.get(key)) is not int for key in ("x", "y", "w", "h"))
     ):
         raise LayoutError(f"not a widget with a type, x, y, w and h (in px): {widget}")
+    page = page_of(widget)
+    if type(page) is not int or not 0 <= page < MAX_PAGES:
+        raise LayoutError(f"a page has to be 0 to {MAX_PAGES - 1}, not {json.dumps(page)}")
     if not isinstance(widget.get("name", ""), str):
         raise LayoutError(f"the name of a widget has to be text, not {json.dumps(widget['name'])}")
     # The board has little memory for nested lists, and can't read Python's NaN and Infinity

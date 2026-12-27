@@ -53,7 +53,10 @@ sim/build/sidebox-sim --art cover.png --backdrop backdrop.png
 
 ```bash
 sim/build/sidebox-sim --scene long --screenshot out.png
-sim/build/sidebox-sim --layout widgets/player/layouts/art_controls.json --swipe 400,360,180,360 --tap 556,438 --screenshot out.png
+sim/build/sidebox-sim --tap 656,438 --tap 556,438 --screenshot out.png
+
+# Swipe to the second page, and wait until it's there
+sim/build/sidebox-sim --layout sim/layouts/pages.json --swipe 430,570,130,570 --wait 400 --screenshot out.png
 
 # Hold for 200 ms and capture the animation 60 ms after release.
 sim/build/sidebox-sim --touch 556,438,200,60 --screenshot out.png
@@ -74,7 +77,7 @@ Compare a widget against its [design](../design/README.md) and the whole screen 
 
 ## Mac helper
 
-Sidebox bundles the helper, Python and its packages (about 80 MB). It runs without the repo. On first launch the app registers a [login item](../configurator/README.md#the-login-item) with `SMAppService`. `launchd` starts the helper at login and restarts it if it exits. The helper finds the board by its USB name and reconnects after a reboot or unplugging. Logs go to `~/Library/Logs/sidebox-host.log`.
+Sidebox bundles the helper, Python and its packages (about 100 MB). It runs without the repo. Once there's a board with our firmware, the app registers a [login item](../configurator/README.md#the-login-item) with `SMAppService`. `launchd` starts the helper at login and restarts it if it exits. The helper finds the board by its USB name and reconnects after a reboot or unplugging. Logs go to `~/Library/Logs/sidebox-host.log`.
 
 To try helper or provider changes on a board, switch to your checkout.
 

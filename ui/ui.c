@@ -2,6 +2,9 @@
 // routes messages from the Mac to them. A "waiting for the Mac" screen covers everything until
 // there is a layout, and while the helper isn't connected.
 //
+// The layout can have several pages of widgets. pager.c swipes between them. A widget can also open
+// a panel over the others: that's in panel.c.
+//
 // A widget is built when it enters the layout, and deleted when it leaves. One that only moves is
 // kept. There can be several of the same kind, and each of those copies has its own state. Widgets
 // don't know where they are or what's next to them.
@@ -11,6 +14,9 @@
 #include <string.h>
 
 #include "backdrop.h"
+#include "json.h"
+#include "pager.h"
+#include "panel.h"
 #include "theme.h"
 #include "widget.h"
 
@@ -25,8 +31,9 @@ typedef struct {
 } copy_t;
 
 static const ui_platform_t *platform;
-static lv_obj_t *dashboard;   // holds the `root` of every copy, and nothing else
-static cJSON *layout;         // `widgets` in the last `layout`, NULL until there is one
+static lv_obj_t *dashboard; // all pages, side by side: each copy's `root`, and nothing else
+static lv_obj_t *panels;    // in front of them: the root of the panel that's open, if there is one
+static cJSON *layout;       // `widgets` in the last `layout`, NULL until there is one
 static lv_subject_t *s_ready; // bool: there is a layout, and a message arrived in the last STALE_MS
 static uint32_t last_msg_tick;
 
@@ -43,10 +50,10 @@ static copy_t *copy_at(uint32_t i)
     return lv_obj_get_user_data(lv_obj_get_child(dashboard, (int32_t)i));
 }
 
-// The copy that `obj` is in
-static const copy_t *copy_of(lv_obj_t *obj)
+// The copy that `obj` is in, or whose panel it's in
+static copy_t *copy_of(lv_obj_t *obj)
 {
-    while (lv_obj_get_parent(obj) != dashboard) {
+    while (lv_obj_get_parent(obj) != dashboard && lv_obj_get_parent(obj) != panels) {
         obj = lv_obj_get_parent(obj);
     }
     return lv_obj_get_user_data(obj);
@@ -129,6 +136,22 @@ static void remove_unused(void)
     }
 }
 
+static int32_t page_of(const cJSON *place)
+{
+    return LV_CLAMP(0, ui_json_int(place, "page", 0), MAX_PAGES - 1);
+}
+
+static int32_t page_count(void)
+{
+    int32_t count = 1;
+    const cJSON *place;
+    cJSON_ArrayForEach(place, layout)
+    {
+        count = LV_MAX(count, page_of(place) + 1);
+    }
+    return count;
+}
+
 static void show_widget(const cJSON *place)
 {
     const ui_widget_t *widget = find_widget(place);
@@ -145,7 +168,7 @@ static void show_widget(const cJSON *place)
     if (!copy) {
         copy = build_copy(widget, ui_json_str(place, "name", ""));
     }
-    theme_box_set_pos(copy->root, ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
+    pager_place(copy->root, page_of(place), ui_json_int(place, "x", 0), ui_json_int(place, "y", 0));
 }
 
 // For when what's under the finger is about to change. The widget it's on gets
@@ -200,12 +223,14 @@ static void on_layout(const cJSON *msg)
     layout = cJSON_Duplicate(places, true);
 
     drop_touches();
+    panel_drop();
     remove_unused();
     const cJSON *place;
     cJSON_ArrayForEach(place, layout)
     {
         show_widget(place);
     }
+    pager_set_count(page_count());
 }
 
 /* --- Messages in and out ----------------------------------------------------------------- */
@@ -275,22 +300,20 @@ void ui_send_action(lv_obj_t *obj, const char *action, cJSON *params)
     cJSON_Delete(msg);
 }
 
-const char *ui_json_str(const cJSON *obj, const char *key, const char *fallback)
+/* --- Panels ------------------------------------------------------------------------------ */
+
+void ui_open_panel(lv_obj_t *obj, const ui_panel_t *panel)
 {
-    const cJSON *it = cJSON_GetObjectItemCaseSensitive(obj, key);
-    return cJSON_IsString(it) ? it->valuestring : fallback;
+    copy_t *copy = copy_of(obj);
+    panel_open(panel, copy->root, copy->state, copy);
 }
 
-int32_t ui_json_int(const cJSON *obj, const char *key, int32_t fallback)
+void ui_close_panel(lv_obj_t *obj)
 {
-    const cJSON *it = cJSON_GetObjectItemCaseSensitive(obj, key);
-    return cJSON_IsNumber(it) ? (int32_t)it->valuedouble : fallback;
-}
-
-bool ui_json_bool(const cJSON *obj, const char *key, bool fallback)
-{
-    const cJSON *it = cJSON_GetObjectItemCaseSensitive(obj, key);
-    return cJSON_IsBool(it) ? cJSON_IsTrue(it) : fallback;
+    if (panel_owner() == copy_of(obj)) {
+        drop_touches(); // a finger that's still on it, since the panel doesn't get events anymore
+        panel_close();
+    }
 }
 
 /* --- Shell ------------------------------------------------------------------------------- */
@@ -299,6 +322,9 @@ static void staleness_cb(lv_timer_t *t)
 {
     if (lv_subject_get_int(s_ready) && lv_tick_elaps(last_msg_tick) > STALE_MS) {
         lv_subject_set_int(s_ready, 0);
+        drop_touches(); // or it could open a panel behind the waiting screen
+        panel_drop();   // or it would still be there once the Mac is back
+        pager_drop();   // or the pages would stay in front until the swipe is over
     }
 }
 
@@ -313,7 +339,7 @@ static void build_waiting_screen(lv_obj_t *scr)
     }
     lv_obj_t *msg = theme_label(waiting, &theme_text_24_dim, "Waiting for the Mac...");
     lv_obj_set_style_margin_top(msg, 32, 0);
-    lv_obj_t *hint = theme_label(waiting, &theme_text_20_dim, "Start the sidebox helper");
+    lv_obj_t *hint = theme_label(waiting, &theme_text_20_dim, "Connect USB OTG to your Mac");
     lv_obj_set_style_margin_top(hint, 12, 0);
 }
 
@@ -327,8 +353,8 @@ void ui_init(const ui_platform_t *p)
     lv_obj_set_scrollable(scr, false);
     lv_obj_set_style_bg_color(scr, lv_color_hex(THEME_SCREEN), 0);
 
-    backdrop_create(theme_box(scr, 0, 0, 720, 720)); // first, so it's behind the widgets
-    dashboard = theme_box(scr, 0, 0, 720, 720);
+    dashboard = pager_create(scr, platform->pictures);
+    panels = panel_create(scr);
     build_waiting_screen(scr); // last, so it covers the widgets
     lv_timer_create(staleness_cb, 250, NULL);
 }

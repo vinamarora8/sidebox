@@ -18,6 +18,7 @@ WIDGETS = Path(__file__).parents[2] / "widgets"
 # With the names that they get anyway, so that what's in the file is also what the board gets
 CLOCK = {"type": "clock", "name": "clock", "x": 24, "y": 24, "w": 252, "h": 182}
 MUTE = {"type": "mute", "name": "mute", "x": 584, "y": 584, "w": 112, "h": 112}
+PLACE = {"x": CLOCK["x"], "y": CLOCK["y"]}
 
 
 class Board:
@@ -89,6 +90,13 @@ def test_widgets_may_touch_each_other_and_the_edges(helper: Helper):
     right = {**MUTE, "x": 360, "y": 0, "w": 360, "h": 720}
     helper.save(left, right)
     assert helper.connect() == [[left, right]]
+
+
+def test_pages(helper: Helper):
+    """The same place on another page is free. The first page is the one without a number."""
+    pages = [CLOCK, {**MUTE, **PLACE, "page": 1}, {**MUTE, **PLACE, "name": "mute-2", "page": 9}]
+    helper.save(*pages)
+    assert helper.connect() == [pages]
 
 
 def test_longest_layout_the_board_takes(helper: Helper):
@@ -227,7 +235,7 @@ BROKEN = {
     "not a number": (widgets({**CLOCK, "extra": float("nan")}), "clock has a field that isn't"),
     "settings aren't an object": (widgets({**CLOCK, "settings": 1}), "settings of clock"),
     "nested too deeply": (b"[" * 100_000, "not valid JSON"),
-    "too long for the board": (widgets({**CLOCK, "extra": "x" * 4096}), "too long"),
+    "too long for the board": (widgets({**CLOCK, "extra": "x" * MAX_JSON_LEN}), "too long"),
     "off the left": (widgets({**CLOCK, "x": -1}), "clock isn't completely on the screen"),
     "off the top": (widgets({**CLOCK, "y": -1}), "clock isn't completely on the screen"),
     "off the right": (widgets({**CLOCK, "x": 469}), "clock isn't completely on the screen"),
@@ -239,6 +247,14 @@ BROKEN = {
     "no size": (widgets({**CLOCK, "w": 0}), "clock isn't completely on the screen"),
     "overlap": (widgets(CLOCK, {**MUTE, "x": 275, "y": 205}), "clock and mute overlap"),
     "one inside another": (widgets(CLOCK, {**MUTE, "x": 60, "y": 60}), "clock and mute overlap"),
+    "overlap on another page": (
+        widgets({**CLOCK, "page": 1}, {**MUTE, **PLACE, "page": 1}),
+        "clock and mute overlap",
+    ),
+    "overlap on the first page": (widgets(CLOCK, {**MUTE, **PLACE, "page": 0}), "overlap"),
+    "before the first page": (widgets({**CLOCK, "page": -1}), "a page has to be 0 to 9, not -1"),
+    "too many pages": (widgets({**CLOCK, "page": 10}), "a page has to be 0 to 9, not 10"),
+    "page isn't a number": (widgets({**CLOCK, "page": True}), "a page has to be 0 to 9, not true"),
     "name isn't text": (widgets({**CLOCK, "name": 1}), "name of a widget has to be text, not 1"),
     "name is null": (widgets({**CLOCK, "name": None}), "name of a widget has to be text, not null"),
     "same name": (
