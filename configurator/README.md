@@ -1,15 +1,8 @@
 # Configurator
 
-A small Mac app to choose the widgets on the sidebox, move them around and change their settings. It shows a page in a window and saves to the layout file, and the helper sends every change to the board. It needs macOS 26 or newer.
+Use Sidebox to choose widgets, arrange them on pages and change their settings. The app saves your layout on the Mac. Its [background helper](../docs/development.md#mac-helper) sends each change to the board and keeps running when you quit the app.
 
-```bash
-configurator/mac/build.sh    # builds the firmware too, puts Sidebox into ~/Applications
-open ~/Applications/Sidebox.app
-```
-
-Opening Sidebox also installs the [Mac helper](../docs/development.md#mac-helper). If no sidebox has ever connected to this Mac, it first helps you [set one up](#setting-up-a-new-board).
-
-The page only works in the app: in a browser, it just says so. To work on it, use ["Sidebox Dev"](#two-apps). To only look at it, [take a screenshot](#screenshots). It has no build step and needs no server. The widgets are drawn by their [design](../design/README.md), so this folder has to stay next to `design/` and `widgets/`.
+See the [quick start](../README.md#quick-start) to build the app and set up a board. To work on the editor, see [Sidebox Dev](#two-apps).
 
 ## What it does
 
@@ -45,14 +38,9 @@ The page only works in the app: in a browser, it just says so. To work on it, us
 
 ## Editing the layout by hand
 
-Sidebox saves your layout in `~/Library/Application Support/sidebox/layout.json`. If you haven't made a change yet, the helper uses the [default layout](../host/sidebox_host/default_layout.json). To start from a copy, run these commands from the root of the repo. The `-n` keeps an existing layout intact.
+Sidebox creates `layout.json` the first time you change the layout. If you're still using the [default layout](../host/sidebox_host/default_layout.json), move a widget and choose **Edit → Undo** to save a copy.
 
-```bash
-mkdir -p "$HOME/Library/Application Support/sidebox"
-cp -n host/sidebox_host/default_layout.json "$HOME/Library/Application Support/sidebox/layout.json"
-```
-
-The board updates whenever you save `layout.json`.
+In Finder, press Shift-Command-G, enter `~/Library/Application Support/sidebox` and press Return. Open `layout.json` in a text editor. The board updates whenever you save it.
 
 - `x` and `y` give a widget's top left corner in pixels on the 720×720 screen. Keep `w` and `h` as they are. Each widget has one size.
 - Add `"page": 1` to a widget to put it on the second page, `"page": 2` for the third, and so on. Swipe sideways on the sidebox to get there. Widgets without a `page` are on the first one.
@@ -61,7 +49,7 @@ The board updates whenever you save `layout.json`.
 - Set `"show_fps": true` at the same level to show the FPS counter. It counts only frames where something changed.
 - Set `"background": {"artwork": false, "color": "#203348"}` at the same level for a dark blue screen with the cover on the player alone.
 
-If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Run `host/login-item.sh logs` to see what's wrong. Remove the file to go back to the default.
+If the JSON is invalid or widgets overlap or go off the screen, the board keeps the last good layout. Open Sidebox to see what's wrong or [check the helper log](../docs/troubleshooting.md#open-the-helper-log). Move the file out of the folder to go back to the default.
 
 See [an example with the widgets rearranged](../sim/layouts/flipped.json) and the [layout format](../docs/protocol.md#layout).
 
@@ -80,7 +68,9 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 
 ## Two apps
 
-`build.sh` can build the app in two ways. Both can be installed at the same time.
+The editor is a page that only works in the Mac app. To see it without building the app, [take a screenshot](#screenshots). The page needs no build step or server. It uses the widgets' [design](../design/README.md), so keep this folder next to `design/` and `widgets/`.
+
+Run `configurator/mac/build.sh` from the root of the repo to build Sidebox in `~/Applications`. Add `dev` to build Sidebox Dev. You can install both at the same time.
 
 | | **Sidebox** | **Sidebox Dev** |
 |---|---|---|
