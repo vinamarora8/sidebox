@@ -595,7 +595,7 @@ function render() {
   document.body.classList.toggle('locked', Boolean(store.fileError));
   $('retry').hidden = !store.saveError;
   setText('message', message());
-  $('message').title = store.fileError; // all of it, since a long one gets cut off
+  $('message').title = store.saveError || store.fileError; // all of it, since a long one gets cut off
   renderSetup(store.setup, store.firmware); // first, since it can open: no commands then
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
