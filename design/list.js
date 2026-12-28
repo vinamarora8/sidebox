@@ -9,6 +9,7 @@ const WIDGET_FOLDERS = [
   'player',
   'volume',
   'clock',
+  'timer',
   'claude',
   'github',
   'slack',
