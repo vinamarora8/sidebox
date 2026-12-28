@@ -83,7 +83,7 @@ function renderPreferences({ layout, canChange, canReset, helper, connected, fir
   helperRow.parentElement.hidden = firmwareRow.hidden && helperRow.hidden;
   const rows = `${firmwareRow.hidden} ${helperRow.hidden}`;
   // The mouse goes through it for a moment, e.g. for the second click of a double click on Start
-  if (rows !== rowsAbove) resetLayout.animate({ pointerEvents: ['none', 'none'] }, MOVED_MS);
+  if (rows !== rowsAbove && preferences.open) resetLayout.animate({ pointerEvents: ['none', 'none'] }, MOVED_MS);
   rowsAbove = rows;
   if (helperRow.hidden) return;
   helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
