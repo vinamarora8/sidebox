@@ -12,8 +12,10 @@ const firmwareRow = preferences.querySelector('#firmware');
 const updateFirmware = firmwareRow.querySelector('button');
 const helperRow = preferences.querySelector('#helper');
 const startHelper = helperRow.querySelector('button');
-const resetLayout = preferences.querySelector('#reset button');
 let canUpdate = false; // as of the last render, which can come before a click is done
+
+const resetLayout = preferences.querySelector('#reset button');
+const doneButton = preferences.querySelector('.done');
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
 function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, onClose }) {
@@ -29,7 +31,10 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, on
       }
     });
   }
-  resetLayout.addEventListener('click', onReset);
+  resetLayout.addEventListener('click', () => {
+    onReset();
+    doneButton.focus(); // the button is disabled now, and without a focus Enter wouldn't close the dialog
+  });
   preferences.addEventListener('close', onClose);
 }
 
@@ -54,7 +59,7 @@ function renderPreferences({ layout, canChange, canReset, helper, connected, fir
   for (const input of rotations) input.checked = Number(input.value) === (layout?.rotation ?? 0);
   showsFps.checked = layout?.show_fps ?? false;
   for (const input of [...rotations, showsFps]) input.disabled = !canChange;
-  resetLayout.disabled = !canReset;
+  resetLayout.disabled = !canChange || !canReset;
 
   firmwareRow.hidden = !firmware;
   if (firmware) {

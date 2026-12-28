@@ -46,7 +46,7 @@ def test_open_and_close(open_dialog, key):
 
 
 def test_it_fits_into_the_smallest_window(open_dialog):
-    """Also with all of its rows, without scrolling."""
+    """Also with all of its rows. Those scroll, but the title and Done don't."""
     editor = open_dialog(helper={"kind": "stopped"}, connected=False, firmware={"app": APP})
     editor.page.set_viewport_size(SMALLEST)
     box = editor.preferences.bounding_box()
@@ -152,6 +152,9 @@ def test_reset(open_dialog):
     editor.run("undo")
     assert editor.file == SWAPPED | ours
     expect(button).to_be_enabled()
+    button.click()
+    editor.page.keyboard.press("Enter")  # it still has a focus
+    expect(editor.preferences).to_be_hidden()
 
 
 def test_the_file_changes_while_it_is_open(open_dialog):
@@ -163,6 +166,7 @@ def test_the_file_changes_while_it_is_open(open_dialog):
     expect(fps_counter(editor)).to_be_disabled()
     for rotation in SIDES:
         expect(side(editor, rotation)).to_be_disabled()
+    expect(editor.preferences.get_by_role("button", name="Reset")).to_be_disabled()
     expect(editor.preferences.get_by_role("button", name="Done")).to_be_enabled()
 
 

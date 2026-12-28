@@ -571,7 +571,8 @@ function status() {
 
 function message() {
   if (store.saveError) return `That couldn’t be saved: ${store.saveError}. Your changes are still here.`;
-  if (store.fileError) return `The layout can’t be read: ${store.fileError}.${store.canReset ? ' Fix the file, or choose Edit → Reset to Default Layout to start over.' : ''}`;
+  // What to do comes first, since a small window cuts off the end of a long error
+  if (store.fileError) return `${store.canReset ? 'Fix the file, or choose Edit → Reset to Default Layout. It' : 'The layout'} can’t be read: ${store.fileError}.`;
   if (notice) return notice;
   if (store.firmware?.progress) return 'Keep the sidebox plugged in until the update is done.';
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
@@ -637,7 +638,7 @@ makePreferences({
   onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
   onStart: () => sidebox.startHelper(),
   onUpdate: () => sidebox.updateFirmware(),
-  onReset: () => store.afterReading(reset),
+  onReset: () => store.afterReading(() => { if (store.canChange) reset(); }), // a mistake in the file is only for the menu
   onClose: render,
 });
 // Afterwards the page reads what the Mac has now, so that the row doesn't show the old account for a moment

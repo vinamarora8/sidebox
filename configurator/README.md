@@ -34,7 +34,7 @@ See the [quick start](../README.md#quick-start) to build the app and set up a bo
     - It needs Spotify Premium.
     - The login expires after 180 days. Then the row says so, and **Reconnect…** logs in again with the same app. If you deleted that app, **Create a new one** in the sheet shows all the steps again.
     - **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).
-  - **Default layout:** at the very end. **Reset** goes back to the default layout, which has one page. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay. Undo brings everything back. **Edit → Reset to Default Layout** does the same, also while there's a mistake in the file and Settings can't be opened. It has no shortcut, so that it doesn't happen by accident.
+  - **Default layout:** at the very end. **Reset** goes back to the default layout, which has one page. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay. Undo brings everything back. **Edit → Reset to Default Layout** does the same. It has no shortcut, so that it doesn't happen by accident. While there's a [mistake in the file](#how-the-editor-handles-manual-changes), only the menu item works.
 
 ## Editing the layout by hand
 
@@ -64,7 +64,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - If an image of your own isn't in its folder, the widget looks like it would without one.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
 - If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.
-- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only **Edit → Reset to Default Layout** does that.
+- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only **Edit → Reset to Default Layout** does that, and Undo can't bring the file with the mistake back.
 
 ## Two apps
 
