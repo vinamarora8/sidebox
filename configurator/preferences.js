@@ -16,6 +16,9 @@ let canUpdate = false; // as of the last render, which can come before a click i
 
 const resetLayout = preferences.querySelector('#reset button');
 const doneButton = preferences.querySelector('.done');
+const MOVED_MS = 500; // for this long after Reset moved, a click may still be for what was there before
+let rowsAbove = ''; // which of the rows that come and go are there
+let movedAt = -Infinity; // when that last changed while the dialog was open, like an event's timeStamp
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
 function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, onClose }) {
@@ -32,7 +35,7 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, on
     });
   }
   resetLayout.addEventListener('click', (event) => {
-    if (event.detail > 1) return; // a double click on Start: its row is gone, so the second one lands here
+    if (event.timeStamp - movedAt < MOVED_MS) return; // e.g. the second click of a double click on Start
     onReset();
     doneButton.focus(); // so that Enter closes the dialog
   });
@@ -80,6 +83,9 @@ function renderPreferences({ layout, canChange, canReset, helper, connected, fir
   const dev = helper.kind === 'dev';
   helperRow.hidden = Boolean(firmware?.progress) || (!dev && (helper.kind !== 'stopped' || connected));
   helperRow.parentElement.hidden = firmwareRow.hidden && helperRow.hidden;
+  const rows = `${firmwareRow.hidden} ${helperRow.hidden}`;
+  if (rows !== rowsAbove && preferences.open) movedAt = performance.now();
+  rowsAbove = rows;
   if (helperRow.hidden) return;
   helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';
