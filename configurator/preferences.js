@@ -14,8 +14,13 @@ const helperRow = preferences.querySelector('#helper');
 const startHelper = helperRow.querySelector('button');
 let canUpdate = false; // as of the last render, which can come before a click is done
 
+const resetLayout = preferences.querySelector('#reset button');
+const doneButton = preferences.querySelector('.done');
+const MOVED_MS = 500; // for this long after Reset moved, a click may still be for what was there before
+let rowsAbove = '';   // which of the rows that come and go are there
+
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
-function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) {
+function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, onClose }) {
   for (const input of rotations) input.addEventListener('change', () => onRotation(Number(input.value)));
   showsFps.addEventListener('change', () => onShowFps(showsFps.checked));
   for (const [button, run] of [[startHelper, onStart], [updateFirmware, onUpdate]]) {
@@ -28,6 +33,14 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) 
       }
     });
   }
+  resetLayout.addEventListener('click', () => {
+    onReset();
+    doneButton.focus(); // so that Enter closes the dialog
+  });
+  // Enter shouldn't reset while the button is out of sight, e.g. after a row appeared above it
+  new IntersectionObserver((entries) => {
+    if (entries.at(-1).intersectionRatio < 0.5 && document.activeElement === resetLayout) doneButton.focus();
+  }, { threshold: 0.5 }).observe(resetLayout);
   preferences.addEventListener('close', onClose);
 }
 
@@ -48,10 +61,13 @@ function firmwareText(firmware, connected) {
   return ['Update available: ', board, ' → ', shortHash(firmware.app)];
 }
 
-function renderPreferences(layout, canChange, helper, connected, firmware) {
+function renderPreferences({ layout, canChange, canReset, helper, connected, firmware }) {
   for (const input of rotations) input.checked = Number(input.value) === (layout?.rotation ?? 0);
   showsFps.checked = layout?.show_fps ?? false;
   for (const input of [...rotations, showsFps]) input.disabled = !canChange;
+  const cannotReset = !canChange || !canReset;
+  if (cannotReset && document.activeElement === resetLayout) doneButton.focus(); // a disabled button loses it
+  resetLayout.disabled = cannotReset;
 
   firmwareRow.hidden = !firmware;
   if (firmware) {
@@ -65,6 +81,10 @@ function renderPreferences(layout, canChange, helper, connected, firmware) {
   const dev = helper.kind === 'dev';
   helperRow.hidden = Boolean(firmware?.progress) || (!dev && (helper.kind !== 'stopped' || connected));
   helperRow.parentElement.hidden = firmwareRow.hidden && helperRow.hidden;
+  const rows = `${firmwareRow.hidden} ${helperRow.hidden}`;
+  // The mouse goes through it for a moment, e.g. for the second click of a double click on Start
+  if (rows !== rowsAbove && preferences.open) resetLayout.animate({ pointerEvents: ['none', 'none'] }, MOVED_MS);
+  rowsAbove = rows;
   if (helperRow.hidden) return;
   helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';

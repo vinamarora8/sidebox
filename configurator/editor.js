@@ -571,7 +571,9 @@ function status() {
 
 function message() {
   if (store.saveError) return `That couldn’t be saved: ${store.saveError}. Your changes are still here.`;
-  if (store.fileError) return `The layout can’t be read: ${store.fileError}.${store.canReset ? ' Fix the file, or press Reset to start over.' : ''}`;
+  // What to do comes first, since a small window cuts off the end of a long error
+  if (store.fileError && store.canReset) return `Fix the layout file, or choose Edit → Reset to Default Layout. Problem: ${store.fileError}.`;
+  if (store.fileError) return `The layout can’t be read: ${store.fileError}.`;
   if (notice) return notice;
   if (store.firmware?.progress) return 'Keep the sidebox plugged in until the update is done.';
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
@@ -593,6 +595,7 @@ function render() {
   document.body.classList.toggle('locked', Boolean(store.fileError));
   $('retry').hidden = !store.saveError;
   setText('message', message());
+  $('message').title = store.saveError || store.fileError; // all of it, since a long one gets cut off
   renderSetup(store.setup, store.firmware); // first, since it can open: no commands then
   sidebox.show({ status: status(), commands: Object.keys(COMMANDS).filter((name) => COMMANDS[name].isPossible()) });
   const widgets = (drag?.target ?? store.layout)?.widgets;
@@ -612,7 +615,7 @@ function render() {
   } else {
     renderPageSettings(pageCount() > 1 ? `Page ${page + 1}` : '', !store.layout || here().length > 0);
   }
-  renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
+  renderPreferences(store);
   renderAccounts(store.accounts);
   const art = useArtwork ? artworkOf(widgets ?? []) : '';
   renderBackground(store.layout?.background?.color, art, store.canChange);
@@ -637,6 +640,7 @@ makePreferences({
   onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
   onStart: () => sidebox.startHelper(),
   onUpdate: () => sidebox.updateFirmware(),
+  onReset: () => store.afterReading(() => { if (store.canChange) reset(); }), // a mistake in the file is only for the menu
   onClose: render,
 });
 // Afterwards the page reads what the Mac has now, so that the row doesn't show the old account for a moment

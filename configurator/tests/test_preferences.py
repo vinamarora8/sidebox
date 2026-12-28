@@ -46,7 +46,7 @@ def test_open_and_close(open_dialog, key):
 
 
 def test_it_fits_into_the_smallest_window(open_dialog):
-    """Also with all of its rows, without scrolling."""
+    """Also with all of its rows. Those scroll, but the title and Done don't."""
     editor = open_dialog(helper={"kind": "stopped"}, connected=False, firmware={"app": APP})
     editor.page.set_viewport_size(SMALLEST)
     box = editor.preferences.bounding_box()
@@ -139,6 +139,26 @@ def test_reset_and_moving_keep_them(open_editor):
     assert editor.file == DEFAULT_LAYOUT | ours
 
 
+def test_reset(open_dialog):
+    """The last row, so that it's not clicked by accident."""
+    ours = {"rotation": 90, "show_fps": True}
+    editor = open_dialog(
+        SWAPPED | ours, helper={"kind": "stopped"}, connected=False, firmware={"app": APP}
+    )
+    expect(editor.preferences.locator(".setting:visible").last).to_contain_text("Default layout")
+    button = editor.preferences.get_by_role("button", name="Reset")
+    button.click()
+    assert editor.file == DEFAULT_LAYOUT | ours
+    expect(editor.preferences).to_be_visible()
+    expect(button).to_be_disabled()
+    editor.run("undo")
+    assert editor.file == SWAPPED | ours
+    expect(button).to_be_enabled()
+    button.click()
+    editor.page.keyboard.press("Enter")  # Done has the focus
+    expect(editor.preferences).to_be_hidden()
+
+
 def test_the_file_changes_while_it_is_open(open_dialog):
     editor = open_dialog()
     editor.mac(f"mac.state.layout = {json.dumps(BY_HAND | {'rotation': 180, 'show_fps': True})}")
@@ -148,6 +168,7 @@ def test_the_file_changes_while_it_is_open(open_dialog):
     expect(fps_counter(editor)).to_be_disabled()
     for rotation in SIDES:
         expect(side(editor, rotation)).to_be_disabled()
+    expect(editor.preferences.get_by_role("button", name="Reset")).to_be_disabled()
     expect(editor.preferences.get_by_role("button", name="Done")).to_be_enabled()
 
 

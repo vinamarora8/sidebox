@@ -20,10 +20,10 @@ See the [quick start](../README.md#quick-start) to build the app and set up a bo
 - Click a widget on the screen, and the **settings** on the right are for that one, e.g. what the badges of a GitHub button count. With the keyboard, Enter goes there and Esc goes back. What each setting does is in the widget's folder in [`widgets/`](../widgets/).
   - Click the **Player** to turn **Use blurred artwork** on or off. All players share this choice. Turning it off keeps the cover on the player alone. The editor shows a sample track.
 - Every change is saved right away. If that fails, the page says so and keeps the change. "Try again" or the next change saves it.
-- The **toolbar** has Settings (the gear), Undo and Reset. They're greyed out when there's nothing to do for them. Undo and Reset are also in the Edit menu, and Settings is in the app's own menu, above **Install or Reinstall Firmware…**, which [does that over USB TO UART](#setting-up-a-new-board). Cmd-, is Settings and Cmd-Z is Undo. Reset has no shortcut, so that it doesn't happen by accident.
+- The **toolbar** has Settings (the gear) and Undo. They're greyed out when there's nothing to do for them. Undo is also in the Edit menu, and Settings is in the app's own menu, above **Install or Reinstall Firmware…**, which [does that over USB TO UART](#setting-up-a-new-board). Cmd-, is Settings and Cmd-Z is Undo.
 - The two sidebars go up to the top of the window, like in other Mac apps. The space around the window's buttons moves the window.
 - Under the window's title is the **status**. "Connected" or "Not connected" has " · Dev helper" after it when a checkout's helper is running. "Helper stopped (start from settings)" means there's no background helper and the board isn't connected either. "Updating…" and "Not saved" take precedence.
-- **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation, the FPS counter and the background are saved right away and can be undone. Enter or Esc closes it. In a small window, what's between its title and Done scrolls.
+- **Settings** opens a dialog with what's about the sidebox itself, and not about one widget. Rotation, the FPS counter and the background are saved right away and can be undone. Esc closes it, and so does Enter, unless another button has the focus. In a small window, what's between its title and Done scrolls.
   - **Rotation:** for when the sidebox stands another way round. The four buttons show it from the front, with its cable on the right (0 degrees), at the top (90), on the left (180) or at the bottom (270). The page stays upright. The sidebox [restarts](../docs/protocol.md#layout) to do that.
   - **FPS counter:** shows how many frames per second the sidebox draws, in the top right corner of its screen. It's off by default. The page doesn't show it.
   - **Background:** the color behind the widgets, when there's no artwork. It's `#07080b` by default, nearly black. The color well opens the Mac's color picker. The screen shows each color right away, and it's saved once the picker is closed, or else with the dialog. The color well shows your selection even when the screen shows artwork.
@@ -34,7 +34,7 @@ See the [quick start](../README.md#quick-start) to build the app and set up a bo
     - It needs Spotify Premium.
     - The login expires after 180 days. Then the row says so, and **Reconnect…** logs in again with the same app. If you deleted that app, **Create a new one** in the sheet shows all the steps again.
     - **Disconnect** only deletes the login on this Mac. To take away Sidebox's access, click Remove access in [Manage apps](https://www.spotify.com/account/apps/).
-- **Reset** goes back to the default layout, which has one page. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay.
+  - **Default layout:** at the very end. **Reset** goes back to the default layout, which has one page. Widgets that aren't in that one are taken off the screen, also if it has another one of their kind. The sidebox's own settings and those of the other widgets stay. Undo brings everything back. **Edit → Reset to Default Layout** does the same. It has no shortcut, so that it doesn't happen by accident. While there's a [mistake in the file](#how-the-editor-handles-manual-changes), only the menu item works.
 
 ## Editing the layout by hand
 
@@ -64,7 +64,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - If an image of your own isn't in its folder, the widget looks like it would without one.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
 - If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.
-- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only Reset does that.
+- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. **Edit → Reset to Default Layout** starts over: it replaces the file, and Undo can't bring the one with the mistake back.
 
 ## Two apps
 
