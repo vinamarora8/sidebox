@@ -37,8 +37,8 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, on
     doneButton.focus(); // so that Enter closes the dialog
   });
   // Enter shouldn't reset while the button is out of sight, e.g. after a row appeared above it
-  new IntersectionObserver(([{ intersectionRatio }]) => {
-    if (intersectionRatio < 0.5 && document.activeElement === resetLayout) doneButton.focus();
+  new IntersectionObserver((entries) => {
+    if (entries.at(-1).intersectionRatio < 0.5 && document.activeElement === resetLayout) doneButton.focus();
   }, { threshold: 0.5 }).observe(resetLayout);
   preferences.addEventListener('close', onClose);
 }
