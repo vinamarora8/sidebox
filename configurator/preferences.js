@@ -31,9 +31,10 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, on
       }
     });
   }
-  resetLayout.addEventListener('click', () => {
+  resetLayout.addEventListener('click', (event) => {
+    if (event.detail > 1) return; // a double click on Start: its row is gone, so the second one lands here
     onReset();
-    doneButton.focus(); // the button is disabled now, and without a focus Enter wouldn't close the dialog
+    doneButton.focus(); // so that Enter closes the dialog
   });
   preferences.addEventListener('close', onClose);
 }
@@ -59,7 +60,9 @@ function renderPreferences({ layout, canChange, canReset, helper, connected, fir
   for (const input of rotations) input.checked = Number(input.value) === (layout?.rotation ?? 0);
   showsFps.checked = layout?.show_fps ?? false;
   for (const input of [...rotations, showsFps]) input.disabled = !canChange;
-  resetLayout.disabled = !canChange || !canReset;
+  const cannotReset = !canChange || !canReset;
+  if (cannotReset && document.activeElement === resetLayout) doneButton.focus(); // a disabled button loses it
+  resetLayout.disabled = cannotReset;
 
   firmwareRow.hidden = !firmware;
   if (firmware) {

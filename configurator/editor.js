@@ -572,7 +572,8 @@ function status() {
 function message() {
   if (store.saveError) return `That couldn’t be saved: ${store.saveError}. Your changes are still here.`;
   // What to do comes first, since a small window cuts off the end of a long error
-  if (store.fileError) return `${store.canReset ? 'Fix the file, or choose Edit → Reset to Default Layout. It' : 'The layout'} can’t be read: ${store.fileError}.`;
+  if (store.fileError && store.canReset) return `Fix the layout file, or choose Edit → Reset to Default Layout. Problem: ${store.fileError}.`;
+  if (store.fileError) return `The layout can’t be read: ${store.fileError}.`;
   if (notice) return notice;
   if (store.firmware?.progress) return 'Keep the sidebox plugged in until the update is done.';
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';

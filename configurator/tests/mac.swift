@@ -234,8 +234,8 @@ enum Test {
         try write(only(clock(x: 600)))
         await expect(
             "mistake", message,
-            "Fix the file, or choose Edit → Reset to Default Layout."
-                + " It can’t be read: clock isn't completely on the screen.")
+            "Fix the layout file, or choose Edit → Reset to Default Layout."
+                + " Problem: clock isn't completely on the screen.")
         try write(only(clock(x: 24)))
         await expect(
             "fixed", "document.querySelectorAll('.place').length === 1 && !store.fileError")

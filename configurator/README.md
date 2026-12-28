@@ -64,7 +64,7 @@ See [an example with the widgets rearranged](../sim/layouts/flipped.json) and th
 - If an image of your own isn't in its folder, the widget looks like it would without one.
 - What's on the screen is what's in the layout, so nothing about the library is saved. The settings of a widget are gone once it's off the screen, unless you undo. So are fields that were added to it by hand.
 - If the file changes while the page is open, the page shows the new layout and undo starts over. A command that's clicked while it reads the file is for the new layout.
-- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. Only **Edit → Reset to Default Layout** does that, and Undo can't bring the file with the mistake back.
+- While there's a mistake in the file, nothing can be moved, since saving would overwrite it. **Edit → Reset to Default Layout** starts over: it replaces the file, and Undo can't bring the one with the mistake back.
 
 ## Two apps
 
