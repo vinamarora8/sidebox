@@ -812,7 +812,9 @@ enum Test {
         let all = ["Settings…", "Undo", "Reset"]
         await expect(
             "\(name), in the toolbar",
-            { all.dropLast().filter { button($0).isEnabled }.joined(separator: ", ") },
+            {
+                all.filter { $0 != "Reset" && button($0).isEnabled }.joined(separator: ", ")
+            },
             wanted.filter { $0 != "Reset" }.joined(separator: ", "))
         let menus = NSApp.mainMenu!.items.map { $0.submenu! }
         for menu in menus { menu.update() }  // like when it's opened

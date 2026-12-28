@@ -142,7 +142,9 @@ def test_reset_and_moving_keep_them(open_editor):
 def test_reset(open_dialog):
     """The last row, so that it's not clicked by accident."""
     ours = {"rotation": 90, "show_fps": True}
-    editor = open_dialog(SWAPPED | ours, helper={"kind": "stopped"}, firmware={"app": APP})
+    editor = open_dialog(
+        SWAPPED | ours, helper={"kind": "stopped"}, connected=False, firmware={"app": APP}
+    )
     expect(editor.preferences.locator(".setting:visible").last).to_contain_text("Default layout")
     button = editor.preferences.get_by_role("button", name="Reset")
     button.click()
@@ -153,7 +155,7 @@ def test_reset(open_dialog):
     assert editor.file == SWAPPED | ours
     expect(button).to_be_enabled()
     button.click()
-    editor.page.keyboard.press("Enter")  # it still has a focus
+    editor.page.keyboard.press("Enter")  # Done has the focus
     expect(editor.preferences).to_be_hidden()
 
 

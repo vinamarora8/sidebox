@@ -76,6 +76,8 @@ function renderPreferences({ layout, canChange, canReset, helper, connected, fir
   const dev = helper.kind === 'dev';
   helperRow.hidden = Boolean(firmware?.progress) || (!dev && (helper.kind !== 'stopped' || connected));
   helperRow.parentElement.hidden = firmwareRow.hidden && helperRow.hidden;
+  // A row that appears pushes it down, and Enter shouldn't reset while that's out of sight
+  if (document.activeElement === resetLayout) resetLayout.scrollIntoView({ block: 'nearest' });
   if (helperRow.hidden) return;
   helperRow.querySelector('p').textContent = dev ? helper.checkout : 'Stopped until the next login.';
   startHelper.textContent = dev ? 'Use Sidebox’s helper' : 'Start';
