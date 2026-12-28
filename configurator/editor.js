@@ -571,7 +571,7 @@ function status() {
 
 function message() {
   if (store.saveError) return `That couldn’t be saved: ${store.saveError}. Your changes are still here.`;
-  if (store.fileError) return `The layout can’t be read: ${store.fileError}.${store.canReset ? ' Fix the file, or press Reset to start over.' : ''}`;
+  if (store.fileError) return `The layout can’t be read: ${store.fileError}.${store.canReset ? ' Fix the file, or choose Edit → Reset to Default Layout to start over.' : ''}`;
   if (notice) return notice;
   if (store.firmware?.progress) return 'Keep the sidebox plugged in until the update is done.';
   if (!store.connected) return 'Changes are saved, and show up once it’s connected.';
@@ -612,7 +612,7 @@ function render() {
   } else {
     renderPageSettings(pageCount() > 1 ? `Page ${page + 1}` : '', !store.layout || here().length > 0);
   }
-  renderPreferences(store.layout, store.canChange, store.helper, store.connected, store.firmware);
+  renderPreferences(store);
   renderAccounts(store.accounts);
   const art = useArtwork ? artworkOf(widgets ?? []) : '';
   renderBackground(store.layout?.background?.color, art, store.canChange);
@@ -637,6 +637,7 @@ makePreferences({
   onShowFps: (show) => store.afterReading(() => changePreference('show_fps', show)),
   onStart: () => sidebox.startHelper(),
   onUpdate: () => sidebox.updateFirmware(),
+  onReset: () => store.afterReading(reset),
   onClose: render,
 });
 // Afterwards the page reads what the Mac has now, so that the row doesn't show the old account for a moment

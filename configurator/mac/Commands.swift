@@ -13,8 +13,7 @@ final class Commands: NSObject {
 
     private static let preferences = NSToolbarItem.Identifier("preferences")
     private static let undo = NSToolbarItem.Identifier("undo")
-    private static let reset = NSToolbarItem.Identifier("reset")
-    private static let items = [.flexibleSpace, preferences, .space, undo, reset]
+    private static let items = [.flexibleSpace, preferences, .space, undo]
 
     private let targets: [Editor.Command: Target]
 
@@ -52,17 +51,14 @@ final class Commands: NSObject {
         return item
     }
 
-    private func makeButton(_ command: Editor.Command, symbol: String? = nil) -> NSToolbarItem {
+    private func makeButton(_ command: Editor.Command, symbol: String) -> NSToolbarItem {
         let button = NSToolbarItem(itemIdentifier: .init(command.rawValue))
         button.label = command.title
         button.toolTip = command.title
         button.isBordered = true
         button.target = targets[command]
         button.action = #selector(Target.run)
-        if let symbol {
-            button.image = NSImage(
-                systemSymbolName: symbol, accessibilityDescription: command.title)
-        }
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: command.title)
         return button
     }
 }
@@ -78,11 +74,6 @@ extension Commands: NSToolbarDelegate {
         switch id {
         case Self.preferences: return makeButton(.preferences, symbol: "gearshape")
         case Self.undo: return makeButton(.undo, symbol: "arrow.uturn.backward")
-        case Self.reset:
-            // A word, since every symbol for this looks like undo
-            let button = makeButton(.reset)
-            button.title = "Reset"
-            return button
         default: return nil
         }
     }

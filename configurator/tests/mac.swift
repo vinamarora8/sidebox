@@ -235,7 +235,7 @@ enum Test {
         await expect(
             "mistake", message,
             "The layout can’t be read: clock isn't completely on the screen."
-                + " Fix the file, or press Reset to start over.")
+                + " Fix the file, or choose Edit → Reset to Default Layout to start over.")
         try write(only(clock(x: 24)))
         await expect(
             "fixed", "document.querySelectorAll('.place').length === 1 && !store.fileError")
@@ -376,7 +376,8 @@ enum Test {
 
         try write("not JSON")
         await expectPossible("a mistake in the file", ["Reset"])
-        button("Reset").performClick(nil)
+        let reset = window.commands.menu.items.first { $0.title == "Reset to Default Layout" }!
+        NSApp.sendAction(reset.action!, to: reset.target, from: reset)
         await expect("reset", isDefault)
         await expectPossible("nothing to reset", ["Settings…", "Undo"])
     }
@@ -539,8 +540,8 @@ enum Test {
             await expect(
                 "\(name): the title is next to the left sidebar",
                 { String((16...24).contains(inWindow(title).minX - left)) }, "true")
-            let buttons = ["Settings…", "Undo", "Reset"].map { inWindow(button($0)) }
-            check("\(name): all buttons are there", window.toolbar!.visibleItems?.count == 5)
+            let buttons = ["Settings…", "Undo"].map { inWindow(button($0)) }
+            check("\(name): all buttons are there", window.toolbar!.visibleItems?.count == 4)
             check(
                 "\(name): they are between the title and the right sidebar",
                 buttons.allSatisfy { $0.minX > inWindow(title).maxX && $0.maxX < right },
@@ -709,9 +710,9 @@ enum Test {
 
     static func inWindow(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
 
-    /// A button in the toolbar, by its word or by what its symbol is for.
+    /// A button in the toolbar, by what its symbol is for.
     static func button(_ name: String) -> NSButton {
-        find(NSButton.self) { $0.title == name || $0.image?.accessibilityDescription == name }
+        find(NSButton.self) { $0.image?.accessibilityDescription == name }
     }
 
     /// The way it goes in the app: first to the window, if it has the focus, and then to the menu.
@@ -806,18 +807,19 @@ enum Test {
     }
 
     /// Wait until the toolbar and the menus offer these commands, and no others.
+    /// Reset is only in a menu.
     static func expectPossible(_ name: String, _ wanted: [String]) async {
         let all = ["Settings…", "Undo", "Reset"]
-        let wanted = wanted.joined(separator: ", ")
         await expect(
             "\(name), in the toolbar",
-            { all.filter { button($0).isEnabled }.joined(separator: ", ") }, wanted)
+            { all.dropLast().filter { button($0).isEnabled }.joined(separator: ", ") },
+            wanted.filter { $0 != "Reset" }.joined(separator: ", "))
         let menus = NSApp.mainMenu!.items.map { $0.submenu! }
         for menu in menus { menu.update() }  // like when it's opened
         let offered = all.filter { name in
             menus.flatMap(\.items).contains { $0.title.hasPrefix(name) && $0.isEnabled }
-        }.joined(separator: ", ")
-        check("\(name), in the menus", offered == wanted, offered)
+        }
+        check("\(name), in the menus", offered == wanted, offered.joined(separator: ", "))
     }
 
     static func check(_ name: String, _ passed: Bool, _ got: String = "") {

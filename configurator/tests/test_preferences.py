@@ -139,6 +139,21 @@ def test_reset_and_moving_keep_them(open_editor):
     assert editor.file == DEFAULT_LAYOUT | ours
 
 
+def test_reset(open_dialog):
+    """The last row, so that it's not clicked by accident."""
+    ours = {"rotation": 90, "show_fps": True}
+    editor = open_dialog(SWAPPED | ours, helper={"kind": "stopped"}, firmware={"app": APP})
+    expect(editor.preferences.locator(".setting:visible").last).to_contain_text("Default layout")
+    button = editor.preferences.get_by_role("button", name="Reset")
+    button.click()
+    assert editor.file == DEFAULT_LAYOUT | ours
+    expect(editor.preferences).to_be_visible()
+    expect(button).to_be_disabled()
+    editor.run("undo")
+    assert editor.file == SWAPPED | ours
+    expect(button).to_be_enabled()
+
+
 def test_the_file_changes_while_it_is_open(open_dialog):
     editor = open_dialog()
     editor.mac(f"mac.state.layout = {json.dumps(BY_HAND | {'rotation': 180, 'show_fps': True})}")

@@ -12,10 +12,11 @@ const firmwareRow = preferences.querySelector('#firmware');
 const updateFirmware = firmwareRow.querySelector('button');
 const helperRow = preferences.querySelector('#helper');
 const startHelper = helperRow.querySelector('button');
+const resetLayout = preferences.querySelector('#reset button');
 let canUpdate = false; // as of the last render, which can come before a click is done
 
 // `onRotation(degrees)` gets how far the picture should be turned. `onClose()` is also called after Esc.
-function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) {
+function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onReset, onClose }) {
   for (const input of rotations) input.addEventListener('change', () => onRotation(Number(input.value)));
   showsFps.addEventListener('change', () => onShowFps(showsFps.checked));
   for (const [button, run] of [[startHelper, onStart], [updateFirmware, onUpdate]]) {
@@ -28,6 +29,7 @@ function makePreferences({ onRotation, onShowFps, onStart, onUpdate, onClose }) 
       }
     });
   }
+  resetLayout.addEventListener('click', onReset);
   preferences.addEventListener('close', onClose);
 }
 
@@ -48,10 +50,11 @@ function firmwareText(firmware, connected) {
   return ['Update available: ', board, ' → ', shortHash(firmware.app)];
 }
 
-function renderPreferences(layout, canChange, helper, connected, firmware) {
+function renderPreferences({ layout, canChange, canReset, helper, connected, firmware }) {
   for (const input of rotations) input.checked = Number(input.value) === (layout?.rotation ?? 0);
   showsFps.checked = layout?.show_fps ?? false;
   for (const input of [...rotations, showsFps]) input.disabled = !canChange;
+  resetLayout.disabled = !canReset;
 
   firmwareRow.hidden = !firmware;
   if (firmware) {
