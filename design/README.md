@@ -67,6 +67,7 @@ There can be any number of the same widget, each with its own state. The comment
 4. **Keep it plain.** No framework, no build step, sample data only. It must keep opening with a double click.
 5. **No options.** There is one design for each widget: no switches, variants or alternative modes. A state that a widget can be in (muted, nothing playing, ...) is not an option: it goes into the widget's own view. The settings in the editor only change which state a widget shows.
 6. **Every state can be looked at.** A state that a widget's script can show is in its `CATALOG`, also if a touch gets there. The first one is its normal state, which is the one on the first page. The board shouldn't have looks that can't be seen here.
+7. **No shadows on widgets.** To set something apart, leave a gap around it.
 
 ## Reading the design
 
