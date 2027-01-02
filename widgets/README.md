@@ -85,6 +85,8 @@ A widget's settings are in `EDITOR` in its `design.js`, in groups with one row p
 
 The widget's `name` and `about` each have to fit on one line in the library. The editor's tests fail if they don't.
 
+Keep help texts to one short sentence. Menu options go in their natural order, with the default wherever it falls. Gray out a setting that does nothing right now.
+
 ## Adding a widget
 
 Copy the folder that's the most like it, and rename everything in there. Then go through it in this order:

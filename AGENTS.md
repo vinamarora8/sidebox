@@ -131,6 +131,10 @@ tools/check.sh    Runs everything: lint, format, all tests, firmware build. Has 
 ## Workflow
 
 - One branch + PR per feature or fix (`feat/...`, `fix/...`, `refactor/...`). Never commit to `main` directly. Conventional commit titles (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`); PR descriptions follow the user's GitHub writing style.
+- Start each feature in a new worktree. Leave the main checkout on `main`.
+- Merge only when the user says so, with one squash commit per PR, also for a stack.
+- Don't bring an app window to the front without asking first: it takes the focus away from the user.
+- Docs, PRs and release notes say "I" and "my", not "we". User docs are for people who aren't developers: no Terminal command where a click does it.
 - Subagents, delegated tasks and threads that implement something run on Claude Opus at high effort, unless the user says otherwise. Set the model and effort explicitly: by default they may inherit the orchestrator's.
 - Run `tools/check.sh` once before you push, not for every commit; it must pass (`--fix` applies formatting). Skip it if only `.md` files changed: it doesn't check those. While working, run just the tests for what you're changing (see "Commands"). A new kind of test gets its own command, and `tools/check.sh` only calls that. Add touch tests to the widget's `test_board.py` for new interactive UI, also with the widget somewhere else (`FLIPPED`), and with two of it (`pair()`). Use layouts of its own for that (`layouts/` in its folder), not another feature's. Tests for the editor are in `configurator/tests/`, and for what a widget's settings change there in its `test_editor.py`.
 - Put firmware on the board with Sidebox or `sidebox-otg-update`, not `idf.py flash`. It goes over the OTG port, and new firmware that doesn't work is rolled back. It stops the background helper meanwhile and restores the same one if one was running. Only a change to `firmware/partitions.csv` or the bootloader's config needs `sidebox-uart-flash`, over the UART port.
